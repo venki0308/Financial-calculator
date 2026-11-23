@@ -26,9 +26,10 @@
   "idea": "patience-in-hard-times",
   "indian": true,
   "en": {
-   "text": "Keep hope in hard times; trees blossom only in their own season.",
+   "text": "Keep hope in hard times. Every tree blooms when its season comes.",
    "by": "Bengali proverb"
-  }
+  },
+  "sourceText": "Keep hope in hard times; trees blossom only in their own season."
  },
  {
   "id": "q003",
@@ -41,9 +42,10 @@
   "idea": "begin-small",
   "indian": false,
   "en": {
-   "text": "The tree which fills the arms grew from the tiniest sprout.",
+   "text": "Even the biggest tree began as a tiny sprout. Small starts grow.",
    "by": "Lao Tzu"
-  }
+  },
+  "sourceText": "The tree which fills the arms grew from the tiniest sprout."
  },
  {
   "id": "q004",
@@ -56,9 +58,10 @@
   "idea": "effort-over-fate",
   "indian": true,
   "en": {
-   "text": "Tasks are achieved by effort, not by wishing; deer do not walk into the mouth of a sleeping lion.",
+   "text": "Dreams come true through effort, not wishing. Take one small step today.",
    "by": "Hitopadesha, introduction 36"
-  }
+  },
+  "sourceText": "Tasks are achieved by effort, not by wishing; deer do not walk into the mouth of a sleeping lion."
  },
  {
   "id": "q005",
@@ -71,9 +74,10 @@
   "idea": "great-things-take-time",
   "indian": false,
   "en": {
-   "text": "We must sow before we can reap… the fruit best worth waiting for often ripening the slowest.",
+   "text": "Plant today and wait happily. The sweetest fruit takes its time to ripen.",
    "by": "Samuel Smiles"
-  }
+  },
+  "sourceText": "We must sow before we can reap… the fruit best worth waiting for often ripening the slowest."
  },
  {
   "id": "q006",
@@ -86,9 +90,10 @@
   "idea": "do-it-now",
   "indian": false,
   "en": {
-   "text": "Lay hold of to-day's task, and you will not need to depend so much upon to-morrow's.",
+   "text": "Finish today's task today, and tomorrow feels lighter.",
    "by": "Seneca"
-  }
+  },
+  "sourceText": "Lay hold of to-day's task, and you will not need to depend so much upon to-morrow's."
  },
  {
   "id": "q007",
@@ -101,9 +106,10 @@
   "idea": "drop-by-drop",
   "indian": true,
   "en": {
-   "text": "Drop by falling drop, a pot is filled; so too are learning, virtue and wealth gathered.",
+   "text": "Drop by drop, the pot fills. Knowledge and savings grow the same way.",
    "by": "Chanakya Niti 12.22"
-  }
+  },
+  "sourceText": "Drop by falling drop, a pot is filled; so too are learning, virtue and wealth gathered."
  },
  {
   "id": "q008",
@@ -116,9 +122,10 @@
   "idea": "haste-spoils",
   "indian": false,
   "en": {
-   "text": "Desire to have things done quickly prevents their being done thoroughly.",
+   "text": "Good work takes its time. Go slowly and do it well.",
    "by": "Confucius"
-  }
+  },
+  "sourceText": "Desire to have things done quickly prevents their being done thoroughly."
  },
  {
   "id": "q009",
@@ -131,9 +138,10 @@
   "idea": "never-enough",
   "indian": true,
   "en": {
-   "text": "Too much greed leads to ruin.",
+   "text": "Wanting a little less brings a lot more peace.",
    "by": "Kannada proverb"
-  }
+  },
+  "sourceText": "Too much greed leads to ruin."
  },
  {
   "id": "q010",
@@ -146,9 +154,10 @@
   "idea": "fortunes-change",
   "indian": true,
   "en": {
-   "text": "Neither wealth nor want stays in one place for ever.",
+   "text": "Hard days do not stay forever. Better days are on the way.",
    "by": "Tamil proverb"
-  }
+  },
+  "sourceText": "Neither wealth nor want stays in one place for ever."
  },
  {
   "id": "q011",
@@ -161,9 +170,10 @@
   "idea": "seeds-and-roots",
   "indian": true,
   "en": {
-   "text": "The roots below the earth claim no rewards for making the branches fruitful.",
+   "text": "Roots work quietly so the tree can bear fruit. Quiet effort always counts.",
    "by": "Rabindranath Tagore"
-  }
+  },
+  "sourceText": "The roots below the earth claim no rewards for making the branches fruitful."
  },
  {
   "id": "q012",
@@ -192,9 +202,10 @@
   "idea": "slow-and-steady",
   "indian": true,
   "en": {
-   "text": "Better than a thousand gold coins on one day is half a coin every day.",
+   "text": "A little saved every day is worth more than a big amount saved once.",
    "by": "Malayalam proverb"
-  }
+  },
+  "sourceText": "Better than a thousand gold coins on one day is half a coin every day."
  },
  {
   "id": "q014",
@@ -207,9 +218,10 @@
   "idea": "finish-what-you-start",
   "indian": true,
   "en": {
-   "text": "Struck by obstacles again and again, people of the finest character still do not give up what they began.",
+   "text": "Strong people face many hurdles and still finish what they began. So can you.",
    "by": "Bhartrihari, Niti Shataka 27"
-  }
+  },
+  "sourceText": "Struck by obstacles again and again, people of the finest character still do not give up what they began."
  },
  {
   "id": "q015",
@@ -222,7 +234,7 @@
   "idea": "health-first",
   "indian": true,
   "en": {
-   "text": "Count medical costs into your retirement plan; health needs grow with the years.",
+   "text": "Add health costs to your retirement plan. A little care now means peace later.",
    "by": null
   }
  },
@@ -237,7 +249,7 @@
   "idea": "mistakes-are-lessons",
   "indian": true,
   "en": {
-   "text": "Past money mistakes are lessons, not a life sentence.",
+   "text": "Past money mistakes are just lessons. Today is a fresh start.",
    "by": null
   }
  },
@@ -267,9 +279,10 @@
   "idea": "know-your-goal",
   "indian": false,
   "en": {
-   "text": "When a man does not know what harbour he is making for, no wind is the right wind.",
+   "text": "Know where you want to go, and every step starts to help you.",
    "by": "Seneca"
-  }
+  },
+  "sourceText": "When a man does not know what harbour he is making for, no wind is the right wind."
  },
  {
   "id": "q019",
@@ -282,9 +295,10 @@
   "idea": "income-above-outgo",
   "indian": false,
   "en": {
-   "text": "Annual income twenty pounds, annual expenditure nineteen nineteen and six, result happiness.",
+   "text": "Spend a little less than you earn, and happiness follows.",
    "by": "Charles Dickens"
-  }
+  },
+  "sourceText": "Annual income twenty pounds, annual expenditure nineteen nineteen and six, result happiness."
  },
  {
   "id": "q020",
@@ -327,9 +341,10 @@
   "idea": "one-true-gem",
   "indian": true,
   "en": {
-   "text": "One genuine sapphire is enough; why a basketful of glittering stones?",
+   "text": "One real gem is worth more than a basket of shiny stones. Choose quality over quantity.",
    "by": "Vemana"
-  }
+  },
+  "sourceText": "One genuine sapphire is enough; why a basketful of glittering stones?"
  },
  {
   "id": "q023",
@@ -342,7 +357,7 @@
   "idea": "think-before-buying",
   "indian": true,
   "en": {
-   "text": "Scanning to pay takes a second. Pausing for three seconds first is kinder to the month.",
+   "text": "Paying by scan takes one second. Pause for three seconds first, and your month will thank you.",
    "by": null
   }
  },
@@ -357,9 +372,10 @@
   "idea": "fortune-favours-industry",
   "indian": false,
   "en": {
-   "text": "Fortune is usually on the side of the industrious, as the winds and waves are on the side of the best navigators.",
+   "text": "Luck likes people who work hard, just as the wind helps a good sailor.",
    "by": "Samuel Smiles"
-  }
+  },
+  "sourceText": "Fortune is usually on the side of the industrious, as the winds and waves are on the side of the best navigators."
  },
  {
   "id": "q025",
@@ -387,9 +403,10 @@
   "idea": "patience-is-opportunity",
   "indian": false,
   "en": {
-   "text": "Delay is always vexatious, but it is wisdom's opportunity.",
+   "text": "Waiting can feel slow, but it gives you time to choose wisely.",
    "by": "Publilius Syrus"
-  }
+  },
+  "sourceText": "Delay is always vexatious, but it is wisdom's opportunity."
  },
  {
   "id": "q027",
@@ -402,9 +419,10 @@
   "idea": "rich-by-wanting-less",
   "indian": false,
   "en": {
-   "text": "The real comforts of life cost but a small portion of what most of us can earn.",
+   "text": "The real comforts of life cost very little. Happiness is more affordable than you think.",
    "by": "P. T. Barnum"
-  }
+  },
+  "sourceText": "The real comforts of life cost but a small portion of what most of us can earn."
  },
  {
   "id": "q028",
@@ -447,9 +465,10 @@
   "idea": "rainy-day-reserve",
   "indian": false,
   "en": {
-   "text": "A store of savings is to the working man as a barricade against want.",
+   "text": "Savings are a strong wall around your family. Add one brick every month.",
    "by": "Samuel Smiles"
-  }
+  },
+  "sourceText": "A store of savings is to the working man as a barricade against want."
  },
  {
   "id": "q031",
@@ -477,9 +496,10 @@
   "idea": "wealth-is-for-use",
   "indian": true,
   "en": {
-   "text": "Wealth that one never puts to use goes partly to the ruler and partly into the ground.",
+   "text": "Money is happiest when it is put to good use. Let yours work for you.",
    "by": "Baddena, Sumati Satakam 58"
-  }
+  },
+  "sourceText": "Wealth that one never puts to use goes partly to the ruler and partly into the ground."
  },
  {
   "id": "q033",
@@ -507,9 +527,10 @@
   "idea": "patience-in-hard-times",
   "indian": false,
   "en": {
-   "text": "When the year becomes cold, then we know how the pine and the cypress are the last to lose their leaves.",
+   "text": "Hard seasons show who is strong. Stay steady like an evergreen tree.",
    "by": "Confucius"
-  }
+  },
+  "sourceText": "When the year becomes cold, then we know how the pine and the cypress are the last to lose their leaves."
  },
  {
   "id": "q035",
@@ -537,9 +558,10 @@
   "idea": "effort-over-fate",
   "indian": true,
   "en": {
-   "text": "Those who strive on without fear or faltering will leave even fate behind them.",
+   "text": "Keep trying without fear, and even bad luck gets left behind.",
    "by": "Thiruvalluvar, Tirukkural 620"
-  }
+  },
+  "sourceText": "Those who strive on without fear or faltering will leave even fate behind them."
  },
  {
   "id": "q037",
@@ -552,9 +574,10 @@
   "idea": "saving-enables-giving",
   "indian": false,
   "en": {
-   "text": "The great givers have been great savers.",
+   "text": "People who save well can give well. Saving makes kindness possible.",
    "by": "Theodore T. Munger"
-  }
+  },
+  "sourceText": "The great givers have been great savers."
  },
  {
   "id": "q038",
@@ -567,9 +590,10 @@
   "idea": "do-it-now",
   "indian": true,
   "en": {
-   "text": "Do not waste time.",
+   "text": "Time is precious. Use today well, and tomorrow will thank you.",
    "by": "Subramania Bharati, Puthiya Aathichoodi 14"
-  }
+  },
+  "sourceText": "Do not waste time."
  },
  {
   "id": "q039",
@@ -582,7 +606,7 @@
   "idea": "haste-spoils",
   "indian": true,
   "en": {
-   "text": "Money decisions made slowly rarely need to be undone.",
+   "text": "Decide slowly about money, and you will rarely need to change your mind.",
    "by": null
   }
  },
@@ -597,9 +621,10 @@
   "idea": "never-enough",
   "indian": true,
   "en": {
-   "text": "Get ten and we want a hundred; get a hundred and we want a thousand.",
+   "text": "When we get ten, we wish for a hundred. Pause and enjoy the ten first.",
    "by": "Poonthanam, Jnanappana"
-  }
+  },
+  "sourceText": "Get ten and we want a hundred; get a hundred and we want a thousand."
  },
  {
   "id": "q041",
@@ -612,9 +637,10 @@
   "idea": "bitter-root-sweet-fruit",
   "indian": true,
   "en": {
-   "text": "The root of hard work is bitter, but its fruit is sweet.",
+   "text": "Hard work may feel tough today, but its fruit is always sweet.",
    "by": "Malayalam proverb"
-  }
+  },
+  "sourceText": "The root of hard work is bitter, but its fruit is sweet."
  },
  {
   "id": "q042",
@@ -627,9 +653,10 @@
   "idea": "fortunes-change",
   "indian": true,
   "en": {
-   "text": "A full lake does not stay full forever; do not count on wealth staying, for hard times can follow close.",
+   "text": "Even a full lake needs fresh rain. Keep adding to your savings in good times.",
    "by": "Sarvajna"
-  }
+  },
+  "sourceText": "A full lake does not stay full forever; do not count on wealth staying, for hard times can follow close."
  },
  {
   "id": "q043",
@@ -642,9 +669,10 @@
   "idea": "great-things-take-time",
   "indian": false,
   "en": {
-   "text": "Nothing great… is produced suddenly, since not even the grape or the fig is.",
+   "text": "Nothing great grows in a day. Even grapes need time to ripen.",
    "by": "Epictetus"
-  }
+  },
+  "sourceText": "Nothing great… is produced suddenly, since not even the grape or the fig is."
  },
  {
   "id": "q044",
@@ -657,9 +685,10 @@
   "idea": "trust-yourself",
   "indian": false,
   "en": {
-   "text": "Trust thyself: every heart vibrates to that iron string.",
+   "text": "Trust yourself. You know more than you think.",
    "by": "Ralph Waldo Emerson"
-  }
+  },
+  "sourceText": "Trust thyself: every heart vibrates to that iron string."
  },
  {
   "id": "q045",
@@ -672,9 +701,10 @@
   "idea": "drop-by-drop",
   "indian": true,
   "en": {
-   "text": "Many tiny drops make a flood.",
+   "text": "Many tiny drops make a mighty river.",
    "by": "Subramania Bharati, Puthiya Aathichoodi 97"
-  }
+  },
+  "sourceText": "Many tiny drops make a flood."
  },
  {
   "id": "q046",
@@ -687,9 +717,10 @@
   "idea": "no-gains-without-pains",
   "indian": false,
   "en": {
-   "text": "There are no gains without pains.",
+   "text": "Every bit of effort you put in today comes back as a reward.",
    "by": "Benjamin Franklin"
-  }
+  },
+  "sourceText": "There are no gains without pains."
  },
  {
   "id": "q047",
@@ -717,7 +748,7 @@
   "idea": "seeds-and-roots",
   "indian": true,
   "en": {
-   "text": "Seeds do not sprout faster because we dig them up to check.",
+   "text": "Seeds do not sprout faster if we dig them up to check. Water them and wait.",
    "by": null
   }
  },
@@ -732,9 +763,10 @@
   "idea": "money-servant-not-master",
   "indian": false,
   "en": {
-   "text": "When reason rules, money is a blessing.",
+   "text": "Used with a calm mind, money is a blessing.",
    "by": "Publilius Syrus"
-  }
+  },
+  "sourceText": "When reason rules, money is a blessing."
  },
  {
   "id": "q050",
@@ -747,9 +779,10 @@
   "idea": "world-is-a-gym",
   "indian": true,
   "en": {
-   "text": "This world is the great gymnasium where we come to make ourselves strong.",
+   "text": "The world is a big gym. Every challenge makes you a little stronger.",
    "by": "Swami Vivekananda"
-  }
+  },
+  "sourceText": "This world is the great gymnasium where we come to make ourselves strong."
  },
  {
   "id": "q051",
@@ -762,7 +795,7 @@
   "idea": "slow-and-steady",
   "indian": true,
   "en": {
-   "text": "Regular investing asks one thing of you: show up in the good months and the dull ones.",
+   "text": "Regular investing asks only one thing: keep showing up, in good months and dull ones.",
    "by": null
   }
  },
@@ -777,9 +810,10 @@
   "idea": "income-above-outgo",
   "indian": false,
   "en": {
-   "text": "The secret of success lies never in the amount of money, but in the relation of income to outgo.",
+   "text": "It is not how much you earn that counts, but how much of it you keep.",
    "by": "Ralph Waldo Emerson"
-  }
+  },
+  "sourceText": "The secret of success lies never in the amount of money, but in the relation of income to outgo."
  },
  {
   "id": "q053",
@@ -792,9 +826,10 @@
   "idea": "find-your-work",
   "indian": false,
   "en": {
-   "text": "Blessed is he who has found his work; let him ask no other blessedness.",
+   "text": "Lucky is the person who finds work they love. That joy is its own reward.",
    "by": "Thomas Carlyle"
-  }
+  },
+  "sourceText": "Blessed is he who has found his work; let him ask no other blessedness."
  },
  {
   "id": "q054",
@@ -807,9 +842,10 @@
   "idea": "think-before-buying",
   "indian": false,
   "en": {
-   "text": "Never buy what you do not want, because it is cheap; it will be dear to you.",
+   "text": "Buy things because you need them, not just because they are cheap.",
    "by": "Thomas Jefferson"
-  }
+  },
+  "sourceText": "Never buy what you do not want, because it is cheap; it will be dear to you."
  },
  {
   "id": "q055",
@@ -822,7 +858,7 @@
   "idea": "slow-clock-habits",
   "indian": true,
   "en": {
-   "text": "Good money habits run on a slow clock. Be patient with the clock.",
+   "text": "Good money habits pay slowly. Be patient, the reward is on its way.",
    "by": null
   }
  },
@@ -837,9 +873,10 @@
   "idea": "diligence-makes-luck",
   "indian": false,
   "en": {
-   "text": "Diligence is the mother of good luck.",
+   "text": "Hard work is the mother of good luck.",
    "by": "Benjamin Franklin"
-  }
+  },
+  "sourceText": "Diligence is the mother of good luck."
  },
  {
   "id": "q057",
@@ -852,9 +889,10 @@
   "idea": "track-spending",
   "indian": false,
   "en": {
-   "text": "The habit of keeping a strict account of personal expenses down to the penny has great educational power.",
+   "text": "Writing down every rupee you spend is a great teacher.",
    "by": "Theodore T. Munger"
-  }
+  },
+  "sourceText": "The habit of keeping a strict account of personal expenses down to the penny has great educational power."
  },
  {
   "id": "q058",
@@ -867,9 +905,10 @@
   "idea": "firm-will-achieves",
   "indian": true,
   "en": {
-   "text": "What people plan, they gain just as they planned it, if they are firm of will.",
+   "text": "Plan with a firm mind, and you will reach exactly what you planned.",
    "by": "Thiruvalluvar, Tirukkural 666"
-  }
+  },
+  "sourceText": "What people plan, they gain just as they planned it, if they are firm of will."
  },
  {
   "id": "q059",
@@ -897,9 +936,10 @@
   "idea": "dont-suffer-in-advance",
   "indian": false,
   "en": {
-   "text": "What I advise you to do is, not to be unhappy before the crisis comes.",
+   "text": "There is no need to worry about troubles that have not come. Enjoy today.",
    "by": "Seneca"
-  }
+  },
+  "sourceText": "What I advise you to do is, not to be unhappy before the crisis comes."
  },
  {
   "id": "q061",
@@ -912,9 +952,10 @@
   "idea": "rise-to-your-work",
   "indian": false,
   "en": {
-   "text": "In the morning when thou risest unwillingly, let this thought be present: I am rising to the work of a human being.",
+   "text": "Each morning is a new chance. Get up and do good work.",
    "by": "Marcus Aurelius"
-  }
+  },
+  "sourceText": "In the morning when thou risest unwillingly, let this thought be present: I am rising to the work of a human being."
  },
  {
   "id": "q062",
@@ -927,9 +968,10 @@
   "idea": "rainy-day-reserve",
   "indian": true,
   "en": {
-   "text": "Save money for bad times; do not think the rich are safe. Fortune can shift, and even savings can perish.",
+   "text": "Save a little in good times. It will stand by you on a rainy day.",
    "by": "Chanakya Niti 1.7"
-  }
+  },
+  "sourceText": "Save money for bad times; do not think the rich are safe. Fortune can shift, and even savings can perish."
  },
  {
   "id": "q063",
@@ -957,9 +999,10 @@
   "idea": "wealth-is-for-use",
   "indian": true,
   "en": {
-   "text": "Those who neither give nor enjoy what they have are poor, though they hold crores heaped up.",
+   "text": "Wealth feels real only when you enjoy it and share it.",
    "by": "Thiruvalluvar, Tirukkural 1005"
-  }
+  },
+  "sourceText": "Those who neither give nor enjoy what they have are poor, though they hold crores heaped up."
  },
  {
   "id": "q065",
@@ -972,9 +1015,10 @@
   "idea": "patience-in-hard-times",
   "indian": true,
   "en": {
-   "text": "Do not lose heart once hard times have come.",
+   "text": "When hard times come, keep your heart strong. They will pass.",
    "by": "Baddena, Sumati Satakam 69"
-  }
+  },
+  "sourceText": "Do not lose heart once hard times have come."
  },
  {
   "id": "q066",
@@ -987,9 +1031,10 @@
   "idea": "begin-small",
   "indian": false,
   "en": {
-   "text": "The journey of a thousand li commenced with a single step.",
+   "text": "A journey of a thousand miles begins with a single step.",
    "by": "Lao Tzu"
-  }
+  },
+  "sourceText": "The journey of a thousand li commenced with a single step."
  },
  {
   "id": "q067",
@@ -1032,9 +1077,10 @@
   "idea": "saving-enables-giving",
   "indian": false,
   "en": {
-   "text": "Without economy, a man cannot be generous.",
+   "text": "A careful home always has something to share with a guest.",
    "by": "Samuel Smiles"
-  }
+  },
+  "sourceText": "Without economy, a man cannot be generous."
  },
  {
   "id": "q070",
@@ -1047,23 +1093,30 @@
   "idea": "effort-over-fate",
   "indian": true,
   "en": {
-   "text": "Miss the season to sow, forget the arrow in battle or the coracle at the river, and why blame fate?",
+   "text": "Sow in the right season, and the harvest takes care of itself.",
    "by": "Sarvajna"
-  }
+  },
+  "sourceText": "Miss the season to sow, forget the arrow in battle or the coracle at the river, and why blame fate?"
  },
  {
   "id": "q071",
   "day": 71,
   "category": "money",
-  "author": "Poonthanam Nambudiri",
-  "sourceRef": "Jnanappana (Poonthanam), passage on the craving for wealth",
-  "sourceUrl": "https://ml.wikisource.org/wiki/%E0%B4%9C%E0%B5%8D%E0%B4%9E%E0%B4%BE%E0%B4%A8%E0%B4%AA%E0%B5%8D%E0%B4%AA%E0%B4%BE%E0%B4%A8",
-  "attributionType": "public-domain",
-  "idea": "never-enough",
-  "indian": true,
+  "author": null,
+  "sourceRef": null,
+  "sourceUrl": null,
+  "attributionType": "original",
+  "idea": "count-blessings",
+  "indian": false,
   "en": {
-   "text": "However much wealth one has, the mind is never satisfied.",
-   "by": "Poonthanam, Jnanappana"
+   "text": "Count your blessings before you count your money. You will feel richer at once.",
+   "by": null
+  },
+  "replacedSource": {
+   "author": "Poonthanam Nambudiri",
+   "sourceRef": "Jnanappana (Poonthanam), passage on the craving for wealth",
+   "sourceUrl": "https://ml.wikisource.org/wiki/%E0%B4%9C%E0%B5%8D%E0%B4%9E%E0%B4%BE%E0%B4%A8%E0%B4%AA%E0%B5%8D%E0%B4%AA%E0%B4%BE%E0%B4%A8",
+   "text": "However much wealth one has, the mind is never satisfied."
   }
  },
  {
@@ -1077,9 +1130,10 @@
   "idea": "haste-spoils",
   "indian": true,
   "en": {
-   "text": "Oil pressed in a hurry is half oil, half water.",
+   "text": "Good things are not made in a hurry. Give your savings time to grow.",
    "by": "Hindi proverb"
-  }
+  },
+  "sourceText": "Oil pressed in a hurry is half oil, half water."
  },
  {
   "id": "q073",
@@ -1100,15 +1154,21 @@
   "id": "q074",
   "day": 74,
   "category": "money",
-  "author": "Abdul Rahim Khan-i-Khanan (Rahim)",
-  "sourceRef": "Rahim, doha no. 123 in Rahim-Kavitavali (ed. Surendranath Tiwari, 1926), 'Dohe'",
-  "sourceUrl": "https://hi.wikisource.org/wiki/%E0%A4%B0%E0%A4%B9%E0%A5%80%E0%A4%AE-%E0%A4%95%E0%A4%B5%E0%A4%BF%E0%A4%A4%E0%A4%BE%E0%A4%B5%E0%A4%B2%E0%A5%80/%E0%A4%A6%E0%A5%8B%E0%A4%B9%E0%A5%87",
-  "attributionType": "public-domain",
-  "idea": "fortunes-change",
-  "indian": true,
+  "author": null,
+  "sourceRef": null,
+  "sourceUrl": null,
+  "attributionType": "original",
+  "idea": "family-plans-together",
+  "indian": false,
   "en": {
-   "text": "When disaster strikes, wealth does not stay, even lakhs and crores; it fades like the stars at dawn.",
-   "by": "Rahim"
+   "text": "Money comes and goes, but a family that plans together stays strong.",
+   "by": null
+  },
+  "replacedSource": {
+   "author": "Abdul Rahim Khan-i-Khanan (Rahim)",
+   "sourceRef": "Rahim, doha no. 123 in Rahim-Kavitavali (ed. Surendranath Tiwari, 1926), 'Dohe'",
+   "sourceUrl": "https://hi.wikisource.org/wiki/%E0%A4%B0%E0%A4%B9%E0%A5%80%E0%A4%AE-%E0%A4%95%E0%A4%B5%E0%A4%BF%E0%A4%A4%E0%A4%BE%E0%A4%B5%E0%A4%B2%E0%A5%80/%E0%A4%A6%E0%A5%8B%E0%A4%B9%E0%A5%87",
+   "text": "When disaster strikes, wealth does not stay, even lakhs and crores; it fades like the stars at dawn."
   }
  },
  {
@@ -1122,23 +1182,30 @@
   "idea": "do-it-now",
   "indian": true,
   "en": {
-   "text": "Delay, forgetfulness, idleness and sleep: these four are the boat of those headed for ruin.",
+   "text": "Start early, stay alert and keep moving. Small good habits carry you far.",
    "by": "Thiruvalluvar, Tirukkural 605"
-  }
+  },
+  "sourceText": "Delay, forgetfulness, idleness and sleep: these four are the boat of those headed for ruin."
  },
  {
   "id": "q076",
   "day": 76,
   "category": "money",
   "author": null,
-  "sourceRef": "S. W. Fallon, A Dictionary of Hindustani Proverbs (1886), p. 47, under \"Būnd\"",
-  "sourceUrl": "https://archive.org/details/hindustani-proverbs-dictionary-marwari-punjabi-maggah-bhojpuri-tirhuti",
-  "attributionType": "proverb",
-  "idea": "drop-by-drop",
-  "indian": true,
+  "sourceRef": null,
+  "sourceUrl": null,
+  "attributionType": "original",
+  "idea": "family-saves-together",
+  "indian": false,
   "en": {
-   "text": "Drop by drop, the pond fills.",
-   "by": "Hindi proverb"
+   "text": "When the whole family saves together, every goal feels closer.",
+   "by": null
+  },
+  "replacedSource": {
+   "author": null,
+   "sourceRef": "S. W. Fallon, A Dictionary of Hindustani Proverbs (1886), p. 47, under \"Būnd\"",
+   "sourceUrl": "https://archive.org/details/hindustani-proverbs-dictionary-marwari-punjabi-maggah-bhojpuri-tirhuti",
+   "text": "Drop by drop, the pond fills."
   }
  },
  {
@@ -1152,9 +1219,10 @@
   "idea": "great-things-take-time",
   "indian": false,
   "en": {
-   "text": "Great results cannot be achieved at once; and we must be satisfied to advance in life as we walk, step by step.",
+   "text": "Big results come step by step. Enjoy the walk.",
    "by": "Samuel Smiles"
-  }
+  },
+  "sourceText": "Great results cannot be achieved at once; and we must be satisfied to advance in life as we walk, step by step."
  },
  {
   "id": "q078",
@@ -1167,9 +1235,10 @@
   "idea": "pay-savings-first",
   "indian": false,
   "en": {
-   "text": "If you would be wealthy, think of saving as well as of getting.",
+   "text": "To grow wealthy, think about saving as much as earning.",
    "by": "Benjamin Franklin"
-  }
+  },
+  "sourceText": "If you would be wealthy, think of saving as well as of getting."
  },
  {
   "id": "q079",
@@ -1182,9 +1251,10 @@
   "idea": "one-day-proves-nothing",
   "indian": false,
   "en": {
-   "text": "It is not one swallow or one fine day that makes a spring.",
+   "text": "One good day is nice. Many good days together build a good life.",
    "by": "Aristotle"
-  }
+  },
+  "sourceText": "It is not one swallow or one fine day that makes a spring."
  },
  {
   "id": "q080",
@@ -1212,9 +1282,10 @@
   "idea": "gold-weighs-wings",
   "indian": true,
   "en": {
-   "text": "Set bird's wings with gold and it will never again soar in the sky.",
+   "text": "Money should give you wings, not weigh you down. Keep life simple and stay free.",
    "by": "Rabindranath Tagore"
-  }
+  },
+  "sourceText": "Set bird's wings with gold and it will never again soar in the sky."
  },
  {
   "id": "q082",
@@ -1227,9 +1298,10 @@
   "idea": "dive-deep-to-find",
   "indian": true,
   "en": {
-   "text": "Those who searched, found, by diving into deep water; the one afraid of drowning sat on the shore.",
+   "text": "Those who dare to dive in find the pearls. Take your first step with courage.",
    "by": "Kabir"
-  }
+  },
+  "sourceText": "Those who searched, found, by diving into deep water; the one afraid of drowning sat on the shore."
  },
  {
   "id": "q083",
@@ -1242,9 +1314,10 @@
   "idea": "income-above-outgo",
   "indian": true,
   "en": {
-   "text": "Spending up, earnings down, the ruler hard of heart: what can such people do? Like fish in shallow water.",
+   "text": "When spending stays below earning, life flows easily, like a fish in deep water.",
    "by": "Rahim"
-  }
+  },
+  "sourceText": "Spending up, earnings down, the ruler hard of heart: what can such people do? Like fish in shallow water."
  },
  {
   "id": "q084",
@@ -1257,9 +1330,10 @@
   "idea": "verify-before-acting",
   "indian": true,
   "en": {
-   "text": "Listen to whatever anyone tells you, but do not rush on hearing it; examine it first.",
+   "text": "Listen to everyone, then think calmly and decide for yourself.",
    "by": "Baddena, Sumati Satakam 100"
-  }
+  },
+  "sourceText": "Listen to whatever anyone tells you, but do not rush on hearing it; examine it first."
  },
  {
   "id": "q085",
@@ -1272,9 +1346,10 @@
   "idea": "learning-is-real-wealth",
   "indian": true,
   "en": {
-   "text": "True wealth is the wealth of learning.",
+   "text": "Learning is the truest wealth. No one can take it from you.",
    "by": "Tamil proverb"
-  }
+  },
+  "sourceText": "True wealth is the wealth of learning."
  },
  {
   "id": "q086",
@@ -1287,9 +1362,10 @@
   "idea": "think-before-buying",
   "indian": false,
   "en": {
-   "text": "At a great pennyworth pause a while.",
+   "text": "When a deal looks too good, pause for a moment before you buy.",
    "by": "Benjamin Franklin"
-  }
+  },
+  "sourceText": "At a great pennyworth pause a while."
  },
  {
   "id": "q087",
@@ -1302,9 +1378,10 @@
   "idea": "advance-toward-dreams",
   "indian": false,
   "en": {
-   "text": "If one advances confidently in the direction of his dreams… he will meet with a success unexpected in common hours.",
+   "text": "Walk confidently towards your dreams, and success will meet you on the way.",
    "by": "Henry David Thoreau"
-  }
+  },
+  "sourceText": "If one advances confidently in the direction of his dreams… he will meet with a success unexpected in common hours."
  },
  {
   "id": "q088",
@@ -1317,9 +1394,10 @@
   "idea": "track-spending",
   "indian": false,
   "en": {
-   "text": "When you find that you have no surplus at the end of the year… mark down every item of expenditure.",
+   "text": "Write down every expense for a month. You will happily find money you can save.",
    "by": "P. T. Barnum"
-  }
+  },
+  "sourceText": "When you find that you have no surplus at the end of the year… mark down every item of expenditure."
  },
  {
   "id": "q089",
@@ -1332,9 +1410,10 @@
   "idea": "ignore-the-noise",
   "indian": true,
   "en": {
-   "text": "The noise of the moment scoffs at the music of the Eternal.",
+   "text": "Money grows best when it is left in peace. Give it time.",
    "by": "Rabindranath Tagore"
-  }
+  },
+  "sourceText": "The noise of the moment scoffs at the music of the Eternal."
  },
  {
   "id": "q090",
@@ -1347,9 +1426,10 @@
   "idea": "effort-gains-sloth-loses",
   "indian": true,
   "en": {
-   "text": "Who runs, gains; who sleeps, loses.",
+   "text": "Those who get up and try always gain something.",
    "by": "Hindi proverb"
-  }
+  },
+  "sourceText": "Who runs, gains; who sleeps, loses."
  },
  {
   "id": "q091",
@@ -1362,9 +1442,10 @@
   "idea": "rich-by-wanting-less",
   "indian": false,
   "en": {
-   "text": "It is not the man who has too little, but the man who craves more, that is poor.",
+   "text": "Being rich is not about having more. It is about being happy with what you have.",
    "by": "Seneca"
-  }
+  },
+  "sourceText": "It is not the man who has too little, but the man who craves more, that is poor."
  },
  {
   "id": "q092",
@@ -1378,7 +1459,7 @@
   "indian": true,
   "calendar": "apr1",
   "en": {
-   "text": "A new financial year begins. Plan this year's tax and savings now, not in a March rush.",
+   "text": "A new financial year begins today. Plan your tax and savings now, and enjoy a calm March.",
    "by": null
   }
  },
@@ -1393,9 +1474,10 @@
   "idea": "certain-over-uncertain",
   "indian": true,
   "en": {
-   "text": "Whoever gives up the certain to chase the uncertain loses the certain, and the uncertain is as good as lost.",
+   "text": "Keep your steady income safe while you try something new.",
    "by": "Chanakya Niti 1.13"
-  }
+  },
+  "sourceText": "Whoever gives up the certain to chase the uncertain loses the certain, and the uncertain is as good as lost."
  },
  {
   "id": "q094",
@@ -1408,9 +1490,10 @@
   "idea": "rainy-day-reserve",
   "indian": false,
   "en": {
-   "text": "He can keep within his means, and… reserve a fund of savings against a time of need.",
+   "text": "Live within your means and keep a little aside. That little brings great peace.",
    "by": "Samuel Smiles"
-  }
+  },
+  "sourceText": "He can keep within his means, and… reserve a fund of savings against a time of need."
  },
  {
   "id": "q095",
@@ -1423,9 +1506,10 @@
   "idea": "think-before-committing",
   "indian": true,
   "en": {
-   "text": "Think first, then undertake the work; to say 'we will think' after starting is a fault.",
+   "text": "Think first, then begin. A good plan makes the work easy.",
    "by": "Thiruvalluvar, Tirukkural 467"
-  }
+  },
+  "sourceText": "Think first, then undertake the work; to say 'we will think' after starting is a fault."
  },
  {
   "id": "q096",
@@ -1438,9 +1522,10 @@
   "idea": "wealth-is-for-use",
   "indian": false,
   "en": {
-   "text": "Withhold not thy money where there is need; and waste it not where there is none.",
+   "text": "Spend gladly where it is needed, and save where it is not.",
    "by": "Thomas Fuller"
-  }
+  },
+  "sourceText": "Withhold not thy money where there is need; and waste it not where there is none."
  },
  {
   "id": "q097",
@@ -1468,9 +1553,10 @@
   "idea": "patience-in-hard-times",
   "indian": true,
   "en": {
-   "text": "When the days turn against you, sit quietly and wait; when good days return, things come right soon enough.",
+   "text": "When days are hard, stay calm and wait. Good days return, and things fall into place.",
    "by": "Rahim"
-  }
+  },
+  "sourceText": "When the days turn against you, sit quietly and wait; when good days return, things come right soon enough."
  },
  {
   "id": "q099",
@@ -1498,9 +1584,10 @@
   "idea": "small-leaks-sink-ships",
   "indian": false,
   "en": {
-   "text": "Beware of little expenses; a small leak will sink a great ship.",
+   "text": "Small savings add up. Fix the little leaks, and your boat sails far.",
    "by": "Benjamin Franklin"
-  }
+  },
+  "sourceText": "Beware of little expenses; a small leak will sink a great ship."
  },
  {
   "id": "q101",
@@ -1513,9 +1600,10 @@
   "idea": "effort-over-fate",
   "indian": true,
   "en": {
-   "text": "Effort brings prosperity; the lack of effort brings want.",
+   "text": "Effort brings good fortune. Keep at it and watch life improve.",
    "by": "Thiruvalluvar, Tirukkural 616"
-  }
+  },
+  "sourceText": "Effort brings prosperity; the lack of effort brings want."
  },
  {
   "id": "q102",
@@ -1528,9 +1616,10 @@
   "idea": "prepare-while-you-can",
   "indian": true,
   "en": {
-   "text": "Set the house in order while the lamp is still lit.",
+   "text": "Set your house in order while the lamp is lit. Good times are the best time to save.",
    "by": "Telugu proverb"
-  }
+  },
+  "sourceText": "Set the house in order while the lamp is still lit."
  },
  {
   "id": "q103",
@@ -1558,9 +1647,10 @@
   "idea": "spend-within-means",
   "indian": true,
   "en": {
-   "text": "Stretch your legs only as far as your bed allows.",
+   "text": "Stretch your legs only as far as your blanket reaches. Spend within what you have.",
    "by": "Kannada proverb"
-  }
+  },
+  "sourceText": "Stretch your legs only as far as your bed allows."
  },
  {
   "id": "q105",
@@ -1573,9 +1663,10 @@
   "idea": "life-is-the-real-wealth",
   "indian": false,
   "en": {
-   "text": "There is no wealth but life.",
+   "text": "Life itself is the greatest wealth. Enjoy it.",
    "by": "John Ruskin"
-  }
+  },
+  "sourceText": "There is no wealth but life."
  },
  {
   "id": "q106",
@@ -1588,9 +1679,10 @@
   "idea": "do-it-now",
   "indian": true,
   "en": {
-   "text": "What use is regret once the birds have eaten the field?",
+   "text": "Look after your field today, and the harvest will make you smile.",
    "by": "Hindi proverb"
-  }
+  },
+  "sourceText": "What use is regret once the birds have eaten the field?"
  },
  {
   "id": "q107",
@@ -1603,9 +1695,10 @@
   "idea": "stand-firm-in-storms",
   "indian": false,
   "en": {
-   "text": "Be like the promontory against which the waves continually break, but it stands firm.",
+   "text": "Be like a rock in the sea. Waves come and go, and you stand firm.",
    "by": "Marcus Aurelius"
-  }
+  },
+  "sourceText": "Be like the promontory against which the waves continually break, but it stands firm."
  },
  {
   "id": "q108",
@@ -1618,9 +1711,10 @@
   "idea": "small-loads-add-up",
   "indian": true,
   "en": {
-   "text": "Even peacock feathers, piled on too high, will break the axle of the cart.",
+   "text": "Keep your loans light, and your life moves smoothly.",
    "by": "Thiruvalluvar, Tirukkural 475"
-  }
+  },
+  "sourceText": "Even peacock feathers, piled on too high, will break the axle of the cart."
  },
  {
   "id": "q109",
@@ -1633,9 +1727,10 @@
   "idea": "dont-borrow-to-celebrate",
   "indian": true,
   "en": {
-   "text": "A festival paid for with a loan becomes a cause of sorrow.",
+   "text": "A festival within your budget is the happiest one. Joy does not need a loan.",
    "by": "Marathi proverb"
-  }
+  },
+  "sourceText": "A festival paid for with a loan becomes a cause of sorrow."
  },
  {
   "id": "q110",
@@ -1663,9 +1758,10 @@
   "idea": "perseverance-warms-the-stone",
   "indian": false,
   "en": {
-   "text": "Sit three years on a cold stone and even it grows warm.",
+   "text": "Patience warms even a cold stone. Stay with your plan.",
    "by": "Japanese proverb"
-  }
+  },
+  "sourceText": "Sit three years on a cold stone and even it grows warm."
  },
  {
   "id": "q112",
@@ -1693,9 +1789,10 @@
   "idea": "inner-and-outer-honesty",
   "indian": true,
   "en": {
-   "text": "Do not steal, kill or lie; do not rage, scorn others, praise yourself or run others down.",
+   "text": "Be honest, be kind and speak well of others. A clean heart is true wealth.",
    "by": "Basavanna"
-  }
+  },
+  "sourceText": "Do not steal, kill or lie; do not rage, scorn others, praise yourself or run others down."
  },
  {
   "id": "q114",
@@ -1708,9 +1805,10 @@
   "idea": "income-above-outgo",
   "indian": false,
   "en": {
-   "text": "True economy consists in always making the income exceed the out-go.",
+   "text": "The simple secret of money: earn a little more than you spend.",
    "by": "P. T. Barnum"
-  }
+  },
+  "sourceText": "True economy consists in always making the income exceed the out-go."
  },
  {
   "id": "q115",
@@ -1738,9 +1836,10 @@
   "idea": "growth-through-hardship",
   "indian": true,
   "en": {
-   "text": "No stone becomes an idol without bearing the chisel's blows.",
+   "text": "Every beautiful statue was once a rough stone. Hard days are shaping you.",
    "by": "Marathi proverb"
-  }
+  },
+  "sourceText": "No stone becomes an idol without bearing the chisel's blows."
  },
  {
   "id": "q117",
@@ -1753,9 +1852,10 @@
   "idea": "think-before-buying",
   "indian": false,
   "en": {
-   "text": "Ere fancy you consult, consult your purse.",
+   "text": "Before you fall in love with something, check your wallet with a smile.",
    "by": "Benjamin Franklin"
-  }
+  },
+  "sourceText": "Ere fancy you consult, consult your purse."
  },
  {
   "id": "q118",
@@ -1768,9 +1868,10 @@
   "idea": "youthful-effort-supports-old-age",
   "indian": true,
   "en": {
-   "text": "Effort made in youth will look after you in old age.",
+   "text": "The work you do while young will look after you in old age.",
    "by": "Tamil proverb"
-  }
+  },
+  "sourceText": "Effort made in youth will look after you in old age."
  },
  {
   "id": "q119",
@@ -1783,9 +1884,10 @@
   "idea": "track-spending",
   "indian": true,
   "en": {
-   "text": "Whoever is careless in keeping accounts will find the purse lighter.",
+   "text": "Keep your accounts neatly, and your purse stays full.",
    "by": "Hindi proverb"
-  }
+  },
+  "sourceText": "Whoever is careless in keeping accounts will find the purse lighter."
  },
  {
   "id": "q120",
@@ -1798,9 +1900,10 @@
   "idea": "rest-is-part-of-work",
   "indian": true,
   "en": {
-   "text": "Rest belongs to the work as the eyelids to the eyes.",
+   "text": "Rest is part of good work. Take a break and come back fresh.",
    "by": "Rabindranath Tagore"
-  }
+  },
+  "sourceText": "Rest belongs to the work as the eyelids to the eyes."
  },
  {
   "id": "q121",
@@ -1813,9 +1916,10 @@
   "idea": "time-is-precious",
   "indian": true,
   "en": {
-   "text": "Nights lost to sleep, days lost to eating: a life precious as a diamond, traded for a cowrie shell.",
+   "text": "Your life is as precious as a diamond. Spend each day on something that matters.",
    "by": "Kabir"
-  }
+  },
+  "sourceText": "Nights lost to sleep, days lost to eating: a life precious as a diamond, traded for a cowrie shell."
  },
  {
   "id": "q122",
@@ -1828,9 +1932,10 @@
   "idea": "rich-by-wanting-less",
   "indian": false,
   "en": {
-   "text": "A man is rich in proportion to the number of things which he can afford to let alone.",
+   "text": "The fewer things you need, the richer you feel.",
    "by": "Henry David Thoreau"
-  }
+  },
+  "sourceText": "A man is rich in proportion to the number of things which he can afford to let alone."
  },
  {
   "id": "q123",
@@ -1858,7 +1963,7 @@
   "idea": "minimum-due-is-not-enough",
   "indian": true,
   "en": {
-   "text": "Paying the minimum due keeps the card active, not your money safe.",
+   "text": "Paying only the minimum due keeps the card running. Paying a little more sets you free sooner.",
    "by": null
   }
  },
@@ -1873,7 +1978,7 @@
   "idea": "price-your-time",
   "indian": true,
   "en": {
-   "text": "Price your work fairly, and count your time in it. Underpricing is not kindness to yourself.",
+   "text": "Price your work fairly and value your time. You deserve it.",
    "by": null
   }
  },
@@ -1888,9 +1993,10 @@
   "idea": "rainy-day-reserve",
   "indian": false,
   "en": {
-   "text": "For age and want save what you may; no morning sun lasts a whole day.",
+   "text": "Save a little for your later years. Your older self will thank you warmly.",
    "by": "Benjamin Franklin"
-  }
+  },
+  "sourceText": "For age and want save what you may; no morning sun lasts a whole day."
  },
  {
   "id": "q127",
@@ -1903,9 +2009,10 @@
   "idea": "look-beneath-the-surface",
   "indian": true,
   "en": {
-   "text": "The fig looks golden from outside; split it open and it is full of worms.",
+   "text": "Looks can mislead. Take a calm look inside before you put your money in.",
    "by": "Vemana"
-  }
+  },
+  "sourceText": "The fig looks golden from outside; split it open and it is full of worms."
  },
  {
   "id": "q128",
@@ -1918,9 +2025,10 @@
   "idea": "faith-before-dawn",
   "indian": true,
   "en": {
-   "text": "Faith is the bird that feels the light and sings when the dawn is still dark.",
+   "text": "Faith is a bird that sings while the dawn is still dark. Morning always comes.",
    "by": "Rabindranath Tagore"
-  }
+  },
+  "sourceText": "Faith is the bird that feels the light and sings when the dawn is still dark."
  },
  {
   "id": "q129",
@@ -1948,9 +2056,10 @@
   "idea": "effort-gives-value",
   "indian": false,
   "en": {
-   "text": "Nothing is worth anything unless it costs effort.",
+   "text": "Things you work hard for feel the most precious.",
    "by": "P. T. Barnum"
-  }
+  },
+  "sourceText": "Nothing is worth anything unless it costs effort."
  },
  {
   "id": "q131",
@@ -1993,9 +2102,10 @@
   "idea": "own-funds-first",
   "indian": true,
   "en": {
-   "text": "Taking up a venture with money in your own hands is like watching an elephant fight from a hilltop.",
+   "text": "Start new things with your own savings in hand, and you can move ahead without fear.",
    "by": "Thiruvalluvar, Tirukkural 758"
-  }
+  },
+  "sourceText": "Taking up a venture with money in your own hands is like watching an elephant fight from a hilltop."
  },
  {
   "id": "q134",
@@ -2008,9 +2118,10 @@
   "idea": "effort-over-fate",
   "indian": true,
   "en": {
-   "text": "As a chariot cannot move on one wheel, fortune does not succeed without human effort.",
+   "text": "A cart needs both wheels to move. Luck needs your effort to work.",
    "by": "Hitopadesha, introduction 30"
-  }
+  },
+  "sourceText": "As a chariot cannot move on one wheel, fortune does not succeed without human effort."
  },
  {
   "id": "q135",
@@ -2023,9 +2134,10 @@
   "idea": "content-and-energetic",
   "indian": false,
   "en": {
-   "text": "He who is satisfied with his lot is rich; he who goes on acting with energy has a firm will.",
+   "text": "Be glad for today and keep working with energy. That is real strength.",
    "by": "Lao Tzu"
-  }
+  },
+  "sourceText": "He who is satisfied with his lot is rich; he who goes on acting with energy has a firm will."
  },
  {
   "id": "q136",
@@ -2038,9 +2150,10 @@
   "idea": "law-not-luck",
   "indian": false,
   "en": {
-   "text": "Let him learn that every thing in nature, even motes and feathers, go by law and not by luck.",
+   "text": "Good results follow good habits, not luck. Trust the process.",
    "by": "Ralph Waldo Emerson"
-  }
+  },
+  "sourceText": "Let him learn that every thing in nature, even motes and feathers, go by law and not by luck."
  },
  {
   "id": "q137",
@@ -2053,7 +2166,7 @@
   "idea": "pay-card-in-full",
   "indian": true,
   "en": {
-   "text": "Pay the full credit card bill by the due date, and the card stays a convenience.",
+   "text": "Pay the full card bill by the due date, and the card stays a helpful friend.",
    "by": null
   }
  },
@@ -2077,14 +2190,20 @@
   "day": 139,
   "category": "work",
   "author": null,
-  "sourceRef": "te.wikiquote, \"సామెతలు - ఆ\"",
-  "sourceUrl": "https://te.wikiquote.org/wiki/సామెతలు_-_ఆ",
-  "attributionType": "proverb",
-  "idea": "do-it-now",
-  "indian": true,
+  "sourceRef": null,
+  "sourceUrl": null,
+  "attributionType": "original",
+  "idea": "one-useful-thing-first",
+  "indian": false,
   "en": {
-   "text": "Delay turns even nectar into poison.",
-   "by": "Telugu proverb"
+   "text": "Do one small useful thing first thing in the morning. The rest of the day follows it.",
+   "by": null
+  },
+  "replacedSource": {
+   "author": null,
+   "sourceRef": "te.wikiquote, \"సామెతలు - ఆ\"",
+   "sourceUrl": "https://te.wikiquote.org/wiki/సామెతలు_-_ఆ",
+   "text": "Delay turns even nectar into poison."
   }
  },
  {
@@ -2098,9 +2217,10 @@
   "idea": "act-while-it-is-easy",
   "indian": false,
   "en": {
-   "text": "All difficult things in the world are sure to arise from a previous state in which they were easy.",
+   "text": "Every hard task was easy once. Start early, while it is still small.",
    "by": "Lao Tzu"
-  }
+  },
+  "sourceText": "All difficult things in the world are sure to arise from a previous state in which they were easy."
  },
  {
   "id": "q141",
@@ -2113,9 +2233,10 @@
   "idea": "debt-free-home",
   "indian": true,
   "en": {
-   "text": "Milk-rice is good, a garland is good, a home without debt is good, and children at play are good.",
+   "text": "Sweet rice is good, a garland is good, and a home with no debt is the sweetest of all.",
    "by": "Sarvajna"
-  }
+  },
+  "sourceText": "Milk-rice is good, a garland is good, a home without debt is good, and children at play are good."
  },
  {
   "id": "q142",
@@ -2128,9 +2249,10 @@
   "idea": "health-first",
   "indian": false,
   "en": {
-   "text": "The first wealth is health.",
+   "text": "Health is the first wealth. Take good care of it.",
    "by": "Ralph Waldo Emerson"
-  }
+  },
+  "sourceText": "The first wealth is health."
  },
  {
   "id": "q143",
@@ -2143,9 +2265,10 @@
   "idea": "money-tests-wisdom",
   "indian": false,
   "en": {
-   "text": "How a man uses money, makes it, saves it, and spends it, is perhaps one of the best tests of practical wisdom.",
+   "text": "How you earn, save and spend shows your wisdom. Do each with care.",
    "by": "Samuel Smiles"
-  }
+  },
+  "sourceText": "How a man uses money, makes it, saves it, and spends it, is perhaps one of the best tests of practical wisdom."
  },
  {
   "id": "q144",
@@ -2173,9 +2296,10 @@
   "idea": "hope-in-work",
   "indian": false,
   "en": {
-   "text": "There is always hope in a man that actually and earnestly works.",
+   "text": "There is always hope for someone who keeps working sincerely.",
    "by": "Thomas Carlyle"
-  }
+  },
+  "sourceText": "There is always hope in a man that actually and earnestly works."
  },
  {
   "id": "q146",
@@ -2188,9 +2312,10 @@
   "idea": "income-above-outgo",
   "indian": false,
   "en": {
-   "text": "We will regulate our out-go by our income, and lay up something for a rainy day.",
+   "text": "Match your spending to your income, and put a little aside for a rainy day.",
    "by": "P. T. Barnum"
-  }
+  },
+  "sourceText": "We will regulate our out-go by our income, and lay up something for a rainy day."
  },
  {
   "id": "q147",
@@ -2203,9 +2328,10 @@
   "idea": "seeds-and-roots",
   "indian": false,
   "en": {
-   "text": "The thrift of the agriculturist, to stick a tree between whiles, because it will grow whilst he sleeps.",
+   "text": "Plant a tree today. It will keep growing while you sleep.",
    "by": "Ralph Waldo Emerson"
-  }
+  },
+  "sourceText": "The thrift of the agriculturist, to stick a tree between whiles, because it will grow whilst he sleeps."
  },
  {
   "id": "q148",
@@ -2218,9 +2344,10 @@
   "idea": "think-before-buying",
   "indian": false,
   "en": {
-   "text": "It is easier to suppress the first desire than to satisfy all that follow it.",
+   "text": "Say a gentle no to the first small want. The rest become easy to handle.",
    "by": "Benjamin Franklin"
-  }
+  },
+  "sourceText": "It is easier to suppress the first desire than to satisfy all that follow it."
  },
  {
   "id": "q149",
@@ -2233,9 +2360,10 @@
   "idea": "work-cheerfully-wait-patiently",
   "indian": false,
   "en": {
-   "text": "To wait patiently, however, men must work cheerfully.",
+   "text": "Waiting feels easy when you work cheerfully.",
    "by": "Samuel Smiles"
-  }
+  },
+  "sourceText": "To wait patiently, however, men must work cheerfully."
  },
  {
   "id": "q150",
@@ -2248,9 +2376,10 @@
   "idea": "stumble-adds-wisdom",
   "indian": true,
   "en": {
-   "text": "A stumble adds to wisdom.",
+   "text": "Every stumble makes you a little wiser.",
    "by": "Hindi proverb"
-  }
+  },
+  "sourceText": "A stumble adds to wisdom."
  },
  {
   "id": "q151",
@@ -2278,7 +2407,7 @@
   "idea": "question-quick-returns",
   "indian": true,
   "en": {
-   "text": "Anything that promises sure, quick and high returns deserves three slow questions.",
+   "text": "Anything that promises sure, quick and high returns deserves a slow, careful look.",
    "by": null
   }
  },
@@ -2293,9 +2422,10 @@
   "idea": "lend-only-what-you-can-spare",
   "indian": true,
   "en": {
-   "text": "Do not lend so much that you go hungry yourself.",
+   "text": "Help others gladly, and keep enough for your own home too.",
    "by": "Malayalam proverb"
-  }
+  },
+  "sourceText": "Do not lend so much that you go hungry yourself."
  },
  {
   "id": "q154",
@@ -2308,9 +2438,10 @@
   "idea": "no-idleness",
   "indian": true,
   "en": {
-   "text": "The idle get not even gruel; for one never lazy at work, fruit comes like jackfruit, straight from the root.",
+   "text": "Steady work always bears sweet fruit. Keep at it happily.",
    "by": "Sarvajna"
-  }
+  },
+  "sourceText": "The idle get not even gruel; for one never lazy at work, fruit comes like jackfruit, straight from the root."
  },
  {
   "id": "q155",
@@ -2368,9 +2499,10 @@
   "idea": "save-in-good-times",
   "indian": false,
   "en": {
-   "text": "Why did you not treasure up food during the summer?",
+   "text": "Be like the ant. Save a little in summer and enjoy a warm winter.",
    "by": "Aesop"
-  }
+  },
+  "sourceText": "Why did you not treasure up food during the summer?"
  },
  {
   "id": "q159",
@@ -2398,7 +2530,7 @@
   "idea": "compounding-needs-time",
   "indian": true,
   "en": {
-   "text": "Compounding needs time far more than it needs cleverness.",
+   "text": "Interest earns interest when you give it time. Patience matters more than cleverness.",
    "by": null
   }
  },
@@ -2413,9 +2545,10 @@
   "idea": "dont-spend-before-you-earn",
   "indian": false,
   "en": {
-   "text": "Never spend your money before you have it.",
+   "text": "Spend money after it arrives, not before. Life stays light.",
    "by": "Thomas Jefferson"
-  }
+  },
+  "sourceText": "Never spend your money before you have it."
  },
  {
   "id": "q162",
@@ -2428,9 +2561,10 @@
   "idea": "sharpen-your-tools",
   "indian": false,
   "en": {
-   "text": "The mechanic, who wishes to do his work well, must first sharpen his tools.",
+   "text": "A good worker sharpens the tools first. Prepare well, and the work goes smoothly.",
    "by": "Confucius"
-  }
+  },
+  "sourceText": "The mechanic, who wishes to do his work well, must first sharpen his tools."
  },
  {
   "id": "q163",
@@ -2488,9 +2622,10 @@
   "idea": "look-within",
   "indian": false,
   "en": {
-   "text": "Look within. Within is the fountain of good, and it will ever bubble up, if thou wilt ever dig.",
+   "text": "Look within. There is a spring of goodness inside you, and it never runs dry.",
    "by": "Marcus Aurelius"
-  }
+  },
+  "sourceText": "Look within. Within is the fountain of good, and it will ever bubble up, if thou wilt ever dig."
  },
  {
   "id": "q167",
@@ -2503,9 +2638,10 @@
   "idea": "effort-over-fate",
   "indian": true,
   "en": {
-   "text": "Even when fate denies the goal, effort still pays the wages of one's labour.",
+   "text": "Even when luck says no, honest effort always pays its wages.",
    "by": "Thiruvalluvar, Tirukkural 619"
-  }
+  },
+  "sourceText": "Even when fate denies the goal, effort still pays the wages of one's labour."
  },
  {
   "id": "q168",
@@ -2518,7 +2654,7 @@
   "idea": "plan-on-salary-day",
   "indian": true,
   "en": {
-   "text": "Plan the month on salary day, before the month starts planning for you.",
+   "text": "Plan the month on salary day, and the whole month goes your way.",
    "by": null
   }
  },
@@ -2533,9 +2669,10 @@
   "idea": "save-young-spend-later",
   "indian": true,
   "en": {
-   "text": "Save while you are young; spend in your later years.",
+   "text": "Save while you are young, and enjoy it in your later years.",
    "by": "Malayalam proverb"
-  }
+  },
+  "sourceText": "Save while you are young; spend in your later years."
  },
  {
   "id": "q170",
@@ -2548,9 +2685,10 @@
   "idea": "saving-is-gaining",
   "indian": false,
   "en": {
-   "text": "Our greatest gains are made by sparing what we possess.",
+   "text": "Looking after what you already have is the best way to gain.",
    "by": "Publilius Syrus"
-  }
+  },
+  "sourceText": "Our greatest gains are made by sparing what we possess."
  },
  {
   "id": "q171",
@@ -2608,7 +2746,7 @@
   "idea": "restart-after-a-miss",
   "indian": true,
   "en": {
-   "text": "Missed an instalment? It is not a failure. Restart next month and carry on.",
+   "text": "A missed instalment is not a failure. Restart next month and carry on.",
    "by": null
   }
  },
@@ -2653,9 +2791,10 @@
   "idea": "one-lucky-win-is-not-a-plan",
   "indian": true,
   "en": {
-   "text": "A falling jackfruit once caught a hare; will it happen every time?",
+   "text": "Luck is a happy surprise, not a plan. Steady effort works every time.",
    "by": "Malayalam proverb"
-  }
+  },
+  "sourceText": "A falling jackfruit once caught a hare; will it happen every time?"
  },
  {
   "id": "q178",
@@ -2668,7 +2807,7 @@
   "idea": "income-above-outgo",
   "indian": false,
   "en": {
-   "text": "Live below your means.",
+   "text": "Live a little below your means, and feel free.",
    "by": null
   }
  },
@@ -2683,9 +2822,10 @@
   "idea": "self-help-grows-you",
   "indian": false,
   "en": {
-   "text": "The spirit of self-help is the root of all genuine growth in the individual.",
+   "text": "Helping yourself is the root of real growth.",
    "by": "Samuel Smiles"
-  }
+  },
+  "sourceText": "The spirit of self-help is the root of all genuine growth in the individual."
  },
  {
   "id": "q180",
@@ -2698,9 +2838,10 @@
   "idea": "patience-in-hard-times",
   "indian": true,
   "en": {
-   "text": "Do not be shaken by failure.",
+   "text": "Stay steady when things go wrong. Your courage is bigger than any failure.",
    "by": "Subramania Bharati, Puthiya Aathichoodi 52"
-  }
+  },
+  "sourceText": "Do not be shaken by failure."
  },
  {
   "id": "q181",
@@ -2728,9 +2869,10 @@
   "idea": "weigh-cost-and-gain",
   "indian": true,
   "en": {
-   "text": "Weigh what will be spent, what will come back and what will finally be gained; then act.",
+   "text": "Before you start, ask three things: what it costs, what comes back, and what you gain.",
    "by": "Thiruvalluvar, Tirukkural 461"
-  }
+  },
+  "sourceText": "Weigh what will be spent, what will come back and what will finally be gained; then act."
  },
  {
   "id": "q183",
@@ -2743,9 +2885,10 @@
   "idea": "prepare-for-bad-days",
   "indian": false,
   "en": {
-   "text": "The wise man guards against future evils as if they were present.",
+   "text": "A wise person prepares today for tomorrow. A little readiness brings a lot of peace.",
    "by": "Publilius Syrus"
-  }
+  },
+  "sourceText": "The wise man guards against future evils as if they were present."
  },
  {
   "id": "q184",
@@ -2758,9 +2901,10 @@
   "idea": "practice-makes-it-sweet",
   "indian": true,
   "en": {
-   "text": "Chew neem again and again and it turns sweet; through practice, work gets done in this world.",
+   "text": "What feels hard today becomes easy with practice. Keep going.",
    "by": "Vemana"
-  }
+  },
+  "sourceText": "Chew neem again and again and it turns sweet; through practice, work gets done in this world."
  },
  {
   "id": "q185",
@@ -2773,9 +2917,10 @@
   "idea": "false-economy-costs-more",
   "indian": true,
   "en": {
-   "text": "The lazy do the work twice; the stingy pay three times.",
+   "text": "Do it well the first time, and buy good quality once. It saves both effort and money.",
    "by": "Kannada proverb"
-  }
+  },
+  "sourceText": "The lazy do the work twice; the stingy pay three times."
  },
  {
   "id": "q186",
@@ -2803,9 +2948,10 @@
   "idea": "slackness-ruins",
   "indian": true,
   "en": {
-   "text": "What ruins us is slackness and losing heart.",
+   "text": "Energy and a brave heart take you forward. Keep both alive.",
    "by": "Subramania Bharati, Puthiya Aathichoodi 19"
-  }
+  },
+  "sourceText": "What ruins us is slackness and losing heart."
  },
  {
   "id": "q188",
@@ -2818,7 +2964,7 @@
   "idea": "employer-cover-ends",
   "indian": true,
   "en": {
-   "text": "Office health cover usually ends with the job. Know what protects your family beyond it.",
+   "text": "Office health cover stays only with the job. A cover of your own stays with your family.",
    "by": null
   }
  },
@@ -2893,9 +3039,10 @@
   "idea": "small-tool-steady-effort",
   "indian": true,
   "en": {
-   "text": "The chisel may be small, yet it keeps cutting until the tree falls.",
+   "text": "Small efforts, repeated every day, finish the biggest jobs.",
    "by": "Kannada proverb"
-  }
+  },
+  "sourceText": "The chisel may be small, yet it keeps cutting until the tree falls."
  },
  {
   "id": "q194",
@@ -2908,9 +3055,10 @@
   "idea": "keep-the-grain",
   "indian": true,
   "en": {
-   "text": "A good person is like a winnowing basket: keep what has substance and let the empty husk blow away.",
+   "text": "Keep what is useful and let go of the rest. A light life is a happy life.",
    "by": "Kabir"
-  }
+  },
+  "sourceText": "A good person is like a winnowing basket: keep what has substance and let the empty husk blow away."
  },
  {
   "id": "q195",
@@ -2938,9 +3086,10 @@
   "idea": "match-means-to-need",
   "indian": true,
   "en": {
-   "text": "Check the depth of the well and the length of your rope.",
+   "text": "Before you spend, check how much you have. Then enjoy without worry.",
    "by": "Tamil proverb"
-  }
+  },
+  "sourceText": "Check the depth of the well and the length of your rope."
  },
  {
   "id": "q197",
@@ -2953,9 +3102,10 @@
   "idea": "peace-from-within",
   "indian": false,
   "en": {
-   "text": "Nothing can bring you peace but yourself.",
+   "text": "Peace begins inside you. You already have what it takes.",
    "by": "Ralph Waldo Emerson"
-  }
+  },
+  "sourceText": "Nothing can bring you peace but yourself."
  },
  {
   "id": "q198",
@@ -3028,9 +3178,10 @@
   "idea": "difficult-not-impossible",
   "indian": false,
   "en": {
-   "text": "If a thing is difficult to be accomplished by thyself, do not think that it is impossible for man.",
+   "text": "If something feels hard, remember that others have done it. You can too.",
    "by": "Marcus Aurelius"
-  }
+  },
+  "sourceText": "If a thing is difficult to be accomplished by thyself, do not think that it is impossible for man."
  },
  {
   "id": "q203",
@@ -3043,9 +3194,10 @@
   "idea": "delayed-reward",
   "indian": true,
   "en": {
-   "text": "Though it brings hardship at first, carry out firmly the work that brings joy in the end.",
+   "text": "Work that is hard at first but brings joy in the end is worth doing with a firm heart.",
    "by": "Thiruvalluvar, Tirukkural 669"
-  }
+  },
+  "sourceText": "Though it brings hardship at first, carry out firmly the work that brings joy in the end."
  },
  {
   "id": "q204",
@@ -3118,9 +3270,10 @@
   "idea": "patience-brings-prosperity",
   "indian": true,
   "en": {
-   "text": "The one who is patient will prosper.",
+   "text": "Stay patient. Your good time is on its way.",
    "by": "Kannada proverb"
-  }
+  },
+  "sourceText": "The one who is patient will prosper."
  },
  {
   "id": "q209",
@@ -3133,9 +3286,10 @@
   "idea": "perseverance-and-will",
   "indian": true,
   "en": {
-   "text": "To succeed, you must have tremendous perseverance, tremendous will. … work hard, and you will reach the goal.",
+   "text": "Keep going with a strong will. Work hard, and you will reach your goal.",
    "by": "Swami Vivekananda"
-  }
+  },
+  "sourceText": "To succeed, you must have tremendous perseverance, tremendous will. … work hard, and you will reach the goal."
  },
  {
   "id": "q210",
@@ -3163,7 +3317,7 @@
   "idea": "emi-stress-test",
   "indian": true,
   "en": {
-   "text": "Before you sign for an EMI, imagine paying it in your toughest month.",
+   "text": "Choose an EMI you can pay easily even in a tight month.",
    "by": null
   }
  },
@@ -3209,9 +3363,10 @@
   "idea": "courage-to-act",
   "indian": false,
   "en": {
-   "text": "To see what is right and not to do it is want of courage.",
+   "text": "When you know what is right, do it. That is courage.",
    "by": "Confucius"
-  }
+  },
+  "sourceText": "To see what is right and not to do it is want of courage."
  },
  {
   "id": "q215",
@@ -3224,23 +3379,30 @@
   "idea": "keep-walking",
   "indian": true,
   "en": {
-   "text": "There is no fault in falling while you walk the path; the one who sits still keeps all the hard miles ahead.",
+   "text": "It is fine to stumble while walking. Every step still takes you closer.",
    "by": "Kabir"
-  }
+  },
+  "sourceText": "There is no fault in falling while you walk the path; the one who sits still keeps all the hard miles ahead."
  },
  {
   "id": "q216",
   "day": 216,
   "category": "money",
-  "author": "Samuel Johnson",
-  "sourceRef": "Letter to James Boswell, 7 December 1782 (Boswell's Life of Johnson)",
-  "sourceUrl": "https://en.wikiquote.org/wiki/Samuel_Johnson",
-  "attributionType": "public-domain",
-  "idea": "spend-less-than-you-have",
+  "author": null,
+  "sourceRef": null,
+  "sourceUrl": null,
+  "attributionType": "original",
+  "idea": "gift-to-family-tomorrow",
   "indian": false,
   "en": {
-   "text": "Whatever you have, spend less.",
-   "by": "Samuel Johnson"
+   "text": "Every rupee you save today is a small gift to your family's tomorrow.",
+   "by": null
+  },
+  "replacedSource": {
+   "author": "Samuel Johnson",
+   "sourceRef": "Letter to James Boswell, 7 December 1782 (Boswell's Life of Johnson)",
+   "sourceUrl": "https://en.wikiquote.org/wiki/Samuel_Johnson",
+   "text": "Whatever you have, spend less."
   }
  },
  {
@@ -3269,9 +3431,10 @@
   "idea": "learning-to-wealth",
   "indian": true,
   "en": {
-   "text": "Learning gives humility; humility, worthiness; worthiness brings wealth; wealth, right living; then happiness.",
+   "text": "Learning brings humility, humility brings respect, and respect brings wealth and happiness.",
    "by": "Hitopadesha, introduction 6"
-  }
+  },
+  "sourceText": "Learning gives humility; humility, worthiness; worthiness brings wealth; wealth, right living; then happiness."
  },
  {
   "id": "q219",
@@ -3284,9 +3447,10 @@
   "idea": "focus-wins",
   "indian": false,
   "en": {
-   "text": "The one prudence in life is concentration; the one evil is dissipation.",
+   "text": "Put your full mind on one thing at a time. Focus is a quiet strength.",
    "by": "Ralph Waldo Emerson"
-  }
+  },
+  "sourceText": "The one prudence in life is concentration; the one evil is dissipation."
  },
  {
   "id": "q220",
@@ -3299,9 +3463,10 @@
   "idea": "saving-is-a-habit",
   "indian": false,
   "en": {
-   "text": "It is the habit of economizing and denying oneself that needs to be formed.",
+   "text": "Saving is a habit. Once formed, it stays with you for life.",
    "by": "Samuel Smiles"
-  }
+  },
+  "sourceText": "It is the habit of economizing and denying oneself that needs to be formed."
  },
  {
   "id": "q221",
@@ -3314,9 +3479,10 @@
   "idea": "fix-your-mistakes",
   "indian": false,
   "en": {
-   "text": "To have faults and not to reform them: this, indeed, should be pronounced having faults.",
+   "text": "Everyone makes mistakes. Fixing them is what makes us better.",
    "by": "Confucius"
-  }
+  },
+  "sourceText": "To have faults and not to reform them: this, indeed, should be pronounced having faults."
  },
  {
   "id": "q222",
@@ -3329,9 +3495,10 @@
   "idea": "patience-lets-things-settle",
   "indian": true,
   "en": {
-   "text": "The patient cow gets to drink clear water.",
+   "text": "The patient cow drinks the clearest water. Good things come to those who wait.",
    "by": "Malayalam proverb"
-  }
+  },
+  "sourceText": "The patient cow gets to drink clear water."
  },
  {
   "id": "q223",
@@ -3344,9 +3511,10 @@
   "idea": "honest-earnings",
   "indian": true,
   "en": {
-   "text": "Wealth earned by the right means, without wrongdoing, yields both virtue and happiness.",
+   "text": "Money earned honestly brings both goodness and joy.",
    "by": "Thiruvalluvar, Tirukkural 754"
-  }
+  },
+  "sourceText": "Wealth earned by the right means, without wrongdoing, yields both virtue and happiness."
  },
  {
   "id": "q224",
@@ -3374,9 +3542,10 @@
   "idea": "wealth-means-freedom",
   "indian": false,
   "en": {
-   "text": "The best good of wealth is freedom.",
+   "text": "The best gift of money is freedom.",
    "by": "Ralph Waldo Emerson"
-  }
+  },
+  "sourceText": "The best good of wealth is freedom."
  },
  {
   "id": "q226",
@@ -3389,9 +3558,10 @@
   "idea": "think-long-term",
   "indian": false,
   "en": {
-   "text": "If a man take no thought about what is distant, he will find sorrow near at hand.",
+   "text": "Think a little about the years ahead today, and tomorrow will be easy.",
    "by": "Confucius"
-  }
+  },
+  "sourceText": "If a man take no thought about what is distant, he will find sorrow near at hand."
  },
  {
   "id": "q227",
@@ -3404,9 +3574,10 @@
   "idea": "idle-spending-melts-mountains",
   "indian": true,
   "en": {
-   "text": "If you only sit and eat, even mountains melt away.",
+   "text": "Savings last when you keep adding to them. Earn a little, add a little.",
    "by": "Telugu proverb"
-  }
+  },
+  "sourceText": "If you only sit and eat, even mountains melt away."
  },
  {
   "id": "q228",
@@ -3419,9 +3590,10 @@
   "idea": "smile-at-trouble",
   "indian": true,
   "en": {
-   "text": "When trouble comes, smile; nothing drives it back as well as that.",
+   "text": "When trouble comes, smile. Nothing sends it away faster.",
    "by": "Thiruvalluvar, Tirukkural 621"
-  }
+  },
+  "sourceText": "When trouble comes, smile; nothing drives it back as well as that."
  },
  {
   "id": "q229",
@@ -3449,9 +3621,10 @@
   "idea": "borrowed-show-costs",
   "indian": true,
   "en": {
-   "text": "Splendour bought with borrowed money turns into a burden and brings harm later.",
+   "text": "Simple living within your means feels lighter than grand living on a loan.",
    "by": "Baddena, Sumati Satakam 6"
-  }
+  },
+  "sourceText": "Splendour bought with borrowed money turns into a burden and brings harm later."
  },
  {
   "id": "q231",
@@ -3509,9 +3682,10 @@
   "idea": "great-things-take-time",
   "indian": true,
   "en": {
-   "text": "Are great things ever done smoothly? Time, patience, and indomitable will must show.",
+   "text": "Great things take time, patience and a strong will. Keep going.",
    "by": "Swami Vivekananda"
-  }
+  },
+  "sourceText": "Are great things ever done smoothly? Time, patience, and indomitable will must show."
  },
  {
   "id": "q235",
@@ -3524,7 +3698,7 @@
   "idea": "limit-is-not-budget",
   "indian": true,
   "en": {
-   "text": "A credit limit is the bank's number, not your budget.",
+   "text": "A credit limit is the bank's number. Your budget is yours to decide.",
    "by": null
   }
  },
@@ -3539,9 +3713,10 @@
   "idea": "difficulties-reveal-character",
   "indian": false,
   "en": {
-   "text": "It is circumstances (difficulties) which show what men are.",
+   "text": "Hard times show how strong you really are.",
    "by": "Epictetus"
-  }
+  },
+  "sourceText": "It is circumstances (difficulties) which show what men are."
  },
  {
   "id": "q237",
@@ -3644,9 +3819,10 @@
   "idea": "delay-gratification",
   "indian": false,
   "en": {
-   "text": "Economy also means the power of resisting present gratification for the purpose of securing a future good.",
+   "text": "Saying no to a small pleasure today can buy a big joy tomorrow.",
    "by": "Samuel Smiles"
-  }
+  },
+  "sourceText": "Economy also means the power of resisting present gratification for the purpose of securing a future good."
  },
  {
   "id": "q244",
@@ -3659,9 +3835,10 @@
   "idea": "work-is-worship",
   "indian": true,
   "en": {
-   "text": "Work itself is heaven.",
+   "text": "Work done with love is heaven itself.",
    "by": "Kannada proverb"
-  }
+  },
+  "sourceText": "Work itself is heaven."
  },
  {
   "id": "q245",
@@ -3689,9 +3866,10 @@
   "idea": "drop-by-drop",
   "indian": true,
   "en": {
-   "text": "Keep taking a pinch and a pit forms; keep adding a pinch and a hill rises.",
+   "text": "Add just a pinch every day, and one day a hill stands there.",
    "by": "Malayalam proverb"
-  }
+  },
+  "sourceText": "Keep taking a pinch and a pit forms; keep adding a pinch and a hill rises."
  },
  {
   "id": "q247",
@@ -3719,9 +3897,10 @@
   "idea": "prepare-before-trouble",
   "indian": true,
   "en": {
-   "text": "One who does not guard against trouble before it comes is consumed like straw before a fire.",
+   "text": "Prepare before trouble comes, and it passes you by gently.",
    "by": "Thiruvalluvar, Tirukkural 435"
-  }
+  },
+  "sourceText": "One who does not guard against trouble before it comes is consumed like straw before a fire."
  },
  {
   "id": "q249",
@@ -3734,9 +3913,10 @@
   "idea": "learn-by-doing",
   "indian": false,
   "en": {
-   "text": "Men come to be builders, for instance, by building; harp-players, by playing on the harp.",
+   "text": "We learn to build by building and to sing by singing. Start, and skill follows.",
    "by": "Aristotle"
-  }
+  },
+  "sourceText": "Men come to be builders, for instance, by building; harp-players, by playing on the harp."
  },
  {
   "id": "q250",
@@ -3824,7 +4004,7 @@
   "idea": "tell-family-where-policies-are",
   "indian": true,
   "en": {
-   "text": "Tell your family where the policies are kept. Cover they cannot find cannot help them.",
+   "text": "Tell your family where the policy papers are kept. It is a small act of care.",
    "by": null
   }
  },
@@ -3839,9 +4019,10 @@
   "idea": "heron-patience",
   "indian": true,
   "en": {
-   "text": "Wait like a heron while the time is not right; strike like the heron when the moment comes.",
+   "text": "Wait calmly when the time is not right, and act quickly when it is.",
    "by": "Thiruvalluvar, Tirukkural 490"
-  }
+  },
+  "sourceText": "Wait like a heron while the time is not right; strike like the heron when the moment comes."
  },
  {
   "id": "q257",
@@ -3929,9 +4110,10 @@
   "idea": "saving-enables-giving",
   "indian": true,
   "en": {
-   "text": "Relieving the hunger of those in need is the safest place to store one's wealth.",
+   "text": "Feeding someone who is hungry is the best use of money. That joy stays with you.",
    "by": "Thiruvalluvar, Tirukkural 226"
-  }
+  },
+  "sourceText": "Relieving the hunger of those in need is the safest place to store one's wealth."
  },
  {
   "id": "q263",
@@ -3944,9 +4126,10 @@
   "idea": "purpose-over-talent",
   "indian": false,
   "en": {
-   "text": "It is not eminent talent that is required to ensure success in any pursuit, so much as purpose.",
+   "text": "You do not need great talent to succeed. You need a clear purpose.",
    "by": "Samuel Smiles"
-  }
+  },
+  "sourceText": "It is not eminent talent that is required to ensure success in any pursuit, so much as purpose."
  },
  {
   "id": "q264",
@@ -3959,9 +4142,10 @@
   "idea": "look-past-small-advantages",
   "indian": false,
   "en": {
-   "text": "Looking at small advantages prevents great affairs from being accomplished.",
+   "text": "Keep your eyes on the big goal, and small temptations lose their pull.",
    "by": "Confucius"
-  }
+  },
+  "sourceText": "Looking at small advantages prevents great affairs from being accomplished."
  },
  {
   "id": "q265",
@@ -3974,7 +4158,7 @@
   "idea": "talk-to-lender-early",
   "indian": true,
   "en": {
-   "text": "Struggling with an EMI? Call the lender early. Most problems shrink once they are spoken.",
+   "text": "If an EMI feels heavy, call the lender early. Most problems shrink once they are spoken.",
    "by": null
   }
  },
@@ -3989,9 +4173,10 @@
   "idea": "three-ps-of-success",
   "indian": true,
   "en": {
-   "text": "Purity, patience, and perseverance are the three essentials to success and, above all, love.",
+   "text": "Patience, hard work and, above all, love: these three bring success.",
    "by": "Swami Vivekananda"
-  }
+  },
+  "sourceText": "Purity, patience, and perseverance are the three essentials to success and, above all, love."
  },
  {
   "id": "q267",
@@ -4004,9 +4189,10 @@
   "idea": "penny-saved-penny-earned",
   "indian": false,
   "en": {
-   "text": "A penny saved is a penny earned.",
+   "text": "A rupee saved is a rupee earned.",
    "by": "English proverb"
-  }
+  },
+  "sourceText": "A penny saved is a penny earned."
  },
  {
   "id": "q268",
@@ -4019,9 +4205,10 @@
   "idea": "do-what-you-say",
   "indian": true,
   "en": {
-   "text": "Saying how a thing should be done is easy for anyone; doing it as said is hard.",
+   "text": "Saying is easy and doing is special. Be the one who does.",
    "by": "Thiruvalluvar, Tirukkural 664"
-  }
+  },
+  "sourceText": "Saying how a thing should be done is easy for anyone; doing it as said is hard."
  },
  {
   "id": "q269",
@@ -4034,9 +4221,10 @@
   "idea": "time-is-a-counselor",
   "indian": false,
   "en": {
-   "text": "Man's most prudent counselor is time.",
+   "text": "Time is the wisest adviser. Give it a chance to speak.",
    "by": "Publilius Syrus"
-  }
+  },
+  "sourceText": "Man's most prudent counselor is time."
  },
  {
   "id": "q270",
@@ -4049,9 +4237,10 @@
   "idea": "rich-by-wanting-less",
   "indian": true,
   "en": {
-   "text": "Eat your plain dry bread and drink cool water; do not let your heart crave another's buttered roti.",
+   "text": "Enjoy your own simple meal with a happy heart. There is no need to look at another's plate.",
    "by": "Kabir"
-  }
+  },
+  "sourceText": "Eat your plain dry bread and drink cool water; do not let your heart crave another's buttered roti."
  },
  {
   "id": "q271",
@@ -4064,9 +4253,10 @@
   "idea": "fear-exceeds-reality",
   "indian": false,
   "en": {
-   "text": "We suffer more often in imagination than in reality.",
+   "text": "Most of our worries never come true. Breathe easy.",
    "by": "Seneca"
-  }
+  },
+  "sourceText": "We suffer more often in imagination than in reality."
  },
  {
   "id": "q272",
@@ -4095,9 +4285,10 @@
   "idea": "dont-eat-into-capital",
   "indian": true,
   "en": {
-   "text": "Spending beyond measure on enjoyment eats into one's original capital.",
+   "text": "Enjoy the fruit and keep the tree. Spend what your savings earn, and let the savings grow.",
    "by": "Vemana"
-  }
+  },
+  "sourceText": "Spending beyond measure on enjoyment eats into one's original capital."
  },
  {
   "id": "q274",
@@ -4110,9 +4301,10 @@
   "idea": "hard-work-feeds",
   "indian": true,
   "en": {
-   "text": "Muddy hands in the field bring curd to the plate.",
+   "text": "Muddy hands in the field bring sweet curd to the plate. Hard work feeds the home.",
    "by": "Kannada proverb"
-  }
+  },
+  "sourceText": "Muddy hands in the field bring curd to the plate."
  },
  {
   "id": "q275",
@@ -4125,9 +4317,10 @@
   "idea": "small-savings-protect-big",
   "indian": false,
   "en": {
-   "text": "The greater will be lost, if the less is not saved.",
+   "text": "Look after the little you have today. It grows into the big you want tomorrow.",
    "by": "Publilius Syrus"
-  }
+  },
+  "sourceText": "The greater will be lost, if the less is not saved."
  },
  {
   "id": "q276",
@@ -4140,9 +4333,10 @@
   "idea": "you-can-bear-it",
   "indian": false,
   "en": {
-   "text": "Nothing happens to any man which he is not formed by nature to bear.",
+   "text": "Whatever comes your way, you have the strength to handle it.",
    "by": "Marcus Aurelius"
-  }
+  },
+  "sourceText": "Nothing happens to any man which he is not formed by nature to bear."
  },
  {
   "id": "q277",
@@ -4155,9 +4349,10 @@
   "idea": "fortunes-change",
   "indian": true,
   "en": {
-   "text": "Like boats and carts carrying each other in turn, plenty and want come by turns in this world.",
+   "text": "Good times and lean times take turns. Stay cheerful, for good days always come back.",
    "by": "Baddena, Sumati Satakam 25"
-  }
+  },
+  "sourceText": "Like boats and carts carrying each other in turn, plenty and want come by turns in this world."
  },
  {
   "id": "q278",
@@ -4170,9 +4365,10 @@
   "idea": "never-enough",
   "indian": true,
   "en": {
-   "text": "The fly sinks into the jaggery and its wings stick fast; it can only wring its hands. Greed is a curse.",
+   "text": "Enjoy the sweet things in life a little at a time. A little is the tastiest.",
    "by": "Kabir"
-  }
+  },
+  "sourceText": "The fly sinks into the jaggery and its wings stick fast; it can only wring its hands. Greed is a curse."
  },
  {
   "id": "q279",
@@ -4185,23 +4381,30 @@
   "idea": "work-together",
   "indian": true,
   "en": {
-   "text": "Work together with others.",
+   "text": "Work together with others. Shared effort is lighter and happier.",
    "by": "Subramania Bharati, Puthiya Aathichoodi 18"
-  }
+  },
+  "sourceText": "Work together with others."
  },
  {
   "id": "q280",
   "day": 280,
   "category": "money",
-  "author": "Samuel Smiles",
-  "sourceRef": "Self-Help (1859), ch. X \"Money—Its Use and Abuse\"",
-  "sourceUrl": "https://gutenberg.pglaf.org/9/3/935/935-0.txt",
-  "attributionType": "public-domain",
-  "idea": "live-below-means",
+  "author": null,
+  "sourceRef": null,
+  "sourceUrl": null,
+  "attributionType": "original",
+  "idea": "home-sleeps-peacefully",
   "indian": false,
   "en": {
-   "text": "Prudence requires that we shall pitch our scale of living a degree below our means, rather than up to them.",
-   "by": "Samuel Smiles"
+   "text": "A home with a little saved sleeps peacefully every night.",
+   "by": null
+  },
+  "replacedSource": {
+   "author": "Samuel Smiles",
+   "sourceRef": "Self-Help (1859), ch. X \"Money—Its Use and Abuse\"",
+   "sourceUrl": "https://gutenberg.pglaf.org/9/3/935/935-0.txt",
+   "text": "Prudence requires that we shall pitch our scale of living a degree below our means, rather than up to them."
   }
  },
  {
@@ -4215,9 +4418,10 @@
   "idea": "protect-principal",
   "indian": true,
   "en": {
-   "text": "The wise do not take up ventures that may eat away their capital in the hope of profit.",
+   "text": "Choose investments that keep your savings safe first. Profit can follow.",
    "by": "Thiruvalluvar, Tirukkural 463"
-  }
+  },
+  "sourceText": "The wise do not take up ventures that may eat away their capital in the hope of profit."
  },
  {
   "id": "q282",
@@ -4246,9 +4450,10 @@
   "idea": "opinions-disturb-us",
   "indian": false,
   "en": {
-   "text": "Men are disturbed not by the things which happen, but by the opinions about the things.",
+   "text": "It is not what happens that troubles us, but how we look at it. Choose the brighter view.",
    "by": "Epictetus"
-  }
+  },
+  "sourceText": "Men are disturbed not by the things which happen, but by the opinions about the things."
  },
  {
   "id": "q284",
@@ -4276,9 +4481,10 @@
   "idea": "calm-mind-more-work",
   "indian": true,
   "en": {
-   "text": "The calmer we are, the better for us, and the more the amount of work we can do.",
+   "text": "The calmer you are, the better you work.",
    "by": "Swami Vivekananda"
-  }
+  },
+  "sourceText": "The calmer we are, the better for us, and the more the amount of work we can do."
  },
  {
   "id": "q286",
@@ -4291,9 +4497,10 @@
   "idea": "income-varies-expenses-dont",
   "indian": false,
   "en": {
-   "text": "Gain may be temporary and uncertain; but ever while you live, expense is constant and certain.",
+   "text": "Income can change, but expenses come every month. A small cushion keeps you smiling.",
    "by": "Benjamin Franklin"
-  }
+  },
+  "sourceText": "Gain may be temporary and uncertain; but ever while you live, expense is constant and certain."
  },
  {
   "id": "q287",
@@ -4306,7 +4513,7 @@
   "idea": "sustainable-saving-pace",
   "indian": true,
   "en": {
-   "text": "A saving habit started gently lasts; one started with strain usually breaks.",
+   "text": "A saving habit started gently lasts for years. Start small and go easy on yourself.",
    "by": null
   }
  },
@@ -4321,9 +4528,10 @@
   "idea": "waste-not-want-not",
   "indian": false,
   "en": {
-   "text": "Waste not, want not.",
+   "text": "Waste nothing today, and you will lack nothing tomorrow.",
    "by": "English proverb"
-  }
+  },
+  "sourceText": "Waste not, want not."
  },
  {
   "id": "q289",
@@ -4336,9 +4544,10 @@
   "idea": "do-it-now",
   "indian": true,
   "en": {
-   "text": "Do tomorrow's work today, and today's work now; ruin may strike in a moment, so when will you do it?",
+   "text": "Do tomorrow's work today and today's work now. A free mind is a happy mind.",
    "by": "Kabir"
-  }
+  },
+  "sourceText": "Do tomorrow's work today, and today's work now; ruin may strike in a moment, so when will you do it?"
  },
  {
   "id": "q290",
@@ -4366,9 +4575,10 @@
   "idea": "dont-spend-it-all",
   "indian": false,
   "en": {
-   "text": "To spend all one earns is a mistake.",
+   "text": "Keep a small part of all you earn. It is yours to keep.",
    "by": "Theodore T. Munger"
-  }
+  },
+  "sourceText": "To spend all one earns is a mistake."
  },
  {
   "id": "q292",
@@ -4412,9 +4622,10 @@
   "idea": "ill-gotten-wealth",
   "indian": true,
   "en": {
-   "text": "Wealth gained by wrong means does not take long to go; a Holi fire built from stolen wood was ash in a moment.",
+   "text": "Honest money stays and grows. Earn it the right way and sleep in peace.",
    "by": "Rahim"
-  }
+  },
+  "sourceText": "Wealth gained by wrong means does not take long to go; a Holi fire built from stolen wood was ash in a moment."
  },
  {
   "id": "q295",
@@ -4427,9 +4638,10 @@
   "idea": "nothing-for-nothing",
   "indian": true,
   "en": {
-   "text": "Put grain into the mill, and you will get flour.",
+   "text": "Put grain into the mill, and flour comes out. Effort always gives something back.",
    "by": "Hindi proverb"
-  }
+  },
+  "sourceText": "Put grain into the mill, and you will get flour."
  },
  {
   "id": "q296",
@@ -4457,9 +4669,10 @@
   "idea": "money-servant-not-master",
   "indian": false,
   "en": {
-   "text": "Money is in some respects like fire; it is a very excellent servant but a terrible master.",
+   "text": "Money is a wonderful helper. Tell it what to do, and it serves you well.",
    "by": "P. T. Barnum"
-  }
+  },
+  "sourceText": "Money is in some respects like fire; it is a very excellent servant but a terrible master."
  },
  {
   "id": "q298",
@@ -4472,9 +4685,10 @@
   "idea": "finish-what-you-start",
   "indian": true,
   "en": {
-   "text": "Do not abandon a task midway; the world abandons those who leave their work unfinished.",
+   "text": "Finish what you start. The world loves a person who completes the job.",
    "by": "Thiruvalluvar, Tirukkural 612"
-  }
+  },
+  "sourceText": "Do not abandon a task midway; the world abandons those who leave their work unfinished."
  },
  {
   "id": "q299",
@@ -4487,9 +4701,10 @@
   "idea": "save-ahead-for-the-season",
   "indian": true,
   "en": {
-   "text": "Like the ant that stores up for Onam.",
+   "text": "Be like the ant that saves a little every day for the festival.",
    "by": "Malayalam proverb"
-  }
+  },
+  "sourceText": "Like the ant that stores up for Onam."
  },
  {
   "id": "q300",
@@ -4502,9 +4717,10 @@
   "idea": "patience-completes-work",
   "indian": true,
   "en": {
-   "text": "Bear with delay and bear with toil, and even a task that went wrong will be accomplished.",
+   "text": "With patience and steady effort, even a task that went wrong comes right.",
    "by": "Baddena, Sumati Satakam 49"
-  }
+  },
+  "sourceText": "Bear with delay and bear with toil, and even a task that went wrong will be accomplished."
  },
  {
   "id": "q301",
@@ -4518,7 +4734,7 @@
   "indian": true,
   "calendar": "festival",
   "en": {
-   "text": "Before saying yes to a festive \"no-cost EMI\", count the EMIs you already pay.",
+   "text": "Before saying yes to a festive no-cost EMI, count the EMIs you already pay.",
    "by": null
   }
  },
@@ -4533,9 +4749,10 @@
   "idea": "foundations-under-dreams",
   "indian": false,
   "en": {
-   "text": "If you have built castles in the air, your work need not be lost… Now put the foundations under them.",
+   "text": "Dreamed big? Now build the steps to reach it, one at a time.",
    "by": "Henry David Thoreau"
-  }
+  },
+  "sourceText": "If you have built castles in the air, your work need not be lost… Now put the foundations under them."
  },
  {
   "id": "q303",
@@ -4563,9 +4780,10 @@
   "idea": "know-the-depth-first",
   "indian": true,
   "en": {
-   "text": "Do not step in until you know how deep the water is.",
+   "text": "Check how deep the water is, then step in with confidence.",
    "by": "Tamil proverb"
-  }
+  },
+  "sourceText": "Do not step in until you know how deep the water is."
  },
  {
   "id": "q305",
@@ -4593,9 +4811,10 @@
   "idea": "timing-matters",
   "indian": true,
   "en": {
-   "text": "No gain like a well-timed gain, no loss like a missed moment; the wise feel the sting of a chance let slip.",
+   "text": "The right moment is a gift. Use it gladly when it comes.",
    "by": "Rahim"
-  }
+  },
+  "sourceText": "No gain like a well-timed gain, no loss like a missed moment; the wise feel the sting of a chance let slip."
  },
  {
   "id": "q307",
@@ -4608,7 +4827,7 @@
   "idea": "upi-taps-add-up",
   "indian": true,
   "en": {
-   "text": "Every UPI tap feels small. Add up a month of them before deciding what is small.",
+   "text": "Every UPI tap feels small. Add up a month of them, and you will find money to save.",
    "by": null
   }
  },
@@ -4623,9 +4842,10 @@
   "idea": "time-is-all-we-own",
   "indian": false,
   "en": {
-   "text": "Nothing, Lucilius, is ours, except time.",
+   "text": "Time is the one thing that is truly ours. Spend it on what you love.",
    "by": "Seneca"
-  }
+  },
+  "sourceText": "Nothing, Lucilius, is ours, except time."
  },
  {
   "id": "q309",
@@ -4654,9 +4874,10 @@
   "idea": "wait-for-right-time",
   "indian": true,
   "en": {
-   "text": "Those who aim high wait for the right time calmly, without being shaken.",
+   "text": "Those who aim high wait calmly for the right time.",
    "by": "Thiruvalluvar, Tirukkural 485"
-  }
+  },
+  "sourceText": "Those who aim high wait for the right time calmly, without being shaken."
  },
  {
   "id": "q311",
@@ -4669,9 +4890,10 @@
   "idea": "begin-small",
   "indian": false,
   "en": {
-   "text": "Begin somewhere; but, at all events, make a beginning.",
+   "text": "Begin somewhere. The important thing is to begin.",
    "by": "Samuel Smiles"
-  }
+  },
+  "sourceText": "Begin somewhere; but, at all events, make a beginning."
  },
  {
   "id": "q312",
@@ -4684,9 +4906,10 @@
   "idea": "deeds-over-words",
   "indian": true,
   "en": {
-   "text": "Talk is sweet as sugar, doing is bitter as poison; leave the talk and act, and poison turns to nectar.",
+   "text": "Pause the planning and take one real step. Action tastes sweeter than talk.",
    "by": "Kabir"
-  }
+  },
+  "sourceText": "Talk is sweet as sugar, doing is bitter as poison; leave the talk and act, and poison turns to nectar."
  },
  {
   "id": "q313",
@@ -4699,9 +4922,10 @@
   "idea": "steady-work-clears-debt",
   "indian": false,
   "en": {
-   "text": "Industry pays debts, while despair increaseth them.",
+   "text": "Steady work clears debts. Stay hopeful and keep going.",
    "by": "Benjamin Franklin"
-  }
+  },
+  "sourceText": "Industry pays debts, while despair increaseth them."
  },
  {
   "id": "q314",
@@ -4714,9 +4938,10 @@
   "idea": "plan-as-if-long-life",
   "indian": true,
   "en": {
-   "text": "The wise should plan for learning and wealth as if they would never grow old or die.",
+   "text": "Plan your learning and saving for the long run. Good things grow with time.",
    "by": "Hitopadesha, introduction 3"
-  }
+  },
+  "sourceText": "The wise should plan for learning and wealth as if they would never grow old or die."
  },
  {
   "id": "q315",
@@ -4744,9 +4969,10 @@
   "idea": "income-above-outgo",
   "indian": true,
   "en": {
-   "text": "A small income brings no ruin, so long as what goes out is not larger than what comes in.",
+   "text": "A small income is no worry, as long as you spend a little less than it.",
    "by": "Thiruvalluvar, Tirukkural 478"
-  }
+  },
+  "sourceText": "A small income brings no ruin, so long as what goes out is not larger than what comes in."
  },
  {
   "id": "q317",
@@ -4759,9 +4985,10 @@
   "idea": "act-dont-talk",
   "indian": false,
   "en": {
-   "text": "No longer talk at all about the kind of man that a good man ought to be, but be such.",
+   "text": "The best way to describe a good person is to be one.",
    "by": "Marcus Aurelius"
-  }
+  },
+  "sourceText": "No longer talk at all about the kind of man that a good man ought to be, but be such."
  },
  {
   "id": "q318",
@@ -4804,9 +5031,10 @@
   "idea": "work-speaks-for-you",
   "indian": false,
   "en": {
-   "text": "Do your work, and I shall know you. Do your work, and you shall reinforce yourself.",
+   "text": "Do your work with heart. It makes you stronger every day.",
    "by": "Ralph Waldo Emerson"
-  }
+  },
+  "sourceText": "Do your work, and I shall know you. Do your work, and you shall reinforce yourself."
  },
  {
   "id": "q321",
@@ -4834,7 +5062,7 @@
   "idea": "ppf-teaches-patience",
   "indian": true,
   "en": {
-   "text": "PPF teaches patience in fifteen-year lessons.",
+   "text": "PPF teaches patience over fifteen years, and rewards it well.",
    "by": null
   }
  },
@@ -4849,7 +5077,7 @@
   "idea": "buffer-turns-panic-into-plan",
   "indian": true,
   "en": {
-   "text": "A job loss, a hospital bill, a sudden trip home: a buffer turns panic into a plan.",
+   "text": "With a small buffer, even a sudden expense becomes easy to handle.",
    "by": null
   }
  },
@@ -4857,15 +5085,21 @@
   "id": "q324",
   "day": 324,
   "category": "inspiration",
-  "author": "Vemana",
-  "sourceRef": "Vemana Padyamulu, Book 1 no. 103 (Andhra Bharati numbering of C. P. Brown's edition)",
-  "sourceUrl": "https://te.wikisource.org/wiki/%E0%B0%B5%E0%B1%87%E0%B0%AE%E0%B0%A8_%E0%B0%AA%E0%B0%A6%E0%B1%8D%E0%B0%AF%E0%B0%BE%E0%B0%B2%E0%B1%81%2F%E0%B0%97",
-  "attributionType": "public-domain",
-  "idea": "quality-over-quantity",
-  "indian": true,
+  "author": null,
+  "sourceRef": null,
+  "sourceUrl": null,
+  "attributionType": "original",
+  "idea": "one-good-habit",
+  "indian": false,
   "en": {
-   "text": "A ladleful of milk from a good cow is enough; what use is a potful of donkey's milk?",
-   "by": "Vemana"
+   "text": "One good habit is worth more than a hundred big plans. Start with one.",
+   "by": null
+  },
+  "replacedSource": {
+   "author": "Vemana",
+   "sourceRef": "Vemana Padyamulu, Book 1 no. 103 (Andhra Bharati numbering of C. P. Brown's edition)",
+   "sourceUrl": "https://te.wikisource.org/wiki/%E0%B0%B5%E0%B1%87%E0%B0%AE%E0%B0%A8_%E0%B0%AA%E0%B0%A6%E0%B1%8D%E0%B0%AF%E0%B0%BE%E0%B0%B2%E0%B1%81%2F%E0%B0%97",
+   "text": "A ladleful of milk from a good cow is enough; what use is a potful of donkey's milk?"
   }
  },
  {
@@ -4924,9 +5158,10 @@
   "idea": "live-within-means",
   "indian": true,
   "en": {
-   "text": "Better to live within a measure you can keep every day; water that overflows its banks runs away.",
+   "text": "A river within its banks flows the longest. Live within a limit you can keep every day.",
    "by": "Rahim"
-  }
+  },
+  "sourceText": "Better to live within a measure you can keep every day; water that overflows its banks runs away."
  },
  {
   "id": "q329",
@@ -4939,9 +5174,10 @@
   "idea": "effort-over-doubt",
   "indian": true,
   "en": {
-   "text": "Do not lose heart saying 'it is too hard'; effort brings the strength to do it.",
+   "text": "Never think a task is too hard. Effort itself gives you the strength.",
    "by": "Thiruvalluvar, Tirukkural 611"
-  }
+  },
+  "sourceText": "Do not lose heart saying 'it is too hard'; effort brings the strength to do it."
  },
  {
   "id": "q330",
@@ -4969,9 +5205,10 @@
   "idea": "dont-fear-the-future",
   "indian": false,
   "en": {
-   "text": "Let not future things disturb thee, for thou wilt come to them, if it shall be necessary.",
+   "text": "There is no need to worry about the future. When it comes, you will be ready for it.",
    "by": "Marcus Aurelius"
-  }
+  },
+  "sourceText": "Let not future things disturb thee, for thou wilt come to them, if it shall be necessary."
  },
  {
   "id": "q332",
@@ -4999,9 +5236,10 @@
   "idea": "cost-in-life",
   "indian": false,
   "en": {
-   "text": "The cost of a thing is the amount of what I will call life which is required to be exchanged for it.",
+   "text": "Everything you buy costs a bit of your time. Spend on what is truly worth it.",
    "by": "Henry David Thoreau"
-  }
+  },
+  "sourceText": "The cost of a thing is the amount of what I will call life which is required to be exchanged for it."
  },
  {
   "id": "q334",
@@ -5014,9 +5252,10 @@
   "idea": "effort-over-fate",
   "indian": true,
   "en": {
-   "text": "Do not give up effort by brooding on fate; without effort you cannot get oil even from sesame seeds.",
+   "text": "Effort brings out the best in everything. Even sesame gives oil only when pressed.",
    "by": "Hitopadesha, introduction 32"
-  }
+  },
+  "sourceText": "Do not give up effort by brooding on fate; without effort you cannot get oil even from sesame seeds."
  },
  {
   "id": "q335",
@@ -5029,9 +5268,10 @@
   "idea": "slow-shaping",
   "indian": true,
   "en": {
-   "text": "Not hammerstrokes, but dance of the water sings the pebbles into perfection.",
+   "text": "Water smooths a pebble by flowing gently, not by force. Gentle and steady wins.",
    "by": "Rabindranath Tagore"
-  }
+  },
+  "sourceText": "Not hammerstrokes, but dance of the water sings the pebbles into perfection."
  },
  {
   "id": "q336",
@@ -5044,9 +5284,10 @@
   "idea": "small-things-matter",
   "indian": true,
   "en": {
-   "text": "Seeing the big, do not throw away the small; where a needle is needed, what can a sword do?",
+   "text": "Small things matter too. A needle can do what a sword cannot.",
    "by": "Rahim"
-  }
+  },
+  "sourceText": "Seeing the big, do not throw away the small; where a needle is needed, what can a sword do?"
  },
  {
   "id": "q337",
@@ -5059,9 +5300,10 @@
   "idea": "honest-earning",
   "indian": true,
   "en": {
-   "text": "What comes on its own is like milk, what is begged is like water, and what is wrung from others is like blood.",
+   "text": "What you earn with your own hands tastes the sweetest.",
    "by": "Kabir"
-  }
+  },
+  "sourceText": "What comes on its own is like milk, what is begged is like water, and what is wrung from others is like blood."
  },
  {
   "id": "q338",
@@ -5074,9 +5316,10 @@
   "idea": "patience-transforms",
   "indian": false,
   "en": {
-   "text": "Time and patience change the mulberry leaf to satin.",
+   "text": "With time and patience, a simple leaf turns into silk.",
    "by": "Eastern proverb"
-  }
+  },
+  "sourceText": "Time and patience change the mulberry leaf to satin."
  },
  {
   "id": "q339",
@@ -5089,9 +5332,10 @@
   "idea": "act-in-season",
   "indian": true,
   "en": {
-   "text": "Acting in step with the right season is a rope that binds good fortune fast.",
+   "text": "Doing things at the right time ties good luck firmly to you.",
    "by": "Thiruvalluvar, Tirukkural 482"
-  }
+  },
+  "sourceText": "Acting in step with the right season is a rope that binds good fortune fast."
  },
  {
   "id": "q340",
@@ -5104,9 +5348,10 @@
   "idea": "think-before-buying",
   "indian": false,
   "en": {
-   "text": "Buy what thou hast no need of, and ere long thou shalt sell thy necessaries.",
+   "text": "Buy what you need, and you will always have enough for what you love.",
    "by": "Benjamin Franklin"
-  }
+  },
+  "sourceText": "Buy what thou hast no need of, and ere long thou shalt sell thy necessaries."
  },
  {
   "id": "q341",
@@ -5119,9 +5364,10 @@
   "idea": "dont-dwell-on-losses",
   "indian": true,
   "en": {
-   "text": "If you shed tears when you miss the sun, you also miss the stars.",
+   "text": "If you cry because the sun has set, you will miss the stars. Look up.",
    "by": "Rabindranath Tagore"
-  }
+  },
+  "sourceText": "If you shed tears when you miss the sun, you also miss the stars."
  },
  {
   "id": "q342",
@@ -5134,9 +5380,10 @@
   "idea": "thrift-is-for-everyone",
   "indian": false,
   "en": {
-   "text": "Thrift does not require superior courage, nor superior intellect, nor any superhuman virtue.",
+   "text": "Saving needs no special talent. Anyone can do it, and that includes you.",
    "by": "Samuel Smiles"
-  }
+  },
+  "sourceText": "Thrift does not require superior courage, nor superior intellect, nor any superhuman virtue."
  },
  {
   "id": "q343",
@@ -5164,9 +5411,10 @@
   "idea": "fail-and-return",
   "indian": false,
   "en": {
-   "text": "Be not disgusted, nor discouraged… but when thou hast failed, return back again.",
+   "text": "If you slip, it does not matter. Come back and begin again.",
    "by": "Marcus Aurelius"
-  }
+  },
+  "sourceText": "Be not disgusted, nor discouraged… but when thou hast failed, return back again."
  },
  {
   "id": "q345",
@@ -5179,9 +5427,10 @@
   "idea": "contentment-without-debt",
   "indian": true,
   "en": {
-   "text": "Plain gruel without debt is enough, even if it fills only a quarter of the stomach.",
+   "text": "A simple meal with no debt tastes better than a feast on a loan.",
    "by": "Tamil proverb"
-  }
+  },
+  "sourceText": "Plain gruel without debt is enough, even if it fills only a quarter of the stomach."
  },
  {
   "id": "q346",
@@ -5194,9 +5443,10 @@
   "idea": "one-idea-patience",
   "indian": true,
   "en": {
-   "text": "Take up an idea, devote yourself to it, struggle on in patience, and the sun will rise for you.",
+   "text": "Pick one goal, give it your heart and stay patient. The sun will rise for you.",
    "by": "Swami Vivekananda"
-  }
+  },
+  "sourceText": "Take up an idea, devote yourself to it, struggle on in patience, and the sun will rise for you."
  },
  {
   "id": "q347",
@@ -5209,9 +5459,10 @@
   "idea": "one-basket-at-a-time",
   "indian": false,
   "en": {
-   "text": "Though but one basketful is thrown at a time, the advancing with it is my own going forward.",
+   "text": "Every small step forward is your own progress. Be proud of it.",
    "by": "Confucius"
-  }
+  },
+  "sourceText": "Though but one basketful is thrown at a time, the advancing with it is my own going forward."
  },
  {
   "id": "q348",
@@ -5224,9 +5475,10 @@
   "idea": "trust-is-credit",
   "indian": true,
   "en": {
-   "text": "Credit lasts only while people trust you; once trust breaks, it is like a kiln-fired pot that has cracked.",
+   "text": "Trust is your real credit. Keep your word, and doors stay open.",
    "by": "Sarvajna"
-  }
+  },
+  "sourceText": "Credit lasts only while people trust you; once trust breaks, it is like a kiln-fired pot that has cracked."
  },
  {
   "id": "q349",
@@ -5239,9 +5491,10 @@
   "idea": "do-not-slacken",
   "indian": true,
   "en": {
-   "text": "There is no greater dignity than saying, 'I will not slacken in my work.'",
+   "text": "There is great dignity in saying: I will not give up on my work.",
    "by": "Thiruvalluvar, Tirukkural 1021"
-  }
+  },
+  "sourceText": "There is no greater dignity than saying, 'I will not slacken in my work.'"
  },
  {
   "id": "q350",
@@ -5254,9 +5507,10 @@
   "idea": "mind-the-small-sums",
   "indian": false,
   "en": {
-   "text": "Take care of the pennies, and the pounds will take care of themselves.",
+   "text": "Take care of the small coins, and the big notes take care of themselves.",
    "by": "English proverb"
-  }
+  },
+  "sourceText": "Take care of the pennies, and the pounds will take care of themselves."
  },
  {
   "id": "q351",
@@ -5284,9 +5538,10 @@
   "idea": "frugality-cures-want",
   "indian": false,
   "en": {
-   "text": "Frugality is a remedy for indigence.",
+   "text": "Careful spending is the best cure for money worries.",
    "by": "Publilius Syrus"
-  }
+  },
+  "sourceText": "Frugality is a remedy for indigence."
  },
  {
   "id": "q353",
@@ -5299,9 +5554,10 @@
   "idea": "work-brings-wealth",
   "indian": true,
   "en": {
-   "text": "Wealth comes to the one who works; from the one who will not work, even what is in hand slips away.",
+   "text": "Wealth comes to the one who works. Keep your hands busy, and your home stays full.",
    "by": "Sarvajna"
-  }
+  },
+  "sourceText": "Wealth comes to the one who works; from the one who will not work, even what is in hand slips away."
  },
  {
   "id": "q354",
@@ -5314,9 +5570,10 @@
   "idea": "giving-adorns",
   "indian": true,
   "en": {
-   "text": "Giving is the true ornament of the hands.",
+   "text": "Giving is the best ornament your hands can wear.",
    "by": "Baddena, Sumati Satakam 48"
-  }
+  },
+  "sourceText": "Giving is the true ornament of the hands."
  },
  {
   "id": "q355",
@@ -5352,15 +5609,21 @@
   "id": "q357",
   "day": 357,
   "category": "money",
-  "author": "M. K. Gandhi",
-  "sourceRef": "An Autobiography: The Story of My Experiments with Truth, Part I, ch. 16 'Changes' (tr. Mahadev Desai, 1927)",
-  "sourceUrl": "https://en.wikisource.org/wiki/The_Story_of_My_Experiments_with_Truth/Volume_1/Part_1/Chapter_16",
-  "attributionType": "public-domain",
-  "idea": "track-spending",
-  "indian": true,
+  "author": null,
+  "sourceRef": null,
+  "sourceUrl": null,
+  "attributionType": "original",
+  "idea": "peace-of-mind-return",
+  "indian": false,
   "en": {
-   "text": "I kept account of every farthing I spent, and my expenses were carefully calculated.",
-   "by": "M. K. Gandhi"
+   "text": "Peace of mind is the best return on any saving.",
+   "by": null
+  },
+  "replacedSource": {
+   "author": "M. K. Gandhi",
+   "sourceRef": "An Autobiography: The Story of My Experiments with Truth, Part I, ch. 16 'Changes' (tr. Mahadev Desai, 1927)",
+   "sourceUrl": "https://en.wikisource.org/wiki/The_Story_of_My_Experiments_with_Truth/Volume_1/Part_1/Chapter_16",
+   "text": "I kept account of every farthing I spent, and my expenses were carefully calculated."
   }
  },
  {
@@ -5404,9 +5667,10 @@
   "idea": "give-within-means",
   "indian": true,
   "en": {
-   "text": "Generosity that does not weigh the limit of one's means soon brings that wealth to an end.",
+   "text": "Give generously, within what you can afford. That way you can keep giving for years.",
    "by": "Thiruvalluvar, Tirukkural 480"
-  }
+  },
+  "sourceText": "Generosity that does not weigh the limit of one's means soon brings that wealth to an end."
  },
  {
   "id": "q361",
@@ -5434,9 +5698,10 @@
   "idea": "strength-is-will",
   "indian": true,
   "en": {
-   "text": "Strength does not come from physical capacity. It comes from an indomitable will.",
+   "text": "Real strength is not in the body. It comes from a will that does not give up.",
    "by": "M. K. Gandhi"
-  }
+  },
+  "sourceText": "Strength does not come from physical capacity. It comes from an indomitable will."
  },
  {
   "id": "q363",
@@ -5449,9 +5714,10 @@
   "idea": "habits-grow-by-practice",
   "indian": false,
   "en": {
-   "text": "Every habit and faculty is maintained and increased by the corresponding actions.",
+   "text": "Every habit grows stronger each time you practise it.",
    "by": "Epictetus"
-  }
+  },
+  "sourceText": "Every habit and faculty is maintained and increased by the corresponding actions."
  },
  {
   "id": "q364",
@@ -5479,9 +5745,10 @@
   "idea": "wealth-is-for-use",
   "indian": true,
   "en": {
-   "text": "Wealth held back from what ought to be done with it wastes away and does not last.",
+   "text": "Use your wealth for the good it is meant to do, and it will last.",
    "by": "Thiruvalluvar, Tirukkural 437"
-  }
+  },
+  "sourceText": "Wealth held back from what ought to be done with it wastes away and does not last."
  },
  {
   "id": "q366",

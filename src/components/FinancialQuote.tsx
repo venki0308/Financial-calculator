@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Sparkles } from 'lucide-react';
-import { getDailyQuote, normalizeQuoteLang, peekDailyQuote, type ResolvedQuote } from '../data/quotes';
+import { formatQuote, getDailyQuote, normalizeQuoteLang, peekDailyQuote, type ResolvedQuote } from '../data/quotes';
 
 /**
  * FinancialQuote — today's quote in the user's language (English if that language's text is
  * unavailable). Same data and day rule as the morning notification (src/data/quotes.ts), so
  * both always show the same quote, and every user sees the same quote on the same date.
+ * Only the quote is shown: no author, source or verse number (owner, 23 Nov 2026).
  */
 export default function FinancialQuote({ className = 'mx-4 my-4' }: { className?: string }) {
     const { t, i18n } = useTranslation();
@@ -33,10 +34,7 @@ export default function FinancialQuote({ className = 'mx-4 my-4' }: { className?
                     <p className={`text-[10px] font-bold text-amber-600 dark:text-amber-400 mb-1 ${lang === 'en' ? 'uppercase tracking-wider' : 'text-[11px]'}`}>💡 {t('quote.dailyTitle')}</p>
                     {quote && (
                         <div lang={quote.lang} data-quote-id={quote.quote.id}>
-                            <p className={`text-foreground/80 dark:text-foreground/70 ${quote.lang === 'en' ? 'text-xs leading-relaxed italic' : 'text-[13px] leading-[1.75]'}`}>“{quote.text.text}”</p>
-                            {quote.text.by && (
-                                <p className={`mt-1 text-foreground/60 dark:text-foreground/55 ${quote.lang === 'en' ? 'text-[11px]' : 'text-xs leading-relaxed'}`}>{quote.text.by}</p>
-                            )}
+                            <p className={`text-foreground/80 dark:text-foreground/70 ${quote.lang === 'en' ? 'text-xs leading-relaxed italic' : 'text-[13px] leading-[1.75]'}`}>{formatQuote(quote.text)}</p>
                         </div>
                     )}
                 </div>

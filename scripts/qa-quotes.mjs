@@ -1,12 +1,14 @@
 // QA audit: the 366 daily quotes (src/data/quotes/*.json) and the day rule (src/data/quotes.ts).
 //   node scripts/qa-quotes.mjs
-// Checks: 366 unique ids and days; text in all 6 languages; ≤ 180 characters per language incl.
-// attribution; the right script per language (no Latin in Indic text; Latin only in names);
+// Checks: 366 unique ids and days; text in all 6 languages; ≤ 180 characters as displayed; the
+// right script per language; only the quote is displayed (no author name, attribution or verse
+// number, on the card or in the notification); plain language (no archaic markers, at most two
+// sentences, no scolding words); the classical verses kept as reference only;
 // no duplicate English; sources on every attributed quote; no banned or post-1955 authors;
 // category mix; Indian share; the same idea at least a month apart; the calendar days; and the
 // leap-year day rule that the Home card and the notification share.
 import fs from 'node:fs';
-import { quoteDay, normalizeQuoteLang, formatQuote } from '../src/data/quotes.ts';
+import { quoteDay, normalizeQuoteLang, formatQuote, stripAttribution } from '../src/data/quotes.ts';
 
 const DIR = new URL('../src/data/quotes/', import.meta.url);
 const read = (f) => JSON.parse(fs.readFileSync(new URL(f, DIR), 'utf8'));
@@ -27,6 +29,10 @@ const len = (s) => [...s].length;
 // latest traditional estimate; all lived centuries before 1955. Negative years are BCE.
 const AUTHORS = JSON.parse(fs.readFileSync(new URL('./qa-quotes-authors.json', import.meta.url), 'utf8'));
 // (Charlie Munger is banned; Theodore T. Munger, d. 1910, is public domain.)
+// Author and source names per language (records only; they must never appear in a displayed text),
+// and markers of classical verse language per language (scripts/qa-quotes-archaic.json).
+const NAMES = JSON.parse(fs.readFileSync(new URL('./qa-quotes-names.json', import.meta.url), 'utf8'));
+const ARCHAIC = JSON.parse(fs.readFileSync(new URL('./qa-quotes-archaic.json', import.meta.url), 'utf8'));
 const BANNED = /kiyosaki|housel|buffett|charlie munger|ramsey|orman|rohn|ziglar|napoleon hill|carnegie|einstein|benjamin graham|bogle|peter lynch|tony robbins|peale|colin powell|kalam|ratan tata|nehru|ambedkar|kuvempu|gundappa|ambani|jhunjhunwala|steve jobs|bill gates|elon musk|oprah/i;
 
 console.log('\n1. 366 entries, unique ids, one per day 1–366');
@@ -36,7 +42,7 @@ check('entry n is day n (1–366, no gaps or repeats)', catalog.every((q, i) => 
 const FIELDS = ['id', 'day', 'category', 'author', 'sourceRef', 'sourceUrl', 'attributionType', 'en'];
 check('every entry has id, day, category, author, sourceRef, sourceUrl, attributionType, en', catalog.every((q) => FIELDS.every((f) => f in q)));
 
-console.log('\n2. Text in all 6 languages, attribution where due, ≤ 180 characters');
+console.log('\n2. Text in all 6 languages, records consistent, ≤ 180 characters as displayed');
 const missing = [], attrib = [], long = [];
 for (const q of catalog) {
     const all = { en: q.en, ...Object.fromEntries(LANGS.map((l) => [l, texts[l][q.id]])) };
@@ -48,12 +54,12 @@ for (const q of catalog) {
     }
 }
 check('text present in en, hi, te, ta, kn, ml for every id', missing.length === 0, list(missing));
-check('attribution line on every attributed quote and proverb, none on original lines', attrib.length === 0, list(attrib));
-check('“quote” (attribution) ≤ 180 characters in every language', long.length === 0, list(long));
+check('records: an attribution is stored for every sourced quote and proverb, none for original lines', attrib.length === 0, list(attrib));
+check('“quote” as displayed ≤ 180 characters in every language', long.length === 0, list(long));
 const extra = LANGS.flatMap((l) => Object.keys(texts[l]).filter((id) => !catalog.some((q) => q.id === id)).map((id) => `${l} ${id}`));
 check('no language file has ids that are not in the catalog', extra.length === 0, list(extra));
 
-console.log('\n3. Script per language (Latin only in names in the attribution)');
+console.log('\n3. Script per language, no dashes');
 const SCRIPT = { hi: /\p{Script=Devanagari}/u, te: /\p{Script=Telugu}/u, ta: /\p{Script=Tamil}/u, kn: /\p{Script=Kannada}/u, ml: /\p{Script=Malayalam}/u };
 const INDIC = /[\p{Script=Devanagari}\p{Script=Telugu}\p{Script=Tamil}\p{Script=Kannada}\p{Script=Malayalam}\p{Script=Bengali}\p{Script=Gujarati}\p{Script=Gurmukhi}\p{Script=Oriya}]/gu;
 for (const l of LANGS) {
@@ -71,16 +77,75 @@ for (const l of LANGS) {
 }
 check('en: Latin text, no Indic letters', catalog.every((q) => /[A-Za-z]/.test(q.en.text) && !(q.en.text.match(INDIC) || []).length));
 // Owner (18 Nov 2026): no dash as punctuation inside a quote (reads as machine-written). Hyphens inside
-// words (धीरे-धीरे, well-being) are spelling and stay. The app adds the author without a dash: on its own line on the Home card, “quote” (author) in notifications.
+// words (धीरे-धीरे, well-being) are spelling and stay.
 {
     const DASH = /[—–―]|\s-\s|\s-|-\s/;
     const dashed = catalog.filter((q) => DASH.test(q.en.text)).map((q) => `${q.id} en`)
         .concat(LANGS.flatMap((l) => catalog.filter((q) => texts[l][q.id] && DASH.test(texts[l][q.id].text)).map((q) => `${q.id} ${l}`)));
     check('no dash used as punctuation inside any quote, in any language', dashed.length === 0, list(dashed));
-    const line = formatQuote({ text: 'Save first.', by: 'Author' });
-    check('notification line has no dash before the author: “quote” (author)', line === '“Save first.” (Author)', line);
-    const card = fs.readFileSync(new URL('../src/components/FinancialQuote.tsx', import.meta.url), 'utf8');
-    check('Home card shows the author without a dash', /\{quote\.text\.by\}/.test(card) && !/[—–-]\s*\{quote\.text\.by\}/.test(card));
+}
+
+// Owner (23 Nov 2026): only the quote is shown, in simple, positive, everyday language.
+console.log('\n3a. Only the quote is displayed: no author, attribution or verse number');
+{
+    const src = (p) => fs.readFileSync(new URL(`../src/${p}`, import.meta.url), 'utf8');
+    const line = formatQuote({ text: 'Save first.', by: 'Author', verse: 'Old verse' });
+    check('the displayed line is the quote alone: “quote”', line === '“Save first.”', line);
+    const card = src('components/FinancialQuote.tsx'), sched = src('services/NotificationScheduler.ts'), bell = src('pages/Notifications.tsx');
+    check('Home card and notification show the same text (both call formatQuote on the day\'s quote)',
+        /\{formatQuote\(quote\.text\)\}/.test(card) && /formatQuote\(\(await getDailyQuote\(lang, date\)\)\.text\)/.test(sched) && /setText\(formatQuote\(r\.text\)\)/.test(bell));
+    const readers = [];
+    const walk = (dir) => {
+        for (const e of fs.readdirSync(new URL(`../src/${dir}`, import.meta.url), { withFileTypes: true })) {
+            const p = `${dir}/${e.name}`;
+            if (e.isDirectory()) walk(p);
+            else if (/\.(ts|tsx)$/.test(e.name) && p !== 'data/quotes.ts' && /\btext\.by\b|\.en\.by\b|\.verse\b|\bsourceText\b|\breplacedSource\b/.test(src(p))) readers.push(p);
+        }
+    };
+    for (const d of ['components', 'pages', 'services', 'utils', 'hooks', 'store', 'data']) walk(d);
+    check('no screen or service reads a quote\'s author, source or verse fields', readers.length === 0, list(readers));
+    check('bell entries saved by older builds lose their author: “quote” — author and “quote” (author) → “quote”',
+        stripAttribution('“Save first.” — Vemana') === '“Save first.”' && stripAttribution('“Save first.” (Kural 620)') === '“Save first.”' && stripAttribution('Plain text') === 'Plain text');
+    const named = [], numbered = [], tails = [];
+    for (const l of ['en', ...LANGS]) for (const q of catalog) {
+        const text = l === 'en' ? q.en.text : texts[l][q.id]?.text || '';
+        const hay = l === 'en' ? text.toLowerCase() : text;
+        for (const n of NAMES[l]) if (hay.includes(l === 'en' ? n.toLowerCase() : n)) named.push(`${q.id} ${l} ${n}`);
+        if (/\d/.test(text) && !/\d/.test(q.en.text)) numbered.push(`${q.id} ${l}`);
+        if (l === 'en' && /\b(?:kural|doha|verse|chapter|ch\.|no\.)\s*\d/i.test(text)) numbered.push(`${q.id} en`);
+        if (/[(\[][^)\]]*[)\]]\s*$/.test(text) || /[“”"«»]/.test(text) || text !== text.trim() || /\s{2,}/.test(text)) tails.push(`${q.id} ${l}`);
+    }
+    check('no displayed text contains an author or source name, in any language', named.length === 0, list(named));
+    check('no displayed text contains a verse or chapter number (digits only where the English has a number)', numbered.length === 0, list(numbered));
+    check('no attribution left-overs: no bracketed tail, no quotation marks inside the text, no stray spaces', tails.length === 0, list(tails));
+}
+
+console.log('\n3b. Plain, positive language');
+{
+    const VERSES = { hi: 16, te: 12, ta: 31, kn: 7, ml: 2 };
+    const letters = (x) => x.replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+    for (const l of LANGS) {
+        const verses = catalog.filter((q) => typeof texts[l][q.id]?.verse === 'string').map((q) => ({ id: q.id, text: texts[l][q.id].text, verse: texts[l][q.id].verse }));
+        check(`${l}: ${VERSES[l]} classical verses kept as reference only, each shown as its meaning in plain words`,
+            verses.length === VERSES[l] && verses.every((v) => v.verse.trim() && letters(v.verse) !== letters(v.text)), String(verses.length));
+        const markers = ARCHAIC[l] || [];
+        const hits = catalog.flatMap((q) => markers.filter((m) => (texts[l][q.id]?.text || '').includes(m)).map((m) => `${q.id} ${m}`));
+        check(`${l}: no displayed text contains an archaic marker (${markers.length} markers)`, markers.length >= 12 && hits.length === 0, list(hits));
+        const caught = verses.filter((v) => markers.some((m) => v.verse.includes(m))).length;
+        check(`${l}: the marker list does recognise the classical verses (${caught}/${verses.length})`, verses.length > 0 && caught / verses.length >= 0.85);
+    }
+    const many = [];
+    for (const l of ['en', ...LANGS]) for (const q of catalog) {
+        const t = l === 'en' ? q.en.text : texts[l][q.id]?.text || '';
+        if ((t.match(/[.?!।]+(?=\s|$)/g) || []).length > 2) many.push(`${q.id} ${l}`);
+    }
+    check('at most two sentences in every language', many.length === 0, list(many));
+    // Words that scold, blame, shame or frighten (English is the base text of every translation).
+    const HARSH = /\b(?:fools?|foolish|stupid|idiots?|lazy|idle|idleness|wasted|shame|ashamed|ruin|ruined|perish|disaster|curse|cursed|poison|worms|beware|sorrow|despair|evils?|terrible|wretched|doomed|punish\w*|sin|sinful|greed|greedy|miser|stingy|blame)\b/i;
+    const harsh = catalog.filter((q) => HARSH.test(q.en.text)).map((q) => `${q.id} ${q.en.text.match(HARSH)[0]}`);
+    check('English: no scolding, shaming or frightening words', harsh.length === 0, list(harsh));
+    const old = catalog.filter((q) => /\b(?:thou|thee|thy|thine|ere|hast|shalt|wilt|doth)\b|…/i.test(q.en.text)).map((q) => q.id);
+    check('English: no archaic words or elisions', old.length === 0, list(old));
 }
 
 console.log('\n4. No duplicates');

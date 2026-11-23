@@ -357,7 +357,7 @@ async function checkNewSchemes() {
 }
 
 /**
- * Today's (or a given day's) quote with its attribution, in the requested language; English if that
+ * Today's (or a given day's) quote as the Home card shows it, in the requested language; English if that
  * language's quotes are unavailable. Same function as the Home card (src/data/quotes.ts).
  */
 async function quoteTextFor(lang: string, date: Date = new Date()): Promise<string> {

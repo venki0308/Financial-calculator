@@ -5,6 +5,18 @@
 - fincalix.com becomes a marketing site whose only call to action is the Google Play badge. The web app is no longer public: app routes 308 to their static page or to "/". The owner opens it with `?dev=true` (cookie `fincalix_dev`; `?dev=false` clears it).
 - **To revisit: middleware runtime.** `middleware.ts` runs on Vercel's edge runtime. Vercel's build log calls edge "deprecated"; the Node.js runtime was tried on 17 Nov 2026 and returned HTTP 500 on every route (module load error), so edge stays. If Vercel announces removal of the edge runtime, move the gate to the Node.js runtime and re-run `node scripts/qa-landing.mjs` and `node scripts/landing/dev-mode-proof.mjs <preview URL>` before deploying.
 
+## 1.3.1 (build 23) — prepared 23 Nov 2026
+
+Build 22 (1.3.0) is already in Play Console. Build 23 changes only the daily quotes. `public/config.json` is unchanged (`latestVersion` stays 1.2.9 until a newer version is live on Play).
+
+### Daily quotes: simple, positive, no author (owner's brief, 23 Nov 2026)
+- **No author is shown.** The Home card and the 7 AM notification show the quote alone, “quote”, in all six languages: no author line, no "(Kural 620)", no "Bengali proverb". Bell entries saved by older builds are shown without their author too. Author, source and URL stay in the data files as records only.
+- **Classical verses are shown as their meaning in plain speech.** The 68 lines that used to appear as the poet's own verse to readers of that language (Telugu: Vemana, Baddena; Tamil: Thiruvalluvar, Bharati; Hindi: Kabir, Rahim; Kannada: Sarvajna, Basavanna; Malayalam: Poonthanam) are now one or two sentences of everyday language. The verse itself is kept in the data file as a `verse` reference field.
+- **Everyday words in every language.** All 366 lines in Hindi, Telugu, Tamil, Kannada and Malayalam were re-read and rewritten at a Class 8 reading level, at most two short sentences, in the polite everyday "you". Bookish and Sanskrit-heavy words are replaced by the words people speak (for example Telugu ప్లాన్, లోన్, సంపాదన; Hindi पैसा, सब्र, कमाई).
+- **Happy tone, including English.** 253 of the 366 English lines changed so that nothing scolds, blames, frightens or needs explaining, and old-style English is gone. 8 of them were replaced with new original lines about family, small steps, goals and peace of mind (days 71, 74, 76, 139, 216, 280, 324, 357). One quote per day, 366 in all, no duplicates.
+- **Audit (`node scripts/qa-quotes.mjs`)** now fails if a displayed text contains an author or source name, a bracketed or dashed attribution, a verse or chapter number, or a marker of classical verse language (`scripts/qa-quotes-archaic.json`, a list per language that must also recognise the stored verses); if any line has more than two sentences; if the English uses a scolding or frightening word; or if the Home card and the notification stop sharing one formatter. The 180-character limit is unchanged.
+- **Review sheet:** `node scripts/quotes-review.mjs` writes `quotes-review.xlsx` (git-ignored): every quote before and after, Telugu first, with a "Changed" column.
+
 ## 1.3.0 (build 22) — prepared 16 Nov 2026
 
 Build 21 was 1.2.9. Build 22 was prepared as 1.2.9 too and renamed 1.3.0 on 18 Nov 2026 (owner's decision, before upload); it adds the fixes below. `public/config.json` `latestVersion` stays 1.2.9 until 1.3.0 is live on Play, then raise it to 1.3.0 so build 21 users see the update prompt.

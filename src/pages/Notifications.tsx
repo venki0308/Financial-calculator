@@ -6,11 +6,12 @@ import { useEffect, useState, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNotificationStore, AppNotification } from '../store/useNotificationStore';
 import { localizeNotif } from '../utils/appUiNotif';
-import { formatQuote, formatQuoteLegacy, getDailyQuote, loadQuoteCatalog } from '../data/quotes';
+import { formatQuote, getDailyQuote, quoteDay as quoteDayOf, stripAttribution } from '../data/quotes';
 
 /**
  * Daily-quote entries: the quote of that entry's day in the current language. Entries saved
- * before the day number was stored are found by their English text. null = keep the saved text.
+ * before the day number was stored use the day they were created (a quote entry is always added
+ * on its own day). null = keep the saved text (shown without any author it may still carry).
  */
 function useQuoteBody(n: AppNotification, quoteDay: number | undefined, lang: string): string | null {
     const [text, setText] = useState<string | null>(null);
@@ -18,18 +19,13 @@ function useQuoteBody(n: AppNotification, quoteDay: number | undefined, lang: st
         if (n.type !== 'quote_insight') return;
         let alive = true;
         (async () => {
-            let day = quoteDay;
-            if (day === undefined) {
-                const catalog = await loadQuoteCatalog();
-                day = catalog.find((q) => formatQuote(q.en) === n.body || formatQuoteLegacy(q.en) === n.body)?.day;
-            }
-            if (day === undefined) return;
+            const day = quoteDay ?? quoteDayOf(new Date(n.createdAt));
             // Any date with that day number on a leap-year calendar (2024 is a leap year).
             const r = await getDailyQuote(lang, new Date(2024, 0, day));
             if (alive) setText(formatQuote(r.text));
         })().catch(() => { /* quote data unavailable: keep the saved text */ });
         return () => { alive = false; };
-    }, [n.type, n.body, quoteDay, lang]);
+    }, [n.type, n.createdAt, quoteDay, lang]);
     return text;
 }
 
@@ -131,7 +127,7 @@ function NotifCard({ n, onRead, onDismiss, onClick, t }: NotifCardProps) {
                         <h4 className={`text-sm font-semibold truncate ${isUnread ? 'text-slate-900 dark:text-foreground' : 'text-slate-600 dark:text-muted-foreground'}`}>
                             {shown.title}
                         </h4>
-                        <p className="text-muted-foreground text-xs mt-0.5 leading-relaxed line-clamp-2">{quoteBody ?? shown.body}</p>
+                        <p className="text-muted-foreground text-xs mt-0.5 leading-relaxed line-clamp-2">{quoteBody ?? (n.type === 'quote_insight' ? stripAttribution(shown.body) : shown.body)}</p>
                         <p className="text-[10px] text-muted-foreground mt-1.5">{timeAgo(new Date(n.createdAt).toISOString(), t)}</p>
                     </div>
                 </div>
