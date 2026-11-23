@@ -5,7 +5,8 @@ import { ArrowLeft, ChevronDown, ChevronUp, Save, Check, FileText, Download, Shi
 import { motion, AnimatePresence } from 'framer-motion';
 import { formatINR } from '../utils/calculations';
 import { formatDateUI } from '../utils/uiLocale';
-import { SMALL_SAVINGS } from '../data/rateEnvironment';
+import { useLiveDefault, useLiveRates } from '../hooks/useLiveRates';
+import RatesAsOf from '../components/RatesAsOf';
 import { smallSavingsQuarterLabel, recommendationText } from '../utils/saveUiLabels';
 import { exportToPDF, exportToExcel, ExportConfig } from '../utils/exportReport';
 import { useCalculatorStore } from '../store/useCalculatorStore';
@@ -27,13 +28,14 @@ const ITEMS_PER_PAGE = 5;
 const PREMATURE_LOCK = 30;
 
 export default function KVPCalculator() {
+    const liveRates = useLiveRates();
     const { t } = useTranslation();
     const navigate = useNavigate();
     const { addSaved, removeSaved } = useCalculatorStore();
 
 
     const [investment, setInvestment] = useState(50000);
-    const [rate, setRate] = useState<number>(SMALL_SAVINGS.rates.kvp);
+    const [rate, setRate] = useLiveDefault(liveRates.smallSavings.rates.kvp);
     const [annualIncome, setAnnualIncome] = useState(1200000);
     const [taxRegime, setTaxRegime] = useState<TaxRegime>('new');
     const [inflation, setInflation] = useState(5.0); // RBI FY 2025-26 CPI ~4.8%
@@ -295,7 +297,8 @@ export default function KVPCalculator() {
                     </div>
                     <div>
                         <label className="text-muted-foreground text-xs font-medium mb-1 block">{t('kvp.interestRatePA')}</label>
-                        <p className="text-muted-foreground text-[10px] mb-1">{t('kvp.currentRate', { rate: SMALL_SAVINGS.rates.kvp, quarter: smallSavingsQuarterLabel() })}</p>
+                        <p className="text-muted-foreground text-[10px] mb-1">{t('kvp.currentRate', { rate: liveRates.smallSavings.rates.kvp, quarter: smallSavingsQuarterLabel() })}</p>
+                        <RatesAsOf className="text-muted-foreground text-[10px] mb-1" />
                         <div className="relative">
                             <input type="number" value={rate} step={0.1} onChange={e => setRate(Number(e.target.value) || 0)} className={inputCls + " pr-8"} />
                             <span className="absolute right-4 top-1/2 -translate-y-1/2 text-muted-foreground text-sm">%</span>

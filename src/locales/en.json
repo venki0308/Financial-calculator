@@ -1053,7 +1053,10 @@
     "apyNote": "Per PFRDA chart. Govt co-contributes 50% (max ₹1,000/yr) for 5 years for non-tax-payer subscribers who joined before Mar 2016. Income tax payers ineligible since 1 Oct 2022.",
     "newYear": "New {{year}}",
     "updatedYear": "Updated {{year}}",
-    "verifiedAgeWarn": "Verified {{months}} months ago — re-check the official site"
+    "verifiedAgeWarn": "Verified {{months}} months ago — re-check the official site",
+    "mergedInto": "Merged into {{name}}",
+    "mergedTag": "Merged",
+    "sources": "Sources"
   },
   "profile": {
     "title": "Profile",
@@ -6807,7 +6810,7 @@
     "purity": "Gold Purity",
     "purityNote": "Most lenders accept 18K to 24K only. 22K is the most common Indian jewellery purity.",
     "goldRate24K": "Gold Rate (24K, ₹/g)",
-    "rateSourceHelper": "Today's rate from MCX or IBJA (~₹15,000/g for 24K)",
+    "rateSourceHelper": "Filled in with the IBJA 24K (999) rate of ₹{{rate}}/g on {{date}}. Enter today's rate from IBJA or your lender.",
     "requiredGold": "Required Gold to Pledge",
     "requiredGoldNote": "of {{purity}} jewellery needed at this rate",
     "youNeedToPledge": "You need to pledge approximately",
@@ -7384,23 +7387,6 @@
     "snapshotAsOf": "Snapshot as of {{date}}",
     "title": "Saved Preview",
     "pickDateHint": "Pick a date above to lock this calculation as a snapshot."
-  },
-  "rateCtx": {
-    "homeLoanTitle": "Home Loan Rates — November 2026",
-    "homeLoanBody": "RBI raised the repo rate by 25 bps to 5.50% on 7 Oct 2026 (stance: calibrated tightening).\n\nRepo-linked (EBLR) loans: banks have passed on the hike — SBI now starts at 7.50% (was 7.25%) from 15 Oct 2026. If your loan has not reset yet, expect ~0.25% more on your next rate-review date\nMCLR-linked loans: transmission is slower — compare with repo-linked offers\n\nTip: If your EMI is kept fixed, the bank usually extends tenure instead. Ask for an EMI increase to avoid paying extra interest.",
-    "personalLoanTitle": "Personal Loan Rates — November 2026",
-    "personalLoanBody": "Personal loan rates range roughly 10–24% as banks stay cautious on unsecured lending (SBI 10–15%, ICICI from 9.99%).\n\nYour CIBIL score has the biggest impact.\nScore 750+ can get rates near 10%.",
-    "fdTitle": "FD Rates — November 2026",
-    "fdBody": "FD rates bottomed after RBI's 2025 cuts; the Oct 2026 repo hike (now 5.50%) may nudge them up.\n\nMajor banks offer about 6.0–6.6% on 1–5 year FDs (SBI peak 6.40%, HDFC 6.60%, ICICI 6.50%).\nSenior citizens get an additional 0.50% (peak ~7.05–7.20%).\n\nPost Office schemes (NSC 7.7%, SCSS 8.2%) offer higher guaranteed rates.",
-    "carLoanTitle": "Car Loan Rates — November 2026",
-    "carLoanBody": "Car loan rates range from about 8.5–10.5% for new vehicles at top banks (SBI 8.55–9.50%).\n\nUsed car loans typically carry 2–4% higher rates.\nDealer finance rates may be higher — compare with bank rates.",
-    "twoWheelerTitle": "Two Wheeler Loan Rates — November 2026",
-    "twoWheelerBody": "Two wheeler loan rates range from 10–14% at banks.\n\nEV two wheelers may get 0.5–1% lower rates at select banks.\nNBFC rates can go up to 18–20%.",
-    "goldLoanTitle": "Gold Loan Rates — November 2026",
-    "goldLoanBody": "Banks: 8.5–14% (SBI 9.30% bullet / 10.25% EMI) | NBFCs: 8–27%\n\nGold loans are collateral-backed so rates are lower than personal loans.\nRBI tiered LTV caps (from Apr 2026): 85% up to ₹2.5L, 80% for ₹2.5–5L, 75% above ₹5L.",
-    "mclrWarning": "Your rate ({{rate}}%) may be MCLR-linked. With RBI now hiking (repo 5.50%), MCLR resets can lag and then jump. Consider switching to a repo-linked loan.",
-    "repoStable": "Your loan is likely on a repo-linked rate. RBI raised the repo rate to 5.50% on 7 Oct 2026 — expect your rate to reset up by ~0.25% (higher EMI or longer tenure). Next RBI meeting: 2–4 Dec 2026.",
-    "rateHoldGeneral": "RBI raised the repo rate by 25 bps to 5.50% (7 Oct 2026, calibrated tightening). Floating-rate loans will reprice upward; cuts are unlikely near term. Next meeting: 2–4 Dec 2026."
   },
   "pdfReport": {
     "monthlyFinancialReport": "Monthly Financial Report",
@@ -8311,5 +8297,8 @@
     "shareTitle": "FinCalix – Financial Calculator App",
     "egHdfc": "e.g. HDFC",
     "egRegalia": "e.g. Regalia Gold"
+  },
+  "rates": {
+    "asOf": "Rates as of {{date}}"
   }
 }

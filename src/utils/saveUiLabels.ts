@@ -3,18 +3,19 @@
  * Display only: the stored values and the rate data stay as they are.
  */
 import i18n from '../i18n';
-import { SMALL_SAVINGS } from '../data/rateEnvironment';
+import { getLiveRates } from '../hooks/useLiveRates';
 import { formatDateUI, uiLang } from './uiLocale';
 
 /** "Q3 2026-27 (Oct–Dec 2026)" with the month names in the user's language. */
 export function smallSavingsQuarterLabel(): string {
-    if (uiLang() === 'en') return SMALL_SAVINGS.label;
-    const [y, m] = SMALL_SAVINGS.validTill.split('-').map(Number);
+    const ss = getLiveRates().smallSavings; // live rates (public/config.json), built-in offline
+    if (uiLang() === 'en') return ss.label;
+    const [y, m] = ss.validTill.split('-').map(Number);
     const end = new Date(y, m - 1, 1);
     const start = new Date(y, m - 3, 1);
     const from = formatDateUI(start, { month: 'short' });
     const to = formatDateUI(end, { month: 'short', year: 'numeric' });
-    return `${SMALL_SAVINGS.quarter} (${from}–${to})`;
+    return `${ss.quarter} (${from}–${to})`;
 }
 
 /** Month and year of a fixed date, e.g. "Jul 2026", in the user's language. */

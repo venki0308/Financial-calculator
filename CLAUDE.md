@@ -32,6 +32,7 @@ node scripts/qa-calculators.mjs
 node scripts/qa-expense-tracker.mjs
 node scripts/qa-loan-engine.mjs
 node scripts/qa-export-safety.mjs     # CSV/Excel formula-injection guard
+node scripts/qa-remote-rates.mjs      # public/config.json "rates" (gold, repo, small savings, notes in 6 languages): valid, consistent, safe fallback when missing/malformed/offline
 node scripts/qa-quotes.mjs            # 366 daily quotes: ids/days, 6 languages, ≤180 chars, script, only the quote displayed (no author/verse number), plain language (archaic markers, ≤2 sentences, no harsh words), sources on record, mix, day rule
 node scripts/quotes-review.mjs        # quotes-review.xlsx (git-ignored): every quote before/after vs a git ref, Telugu first, "Changed" column
 node scripts/qa-consent-network.mjs   # analytics events, no switch in Settings, offline queue (needs build:web + Chrome)
@@ -74,6 +75,12 @@ The public home page (and the 5 legal pages) is a separate Vite build (`vite.lan
 - Phones: no website page may scroll sideways at 360 px (qa-landing checks every sitemap page). A table on a guide page (`public/<guide>/index.html`) goes inside `<div class="table-scroll" role="region" tabindex="0" aria-label="…">` so only the table scrolls.
 - `public/sw.js` runs only inside the Android app; on any web host it is a kill switch (deletes caches, unregisters).
 - Initial JS budget 120 KB gzipped (prerender.mjs fails the build above it).
+
+### Rates that change often (`public/config.json` → `rates`)
+The gold default price (IBJA 999, with its date), the repo rate, the small-savings rates for the quarter and the bank/RBI rate notes (15 notes in all 6 languages) live in `public/config.json` → `rates`, with a `ratesUpdated` date shown in the app as "Rates as of …". The app fetches the file at start-up (`RemoteConfigService`, www then apex, 5 s timeout; the host's CORS header and 5-minute cache in `vercel.json` are unchanged) and uses the remote copy when online, the built-in copy (the same file at build time, imported by `src/data/liveRates.ts`) offline. `parseRates()` takes each group (gold, repo, small savings) and each note from the remote file only when valid, and ignores a remote file older than the build. Screens read `useLiveRates()` / `useLiveDefault()` (`src/hooks/useLiveRates.ts`); never import a rate constant into an app screen. `src/data/rateEnvironment.ts` re-exports the built-in values for the website pages. **To update rates: edit `public/config.json` → `rates` and `ratesUpdated`, run `node scripts/qa-remote-rates.mjs`, push to `main`** (no app build needed; also rebuilds the website). Never change `latestVersion` in the same edit unless asked.
+
+### Rates that change often (`public/config.json` → `rates`)
+The gold default price (IBJA 999, with its date), the repo rate, the small-savings rates for the quarter and the bank/RBI rate notes (15 notes in all 6 languages) live in `public/config.json` → `rates`, with a `ratesUpdated` date shown in the app as "Rates as of …". The app fetches the file at start-up (`RemoteConfigService`, www then apex, 5 s timeout; the host's CORS header and 5-minute cache in `vercel.json` are unchanged) and uses the remote copy when online, the built-in copy (the same file at build time, imported by `src/data/liveRates.ts`) offline. `parseRates()` takes each group (gold, repo, small savings) and each note from the remote file only when valid, and ignores a remote file older than the build. Screens read `useLiveRates()` / `useLiveDefault()` (`src/hooks/useLiveRates.ts`); never import a rate constant into an app screen. `src/data/rateEnvironment.ts` re-exports the built-in values for the website pages. **To update rates: edit `public/config.json` → `rates` and `ratesUpdated`, run `node scripts/qa-remote-rates.mjs`, push to `main`** (no app build needed; also rebuilds the website). Never change `latestVersion` in the same edit unless asked.
 
 ### State layer: Zustand stores (`src/store/`)
 All persistent user state lives in Zustand stores with the `persist` middleware, each writing to a distinct `localStorage` key:

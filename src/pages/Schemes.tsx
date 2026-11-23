@@ -3,7 +3,8 @@ import { useNavigate } from 'react-router-dom';
 import { Search, ChevronRight, Bookmark, Users, GraduationCap, Tractor, Building2, UserCheck, Shield, Home as HomeIcon, Landmark, Heart, Briefcase, HandHeart, Clock, ChevronDown } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { schemes, schemeCategories } from '../data/schemes';
-import { SMALL_SAVINGS } from '../data/rateEnvironment';
+import { useLiveRates } from '../hooks/useLiveRates';
+import { smallSavingsQuarterLabel } from '../utils/saveUiLabels';
 import { useSchemeStore } from '../store/useSchemeStore';
 import { useTranslatedSchemeList } from '../hooks/useTranslatedScheme';
 import DisclaimerComponent from '../components/DisclaimerComponent';
@@ -15,6 +16,7 @@ const catIcons: Record<string, React.ElementType> = { Women: Users, Education: G
 export default function Schemes() {
     const navigate = useNavigate();
     const { t } = useTranslation();
+    useLiveRates(); // re-render when the live quarter label arrives
     const { bookmarkedSchemes, addBookmark, removeBookmark } = useSchemeStore();
     const [search, setSearch] = useState('');
     const [selectedCat, setSelectedCat] = useState('');
@@ -70,7 +72,7 @@ export default function Schemes() {
                     📅 {t('schemes.quarterlyNoteTitle', 'Rates revised every quarter')}
                 </p>
                 <p className="text-[10px] text-amber-700/80 dark:text-amber-400/80 leading-snug">
-                    {t('schemes.quarterlyNoteBody', { quarter: SMALL_SAVINGS.label, defaultValue: 'PPF, SSY, NSC, KVP, POMIS, SCSS rates are notified by the Govt of India each quarter (Mar / Jun / Sep / Dec). Current rates are for {{quarter}}. Verify the current rate at indiapost.gov.in or rbi.org.in before investing.' })}
+                    {t('schemes.quarterlyNoteBody', { quarter: smallSavingsQuarterLabel(), defaultValue: 'PPF, SSY, NSC, KVP, POMIS, SCSS rates are notified by the Govt of India each quarter (Mar / Jun / Sep / Dec). Current rates are for {{quarter}}. Verify the current rate at indiapost.gov.in or rbi.org.in before investing.' })}
                 </p>
             </div>
 
@@ -85,6 +87,7 @@ export default function Schemes() {
                                 <div className="flex gap-1.5 flex-wrap">
                                     <span className="px-2 py-0.5 rounded-md text-[10px] font-medium bg-brand-blue/15 text-brand-blue">{t('schemes.centralGovt')}</span>
                                     {scheme.popular && <span className="px-2 py-0.5 rounded-md text-[10px] font-medium bg-brand-green/15 text-brand-green">{t('schemes.popular')}</span>}
+                                    {scheme.mergedInto && <span className="px-2 py-0.5 rounded-md text-[10px] font-medium bg-amber-500/15 text-amber-600">{t('schemes.mergedTag', 'Merged')}</span>}
                                 </div>
                                 <button onClick={(e) => { e.stopPropagation(); isBookmarked ? removeBookmark(scheme.id) : addBookmark(scheme.id); }}>
                                     <Bookmark size={16} className={isBookmarked ? 'text-brand-gold fill-brand-gold' : 'text-muted-foreground'} />

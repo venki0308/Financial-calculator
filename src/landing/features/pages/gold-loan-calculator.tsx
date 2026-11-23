@@ -2,19 +2,22 @@
  * /gold-loan-calculator — primary query "gold loan calculator" (SEO_PLAN.md §5a). The slug is not
  * /gold-loan because that is the app route (it 308s here). Figures: the app's gold-loan formula
  * (features/math.goldLoanEligibility, copied from GoldLoanCalculator.tsx) and calculateReducingEMI.
- * Rules: RBI Lending Against Gold and Silver Collateral Directions, 2025; rate: IBJA 17 Nov 2026
- * (seo/research/verified-facts-2026-11-17.md).
+ * Rules: RBI Lending Against Gold and Silver Collateral Directions, 2025; rate: the IBJA 999 rate in
+ * public/config.json → rates.gold, the same value the app uses (verified-facts-2026-11-17.md for the rules).
  */
 import { calculateReducingEMI, goldLtvForLoan, goldValueForLoan } from '../../../utils/calculations';
 import { GOLD_PURITY, goldLoanEligibility, type GoldPurity } from '../math';
 import { amt, inr } from '../fmt';
 import { DataTable, Rules, Scenarios, Section } from '../ui';
 import type { FeatureDef } from '../types';
+import { BUILT_IN_RATES } from '../../../data/liveRates';
 
 const RBI_GOLD = { label: 'RBI Lending Against Gold and Silver Collateral Directions, 2025', url: 'https://www.rbi.org.in/scripts/FS_Notification.aspx?Id=12859' };
 const IBJA = { label: 'IBJA gold rates', url: 'https://ibjarates.com/' };
 
-const RATE24 = 13420, RATE_DATE = '17 Nov 2026';
+const GOLD = BUILT_IN_RATES.gold;
+const RATE24 = GOLD.rate24k;
+const RATE_DATE = new Date(`${GOLD.date}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
 const g50 = goldLoanEligibility(50, RATE24, '22K');
 const g10 = goldLoanEligibility(10, RATE24, '22K');
 const g20 = goldLoanEligibility(20, RATE24, '22K');
@@ -95,7 +98,7 @@ function Body() {
                 { text: 'Loan-to-value limits for gold loans taken for consumption: 85% for loans up to ₹2.5 lakh, 80% above ₹2.5 lakh up to ₹5 lakh, and 75% above ₹5 lakh. Lenders had to comply by 1 April 2026.', source: RBI_GOLD },
                 { text: 'Gold is valued at the lower of the 30-day average closing price or the previous day’s closing price for the same purity, published by IBJA or a SEBI-regulated commodity exchange. Stones and other metals are not counted.', source: RBI_GOLD },
                 { text: 'For bullet repayment loans, the loan-to-value limit is checked on the total amount payable at maturity, and the tenure can be at most 12 months.', source: RBI_GOLD },
-                { text: `IBJA 999 (24K) rate on ${RATE_DATE}: ${inr(RATE24)}/g; 916 (22K): ₹12,293/g, both before GST.`, source: IBJA },
+                { text: `IBJA 999 (24K) rate on ${RATE_DATE}: ${inr(RATE24)}/g; 916 (22K): ${inr(GOLD.rate916 ?? Math.round(RATE24 * 0.916))}/g, both before GST.`, source: IBJA },
             ]} />
         </>
     );
@@ -108,7 +111,7 @@ export const goldLoanCalculator: FeatureDef = {
     h1: 'Gold loan calculator: how much loan per gram of gold',
     crumb: 'Gold loan',
     category: 'loans',
-    updated: '2026-11-17',
+    updated: '2026-11-24',
     analyticsTitle: 'Website - Gold Loan',
     eyebrow: `Gold loans · IBJA rate ${RATE_DATE}`,
     answer: (

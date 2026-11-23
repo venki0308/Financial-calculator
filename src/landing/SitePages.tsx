@@ -164,6 +164,12 @@ export function SchemeView({ page, footer }: { page: SchemePage; footer: FooterG
             <List title="Documents" items={s.documents} />
             <List title="How to apply" items={s.howToApply} />
             {s.notes && <section className="prose-sec"><h2 className="serif">Notes</h2><p>{s.notes}</p></section>}
+            {s.sourceLinks && s.sourceLinks.length > 0 && (
+                <section className="prose-sec">
+                    <h2 className="serif">Sources</h2>
+                    <ul>{s.sourceLinks.map((l) => <li key={l.url}><a className="text-link" href={l.url} rel="noopener external" target="_blank">{new URL(l.url).hostname.replace(/^www./, '')}</a>{l.date ? ` (${longDate(l.date)})` : ''}</li>)}</ul>
+                </section>
+            )}
             {page.guide && <p className="guide-link"><a className="text-link" href={page.guide}>Work out the returns with the calculator <span aria-hidden="true">→</span></a></p>}
             <p className="disc">Details as listed in the FinCalix app{page.verified ? `, last checked against the official source on ${page.verified}` : ''}. Rules and rates change: confirm on the official website before you apply. FinCalix is not affiliated with the Government of India.</p>
         </Page>

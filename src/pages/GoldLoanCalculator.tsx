@@ -39,6 +39,8 @@ import { saveLoan as saveLoanToStorage, generateLoanId, type SavedLoan } from '.
 import { todayStr } from '../utils/dateUtils';
 import { useCibil } from '../context/CibilContext';
 import { useLiveStatusStore } from '../store/useLiveStatusStore';
+import { useLiveDefault, useLiveRates } from '../hooks/useLiveRates';
+import { formatDateUI } from '../utils/uiLocale';
 
 ChartJS.register(ArcElement, Tooltip, Legend);
 
@@ -62,10 +64,8 @@ const PURITY_OPTIONS: { id: Purity; label: string; factorText: string }[] = [
     { id: '18K', label: '18K', factorText: '75.0%' },
 ];
 
-// Default 24K rate (₹/g) — October 2026 reference. IBJA 999 fine gold was
-// ₹14,943/g (9 Oct 2026 PM) and ₹14,806/g (12 Oct 2026); jeweller 24K retail
-// ~₹15,100/g. Banks value pledged gold at the IBJA 22K/999 rate, not retail.
-const DEFAULT_GOLD_RATE_24K = 13600;
+// Default 24K rate (₹/g): the IBJA 999 rate in public/config.json → rates.gold (remote when online,
+// built-in offline), shown with its date under the input. Banks value pledged gold at IBJA rates, not retail.
 
 // RBI 2026 tier thresholds (in ₹) — effective April 1, 2026
 const TIER_85_MAX = 250000;   // ≤ ₹2.5L → 85% LTV, no credit check required
@@ -190,7 +190,9 @@ export default function GoldLoanCalculator() {
     const [mode, setMode] = useState<Mode>('byWeight');
     const [goldWeight, setGoldWeight] = useState(50);
     const [purity, setPurity] = useState<Purity>('22K');
-    const [goldRate24K, setGoldRate24K] = useState(DEFAULT_GOLD_RATE_24K);
+    const liveRates = useLiveRates();
+    const [goldRate24K, setGoldRate24K] = useLiveDefault(liveRates.gold.rate24k);
+    const goldRateDate = formatDateUI(liveRates.gold.date, { day: 'numeric', month: 'short', year: 'numeric' });
     const [loanAmountNeeded, setLoanAmountNeeded] = useState(300000);
     const [interestRate, setInterestRate] = useState(11.0);
     const [tenureMonths, setTenureMonths] = useState(12);
@@ -680,7 +682,7 @@ export default function GoldLoanCalculator() {
                     </div>
 
                     {/* Gold rate */}
-                    <NumberInput label={t('goldLoan.goldRate24K')} value={goldRate24K} onChange={setGoldRate24K} min={1000} max={20000} prefix="₹" suffix={t('loanUi.perGram', '/g')} helperText={t('goldLoan.rateSourceHelper')} />
+                    <NumberInput label={t('goldLoan.goldRate24K')} value={goldRate24K} onChange={setGoldRate24K} min={1000} max={20000} prefix="₹" suffix={t('loanUi.perGram', '/g')} helperText={t('goldLoan.rateSourceHelper', { rate: liveRates.gold.rate24k.toLocaleString('en-IN'), date: goldRateDate })} />
 
                     {/* Reverse-mode required gold display */}
                     {mode === 'byAmount' && (

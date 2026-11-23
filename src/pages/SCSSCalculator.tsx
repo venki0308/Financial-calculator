@@ -15,7 +15,8 @@ import SmartInsight from '../components/SmartInsight';
 import WhatIfSimulator from '../components/WhatIfSimulator';
 import ShareableCard from '../components/ShareableCard';
 import { formatINR } from '../utils/calculations';
-import { SMALL_SAVINGS } from '../data/rateEnvironment';
+import { useLiveDefault, useLiveRates } from '../hooks/useLiveRates';
+import RatesAsOf from '../components/RatesAsOf';
 import { smallSavingsQuarterLabel } from '../utils/saveUiLabels';
 import { calculateScssStatus, type ScssStatusInput } from '../utils/investmentStatusEngine';
 import { exportToPDF, exportToExcel, ExportConfig } from '../utils/exportReport';
@@ -27,6 +28,7 @@ import { useHistoryTracker } from '../hooks/useHistoryTracker';
 ChartJS.register(ArcElement, Tooltip, Legend);
 
 export default function SCSSCalculator() {
+    const liveRates = useLiveRates();
     const { t } = useTranslation();
     useTrackCalculator();
     const navigate = useNavigate();
@@ -34,7 +36,7 @@ export default function SCSSCalculator() {
     const c = useAppColors();
 
     const [investment, setInvestment] = useState(1500000);
-    const [rate, setRate] = useState<number>(SMALL_SAVINGS.rates.scss);
+    const [rate, setRate] = useLiveDefault(liveRates.smallSavings.rates.scss);
     const [tenure, setTenure] = useState<5 | 8>(5);
     const [saved, setSaved] = useState(false);
     const [lastSavedId, setLastSavedId] = useState<string | null>(null);
@@ -240,7 +242,8 @@ export default function SCSSCalculator() {
                 {/* Inputs */}
                 <div className="space-y-3">
                     <NumberInput label={t('scss.investmentAmount')} value={investment} onChange={setInvestment} min={1000} max={3000000} prefix="₹" helperText={t('scss.maxInvestment')} />
-                    <NumberInput label={t('scss.interestRate')} value={rate} onChange={setRate} min={1} max={15} suffix="%" step={0.1} helperText={t('scss.currentRate', { rate: SMALL_SAVINGS.rates.scss, quarter: smallSavingsQuarterLabel() })} />
+                    <NumberInput label={t('scss.interestRate')} value={rate} onChange={setRate} min={1} max={15} suffix="%" step={0.1} helperText={t('scss.currentRate', { rate: liveRates.smallSavings.rates.scss, quarter: smallSavingsQuarterLabel() })} />
+                    <RatesAsOf className="text-muted-foreground text-[10px] mt-1 mb-2" />
 
                     {/* Tenure Toggle */}
                     <div className="space-y-1.5">

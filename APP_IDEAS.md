@@ -86,7 +86,9 @@ changed in the app; each needs its own app release. Sources: `seo/research/verif
     ₹48 lakh + 10% → app extra tax ₹1,49,760, correct ₹2,68,476. (The website uses compareSalaryTax.)
 28. **GST screen** still offers 12% and 28% as standard slabs (rates in force since 22 Sep 2025: 5/18/40%, plus
     special rates); en.json `hra.newRegimeDisabledBody` cites "Section 115BAC" (now s.202).
-29. **PM-DAKSH shown as active** — merged into PMKVY from 2024-25 (PIB, 22 Oct 2026). Set `isActive: false` on
+29. **(Fixed in 1.3.1 build 23, 24 Nov 2026: PM-DAKSH merged notice + `isActive: false`, PMEGP portal, Startup
+    India ₹200 crore, and the PMMVY, KCC, NPS, Mudra, PM Vishwakarma, PM Surya Ghar app records. Still open below:
+    MGNREGA, Vidyalaxmi and DAY-NRLM portal links, NMMS 55%, e-Shram age.)** PM-DAKSH shown as active — merged into PMKVY from 2024-25 (PIB, 22 Oct 2026). Set `isActive: false` on
     `c-pmdaksh` in `src/data/schemes.ts` (the website already leaves it out via `src/landing/schemes/ended.ts`;
     the edit to the shared data file was not made in the SEO run). Also update the app's official links:
     c-mgnrega → vbgramg.dord.gov.in, c-vidyalakshmi → pmvidyalaxmi.co.in, c-pmegp → pmegp.msme.gov.in,

@@ -11,6 +11,8 @@
 // 5. No two pages (feature pages and scheme pages with content) share more than 10% of their own text (8-word shingles), so no page is
 //    a near-duplicate of another (SEO_PLAN.md: quality over volume).
 import fs from 'node:fs';
+// The gold rate on /gold-loan-calculator is the app's rate in public/config.json → rates.gold.
+const GOLD24 = JSON.parse(fs.readFileSync('public/config.json', 'utf8')).rates.gold.rate24k;
 import { buildSync } from 'esbuild';
 
 let passed = 0, failed = 0;
@@ -73,8 +75,8 @@ console.log('\n1. math.ts against independent formulas');
     const indepMax = (v) => Math.floor((v * 0.75 > 500000 ? v * 0.75 : v * 0.8 > 250000 ? Math.min(v * 0.8, 500000) : Math.min(v * 0.85, 250000)) + 1e-6);
     const bad = [];
     for (const g of [1, 5, 10, 21, 22, 23, 24, 25, 40, 45, 46, 50, 54, 100, 500]) for (const p of Object.keys(purity)) {
-        const v = Math.round(g * 13420 * purity[p]);
-        const e = math.goldLoanEligibility(g, 13420, p);
+        const v = Math.round(g * GOLD24 * purity[p]);
+        const e = math.goldLoanEligibility(g, GOLD24, p);
         const ltv = e.maxLoan <= 250000 ? 85 : e.maxLoan <= 500000 ? 80 : 75;
         if (e.value !== v || e.maxLoan !== indepMax(v) || e.ltv !== ltv) bad.push(`${g} g ${p}: ${e.maxLoan} vs ${indepMax(v)}`);
     }
@@ -150,7 +152,7 @@ console.log('\n4. Headline figures, computed independently, are on their pages (
     const r = 0.01, k = 180;
     const sip15 = Math.round(1e7 * r / ((1 + r) ** k - 1) / (1 + r));
     const ccInt = 50000 * 0.42 / 365 * 30;
-    const gold50 = Math.floor(Math.round(50 * 13420 * 0.916) * 0.8);
+    const gold50 = Math.floor(Math.round(50 * GOLD24 * 0.916) * 0.8);
     const td = Math.round(100000 * ((1 + 7.5 / 400) ** 4 - 1));
     const want = [
         ['old-vs-new-tax-regime', inr(544000)],

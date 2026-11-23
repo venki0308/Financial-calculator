@@ -7,7 +7,13 @@
 
 ## 1.3.1 (build 23) — prepared 23 Nov 2026
 
-Build 22 (1.3.0) is already in Play Console. Build 23 changes only the daily quotes. `public/config.json` is unchanged (`latestVersion` stays 1.2.9 until a newer version is live on Play).
+Build 22 (1.3.0) is already in Play Console. Build 23 changes the daily quotes, refreshes rates and scheme facts (24 Nov 2026) and moves the rates that change often into `public/config.json`. `latestVersion` in `public/config.json` stays 1.2.9 until a newer version is live on Play.
+
+### Rates and scheme facts (24 Nov 2026)
+- **Rates refresh without an app update.** Gold default price (IBJA 999 with its date), repo rate, small-savings rates and the bank/RBI rate notes (6 languages) now live in `public/config.json` → `rates` with a `ratesUpdated` date. The app uses the copy on fincalix.com when online and the built-in copy offline; a missing, malformed or older remote value falls back to the built-in one, group by group (`node scripts/qa-remote-rates.mjs`, 49 checks). "Rates as of <date>" shows on the rate notes, the gold calculator, the Post Office calculators and the loan tracker insight. The rate notes left the locale files (`rateCtx.*`).
+- **Gold loan calculator:** default ₹12,495/g (IBJA 999, 23 Nov 2026; was ₹13,600), date shown under the input. The website's gold-loan page uses the same value.
+- **Loan notes:** two-wheeler rates from the banks' own pages (SBI 11.85–15.85%, ICICI from 12%, HDFC from 14.50%; was "10–14%"); ICICI personal loan "9.99–10.25%" (its pages disagree). Notes titles no longer carry a month.
+- **Schemes (official sources, with links and dates on the scheme screen):** PM-DAKSH merged into PMKVY (notice + "Merged" tag; no longer counted); PM-KUSUM, PMEGP and PMFME: approved period ended, continuation not yet announced; PM-KUSUM central subsidy 30% (50% NE/hill/island); Startup India ₹200 crore turnover, deep-tech, co-operatives, Section 140; PM Matru Vandana second girl child ₹6,000, JSY not JSSK; KCC concession up to ₹3 lakh, RBI KCC Directions from 1 Jan 2027, no built-in accident cover; NPS age 18–85, 20% annuity, names and PoP charges from 1 Dec 2026; PM Surya Ghar ends 31 Mar 2027 unless extended; Mudra guarantee fund to 2031; PM Vishwakarma registration through CSCs; PMEGP portal pmegp.msme.gov.in. "Last verified" updated (11 changed schemes 24 Nov, 38 checked 23 Nov).
 
 ### Daily quotes: simple, positive, no author (owner's brief, 23 Nov 2026)
 - **No author is shown.** The Home card and the 7 AM notification show the quote alone, “quote”, in all six languages: no author line, no "(Kural 620)", no "Bengali proverb". Bell entries saved by older builds are shown without their author too. Author, source and URL stay in the data files as records only.

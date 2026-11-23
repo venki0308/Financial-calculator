@@ -23,6 +23,8 @@ export interface FincalixRemoteConfig {
         message: string;
         required: boolean;
     };
+    /** Rates that change often; validated by parseRates() in src/data/liveRates.ts. Absent offline. */
+    rates?: unknown;
 }
 
 // -----------------------------------------------------------
@@ -97,6 +99,14 @@ export const RemoteConfigService = {
             })();
         }
         return inFlight;
+    },
+
+    /** Forget a failed (offline) result so the next getConfig() asks the network again. */
+    refresh(): void {
+        if (cachedConfig === DEFAULT_CONFIG) {
+            cachedConfig = null;
+            inFlight = null;
+        }
     },
 
     /** Compare semver strings: returns 1 if a > b, -1 if a < b, 0 if equal */

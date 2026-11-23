@@ -34,6 +34,10 @@ export interface Scheme {
     launchYear?: number;
     isActive?: boolean;
     verifiedSource?: string;
+    /** Id of the scheme this one was merged into (shown as a notice; the scheme stays listed). */
+    mergedInto?: string;
+    /** Official sources for the latest change in `notes`; date = date of the source document (YYYY-MM-DD). */
+    sourceLinks?: { url: string; date?: string }[];
 }
 
 export const states = [
@@ -84,7 +88,7 @@ export const schemes: Scheme[] = [
         documents: ['Aadhaar Card (mandatory)', 'Bank account details', 'Land ownership records (verified by state government)'],
         howToApply: ['Visit pmkisan.gov.in', 'Click "New Farmer Registration"', 'Enter Aadhaar and land details', 'Verification done by state authorities'],
         notes: 'Income taxpayers and government pensioners are not eligible.',
-        launchYear: 2019, lastVerified: '2026-11-16',
+        launchYear: 2019, lastVerified: '2026-11-23',
         verifiedSource: 'pmkisan.gov.in', isActive: true,
     },
     {
@@ -110,12 +114,12 @@ export const schemes: Scheme[] = [
         ministry: 'Ministry of Agriculture and Farmers Welfare',
         officialWebsite: 'https://www.nabard.org/',
         applicationType: 'Bank Application',
-        benefitAmount: 'Credit up to ₹5 lakh',
+        benefitAmount: 'Concessional interest on loans up to ₹3 lakh',
         eligibility: ['Farmers, tenant farmers, sharecroppers', 'Livestock and fishery farmers', 'Self Help Groups of farmers'],
-        benefits: ['Credit up to ₹5 lakh at concessional rates (limit raised from ₹3 lakh in Budget 2025, effective FY 2025-26)', 'Effective 4% p.a. for timely repayers (7% base minus 3% prompt repayment incentive; GoI provides 2% interest subvention to banks)', 'Flexible repayment after harvest', 'Personal accident insurance cover'],
+        benefits: ['Concessional interest on loans up to ₹3 lakh (RBI, 13 Jan 2026); the ₹5 lakh limit announced in Budget 2025 is not yet in RBI\'s rules', 'Effective 4% p.a. for timely repayers (7% base minus 3% prompt repayment incentive; GoI provides 2% interest subvention to banks)', 'Flexible repayment after harvest', 'No collateral needed for loans up to ₹2 lakh'],
         documents: ['Aadhaar Card', 'Land records or tenancy certificate', 'Bank account passbook', 'Passport photo'],
         howToApply: ['Apply at nearest bank, cooperative bank, or PACS', 'Submit land and identity documents', 'Bank assesses credit limit based on landholding'],
-        launchYear: 1998, lastVerified: '2026-08-20',
+        notes: 'New RBI KCC rules apply to cards sanctioned from 1 Jan 2027: one six-year facility, collateral-free up to ₹2 lakh (₹3 lakh with a recovery tie-up) and a flexible limit of ₹10,000 to ₹50,000 for marginal farmers (RBI Directions, 19 Jun 2026).', sourceLinks: [{ url: 'https://www.rbi.org.in/Scripts/NotificationUser.aspx?Id=13524&Mode=0', date: '2026-06-19' }], launchYear: 1998, lastVerified: '2026-11-24',
         verifiedSource: 'www.nabard.org', isActive: true,
     },
     {
@@ -132,7 +136,7 @@ export const schemes: Scheme[] = [
         documents: ['Aadhaar Card', 'Land records', 'Bank account passbook'],
         howToApply: ['No separate application — benefits delivered through the converged schemes in selected districts', 'Contact district agriculture office to check if your district is covered'],
         notes: 'Cabinet approved Jul 2025; launched 11 Oct 2025. ₹1.44 lakh crore over 6 years.',
-        launchYear: 2025, lastVerified: '2026-08-22', verifiedSource: 'pmindia.gov.in', isActive: true,
+        launchYear: 2025, lastVerified: '2026-11-23', verifiedSource: 'pmindia.gov.in', isActive: true,
     },
     {
         id: 'c-pmvbry', name: 'PM Viksit Bharat Rozgar Yojana', governmentLevel: 'central',
@@ -148,7 +152,7 @@ export const schemes: Scheme[] = [
         documents: ['Aadhaar-seeded UAN (activate via UMANG/face authentication)', 'Bank account linked to Aadhaar'],
         howToApply: ['No separate application for employees — incentive flows via EPFO once UAN is activated and Aadhaar-seeded', 'Activate UAN on the UMANG app; ensure employer files ECR returns'],
         notes: 'Effective for jobs created between 1 Aug 2025 and 31 Jul 2027.',
-        launchYear: 2025, lastVerified: '2026-08-22', verifiedSource: 'www.epfindia.gov.in', isActive: true,
+        launchYear: 2025, lastVerified: '2026-11-23', verifiedSource: 'www.epfindia.gov.in', isActive: true,
     },
     {
         id: 'c-pmkusum', name: 'PM KUSUM Scheme', governmentLevel: 'central',
@@ -158,12 +162,12 @@ export const schemes: Scheme[] = [
         ministry: 'Ministry of New and Renewable Energy',
         officialWebsite: 'https://pmkusum.mnre.gov.in',
         applicationType: 'Through Government Agency',
-        benefitAmount: 'Up to 60% central subsidy on solar pumps',
+        benefitAmount: '30% central subsidy on solar pumps (50% in North-East, hill and island areas)',
         eligibility: ['Farmers with grid-connected or diesel irrigation pumps', 'Farmer producer organizations', 'Cooperatives', 'Panchayats'],
-        benefits: ['Up to 60% government subsidy for solar pumps', 'Farmers can sell excess solar power to grid', 'Reduces diesel irrigation cost significantly', 'Decentralized renewable energy for agriculture'],
+        benefits: ['Central subsidy of 30% on solar pumps (50% in North-East, hill and island areas); with the state share, up to 60%', 'Farmers can sell excess solar power to grid', 'Reduces diesel irrigation cost significantly', 'Decentralized renewable energy for agriculture'],
         documents: ['Aadhaar Card', 'Land ownership documents', 'Electricity connection details'],
         howToApply: ['Apply through state renewable energy department portals', 'States implement component-wise — contact DISCOM or state nodal agency'],
-        launchYear: 2019, lastVerified: '2026-04-10',
+        notes: 'The approved scheme period ended on 31 Mar 2026. Projects sanctioned by 31 Dec 2025 may still be completed: solar pumps by 30 Sep 2026, solar plants and feeders by 31 Mar 2027 (MNRE order, 28 Mar 2026). Continuation of the scheme is not yet announced. Check pmkusum.mnre.gov.in or your state nodal agency.', sourceLinks: [{ url: 'https://pmkusum.mnre.gov.in/', date: '2026-03-28' }, { url: 'https://sansad.in/getFile/lsapps/loksabhaquestions/annex/188/AU1613_pL4wQI.pdf' }], launchYear: 2019, lastVerified: '2026-11-24',
         verifiedSource: 'mnre.gov.in', isActive: true,
     },
     {
@@ -178,7 +182,7 @@ export const schemes: Scheme[] = [
         benefits: ['Micro irrigation support (drip and sprinkler)', 'Water management and conservation', 'Irrigation infrastructure development', 'District irrigation plans'],
         documents: [],
         howToApply: ['Apply through state agriculture or irrigation departments', 'Implemented via district and state authorities'],
-        launchYear: 2015, lastVerified: '2026-04-10',
+        launchYear: 2015, lastVerified: '2026-11-23',
         verifiedSource: 'pmksy.gov.in', isActive: true,
     },
     {
@@ -193,7 +197,7 @@ export const schemes: Scheme[] = [
         benefits: ['AI-based crop advisory services', 'Satellite-based crop monitoring', 'Farmer database (Agri Stack)', 'Digital crop surveys'],
         documents: [],
         howToApply: ['This is a government policy initiative. Visit agristack.gov.in or agricoop.gov.in for information.'],
-        launchYear: 2024, lastVerified: '2026-04-10',
+        launchYear: 2024, lastVerified: '2026-11-23',
         verifiedSource: 'agriwelfare.gov.in', isActive: true,
     },
 
@@ -211,7 +215,7 @@ export const schemes: Scheme[] = [
         benefits: ['Guaranteed pension ₹1,000–₹5,000/month after 60', 'Scheme extended till FY 2030-31 (Cabinet, Jan 2026); 9 crore+ enrolments', 'Spouse gets pension on subscriber death', 'Nominee gets corpus on death of spouse', 'Tax benefit under Sec 80CCD / Sec 124 (ITA 2025)', 'Contribution depends on age and pension amount chosen'],
         documents: ['Aadhaar Card', 'Bank account passbook', 'Mobile number linked to Aadhaar'],
         howToApply: ['Visit any bank or post office', 'Fill APY form or apply via net banking', 'Choose monthly pension amount and contribution plan'],
-        launchYear: 2015, lastVerified: '2026-07-05',
+        launchYear: 2015, lastVerified: '2026-11-23',
         verifiedSource: 'www.npscra.proteantech.in', isActive: true,
     },
     {
@@ -227,7 +231,7 @@ export const schemes: Scheme[] = [
         benefits: ['₹3,000 monthly pension after age 60', 'Equal government contribution to premium', 'Spouse entitled to 50% pension on death'],
         documents: ['Aadhaar Card', 'Savings bank account or Jan Dhan account', 'Mobile number'],
         howToApply: ['Register through Common Service Centres (CSC)', 'Apply online at maandhan.in', 'Enrollment available through CSC centers and Maandhan portal'],
-        launchYear: 2019, lastVerified: '2026-04-10',
+        launchYear: 2019, lastVerified: '2026-11-23',
         verifiedSource: 'maandhan.in', isActive: true,
     },
     {
@@ -239,12 +243,12 @@ export const schemes: Scheme[] = [
         officialWebsite: 'https://www.npscra.proteantech.in/',
         applicationType: 'Online Application',
         taxBenefit: 'Sec 80CCD(1B) / Sec 124 (ITA 2025) additional deduction up to ₹50,000',
-        eligibility: ['Indian citizens aged 18–70', 'NRIs also eligible', 'Both employed and self-employed'],
-        benefits: ['Sec 80CCD(1B) / Sec 124 additional deduction up to ₹50,000', 'Market-linked returns with flexible fund choice', 'Pension on retirement (minimum 40% annuity)', 'Tier I (retirement) and Tier II (savings) accounts'],
+        eligibility: ['Indian citizens aged 18–85', 'NRIs also eligible', 'Both employed and self-employed'],
+        benefits: ['Sec 80CCD(1B) / Sec 124 additional deduction up to ₹50,000', 'Market-linked returns with flexible fund choice', 'Pension on retirement: at least 20% of the corpus buys an annuity (40% for government employees)', 'Tier I (retirement) and Tier II (savings) accounts'],
         documents: ['Aadhaar Card', 'PAN Card', 'Bank account details'],
         howToApply: ['Register at eNPS portal or through bank/post office', 'Choose pension fund manager and contribution amount'],
-        notes: 'Includes Tier I (retirement) and Tier II (voluntary savings) accounts. PFRDA 2026: All-Citizen/Corporate subscribers may take up to 80% as lump sum (minimum 20% annuity); schemes reclassified into risk categories A–E (Aug 2026); PoP charges revised from 1 Oct 2026.',
-        launchYear: 2004, lastVerified: '2026-10-13',
+        notes: 'Includes Tier I (retirement) and Tier II (voluntary savings) accounts. Non-government subscribers may take up to 80% as a lump sum at exit (at least 20% annuity); government employees 60% and 40%. From 1 Dec 2026 scheme names show the risk level instead of the A–E codes (PFRDA circular, 2 Nov 2026), and the revised Point of Presence charges apply from the same day (PFRDA moved the start from 1 Oct to 1 Dec 2026, circular of 26 Oct 2026).',
+        sourceLinks: [{ url: 'https://www.pfrda.org.in/', date: '2026-11-02' }], launchYear: 2004, lastVerified: '2026-11-24',
         verifiedSource: 'www.npscra.proteantech.in', isActive: true,
     },
     {
@@ -259,7 +263,7 @@ export const schemes: Scheme[] = [
         benefits: ['Long-term retirement savings started in childhood', 'Account converts to regular NPS at age 18', 'Market-linked returns from early age', 'Minimum annual contribution: ₹1,000'],
         documents: ['Birth certificate of minor', 'Aadhaar of guardian', 'Bank account details'],
         howToApply: ['Open account through NPS portal or banks', 'Guardian manages account until minor turns 18'],
-        launchYear: 2024, lastVerified: '2026-07-05',
+        launchYear: 2024, lastVerified: '2026-11-23',
         verifiedSource: 'www.npscra.proteantech.in', isActive: true,
     },
 
@@ -278,7 +282,7 @@ export const schemes: Scheme[] = [
         benefits: ['₹2 lakh life insurance cover', 'Premium ₹436 per year (auto-debited)', 'Coverage renewable every year', 'Nominee receives amount on death'],
         documents: ['Aadhaar Card', 'Bank account (auto-debit consent form)'],
         howToApply: ['Contact bank where savings account is held', 'Fill PMJJBY consent-cum-declaration form', 'Premium auto-debited on 31 May annually'],
-        launchYear: 2015, lastVerified: '2026-07-05', verifiedSource: 'jansuraksha.gov.in', isActive: true,
+        launchYear: 2015, lastVerified: '2026-11-23', verifiedSource: 'jansuraksha.gov.in', isActive: true,
     },
     {
         id: 'c-pmsby', name: 'PM Suraksha Bima Yojana', governmentLevel: 'central',
@@ -293,7 +297,7 @@ export const schemes: Scheme[] = [
         benefits: ['₹2 lakh accidental death/total disability cover', '₹1 lakh partial disability cover', 'Premium only ₹20 per year'],
         documents: ['Aadhaar Card', 'Bank account (auto-debit consent)'],
         howToApply: ['Contact bank where savings account is held', 'Fill PMSBY consent form', 'Premium ₹20 auto-debited annually'],
-        launchYear: 2015, lastVerified: '2026-07-05', verifiedSource: 'jansuraksha.gov.in', isActive: true,
+        launchYear: 2015, lastVerified: '2026-11-23', verifiedSource: 'jansuraksha.gov.in', isActive: true,
     },
 
     // ── HOUSING ───────────────────────────────────────────────────────────────
@@ -309,7 +313,7 @@ export const schemes: Scheme[] = [
         benefits: ['₹2.5 lakh capital assistance for EWS/LIG beneficiaries', 'Interest Subsidy Scheme (ISS): 4% subsidy on first ₹8 lakh of loan — up to ₹1.80 lakh, paid in 5 annual instalments (house value up to ₹35 lakh)', 'In-Situ Slum Redevelopment (ISSR) and Affordable Housing in Partnership (AHP)', 'Valid for loans sanctioned from 1 Sep 2024 (scheme runs to Aug 2029)'],
         documents: ['Aadhaar Card', 'Income certificate', 'Property documents', 'Bank account passbook'],
         howToApply: ['Apply at pmaymis.gov.in', 'Or visit CSC / Urban Local Body (ULB)', 'Submit documents for verification'],
-        launchYear: 2015, lastVerified: '2026-07-05', verifiedSource: 'pmay-urban.gov.in', isActive: true,
+        launchYear: 2015, lastVerified: '2026-11-23', verifiedSource: 'pmay-urban.gov.in', isActive: true,
     },
     {
         id: 'c-pmay-g', name: 'PM Awas Yojana Gramin', governmentLevel: 'central',
@@ -324,7 +328,7 @@ export const schemes: Scheme[] = [
         benefits: ['₹1.2 lakh (plain) / ₹1.3 lakh (hilly) for construction', '₹12,000 additional for toilet', 'MGNREGA wages for unskilled work'],
         documents: [],
         howToApply: ['Beneficiaries selected by Gram Sabha from SECC list', 'Contact Gram Panchayat for inclusion/grievance'],
-        launchYear: 2016, lastVerified: '2026-07-05', verifiedSource: 'pmayg.dord.gov.in', isActive: true,
+        launchYear: 2016, lastVerified: '2026-11-23', verifiedSource: 'pmayg.dord.gov.in', isActive: true,
     },
 
     // ── HEALTH ────────────────────────────────────────────────────────────────
@@ -357,7 +361,7 @@ export const schemes: Scheme[] = [
         documents: ['No document needed at admission', 'Police/112 accident intimation (raised by hospital or police)', 'Any ID of the victim, if available'],
         howToApply: ['Call 112/108 and reach the nearest empanelled hospital', 'Tell the hospital it is a road-accident case — they raise the claim on the NHA/eDAR portal', 'No registration or application by the victim'],
         notes: 'Replaces the 2025 pilot. Treatment beyond ₹1.5 lakh or 7 days is billed normally (or to your own insurer / AB PM-JAY card if eligible).',
-        launchYear: 2026, lastVerified: '2026-10-12', verifiedSource: 'newsonair.gov.in', isActive: true,
+        launchYear: 2026, lastVerified: '2026-11-23', verifiedSource: 'newsonair.gov.in', isActive: true,
     },
     {
         id: 'c-telemanas', name: 'Tele-MANAS Helpline', governmentLevel: 'central',
@@ -371,7 +375,7 @@ export const schemes: Scheme[] = [
         benefits: ['24/7 toll-free helpline (14416)', 'Multilingual mental health counselling', 'Referral to state mental health specialists', 'Free of cost'],
         documents: [],
         howToApply: ['Call toll-free helpline 14416', 'Or access via telemanas.mohfw.gov.in'],
-        launchYear: 2022, lastVerified: '2026-04-10', verifiedSource: 'mohfw.gov.in', isActive: true,
+        launchYear: 2022, lastVerified: '2026-11-23', verifiedSource: 'mohfw.gov.in', isActive: true,
     },
     {
         id: 'c-abdm', name: 'Ayushman Bharat Digital Mission', governmentLevel: 'central',
@@ -385,7 +389,7 @@ export const schemes: Scheme[] = [
         benefits: ['Unique 14-digit ABHA (Health ID)', 'Digital health records accessible anywhere', 'Consent-based sharing with doctors/hospitals'],
         documents: ['Aadhaar Card', 'Mobile number'],
         howToApply: ['Register at abdm.gov.in or ABHA app', 'Link Aadhaar for verification', 'Generate ABHA card'],
-        launchYear: 2021, lastVerified: '2026-04-10', verifiedSource: 'abdm.gov.in', isActive: true,
+        launchYear: 2021, lastVerified: '2026-11-23', verifiedSource: 'abdm.gov.in', isActive: true,
     },
 
     // ── ENERGY ────────────────────────────────────────────────────────────────
@@ -401,7 +405,7 @@ export const schemes: Scheme[] = [
         benefits: ['Free LPG connection with first cylinder (deposit-free; ₹1,600 financial assistance)', 'Stove (chulha) support EMI option', '₹300/cylinder subsidy continues in FY 2026-27, now capped at 4 subsidised refills/year (was 9 — reduced Jun 2026; max ₹1,200/yr)', 'Clean cooking fuel reducing indoor air pollution'],
         documents: ['Aadhaar Card', 'BPL/SECC/PMAY-G identification', 'Bank account passbook'],
         howToApply: ['Apply at nearest LPG distributor (HP/Bharat/Indane Gas)', 'Apply online at pmuy.gov.in/ujjwala2.html', 'Submit Aadhaar and BPL/SECC proof', 'Connection issued after document verification'],
-        launchYear: 2016, lastVerified: '2026-10-12', verifiedSource: 'pmuy.gov.in', isActive: true,
+        launchYear: 2016, lastVerified: '2026-11-23', verifiedSource: 'pmuy.gov.in', isActive: true,
     },
     {
         id: 'c-pmsgmby', name: 'PM Surya Ghar Muft Bijli Yojana', governmentLevel: 'central',
@@ -413,10 +417,10 @@ export const schemes: Scheme[] = [
         applicationType: 'Online Application' as ApplicationType,
         benefitAmount: 'Subsidy up to ₹78,000 for rooftop solar',
         eligibility: ['Residential households', 'Grid-connected electricity consumers', 'Valid electricity consumer number'],
-        benefits: ['Central subsidy up to ₹78,000 for rooftop solar', 'Up to 300 free units/month', 'Sell excess power to DISCOM', 'Long-term savings on electricity bills'],
+        benefits: ['Central subsidy up to ₹78,000 for rooftop solar', 'A 3 kW system makes about 300 units a month, cutting the bill', 'Sell excess power to DISCOM', 'Long-term savings on electricity bills'],
         documents: ['Aadhaar Card', 'Recent electricity bill', 'Bank account passbook'],
         howToApply: ['Register at pmsuryaghar.gov.in', 'Apply through your DISCOM', 'Select approved vendor', 'Apply for subsidy post-installation'],
-        launchYear: 2024, lastVerified: '2026-07-05', verifiedSource: 'pmsuryaghar.gov.in', isActive: true,
+        notes: 'The scheme guidelines run until FY 2026-27, so the current scheme ends on 31 Mar 2027 unless it is extended; an extension is not yet announced. Claims for older Phase-II rooftop systems are accepted only until 30 Nov 2026 (MNRE order, 31 Aug 2026).', sourceLinks: [{ url: 'https://cdnbbsr.s3waas.gov.in/s303412aef4dcdee4f934f7bf599f89783/uploads/2026/10/202610011688339072.pdf', date: '2026-08-31' }], launchYear: 2024, lastVerified: '2026-11-24', verifiedSource: 'pmsuryaghar.gov.in', isActive: true,
     },
 
     // ── BANKING / FINANCIAL INCLUSION ─────────────────────────────────────────
@@ -432,7 +436,7 @@ export const schemes: Scheme[] = [
         benefits: ['Zero balance savings account', 'RuPay Debit Card with ₹2 lakh accident insurance', 'Overdraft up to ₹10,000 after 6 months'],
         documents: ['Aadhaar Card (or any official ID)', 'Passport photo'],
         howToApply: ['Visit any scheduled bank or Business Correspondent', 'Fill Jan Dhan account opening form', 'Submit identity documents'],
-        launchYear: 2014, lastVerified: '2026-04-10', verifiedSource: 'pmjdy.gov.in', isActive: true,
+        launchYear: 2014, lastVerified: '2026-11-23', verifiedSource: 'pmjdy.gov.in', isActive: true,
     },
 
     // ── LOANS / MSME ──────────────────────────────────────────────────────────
@@ -449,8 +453,8 @@ export const schemes: Scheme[] = [
         benefits: ['Shishu: up to ₹50,000', 'Kishor: ₹50,001–₹5 lakh', 'Tarun: ₹5 lakh–₹10 lakh', 'Tarun Plus: ₹10 lakh–₹20 lakh (for entrepreneurs with good Tarun repayment history — Budget 2024)', 'No collateral required'],
         documents: ['Aadhaar Card', 'PAN Card', 'Business plan', 'Address proof of business'],
         howToApply: ['Visit any scheduled bank, MFI, or NBFC', 'Submit application with business plan', 'Bank verifies and sanctions loan'],
-        notes: 'Loans up to ₹20 lakh under Tarun Plus category (2024 update). Interest rates vary by lending institution.',
-        launchYear: 2015, lastVerified: '2026-04-10', verifiedSource: 'mudra.org.in', isActive: true,
+        notes: 'Loans up to ₹20 lakh under Tarun Plus (2024). Interest rates vary by lender and there is no interest subsidy. Lenders\' risk is covered by the Credit Guarantee Fund for Micro Units, continued until 31 Mar 2031 (Cabinet, 11 Nov 2026).',
+        sourceLinks: [{ url: 'https://www.pmindia.gov.in/en/news_updates/cabinet-approves-continuation-of-credit-guarantee-fund-for-micro-units/', date: '2026-11-11' }], launchYear: 2015, lastVerified: '2026-11-24', verifiedSource: 'mudra.org.in', isActive: true,
     },
 
     {
@@ -467,7 +471,7 @@ export const schemes: Scheme[] = [
         documents: ['Aadhaar of proprietor/partner/director', 'PAN of business', 'GSTIN (if applicable)', 'Bank account details'],
         howToApply: ['Visit udyamregistration.gov.in (no fee — beware of paid agent sites)', 'Verify with Aadhaar OTP', 'Enter PAN/GST details — investment & turnover auto-fetched', 'Udyam certificate issued instantly online'],
         notes: 'Registration is completely free on the official portal. Revised (larger) classification limits effective 1 April 2025 let growing businesses retain MSME benefits longer.',
-        launchYear: 2020, lastVerified: '2026-07-05', verifiedSource: 'udyamregistration.gov.in', isActive: true,
+        launchYear: 2020, lastVerified: '2026-11-23', verifiedSource: 'udyamregistration.gov.in', isActive: true,
     },
 
     {
@@ -484,7 +488,7 @@ export const schemes: Scheme[] = [
         documents: ['Udyam Registration certificate', 'Business plan / project report', 'PAN, Aadhaar & KYC of promoters', 'Bank loan application'],
         howToApply: ['Apply for a business loan at any CGTMSE member bank or NBFC', 'Ask the bank to cover the loan under CGTMSE (bank applies on your behalf)', 'Bank sanctions the loan without collateral once guarantee is approved'],
         notes: 'You apply through the lender, not CGTMSE directly. Guarantee fee (charged annually on outstanding) is usually passed on to the borrower.',
-        launchYear: 2000, lastVerified: '2026-07-05', verifiedSource: 'cgtmse.in', isActive: true,
+        launchYear: 2000, lastVerified: '2026-11-23', verifiedSource: 'cgtmse.in', isActive: true,
     },
 
     {
@@ -501,7 +505,7 @@ export const schemes: Scheme[] = [
         documents: ['Udyam Registration certificate', 'Project report with machinery quotations', 'Financial statements', 'KYC of promoters'],
         howToApply: ['Approach a scheduled bank/NBFC registered with NCGTC', 'Submit project proposal for equipment purchase', 'Lender obtains MCGS-MSME guarantee from NCGTC and sanctions the loan'],
         notes: 'Complements CGTMSE: CGTMSE suits micro/small loans up to ₹10 crore; MCGS-MSME targets bigger manufacturing capex up to ₹100 crore. ECLGS 5.0 (launched May 2026 for the West Asia disruption) was reported closed in late Aug 2026 after its guarantee corpus was exhausted — check ncgtc.in before relying on it.',
-        launchYear: 2025, lastVerified: '2026-07-05', verifiedSource: 'www.ncgtc.in', isActive: true,
+        launchYear: 2025, lastVerified: '2026-11-23', verifiedSource: 'www.ncgtc.in', isActive: true,
     },
 
     {
@@ -516,8 +520,8 @@ export const schemes: Scheme[] = [
         eligibility: ['Traditional artisans (18 trades): carpenters, blacksmiths, potters, tailors, goldsmiths etc.', 'One beneficiary per family', 'Age 18+, self-employed'],
         benefits: ['PM Vishwakarma Certificate and ID card', 'Toolkit incentive ₹15,000', 'Skill training with ₹500/day stipend', 'Loan ₹1 lakh first tranche at 5% interest', 'Loan ₹2 lakh second tranche at 5% interest'],
         documents: ['Aadhaar Card', 'Bank account', 'Mobile number'],
-        howToApply: ['Register at pmvishwakarma.gov.in', 'Gram Panchayat/ULB verifies', 'Attend skill training', 'Receive toolkit and loan'],
-        launchYear: 2023, lastVerified: '2026-07-05', verifiedSource: 'pmvishwakarma.gov.in', isActive: true,
+        howToApply: ['Register through a Common Service Centre (CSC) with Aadhaar biometric authentication', 'Gram Panchayat/ULB verifies', 'Attend skill training', 'Receive toolkit and loan'],
+        notes: 'The target of 30 lakh registrations has been reached (PIB, 16 Sep 2026); the scheme is approved until 2027-28. Ask at a CSC whether new registrations are open.', sourceLinks: [{ url: 'https://www.pib.gov.in/PressReleasePage.aspx?PRID=2310717', date: '2026-09-16' }], launchYear: 2023, lastVerified: '2026-11-24', verifiedSource: 'pmvishwakarma.gov.in', isActive: true,
     },
     {
         id: 'c-pmsvanidhi', name: 'PM SVANidhi Scheme', governmentLevel: 'central',
@@ -532,7 +536,7 @@ export const schemes: Scheme[] = [
         documents: ['Aadhaar Card', 'Bank account', 'Vendor certificate / ULB letter'],
         howToApply: ['Apply at pmsvanidhi.mohua.gov.in', 'Or through banks, MFIs, or CSCs'],
         notes: 'Restructured & extended by Cabinet (Aug 2025): lending window runs till 31 Mar 2030. Timely repayment qualifies for the higher next-cycle loan.',
-        launchYear: 2020, lastVerified: '2026-08-22', verifiedSource: 'pmsvanidhi.mohua.gov.in', isActive: true,
+        launchYear: 2020, lastVerified: '2026-11-23', verifiedSource: 'pmsvanidhi.mohua.gov.in', isActive: true,
     },
 
     // ── GOVERNMENT MISSIONS ───────────────────────────────────────────────────
@@ -548,7 +552,7 @@ export const schemes: Scheme[] = [
         benefits: ['Awareness programs on gender equality', 'Girl child education promotion', 'Convergence with SSY and Ujjwala'],
         documents: [],
         howToApply: ['This is a national campaign implemented by government agencies. No individual application required.'],
-        launchYear: 2015, lastVerified: '2026-04-10', verifiedSource: 'wcd.gov.in', isActive: true,
+        launchYear: 2015, lastVerified: '2026-11-23', verifiedSource: 'wcd.gov.in', isActive: true,
     },
     {
         id: 'c-jjm', name: 'Jal Jeevan Mission', governmentLevel: 'central',
@@ -562,7 +566,7 @@ export const schemes: Scheme[] = [
         benefits: ['Functional household tap water connection', 'Safe piped drinking water', 'Village water quality testing'],
         documents: [],
         howToApply: ['Implemented through state water departments and Gram Panchayats. No individual application required.'],
-        launchYear: 2019, lastVerified: '2026-04-10', verifiedSource: 'jaljeevanmission.gov.in', isActive: true,
+        launchYear: 2019, lastVerified: '2026-11-23', verifiedSource: 'jaljeevanmission.gov.in', isActive: true,
     },
     {
         id: 'c-digital-india', name: 'Digital India Programme', governmentLevel: 'central',
@@ -576,7 +580,7 @@ export const schemes: Scheme[] = [
         benefits: ['Digital infrastructure development', 'e-Governance and digital services', 'CSC network across India'],
         documents: [],
         howToApply: ['National mission implemented by government agencies. No individual application required.'],
-        launchYear: 2015, lastVerified: '2026-04-10', verifiedSource: 'digitalindia.gov.in', isActive: true,
+        launchYear: 2015, lastVerified: '2026-11-23', verifiedSource: 'digitalindia.gov.in', isActive: true,
     },
 
     // ── EMPLOYMENT / SOCIAL SECURITY ─────────────────────────────────────────
@@ -594,7 +598,7 @@ export const schemes: Scheme[] = [
         documents: ['Job Card', 'Aadhaar (recommended)', 'Bank account'],
         howToApply: ['Apply for Job Card at Gram Panchayat', 'Submit work application in writing', 'Work allocated within 15 days of application'],
         notes: 'Existing MGNREGA job cards remain valid. States may notify a seasonal pause of up to 60 days a year during peak sowing/harvest, when no work is offered.',
-        launchYear: 2006, lastVerified: '2026-10-12', verifiedSource: 'nrega.nic.in', isActive: true,
+        launchYear: 2006, lastVerified: '2026-11-23', verifiedSource: 'nrega.nic.in', isActive: true,
     },
     {
         id: 'c-nsap', name: 'PM Samajik Sahayata Yojana (formerly NSAP)', governmentLevel: 'central',
@@ -609,7 +613,7 @@ export const schemes: Scheme[] = [
         documents: ['Aadhaar Card', 'BPL/SECC card', 'Age/disability/death proof', 'Bank account'],
         howToApply: ['Apply through Gram Panchayat, BDO, or district welfare office', 'State governments disburse pensions'],
         notes: 'Cabinet approved continuation for 2026-27 to 2030-31 on 14 Oct 2026 (₹53,428 crore) with new scheme names. Old-age, widow and family-benefit schemes continue unchanged. The revised disability-pension rules (40% benchmark, no minimum age, higher amount) apply once guidelines are issued, expected within three months. States usually add their own top-up.',
-        launchYear: 1995, lastVerified: '2026-11-16', verifiedSource: 'pmindia.gov.in', isActive: true,
+        launchYear: 1995, lastVerified: '2026-11-23', verifiedSource: 'pmindia.gov.in', isActive: true,
     },
 
     // ── EDUCATION / SCHOLARSHIP ───────────────────────────────────────────────
@@ -626,7 +630,7 @@ export const schemes: Scheme[] = [
         benefits: ['₹12,000 per year until Class XII (4 years total)', 'Direct bank transfer'],
         documents: ['Aadhaar Card', 'Income certificate', 'School enrollment proof', 'Bank account'],
         howToApply: ['Apply through scholarships.gov.in', 'Qualify NMMS state examination', 'Submit documents via school'],
-        launchYear: 2008, lastVerified: '2026-04-10', verifiedSource: 'scholarships.gov.in', isActive: true,
+        launchYear: 2008, lastVerified: '2026-11-23', verifiedSource: 'scholarships.gov.in', isActive: true,
     },
     {
         id: 'c-vidyalakshmi', name: 'PM Vidya Lakshmi Portal', governmentLevel: 'central',
@@ -640,7 +644,7 @@ export const schemes: Scheme[] = [
         benefits: ['Apply to multiple banks in one form', 'Compare loan offers', 'Track application status online'],
         documents: ['Aadhaar Card', 'Academic records', 'Admission letter', 'Income documents of co-applicant'],
         howToApply: ['Register at vidyalakshmi.co.in', 'Fill common education loan application', 'Apply to multiple banks simultaneously'],
-        launchYear: 2015, lastVerified: '2026-07-05', verifiedSource: 'pmvidyalaxmi.co.in', isActive: true,
+        launchYear: 2015, lastVerified: '2026-11-23', verifiedSource: 'pmvidyalaxmi.co.in', isActive: true,
     },
 
     // ── SKILL DEVELOPMENT ─────────────────────────────────────────────────────
@@ -656,7 +660,7 @@ export const schemes: Scheme[] = [
         benefits: ['Free certified skill training (3–6 months)', 'Industry-recognized certification', 'Placement assistance'],
         documents: ['Aadhaar Card', 'Educational certificates'],
         howToApply: ['Register at skillindia.gov.in', 'Locate nearest PMKVY training partner centre', 'Enrol in preferred training'],
-        launchYear: 2015, lastVerified: '2026-04-10', verifiedSource: 'www.skillindiadigital.gov.in', isActive: true,
+        launchYear: 2015, lastVerified: '2026-11-23', verifiedSource: 'www.skillindiadigital.gov.in', isActive: true,
     },
     {
         id: 'c-pmdaksh', name: 'PM-DAKSH Scheme', governmentLevel: 'central',
@@ -669,9 +673,9 @@ export const schemes: Scheme[] = [
         eligibility: ['SC/ST/OBC/EBC community youth aged 18–45', 'Income below ₹1 lakh/year for long-term courses'],
         benefits: ['Free vocational training', 'Stipend during training', 'Placement support and certification'],
         documents: ['Aadhaar Card', 'Caste/community certificate', 'Bank account'],
-        howToApply: ['Register at pmdaksh.dosje.gov.in', 'Select training program and centre'],
-        notes: 'Approved through FY 2025-26; continuation for FY 2026-27 not yet notified — confirm current batch availability on the portal before applying.',
-        launchYear: 2021, lastVerified: '2026-08-22', verifiedSource: 'dosje.gov.in', isActive: true,
+        howToApply: ['No new applications under PM-DAKSH: skill training continues under PMKVY', 'Open PMKVY in FinCalix for how to apply'],
+        notes: 'Merged into PMKVY from 2024-25; it no longer runs as a separate scheme (PIB, 22 Oct 2026).',
+        mergedInto: 'c-pmkvy', sourceLinks: [{ url: 'https://www.pib.gov.in/PressReleseDetailm.aspx?PRID=2326437', date: '2026-10-22' }], launchYear: 2021, lastVerified: '2026-11-24', verifiedSource: 'dosje.gov.in', isActive: false,
     },
     {
         id: 'c-naps', name: 'National Apprenticeship Promotion Scheme', governmentLevel: 'central',
@@ -685,7 +689,7 @@ export const schemes: Scheme[] = [
         benefits: ['Stipend during apprenticeship', 'Industry-recognized certification', 'Direct industry experience'],
         documents: ['Aadhaar Card', 'Educational/ITI certificates'],
         howToApply: ['Register at apprenticeshipindia.gov.in', 'Apply to available opportunities', 'Employer provides training'],
-        launchYear: 2016, lastVerified: '2026-04-10', verifiedSource: 'www.apprenticeshipindia.gov.in', isActive: true,
+        launchYear: 2016, lastVerified: '2026-11-23', verifiedSource: 'www.apprenticeshipindia.gov.in', isActive: true,
     },
     {
         id: 'c-ddugky', name: 'DDU Grameen Kaushalya Yojana', governmentLevel: 'central',
@@ -699,7 +703,7 @@ export const schemes: Scheme[] = [
         benefits: ['Free residential skill training', 'Placement minimum target: 75% of trained candidates', 'Post-placement support 12 months'],
         documents: ['Aadhaar Card', 'Age/education proof', 'BPL card'],
         howToApply: ['Contact nearest DDU-GKY implementing agency', 'Register via district rural development office'],
-        launchYear: 2014, lastVerified: '2026-04-10', verifiedSource: 'ddugky.info', isActive: true,
+        launchYear: 2014, lastVerified: '2026-11-23', verifiedSource: 'ddugky.info', isActive: true,
     },
     // ── WOMEN / CHILDREN ─────────────────────────────────────────────────────
     {
@@ -717,7 +721,7 @@ export const schemes: Scheme[] = [
         benefits: ['Interest rate notified quarterly by Government of India (current ~8.2% p.a., Q3 2026-27 (Oct–Dec 2026))', 'Full EEE tax exemption', 'Partial withdrawal at 18 for education', 'Full maturity at 21'],
         documents: ['Birth certificate of girl', 'Aadhaar of parent/guardian', 'Address proof'],
         howToApply: ['Open account at post office or authorised bank', 'Fill SSY form', 'Min deposit ₹250/year'],
-        launchYear: 2015, lastVerified: '2026-10-12', verifiedSource: 'nsiindia.gov.in', isActive: true,
+        launchYear: 2015, lastVerified: '2026-11-23', verifiedSource: 'nsiindia.gov.in', isActive: true,
     },
     {
         id: 'c-lakhpati', name: 'Lakhpati Didi Initiative', governmentLevel: 'central',
@@ -732,7 +736,7 @@ export const schemes: Scheme[] = [
         benefits: ['Skill training in agri/tech/handicrafts', 'Drone didi training', 'Bank credit access through SHGs', 'Market linkage support', 'National target raised to 6 crore Lakhpati Didis by 2029-30 (~3.5 crore achieved by mid-2026)'],
         documents: [],
         howToApply: ['Join or form SHG under DAY-NRLM', 'Access training through DMMU of district'],
-        launchYear: 2023, lastVerified: '2026-10-12', verifiedSource: 'lakhpatididi.gov.in', isActive: true,
+        launchYear: 2023, lastVerified: '2026-11-23', verifiedSource: 'lakhpatididi.gov.in', isActive: true,
     },
     {
         id: 'c-saksham', name: 'Saksham Anganwadi & Poshan 2.0', governmentLevel: 'central',
@@ -746,22 +750,22 @@ export const schemes: Scheme[] = [
         benefits: ['Supplementary nutrition', 'Growth monitoring and health checkups', 'Pre-school education at Anganwadi'],
         documents: ['Aadhaar (optional)', 'Mother-child protection card'],
         howToApply: ['Access services through nearest Anganwadi centre', 'Register with Anganwadi worker in your area'],
-        launchYear: 2021, lastVerified: '2026-04-10', verifiedSource: 'wcd.gov.in', isActive: true,
+        launchYear: 2021, lastVerified: '2026-11-23', verifiedSource: 'wcd.gov.in', isActive: true,
     },
     {
         id: 'c-pmmvy', name: 'PM Matru Vandana Yojana', governmentLevel: 'central',
         category: 'Women', schemeCategory: 'Direct Benefit Transfer',
         tags: ['Verified'], popular: false,
-        description: 'Maternity benefit of ₹5,000 for pregnant and lactating mothers for first live birth to compensate wage loss.',
+        description: 'Maternity benefit for pregnant and lactating mothers to make up for lost wages: ₹5,000 for the first child and ₹6,000 for a second child if she is a girl.',
         ministry: 'Ministry of Women and Child Development',
         officialWebsite: 'https://pmmvy.wcd.gov.in',
         applicationType: 'Through Government Agency' as ApplicationType,
-        benefitAmount: '₹5,000 maternity benefit',
-        eligibility: ['Pregnant and lactating women', 'First living child only', 'Registered at Anganwadi or health centre'],
-        benefits: ['₹5,000 cash in two installments', 'Additional ₹6,000 under JSSK for institutional delivery'],
+        benefitAmount: '₹5,000 (first child); ₹6,000 (second child, if a girl)',
+        eligibility: ['Pregnant and lactating women', 'First living child, and a second child if it is a girl', 'Registered at Anganwadi or health centre'],
+        benefits: ['₹5,000 for the first child in two instalments (₹3,000 + ₹2,000)', '₹6,000 for a second child who is a girl, in one instalment after the birth', 'Janani Suraksha Yojana pays its own incentive for a hospital delivery; together they come to about ₹6,000 on average for the first child'],
         documents: ['Aadhaar Card', 'MCP (Mother-Child Protection) card', 'Bank account'],
         howToApply: ['Register at nearest Anganwadi centre', 'Benefits transferred directly to bank account'],
-        launchYear: 2017, lastVerified: '2026-04-10', verifiedSource: 'wcd.gov.in', isActive: true,
+        sourceLinks: [{ url: 'https://www.pib.gov.in/PressReleasePage.aspx?PRID=2302092' }], launchYear: 2017, lastVerified: '2026-11-24', verifiedSource: 'wcd.gov.in', isActive: true,
     },
 
     // ── SENIOR CITIZENS / SAVINGS ─────────────────────────────────────────────
@@ -780,7 +784,7 @@ export const schemes: Scheme[] = [
         benefits: ['Interest rate notified quarterly by Government of India (current ~8.2% p.a., Q3 2026-27 (Oct–Dec 2026))', 'Maximum deposit ₹30 lakh', '5-year tenure extendable by 3 years'],
         documents: ['Aadhaar Card', 'Age proof', 'Bank account'],
         howToApply: ['Visit post office or authorised bank', 'Fill SCSS opening form', 'Submit age proof and initial deposit'],
-        launchYear: 2004, lastVerified: '2026-10-12', verifiedSource: 'nsiindia.gov.in', isActive: true,
+        launchYear: 2004, lastVerified: '2026-11-23', verifiedSource: 'nsiindia.gov.in', isActive: true,
     },
 
     // ── YOUTH / STARTUP ───────────────────────────────────────────────────────
@@ -797,7 +801,7 @@ export const schemes: Scheme[] = [
         benefits: ['₹9,000 monthly stipend (₹8,100 Govt via DBT + ₹900 from the company)', 'One-time ₹6,000 grant for incidentals', 'Internship of up to 12 months; Round 3 (pilot) runs till Dec 2026', 'Certificate on completion'],
         documents: ['Aadhaar Card', 'Educational certificates', 'Bank account'],
         howToApply: ['Apply at pminternship.mca.gov.in', 'Select preferred companies and roles', 'Companies approve shortlisted candidates'],
-        launchYear: 2024, lastVerified: '2026-10-12', verifiedSource: 'mca.gov.in', isActive: true,
+        launchYear: 2024, lastVerified: '2026-11-23', verifiedSource: 'mca.gov.in', isActive: true,
     },
     {
         id: 'c-startup-india', name: 'Startup India', governmentLevel: 'central',
@@ -807,12 +811,12 @@ export const schemes: Scheme[] = [
         ministry: 'DPIIT, Ministry of Commerce and Industry',
         officialWebsite: 'https://startupindia.gov.in',
         applicationType: 'Online Application' as ApplicationType,
-        eligibility: ['Entity recognised by DPIIT', 'Company age < 10 years', 'Annual turnover below ₹100 crore', 'Not formed by splitting existing business'],
-        benefits: ['3-year income tax holiday (Sec 80-IAC)', 'Startup India Seed Fund', '80% rebate on patent fees', 'Self-certification under 9 laws'],
+        eligibility: ['Entity recognised by DPIIT (company, partnership, LLP or co-operative society)', 'Up to 10 years from incorporation (20 years for deep-tech startups)', 'Turnover up to ₹200 crore in every year since incorporation (₹300 crore for deep-tech startups)', 'Not formed by splitting existing business'],
+        benefits: ['Income tax holiday for any 3 years out of the first 10 (Section 140 of the Income-tax Act, 2025; needs an IMB certificate)', 'Startup India Seed Fund', 'Lower patent and trademark filing costs', 'Self-certification under labour and environment laws'],
         documents: ['Certificate of incorporation', 'PAN', 'Brief about innovation/product'],
         howToApply: ['Register at startupindia.gov.in', 'Apply for DPIIT recognition', 'Apply separately for tax/seed fund benefits'],
-        notes: 'Not a direct cash benefit. Benefits depend on DPIIT recognition status.',
-        launchYear: 2016, lastVerified: '2026-04-10', verifiedSource: 'startupindia.gov.in', isActive: true,
+        notes: 'Not a direct cash benefit. In February 2026 the turnover limit went up from ₹100 crore to ₹200 crore, a deep-tech category was added (₹300 crore, 20 years) and co-operative societies became eligible (DPIIT notification G.S.R. 108(E)).',
+        sourceLinks: [{ url: 'https://www.pib.gov.in/PressReleseDetailm.aspx?PRID=2224069', date: '2026-02-04' }], launchYear: 2016, lastVerified: '2026-11-24', verifiedSource: 'startupindia.gov.in', isActive: true,
     },
 
 
@@ -830,7 +834,7 @@ export const schemes: Scheme[] = [
         benefits: ['e-Shram Card with 12-digit UAN', '₹2 lakh accidental cover under PMSBY', 'Priority in government welfare schemes'],
         documents: ['Aadhaar Card', 'Mobile number'],
         howToApply: ['Register at eshram.gov.in or CSC', 'Enter Aadhaar and OTP verification', 'Download e-Shram card'],
-        launchYear: 2021, lastVerified: '2026-04-10', verifiedSource: 'eshram.gov.in', isActive: true,
+        launchYear: 2021, lastVerified: '2026-11-23', verifiedSource: 'eshram.gov.in', isActive: true,
     },
     {
         id: 'c-pmfme', name: 'PM Formalisation of Micro Food Processing Enterprises', governmentLevel: 'central',
@@ -845,7 +849,7 @@ export const schemes: Scheme[] = [
         benefits: ['35% credit-linked capital subsidy (max ₹10 lakh per unit)', 'Branding and marketing support for SHGs', 'FSSAI certification support'],
         documents: ['Aadhaar Card', 'Business/FSSAI details', 'Project report', 'Bank account'],
         howToApply: ['Apply at pmfme.mofpi.gov.in', 'State nodal agency verifies', 'Bank sanctions; subsidy released on asset creation'],
-        launchYear: 2020, lastVerified: '2026-04-10', verifiedSource: 'pmfme.mofpi.gov.in', isActive: true,
+        notes: 'The approved scheme period ended in September 2026 (PIB). Continuation of the scheme is not yet announced. Check pmfme.mofpi.gov.in before applying.', sourceLinks: [{ url: 'https://www.pib.gov.in/PressReleasePage.aspx?PRID=2264199' }], launchYear: 2020, lastVerified: '2026-11-24', verifiedSource: 'pmfme.mofpi.gov.in', isActive: true,
     },
     {
         id: 'c-pmegp', name: 'PMEGP — PM Employment Generation Programme', governmentLevel: 'central',
@@ -853,7 +857,7 @@ export const schemes: Scheme[] = [
         tags: ['Popular', 'Verified'], popular: true,
         description: 'Credit-linked subsidy scheme to help unemployed youth and first-generation entrepreneurs start new manufacturing or service micro-enterprises in rural and urban areas. Implemented by KVIC under Ministry of MSME.',
         ministry: 'Ministry of Micro, Small and Medium Enterprises (implemented by KVIC)',
-        officialWebsite: 'https://www.kvic.gov.in/',
+        officialWebsite: 'https://pmegp.msme.gov.in/',
         applicationType: 'Online Application' as ApplicationType,
         benefitAmount: 'Subsidy: 15%–35% of project cost',
         maxAmount: '₹50 lakh (manufacturing), ₹20 lakh (services)',
@@ -883,16 +887,9 @@ export const schemes: Scheme[] = [
             'Caste/category certificate (if applicable)',
             'Passport size photograph',
         ],
-        howToApply: [
-            'Visit: https://www.kviconline.gov.in/pmegpeportal/',
-            'Click "Online Application Form for Individual"',
-            'Fill Aadhaar, PAN, project details, bank preference',
-            'Upload documents: Aadhaar, PAN, educational certificate, project report, photograph',
-            'Submit → receive Application ID',
-            'Verification by DIC/KVIC → Bank sanction',
-        ],
-        notes: 'Project cost limits: Manufacturing sector up to ₹50 lakh; Service/Business sector up to ₹20 lakh. Remaining amount covered by bank loan.',
-        launchYear: 2008, lastVerified: '2026-04-01', verifiedSource: 'www.kvic.gov.in', isActive: true,
+        howToApply: ['Visit: https://pmegp.msme.gov.in', 'Click "Online Application Form for Individual"', 'Fill Aadhaar, PAN, project details, bank preference', 'Upload documents: Aadhaar, PAN, educational certificate, project report, photograph', 'Submit → receive Application ID', 'Verification by DIC/KVIC → Bank sanction'],
+        notes: 'Project cost limits: manufacturing up to ₹50 lakh; services up to ₹20 lakh; the bank loan covers the rest. The scheme\'s approval ran to 31 Mar 2026 and continuation is not yet announced, though subsidy is still being paid (₹1,000 crore released on 28 Oct 2026, PIB). Check pmegp.msme.gov.in before applying.',
+        sourceLinks: [{ url: 'https://www.pib.gov.in/PressReleseDetailm.aspx?PRID=2329819', date: '2026-10-28' }, { url: 'https://sansad.in/getFile/lsapps/loksabhaquestions/annex/188/AU3188_gLzqys.pdf' }], launchYear: 2008, lastVerified: '2026-11-24', verifiedSource: 'www.kvic.gov.in', isActive: true,
     },
 
     {
@@ -907,7 +904,7 @@ export const schemes: Scheme[] = [
         benefits: ['SHG formation and revolving fund', 'Bank credit linkage', 'Skill training and placement'],
         documents: [],
         howToApply: ['Implemented through SHGs — not individual online application', 'Join or form SHG in your village', 'Link with DAY-NRLM via Gram Panchayat or community mobilizer'],
-        launchYear: 2011, lastVerified: '2026-04-10', verifiedSource: 'www.rural.gov.in', isActive: true,
+        launchYear: 2011, lastVerified: '2026-11-23', verifiedSource: 'www.rural.gov.in', isActive: true,
     },
 ];
 

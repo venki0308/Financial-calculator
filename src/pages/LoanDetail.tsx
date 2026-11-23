@@ -19,6 +19,9 @@ import {
 import NumberInput from '../components/NumberInput';
 import DisclaimerComponent from '../components/DisclaimerComponent';
 import { getLoanRateInsight } from '../data/rateEnvironment';
+import { noteText } from '../data/liveRates';
+import { useLiveRates } from '../hooks/useLiveRates';
+import RatesAsOf from '../components/RatesAsOf';
 import { exportToPDF, exportToExcel, getEnglishT, type ExportConfig } from '../utils/exportReport';
 import { toLocalDateStr, todayStr, parseLocalDate } from '../utils/dateUtils';
 import { formatDateUI } from '../utils/uiLocale';
@@ -113,6 +116,7 @@ export default function LoanDetail() {
     const { loanId } = useParams();
     const navigate = useNavigate();
     const { t } = useTranslation();
+    const liveRates = useLiveRates();
     const c = useAppColors();
 
     // Translate a label string used in investmentMetrics cards/rows/headlineLabel.
@@ -1300,7 +1304,7 @@ export default function LoanDetail() {
                         </AnimatePresence>
                     </div>
 
-                    {/* Market-rate insight for floating-rate loans (quarterly text in rateEnvironment.ts) */}
+                    {/* Market-rate insight for floating-rate loans (text: public/config.json → rates.notes) */}
                     {isFloating && (() => {
                         const rateNow = Number(d.annualRate) || 0;
                         const ins = getLoanRateInsight(rateNow, profile.calculatorType || '');
@@ -1308,7 +1312,10 @@ export default function LoanDetail() {
                         return (
                             <div className={`p-4 rounded-2xl border flex items-start gap-3 ${warn ? 'bg-amber-500/10 border-amber-500/30' : 'bg-blue-500/10 border-blue-500/30'}`}>
                                 <Lightbulb className={`w-4 h-4 shrink-0 mt-0.5 ${warn ? 'text-amber-500' : 'text-blue-500'}`} />
-                                <p className="text-[11px] leading-relaxed" style={{ color: c.text }}>{t(ins.key, { defaultValue: ins.fallback, rate: rateNow })}</p>
+                                <div>
+                                    <p className="text-[11px] leading-relaxed" style={{ color: c.text }}>{noteText(liveRates, i18n.language, ins.key, { rate: rateNow })}</p>
+                                    <RatesAsOf className="text-[10px] mt-1 text-muted-foreground" />
+                                </div>
                             </div>
                         );
                     })()}

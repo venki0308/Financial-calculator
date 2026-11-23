@@ -4,7 +4,8 @@ import { useTranslation } from 'react-i18next';
 import { ArrowLeft, ChevronDown, ChevronUp, Save, Check, FileText, Download, ShieldAlert, Activity, BrainCircuit, Target, BarChart2, Info, TrendingUp, RotateCw, ShieldCheck, Trash2 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { calculatePOTD, formatINR } from '../utils/calculations';
-import { SMALL_SAVINGS } from '../data/rateEnvironment';
+import { useLiveDefault, useLiveRates } from '../hooks/useLiveRates';
+import RatesAsOf from '../components/RatesAsOf';
 import { exportToPDF, exportToExcel, getEnglishT, ExportConfig } from '../utils/exportReport';
 import { useCalculatorStore } from '../store/useCalculatorStore';
 import TaxInputGroup from '../components/TaxInputGroup';
@@ -22,14 +23,11 @@ import { useHistoryTracker } from '../hooks/useHistoryTracker';
 const fmtINR = (v: number) => formatINR(Math.round(v));
 
 // Current Post Office TD Rates (Q1 FY 2026-27, April-June 2026)
-const TD_RATES: Record<string, number> = {
-    '1': SMALL_SAVINGS.rates.td1y,
-    '2': SMALL_SAVINGS.rates.td2y,
-    '3': SMALL_SAVINGS.rates.td3y,
-    '5': SMALL_SAVINGS.rates.td5y, // 5-year TD is eligible for 80C / Sec 123
-};
 
 export default function POTDCalculator() {
+    const liveRates = useLiveRates();
+    const ss = liveRates.smallSavings.rates;
+    const TD_RATES: Record<string, number> = { '1': ss.td1y, '2': ss.td2y, '3': ss.td3y, '5': ss.td5y }; // 5-year TD is eligible for 80C / Sec 123
     const { t } = useTranslation();
     const navigate = useNavigate();
     const { addSaved, removeSaved } = useCalculatorStore();
@@ -126,7 +124,7 @@ export default function POTDCalculator() {
             fdMaturity, fdInterest, fdTaxOnInterest, fdPostTaxMaturity,
             cagr
         };
-    }, [investment, years, rate, userIncome, taxRegime, inflation, fdRate]);
+    }, [investment, years, rate, userIncome, taxRegime, inflation, fdRate, liveRates]);
     useHistoryTracker('Post Office TD', { investment, years, rate }, { totalInterest: result.totalInterest }, result.maturity);
 
 
@@ -307,6 +305,7 @@ export default function POTDCalculator() {
                                 </button>
                             ))}
                         </div>
+                        <RatesAsOf className="text-muted-foreground text-[10px] mt-2" />
                         {years === '5' && (
                             <p className="text-brand-green text-[10px] mt-1.5 font-semibold">{t('potd.sec80CEligible')}</p>
                         )}

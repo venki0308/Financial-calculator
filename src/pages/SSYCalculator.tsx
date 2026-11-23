@@ -16,7 +16,8 @@ import { calculateSsyStatus, type SsyStatusInput } from '../utils/investmentStat
 
 import SmartInsight from '../components/SmartInsight';
 import { formatINR } from '../utils/calculations';
-import { SMALL_SAVINGS } from '../data/rateEnvironment';
+import { useLiveDefault, useLiveRates } from '../hooks/useLiveRates';
+import RatesAsOf from '../components/RatesAsOf';
 import { smallSavingsQuarterLabel } from '../utils/saveUiLabels';
 import { exportToPDF, exportToExcel, ExportConfig } from '../utils/exportReport';
 import { useCalculatorStore } from '../store/useCalculatorStore';
@@ -30,6 +31,7 @@ ChartJS.register(ArcElement, Tooltip, Legend, CategoryScale, LinearScale, BarEle
 interface YearWise { year: number; age: number; deposit: number; interest: number; balance: number; cumDeposit: number; cumInterest: number; }
 
 export default function SSYCalculator() {
+    const liveRates = useLiveRates();
     const { t } = useTranslation();
     useTrackCalculator();
     const navigate = useNavigate();
@@ -41,7 +43,7 @@ export default function SSYCalculator() {
     const [annual, setAnnual] = useState(50000);
     const [monthly, setMonthly] = useState(5000);
     const effectiveAnnual = depositMode === 'monthly' ? monthly * 12 : annual;
-    const [rate, setRate] = useState<number>(SMALL_SAVINGS.rates.ssy);
+    const [rate, setRate] = useLiveDefault(liveRates.smallSavings.rates.ssy);
     const [childAge, setChildAge] = useState(1);
     const [showTimeline, setShowTimeline] = useState(false);
     const [showRules, setShowRules] = useState(false);
@@ -294,7 +296,8 @@ export default function SSYCalculator() {
                     ) : (
                         <NumberInput label={t('ssy.monthlyDeposit')} value={monthly} onChange={setMonthly} min={21} max={12500} prefix="₹" helperText={`₹${monthly.toLocaleString('en-IN')}/${t('ssy.mo')} = ₹${(monthly * 12).toLocaleString('en-IN')}/${t('ssy.year')}`} />
                     )}
-                    <NumberInput label={t('ssy.interestRate')} value={rate} onChange={setRate} min={1} max={15} suffix="%" step={0.1} helperText={t('ssy.currentRate', { rate: SMALL_SAVINGS.rates.ssy, quarter: smallSavingsQuarterLabel() })} />
+                    <NumberInput label={t('ssy.interestRate')} value={rate} onChange={setRate} min={1} max={15} suffix="%" step={0.1} helperText={t('ssy.currentRate', { rate: liveRates.smallSavings.rates.ssy, quarter: smallSavingsQuarterLabel() })} />
+                    <RatesAsOf className="text-muted-foreground text-[10px] mt-1 mb-2" />
                     <NumberInput label={t('ssy.girlChildAge')} value={childAge} onChange={setChildAge} min={0} max={10} suffix={` ${t('ssy.years')}`} helperText={t('ssy.ageHelper')} />
                     <div>
                         <label className="text-muted-foreground text-xs font-medium mb-1 block">{t('ssy.accountOpeningDateLabel')}</label>

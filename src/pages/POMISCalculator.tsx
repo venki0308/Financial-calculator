@@ -5,7 +5,8 @@ import { ArrowLeft, ChevronDown, ChevronUp, Save, Check, FileText, Download, Shi
 import { motion, AnimatePresence } from 'framer-motion';
 import { formatINR } from '../utils/calculations';
 import { formatDateUI } from '../utils/uiLocale';
-import { SMALL_SAVINGS } from '../data/rateEnvironment';
+import { useLiveDefault, useLiveRates } from '../hooks/useLiveRates';
+import RatesAsOf from '../components/RatesAsOf';
 import { smallSavingsQuarterLabel, recommendationText } from '../utils/saveUiLabels';
 import { exportToPDF, exportToExcel, getEnglishT, ExportConfig } from '../utils/exportReport';
 import { useCalculatorStore } from '../store/useCalculatorStore';
@@ -24,20 +25,21 @@ const LOCK_IN_YEARS = 5;
 const ITEMS_PER_PAGE = 12;
 
 export default function POMISCalculator() {
+    const liveRates = useLiveRates();
     const { t } = useTranslation();
     const navigate = useNavigate();
     const { addSaved, removeSaved } = useCalculatorStore();
 
 
     const [investment, setInvestment] = useState(450000);
-    const [rate, setRate] = useState<number>(SMALL_SAVINGS.rates.pomis);
+    const [rate, setRate] = useLiveDefault(liveRates.smallSavings.rates.pomis);
     const [isJoint, setIsJoint] = useState(false);
     
     // Tax & Decision Engine states
     const [userIncome, setUserIncome] = useState(1200000);
     const [taxRegime, setTaxRegime] = useState<TaxRegime>('new');
     const [inflation, setInflation] = useState(5.0); // RBI FY 2025-26 CPI ~4.8%
-    const [reinvestRate, setReinvestRate] = useState<number>(SMALL_SAVINGS.rates.ppf);
+    const [reinvestRate, setReinvestRate] = useLiveDefault(liveRates.smallSavings.rates.ppf);
     const [fdRate, setFdRate] = useState(7.0);
 
     const [showAdvanced, setShowAdvanced] = useState(false);
@@ -300,7 +302,8 @@ export default function POMISCalculator() {
                     </div>
                     <div>
                         <label className="text-muted-foreground text-xs font-medium mb-1 block">{t('pomis.interestRate')}</label>
-                        <p className="text-muted-foreground text-[10px] mb-1">{t('pomis.currentRate', { rate: SMALL_SAVINGS.rates.pomis, quarter: smallSavingsQuarterLabel() })}</p>
+                        <p className="text-muted-foreground text-[10px] mb-1">{t('pomis.currentRate', { rate: liveRates.smallSavings.rates.pomis, quarter: smallSavingsQuarterLabel() })}</p>
+                        <RatesAsOf className="text-muted-foreground text-[10px] mb-1" />
                         <div className="relative">
                             <input type="number" value={rate} step={0.1} onChange={e => setRate(Number(e.target.value) || 0)} className={inputCls + " pr-8"} />
                             <span className="absolute right-4 top-1/2 -translate-y-1/2 text-muted-foreground text-sm">%</span>

@@ -82,6 +82,16 @@ export default function SchemeDetail() {
                 <div className="mt-3">
                     <GovtNotice url={scheme.officialWebsite} label={t('sources.officialPortal', 'Official portal')} />
                 </div>
+                {scheme.mergedInto && (() => {
+                    const target = schemes.find((s) => s.id === scheme.mergedInto);
+                    const name = t(`sd.${scheme.mergedInto}.n`, { defaultValue: target?.name ?? scheme.mergedInto });
+                    return (
+                        <button onClick={() => navigate(`/scheme/${scheme.mergedInto}`)} data-merged-into={scheme.mergedInto}
+                            className="mt-3 w-full text-left p-3 rounded-xl bg-amber-50 dark:bg-amber-500/5 border border-amber-200 dark:border-amber-500/15 text-amber-700 dark:text-amber-400 text-[12px] font-semibold">
+                            {t('schemes.mergedInto', { name, defaultValue: `Merged into ${name}` })} →
+                        </button>
+                    );
+                })()}
             </div>
 
 
@@ -216,6 +226,14 @@ export default function SchemeDetail() {
                 {scheme.notes && (
                     <div className="p-3 rounded-xl bg-brand-blue/5 border border-brand-blue/15 text-slate-600 dark:text-muted-foreground text-[12px] mb-4 italic">
                         📌 {scheme.notes}
+                        {scheme.sourceLinks && scheme.sourceLinks.length > 0 && (
+                            <span className="block not-italic mt-2 text-[11px]" data-scheme-sources>
+                                {t('schemes.sources', 'Sources')}:{' '}
+                                {scheme.sourceLinks.map((l, i) => (
+                                    <span key={l.url}>{i > 0 && ' · '}<OfficialLink url={l.url} className="font-normal">{new URL(l.url).hostname.replace(/^www./, '')}</OfficialLink>{l.date && ` (${formatDateUI(l.date, { day: 'numeric', month: 'short', year: 'numeric' })})`}</span>
+                                ))}
+                            </span>
+                        )}
                     </div>
                 )}
 

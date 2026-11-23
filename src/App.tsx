@@ -17,6 +17,7 @@ import { UpdateChecker } from './components/UpdateChecker';
 import { APP_VERSION } from './config/app';
 import { Capacitor } from '@capacitor/core';
 import { NotificationScheduler } from './services/NotificationScheduler';
+import { startLiveRates } from './hooks/useLiveRates';
 import { StatusBar, Style } from '@capacitor/status-bar';
 
 
@@ -283,6 +284,7 @@ function AppContent() {
             await AnalyticsService.initialize();
         };
         initAnalytics();
+        startLiveRates(); // rates from fincalix.com/config.json; built-in values when offline
         NotificationScheduler.initialize();
 
         // ── Android WebView Input Bug Fix ──────────────────────────────

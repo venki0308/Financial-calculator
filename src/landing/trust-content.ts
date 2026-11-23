@@ -30,6 +30,16 @@ export interface Update { date: string; title: string; items: string[] }
 /** Dated change log (newest first). Only changes that affect what readers see. */
 export const UPDATES: readonly Update[] = [
     {
+        date: '2026-11-24',
+        title: 'Gold rate, loan rates and scheme facts checked again',
+        items: [
+            'The gold loan calculator now uses the IBJA 24K (999) rate of 23 Nov 2026, ₹12,495 per gram, and shows that date next to it. Gold had fallen about 8% in a week.',
+            'Two-wheeler loan rates now follow the banks’ own pages (SBI 11.85–15.85%, ICICI from 12%, HDFC from 14.50%). ICICI’s personal loan starting rate is shown as 9.99–10.25% because its own pages show both.',
+            'Scheme pages were corrected against official sources, with the source and its date: PM-DAKSH has merged into PMKVY; the approved periods of PM-KUSUM (31 Mar 2026), PMEGP (31 Mar 2026) and PMFME (September 2026) have ended and their continuation is not yet announced; the Startup India turnover limit is ₹200 crore; PM Matru Vandana also pays ₹6,000 for a second child who is a girl; Kisan Credit Card concessional interest applies up to ₹3 lakh, with new RBI rules from 1 Jan 2027; NPS scheme names and Point of Presence charges change on 1 Dec 2026.',
+            'Bank and RBI rate notes, the gold price and Post Office rates in the app now carry a “Rates as of” date and can be refreshed without an app update.',
+        ],
+    },
+    {
         date: '2026-11-18',
         title: 'Official sources on every scheme and tax page',
         items: [

@@ -14,7 +14,7 @@ import { useCalculatorStore } from '../store/useCalculatorStore';
 import { formatQuote, getDailyQuote, quoteDay } from '../data/quotes';
 import type { NotifI18n } from '../utils/appUiNotif';
 import i18n, { ensureLocaleLoaded } from '../i18n';
-import { SMALL_SAVINGS } from '../data/rateEnvironment';
+import { getLiveRates } from '../hooks/useLiveRates';
 import { RemoteConfigService } from './remoteConfig.service';
 import { APP_VERSION } from '../config/app';
 import { getAllCreditCards } from '../utils/creditCardStorage';
@@ -253,7 +253,7 @@ function checkTaxAlerts() {
 
 /** PPF maturity (₹ lakh, 1 decimal) for ₹1.5L a year over 15 years at the notified rate. */
 function ppfMaturityLakh(): string {
-    const r = SMALL_SAVINGS.rates.ppf / 100;
+    const r = getLiveRates().smallSavings.rates.ppf / 100;
     const maturity = 150000 * ((Math.pow(1 + r, 15) - 1) / r) * (1 + r);
     return (maturity / 100000).toFixed(1);
 }
@@ -268,9 +268,9 @@ const SAVINGS_TIPS: Array<() => { title: string; body: string; route: string; i1
     }),
     () => ({
         title: '💡 PPF Tip',
-        body: `₹1.5 lakh a year in PPF for 15 years at the current ${SMALL_SAVINGS.rates.ppf}% grows to about ₹${ppfMaturityLakh()} lakh — and the maturity is tax-free.`,
+        body: `₹1.5 lakh a year in PPF for 15 years at the current ${getLiveRates().smallSavings.rates.ppf}% grows to about ₹${ppfMaturityLakh()} lakh — and the maturity is tax-free.`,
         route: '/calculator/ppf',
-        i18n: { pre: '💡', title: 'appUi.notif.tipPpfTitle', body: 'appUi.notif.tipPpfBody', params: { rate: SMALL_SAVINGS.rates.ppf, lakh: ppfMaturityLakh() } },
+        i18n: { pre: '💡', title: 'appUi.notif.tipPpfTitle', body: 'appUi.notif.tipPpfBody', params: { rate: getLiveRates().smallSavings.rates.ppf, lakh: ppfMaturityLakh() } },
     }),
     () => ({
         title: '💡 Rule of 72',

@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { ArrowLeft, ChevronDown, ChevronUp, Save, Check, ShieldAlert, FileText, ChevronLeft, ChevronRight, Activity, BrainCircuit, TrendingUp, Target, BarChart2, RotateCw, Info, Trash2 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { formatINR } from '../utils/calculations';
-import { SMALL_SAVINGS } from '../data/rateEnvironment';
+import { useLiveDefault, useLiveRates } from '../hooks/useLiveRates';
 import { monthYearUI } from '../utils/saveUiLabels';
 import { exportToPDF, exportToExcel, ExportConfig } from '../utils/exportReport';
 import { useCalculatorStore } from '../store/useCalculatorStore';
@@ -18,6 +18,7 @@ import { useHistoryTracker } from '../hooks/useHistoryTracker';
 const fmtINR = (v: number) => formatINR(Math.round(v));
 
 export default function RDCalculator() {
+    const liveRates = useLiveRates();
     const { t } = useTranslation();
     const navigate = useNavigate();
     const { addSaved, removeSaved } = useCalculatorStore();
@@ -25,7 +26,7 @@ export default function RDCalculator() {
 
     // Base Inputs
     const [monthly, setMonthly] = useState(5000);
-    const [rate, setRate] = useState<number>(SMALL_SAVINGS.rates.rd5y);
+    const [rate, setRate] = useLiveDefault(liveRates.smallSavings.rates.rd5y);
     const [months, setMonths] = useState(12);
     const [isSeniorCitizen, setIsSeniorCitizen] = useState(false);
     const effectiveRate = isSeniorCitizen ? rate + 0.5 : rate;

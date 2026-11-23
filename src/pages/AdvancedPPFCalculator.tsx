@@ -12,7 +12,8 @@ import { calculatePpfStatus, type PpfStatusInput } from '../utils/investmentStat
 
 import { formatINR } from '../utils/calculations';
 import { amountInWords } from '../utils/uiLocale';
-import { SMALL_SAVINGS } from '../data/rateEnvironment';
+import { useLiveDefault, useLiveRates } from '../hooks/useLiveRates';
+import RatesAsOf from '../components/RatesAsOf';
 import { smallSavingsQuarterLabel } from '../utils/saveUiLabels';
 import { useCalculatorStore } from '../store/useCalculatorStore';
 import { exportToPDF, exportToExcel, ExportConfig } from '../utils/exportReport';
@@ -28,7 +29,6 @@ const FREQ_OPTIONS: { key: Frequency; labelKey: string; factor: number }[] = [
     { key: 'yearly', labelKey: 'ppf.yearly', factor: 1 },
 ];
 
-const PPF_RATE: number = SMALL_SAVINGS.rates.ppf;
 const PPF_MIN_INVEST = 500;
 const PPF_MAX_INVEST = 150000;
 const PPF_LOCK_IN_YEARS = 15;
@@ -66,13 +66,14 @@ function computePPF(perPeriodContribution: number, depositsPerYear: number, rate
 }
 
 export default function AdvancedPPFCalculator() {
+    const liveRates = useLiveRates();
     const { t } = useTranslation();
     useTrackCalculator();
     const navigate = useNavigate();
 
     const [frequency, setFrequency] = useState<Frequency>('yearly');
     const [amountPerPeriod, setAmountPerPeriod] = useState(150000);
-    const [rate, setRate] = useState(PPF_RATE);
+    const [rate, setRate] = useLiveDefault(liveRates.smallSavings.rates.ppf);
     const [years, setYears] = useState(PPF_LOCK_IN_YEARS);
     const [showTable, setShowTable] = useState(false);
     const [showInfo, setShowInfo] = useState(false);
@@ -286,7 +287,8 @@ export default function AdvancedPPFCalculator() {
                         min={PPF_MIN_INVEST} max={maxPerPeriod} prefix="₹"
                         helperText={`₹${PPF_MIN_INVEST.toLocaleString()} - ₹${maxPerPeriod.toLocaleString()} (${t('ppf.annualMax')})`} />
                     <NumberInput label={t('ppf.interestRate')} value={rate} onChange={setRate}
-                        min={1} max={15} suffix="%" step={0.1} helperText={t('ppf.currentGovtRate', { rate: SMALL_SAVINGS.rates.ppf, quarter: smallSavingsQuarterLabel() })} />
+                        min={1} max={15} suffix="%" step={0.1} helperText={t('ppf.currentGovtRate', { rate: liveRates.smallSavings.rates.ppf, quarter: smallSavingsQuarterLabel() })} />
+                        <RatesAsOf className="text-muted-foreground text-[10px] mt-1 mb-2" />
                     <NumberInput label={t('ppf.investmentPeriod')} value={years} onChange={setYears}
                         min={PPF_LOCK_IN_YEARS} max={50} suffix={` ${t('ppf.years')}`}
                         helperText={t('ppf.minYearsHelper', { min: PPF_LOCK_IN_YEARS, ext: PPF_EXTENSION_YEARS })} />
