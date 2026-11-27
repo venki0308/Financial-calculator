@@ -55,7 +55,7 @@ function Body() {
                         const a = calculateAvalanche(CARDS, b), s = calculateSnowball(CARDS, b);
                         return [inr(b), yearsMonths(a.totalMonths), inr(a.totalInterest), yearsMonths(s.totalMonths), inr(s.totalInterest), inr(s.totalInterest - a.totalInterest)];
                     })}
-                    note={`Cards: ${CARDS.map((c) => `${c.name} ${inr(c.balance)} at ${c.apr}% a year`).join(', ')}. Minimum dues to start: ${inr(MIN_TOTAL)} a month in all. No new spending. Same engine as the FinCalix app's payoff calculator: interest at the yearly rate ÷ 12 each month plus 18% GST, minimums recalculated every month.`}
+                    note={`Cards: ${CARDS.map((c) => `${c.name} ${inr(c.balance)} at ${c.apr}% a year`).join(', ')}. These three cards and their rates are made up for the example. Minimum dues to start: ${inr(MIN_TOTAL)} a month in all. No new spending. Same engine as the FinCalix app's payoff calculator: interest at the yearly rate ÷ 12 each month plus 18% GST, minimums recalculated every month.`}
                 />
             </Section>
 
@@ -120,12 +120,12 @@ export const creditCardPayoff: FeatureDef = {
     h1: 'Credit card payoff calculator: avalanche or snowball for several cards',
     crumb: 'Credit card payoff',
     category: 'cards',
-    updated: '2026-11-17',
+    updated: '2026-11-27',
     analyticsTitle: 'Website - Credit Card Payoff',
     eyebrow: 'Credit cards · clearing more than one card',
     answer: (
         <>
-            <p>Three cards owing {amt(TOTAL)} at 42%, 39% and 30% a year are cleared in {yearsMonths(av.totalMonths)} by paying {inr(BUDGET)} a month highest-rate-first (avalanche), with {inr(av.totalInterest)} of interest and GST. Smallest-balance-first (snowball) takes {yearsMonths(sn.totalMonths)} and costs {inr(sn.totalInterest)}.</p>
+            <p>In this page’s example, three cards owing {amt(TOTAL)} at 42%, 39% and 30% a year are cleared in {yearsMonths(av.totalMonths)} by paying {inr(BUDGET)} a month highest-rate-first (avalanche), with {inr(av.totalInterest)} of interest and GST. Smallest-balance-first (snowball) takes {yearsMonths(sn.totalMonths)} and costs {inr(sn.totalInterest)}.</p>
             <p>Paying only the minimum dues would stretch it to {yearsMonths(minOnly.totalMonths)}. RBI’s 2025 card rules require the minimum due to stop the balance from growing, but interest keeps running on what stays unpaid.</p>
         </>
     ),
@@ -135,7 +135,7 @@ export const creditCardPayoff: FeatureDef = {
     faqs: [
         { q: 'Which is better, avalanche or snowball?', a: `Avalanche usually costs less, because the most expensive balance shrinks first. On the page’s three cards at ${inr(BUDGET)} a month it saves ${inr(sn.totalInterest - av.totalInterest)}. Snowball closes a card earlier (month ${firstWin(sn).month} against month ${firstWin(av).month}), which can help you stay motivated.` },
         { q: 'How do I calculate my credit card payoff time?', a: 'Add a month’s interest plus 18% GST to each balance, pay the minimums, put the rest of your budget on one card, and repeat month by month until every balance is zero. The calculator above does this for up to three cards.' },
-        { q: `How long will it take to pay off ${amt(TOTAL)} of card debt?`, a: `About ${yearsMonths(av.totalMonths)} at ${inr(BUDGET)} a month, or ${yearsMonths(calculateAvalanche(CARDS, 20000).totalMonths)} at ${inr(20000)}, for balances at 30–42% a year with no new spending. With minimum payments only it takes ${yearsMonths(minOnly.totalMonths)}.` },
+        { q: `How long will it take to pay off ${amt(TOTAL)} of card debt?`, a: `About ${yearsMonths(av.totalMonths)} at ${inr(BUDGET)} a month, or ${yearsMonths(calculateAvalanche(CARDS, 20000).totalMonths)} at ${inr(20000)}, for the example balances at 30–42% a year with no new spending. With minimum payments only it takes ${yearsMonths(minOnly.totalMonths)}.` },
         { q: 'Does paying the minimum due stop interest?', a: 'No. The minimum due is only part of the bill; interest and GST keep running on the unpaid balance, and the interest-free period on new purchases is suspended until the previous bill is fully paid.' },
         { q: 'Which credit card should I pay off first?', a: 'The one with the highest interest rate, if you want to pay the least. Keep paying the minimum on every other card so none falls past due; reporting to the bureaus or a late fee can follow once a card is more than three days past its due date.' },
         { q: 'Should I count GST when planning a card payoff?', a: `Yes. GST at 18% is charged on card interest, which raises a 42% yearly rate to an effective ${getTrueCost(TOTAL, 42, 30).trueAPR}%. The figures on this page include it.` },

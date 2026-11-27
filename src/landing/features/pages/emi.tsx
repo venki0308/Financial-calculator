@@ -155,7 +155,7 @@ export const emiPage: FeatureDef = {
     h1: 'EMI calculator: the formula, EMI per lakh and flat vs reducing rate',
     crumb: 'EMI calculator',
     category: 'loans',
-    updated: '2026-11-17',
+    updated: '2026-11-27',
     analyticsTitle: 'Website - EMI',
     eyebrow: 'Any loan · reducing balance',
     answer: (

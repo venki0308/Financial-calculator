@@ -458,7 +458,7 @@ export default function Form16TaxCalculator() {
                         label={t('jobTax.tdsOther', 'TDS on interest — deducted by bank')}
                         value={tdsOther}
                         onChange={setTdsOther}
-                        hint={t('jobTax.tdsOtherHint', 'Banks cut ~10% TDS on FD interest — see "TDS other than salary" in Form 26AS/AIS. Counts toward your refund.')}
+                        hint={t('jobTax.tdsOtherHint', 'TDS at 10% is deducted on FD interest above the threshold. See "TDS other than salary" in Form 26AS/AIS. It counts toward your refund.')}
                     />
                     <InputRow label={t('jobTax.advanceTax', 'Advance / self-assessment tax already paid')} value={advanceTax} onChange={setAdvanceTax} />
                 </div>
@@ -550,7 +550,7 @@ export default function Form16TaxCalculator() {
                             <ul className="space-y-1.5">
                                 {(result.balancePayable < 0 ? [
                                     t('jobTax.refundStep1', 'File your ITR by {{due}} and e-verify it — the refund is processed only after filing.', { due: dueDateUI(fy) }),
-                                    t('jobTax.refundStep2', 'Pre-validate & nominate your bank account on the e-filing portal (My Profile) — refunds are paid by SBI only into a pre-validated account, usually within 15 days of the 143(1) intimation.'),
+                                    t('jobTax.refundStep2', 'Pre-validate and nominate your bank account on the e-filing portal (My Profile). Refunds are paid only into a pre-validated account, usually within 15 days of the 143(1) intimation.'),
                                     t('jobTax.refundStep3', 'Keep PAN linked with Aadhaar — refunds are withheld for inoperative PANs (rule 114AAA).'),
                                     t('jobTax.refundStep4', 'Interest u/s 244A (0.5% per month) is added automatically when the refund is 10% or more of your total tax.'),
                                 ] : result.balancePayable > 0 ? [

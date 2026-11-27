@@ -221,9 +221,6 @@ export function getSTPInsights(inputs: STPInputs, results: STPResults): Array<{ 
     if (inputs.durationMonths < 6) {
         insights.push({ key: 'stp.insightShortDuration', text: 'Very short STP. Consider 12 months for better rupee cost averaging.', tone: 'warning' });
     }
-    if (inputs.sourceRate > 8) {
-        insights.push({ key: 'stp.insightHighSource', text: 'Excellent source fund return. Debt funds are currently offering 7–7.5% p.a.', tone: 'info' });
-    }
     if (results.isSourceExhausted) {
         insights.push({ key: 'stp.insightExhausted', text: `Source fund exhausted in month ${results.exhaustionMonth}. Consider reducing transfer amount.`, tone: 'warning' });
     }

@@ -3,7 +3,7 @@ import type { KeyboardEvent } from 'react';
 import { m } from 'framer-motion';
 import { calcStore, computeResult, useCalc, formatINR } from './calc';
 import type { CalcState, Result, Tab } from './calc';
-import { Field } from './Field';
+import { Field, RATE_HINT } from './Field';
 
 const TABS: Array<{ id: Tab; label: string }> = [
     { id: 'emi', label: 'EMI' },
@@ -121,7 +121,7 @@ export function MiniCalc() {
                     {s.tab === 'emi' && (<>
                         <p className="eyebrow">Home, car or personal loan</p>
                         <Field label="Loan amount" money prefix="₹" value={s.emi.amount} min={100000} max={20000000} step={50000} onChange={(v) => set('emi', { amount: v })} />
-                        <Field label="Interest rate (per year)" suffix="%" value={s.emi.rate} min={5} max={20} step={0.05} onChange={(v) => set('emi', { rate: Math.round(v * 100) / 100 })} />
+                        <Field label="Interest rate (per year)" suffix="%" value={s.emi.rate} min={5} max={20} step={0.05} onChange={(v) => set('emi', { rate: Math.round(v * 100) / 100 })} hint={RATE_HINT.loan} />
                         <Field label="Tenure" suffix=" years" value={s.emi.years} min={1} max={30} step={1} onChange={(v) => set('emi', { years: Math.max(1, Math.round(v)) })} />
                     </>)}
                     {s.tab === 'sip' && (<>

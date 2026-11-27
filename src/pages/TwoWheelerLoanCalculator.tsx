@@ -6,7 +6,6 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { useAppColors } from '../theme/useAppColors';
 import NumberInput from '../components/NumberInput';
 import DisclaimerComponent from '../components/DisclaimerComponent';
-import RateContextNote from '../components/RateContextNote';
 import { calculateReducingEMI, formatINR } from '../utils/calculations';
 import { exportToPDF, exportToExcel, emiMonthLabel, emiYearRange, type ExportConfig } from '../utils/exportReport';
 import { useCalculatorStore } from '../store/useCalculatorStore';
@@ -14,7 +13,7 @@ import { useTrackCalculator } from '../hooks/useTrackCalculator';
 import { nativeShare } from '../utils/nativeShare';
 import { saveLoan as saveLoanToStorage, generateLoanId, type SavedLoan } from '../utils/loanStorage';
 import { todayStr } from '../utils/dateUtils';
-import { VEHICLE_TYPES, VEHICLE_SEGMENTS, CIBIL_TIERS, CIBIL_TIER_DISPLAY, EV_SUBSIDY, STATE_EV_BENEFITS, RUNNING_COSTS, ONROAD_DEFAULTS, type VehicleType } from '../data/twoWheelerData';
+import { VEHICLE_TYPES, VEHICLE_SEGMENTS, EV_SUBSIDY, STATE_EV_BENEFITS, RUNNING_COSTS, ONROAD_DEFAULTS, type VehicleType } from '../data/twoWheelerData';
 import { stateNameUI, evBenefitUI } from '../utils/loanUi';
 import { formatDateUI } from '../utils/uiLocale';
 import CibilAdvisoryCard from '../components/CibilAdvisoryCard';
@@ -23,7 +22,6 @@ import { useCibil } from '../context/CibilContext';
 import LoanTrackerCard from '../components/LoanTrackerCard';
 import { TrackerFullSection } from '../components/TrackerStartCard';
 import { useLoanPrefill } from '../hooks/useLoanPrefill';
-import { useTypicalRange } from '../hooks/useLiveRates';
 import LiveLoanStatus from '../components/LiveLoanStatus';
 import { calculateLiveLoanStatus, type LoanProfile } from '../utils/loanStatusEngine';
 import SaveNameDialog from '../components/SaveNameDialog';
@@ -47,8 +45,6 @@ export default function TwoWheelerLoanCalculator() {
     const pnum = (k: string, d: number) => (pin && typeof pin[k] === 'number' && Number.isFinite(pin[k] as number) ? (pin[k] as number) : d);
     const pnull = (k: string) => (pin ? (typeof pin[k] === 'number' ? (pin[k] as number) : null) : 0);
     const skipSegmentDefault = useRef(!!prefill);
-    const skipRateDefault = useRef(!!prefill);
-    const typicalRangeText = useTypicalRange('twoWheelerLoan');
     const [vehicleType, setVehicleType] = useState<VehicleType>(pin?.vehicleType === 'electric' ? 'electric' : 'petrol');
     const [segmentIdx, setSegmentIdx] = useState(() => Math.min(VEHICLE_SEGMENTS.length - 1, Math.max(0, Math.round(pnum('segmentIdx', 1)))));
     const [exShowroom, setExShowroom] = useState(prefill ? pnum('exShowroom', prefill.loanAmount) : 90000);
@@ -60,8 +56,7 @@ export default function TwoWheelerLoanCalculator() {
     const [handlingCharges, setHandlingCharges] = useState(prefill ? pnum('handlingCharges', 0) : ONROAD_DEFAULTS.handlingCharges);
     const [accessories, setAccessories] = useState(pnum('accessories', 0));
     const [downPaymentPct, setDownPaymentPct] = useState(prefill ? pnum('downPaymentPct', 0) : 10);
-    const [cibilIdx, setCibilIdx] = useState(() => Math.min(CIBIL_TIERS.length - 1, Math.max(0, Math.round(pnum('cibilIdx', 0)))));
-    const [isFemale, setIsFemale] = useState(pin?.isFemale === true);
+    // The rate is typed by the user (a saved loan opens with its own rate); nothing fills it in from a score.
     const [rate, setRate] = useState(prefill?.annualRate ?? 11.5);
     const [tenureMonths, setTenureMonths] = useState(prefill?.tenureMonths ?? 36);
     const [processingFee, setProcessingFee] = useState(1500);
@@ -85,7 +80,6 @@ export default function TwoWheelerLoanCalculator() {
     const [emiDueDay, setEmiDueDay] = useState(prefill?.emiDueDay ?? 5);
 
     const segment = VEHICLE_SEGMENTS[segmentIdx];
-    const cibil = CIBIL_TIERS[cibilIdx];
     const isEV = vehicleType === 'electric';
 
     // Auto-set price when segment changes
@@ -94,30 +88,6 @@ export default function TwoWheelerLoanCalculator() {
         const seg = VEHICLE_SEGMENTS[segmentIdx];
         setExShowroom(Math.round((seg.priceRange[0] + seg.priceRange[1]) / 2));
     }, [segmentIdx]);
-
-    // Seed cibilIdx from saved CIBIL profile on mount, so the picker reflects
-    // the user's actual saved score instead of always defaulting to "Excellent".
-    // Brackets must match cibilData.ts so a 760 score maps to "very_good"
-    // (idx 1) instead of "excellent" — user previously saw inconsistent rates
-    // across the EMI vs Two-Wheeler calculator for the same score.
-    useEffect(() => {
-        if (prefill) return; // a saved loan keeps the tier and rate it was saved with
-        if (cibilProfile?.isNTC || !cibilProfile?.score) return;
-        const s = cibilProfile.score;
-        // 0=excellent (780+), 1=very_good (750-779), 2=good (700-749), 3=average (650-699), 4=poor (<650)
-        const idx = s >= 780 ? 0 : s >= 750 ? 1 : s >= 700 ? 2 : s >= 650 ? 3 : 4;
-        setCibilIdx(idx);
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [cibilProfile?.score, cibilProfile?.isNTC]);
-
-    // Auto-set rate from cibil + vehicle type
-    useEffect(() => {
-        if (skipRateDefault.current) { skipRateDefault.current = false; return; }
-        const range = isEV ? cibil.evRange : cibil.petrolRange;
-        let suggestedRate = Math.round(((range[0] + range[1]) / 2) * 100) / 100;
-        if (isFemale) suggestedRate = Math.max(suggestedRate - 0.5, range[0]);
-        setRate(suggestedRate);
-    }, [cibilIdx, vehicleType, isFemale]);
 
     // On-road calculations
     const autoRto = Math.round(exShowroom * (isEV ? ONROAD_DEFAULTS.rtoPercentEV : ONROAD_DEFAULTS.rtoPercentPetrol));
@@ -176,8 +146,8 @@ export default function TwoWheelerLoanCalculator() {
             loanType: 'fixed',
         };
     }, [loanStartDate, emiDueDay, loanAmount, rate, tenureMonths, emi]);
-    /** What My Loans needs to open this calculator again with the same loan. */
-    const calcInputs = { vehicleType, segmentIdx, exShowroom, batteryKwh, selectedState, rtoCharges, insuranceAmt, handlingCharges, accessories, downPaymentPct, cibilIdx, isFemale };
+    /** What My Loans needs to open this calculator again with the same loan (the rate and tenure travel with the loan itself). */
+    const calcInputs = { vehicleType, segmentIdx, exShowroom, batteryKwh, selectedState, rtoCharges, insuranceAmt, handlingCharges, accessories, downPaymentPct };
 
     // True cost of ownership
     const tenureYears = tenureMonths / 12;
@@ -381,8 +351,6 @@ export default function TwoWheelerLoanCalculator() {
     const handlePDF = async () => { await exportToPDF(buildExportConfig()); };
     const handleExcel = async () => { await exportToExcel(buildExportConfig()); };
 
-    const suggestedRange = isEV ? cibil.evRange : cibil.petrolRange;
-
     return (
         <div className="min-h-dvh" style={{ backgroundColor: c.bg }}>
             {/* Header */}
@@ -529,27 +497,7 @@ export default function TwoWheelerLoanCalculator() {
                         <input type="range" min={0} max={50} value={downPaymentPct} onChange={e => setDownPaymentPct(Number(e.target.value))} className="w-full accent-violet-600" />
                         <p className="text-[10px] font-medium" style={{ color: c.text }}>{formatINR(downPayment)} ({t('loanUi.pctOfAmount', '{{pct}}% of {{amount}}', { pct: downPaymentPct, amount: formatINR(effectivePrice) })})</p>
                     </div>
-                    <div>
-                        <label className="text-xs font-bold mb-1.5 block" style={{ color: c.textSecondary }}>{t('tw.cibilScore')}</label>
-                        <div className="flex flex-wrap gap-1.5">
-                            {CIBIL_TIERS.map((tier, i) => (
-                                <button key={tier.id} onClick={() => setCibilIdx(i)}
-                                    className={`px-3 py-1.5 rounded-lg text-[10px] font-semibold ${cibilIdx === i ? 'bg-violet-600 text-white' : 'border'}`}
-                                    style={cibilIdx !== i ? { borderColor: c.border, color: c.textSecondary } : {}}
-                                >{(() => { const d = CIBIL_TIER_DISPLAY[tier.id]; return d ? `${d.rangeKey ? t(d.rangeKey, d.range) : d.range} (${t(d.key)})` : tier.label; })()}</button>
-                            ))}
-                        </div>
-                    </div>
-                    <div className="flex items-center justify-between p-3 rounded-xl border" style={{ borderColor: c.border }}>
-                        <div><span className="text-xs font-medium" style={{ color: c.text }}>{t('tw.womenBorrower')}</span><p className="text-[9px]" style={{ color: c.textSecondary }}>{t('tw.womenDiscount')}</p></div>
-                        <button onClick={() => setIsFemale(!isFemale)} className={`w-12 h-6 rounded-full transition-all relative ${isFemale ? 'bg-emerald-500' : 'bg-slate-300 dark:bg-slate-600'}`}>
-                            <span className={`absolute top-0.5 w-5 h-5 rounded-full bg-white shadow transition-all ${isFemale ? 'left-[26px]' : 'left-0.5'}`} />
-                        </button>
-                    </div>
-                    <div>
-                        <p className="text-[9px] mb-1 font-medium" style={{ color: c.textSecondary }}>{t('tw.suggestedRate')}: {suggestedRange[0]}% — {suggestedRange[1]}% {isFemale ? `(${t('tw.womenDiscountApplied')})` : ''}</p>
-                        <NumberInput label={t('tw.rate')} value={rate} onChange={setRate} min={1} max={36} suffix="%" step={0.25} helperText={typicalRangeText} />
-                    </div>
+                    <NumberInput label={t('tw.rate')} value={rate} onChange={setRate} min={1} max={36} suffix="%" step={0.25} helperText={t('rates.enterLoanRate', "Enter the rate your bank or lender has offered you. You'll find it in your loan offer or sanction letter.")} />
                     <div>
                         <label className="text-xs font-bold mb-1.5 block" style={{ color: c.textSecondary }}>{t('tw.tenure')}</label>
                         <div className="flex gap-2">
@@ -595,7 +543,7 @@ export default function TwoWheelerLoanCalculator() {
                                 <div className="p-2 rounded-xl" style={{ backgroundColor: '#F59E0B15' }}><p className="text-[8px] uppercase font-bold text-amber-500">{t('tw.totalInt')}</p><p className="text-[11px] font-black text-amber-500">{formatINR(totalInterest)}</p></div>
                                 <div className="p-2 rounded-xl" style={{ backgroundColor: '#10B98115' }}><p className="text-[8px] uppercase font-bold text-emerald-500">{t('tw.totalPayment')}</p><p className="text-[11px] font-black text-emerald-500">{formatINR(totalPayment)}</p></div>
                             </div>
-                            {ltv > 90 && <p className="text-[10px] text-amber-500 font-medium mt-2">LTV {ltv.toFixed(0)}% — {t('tw.ltvWarn')}</p>}
+                            {ltv > 90 && <p className="text-[10px] text-amber-500 font-medium mt-2">LTV {ltv.toFixed(0)}% — {t('tw.ltvWarn', 'The loan covers almost the full price. Check how much your lender will finance.')}</p>}
                         </div>
 
                         {/* {t('tw.trueCost')} */}
@@ -728,13 +676,9 @@ export default function TwoWheelerLoanCalculator() {
                             {loanProfile && <LiveLoanStatus profile={loanProfile} loanCategory="two_wheeler_loan" calcInputs={calcInputs} />}
                         </TrackerFullSection>
 
-                        {/* CIBIL Advisory — prefers actual saved score, falls back to picker tier.
-                            Score samples align with each tier's midpoint:
-                            0 excellent → 800, 1 very_good → 765, 2 good → 725, 3 average → 675, 4 poor → 600 */}
+                        {/* CIBIL card: the user's saved score and band (when they saved one), tips and RBI notes. No rates. */}
                         <CibilAdvisoryCard
-                            score={cibilProfile?.score && !cibilProfile.isNTC
-                                ? cibilProfile.score
-                                : (cibilIdx === 0 ? 800 : cibilIdx === 1 ? 765 : cibilIdx === 2 ? 725 : cibilIdx === 3 ? 675 : 600)}
+                            score={cibilProfile?.score && !cibilProfile.isNTC ? cibilProfile.score : 0}
                             loanType="two_wheeler_loan"
                             loanAmount={loanAmount}
                             tenureMonths={tenureMonths}
@@ -774,7 +718,7 @@ export default function TwoWheelerLoanCalculator() {
                                 <div className="flex items-center gap-2"><AlertTriangle className="w-4 h-4 text-red-500" /><h3 className="text-sm font-bold text-red-600">{t('tw.riskAlerts', 'Risk Alerts')}</h3></div>
                                 {rate > 20 && <p className="text-[11px] text-red-600 dark:text-red-400">🔴 <strong>{t('tw.riskHighRate', { rate, defaultValue: 'High interest rate ({{rate}}%)' })}</strong> — {t('tw.riskHighRateDesc', 'Consider improving CIBIL score or increasing down payment to negotiate a lower rate.')}</p>}
                                 {monthlyIncome > 0 && affordability && affordability.ratio > 40 && <p className="text-[11px] text-red-600 dark:text-red-400">🔴 <strong>{t('tw.riskHighEmi', 'EMI exceeds 40% of income')}</strong> — {t('tw.riskHighEmiDesc', 'Financial stress risk. Consider a longer tenure or cheaper vehicle.')}</p>}
-                                {ltv > 90 && <p className="text-[11px] text-amber-600 dark:text-amber-400">🟡 <strong>{t('tw.riskHighLtv', { ltv: ltv.toFixed(0), defaultValue: 'LTV ratio {{ltv}}%' })}</strong> — {t('tw.riskHighLtvDesc', 'Very low down payment. Increase to at least 15-20% for better rates.')}</p>}
+                                {ltv > 90 && <p className="text-[11px] text-amber-600 dark:text-amber-400">🟡 <strong>{t('tw.riskHighLtv', { ltv: ltv.toFixed(0), defaultValue: 'LTV ratio {{ltv}}%' })}</strong> — {t('tw.riskHighLtvDesc', 'Very low down payment. A bigger down payment means a smaller loan and less interest.')}</p>}
                             </div>
                         )}
 
@@ -852,11 +796,9 @@ export default function TwoWheelerLoanCalculator() {
                                     <p>⚖️ <strong className="text-amber-500">{t('tw.comparable', 'Both are comparable')}</strong> — {t('tw.comparableDesc', 'Running costs are similar. Choose based on preference, charging access, and resale value.')}</p>
                                 )}
                                 {/* Down payment advice */}
-                                {downPaymentPct < 20 && <p>💰 <strong>{t('tw.incDp', 'Increase down payment to 20%')}</strong> — {t('tw.incDpDesc', { saving: formatINR(Math.round(totalInterest * 0.15)), defaultValue: 'Saves {{saving}} in interest and improves approval odds.' })}</p>}
+                                {downPaymentPct < 20 && <p>💰 <strong>{t('tw.incDp', 'Increase down payment to 20%')}</strong> — {t('tw.incDpDesc', { saved: formatINR(Math.round(totalInterest * 0.15)), defaultValue: 'Saves {{saved}} in interest and improves approval odds.' })}</p>}
                                 {/* Tenure advice */}
                                 {tenureMonths > 48 && <p>⏰ <strong>{t('tw.shorterTenure', 'Consider shorter tenure (36 months)')}</strong> — {t('tw.shorterTenureDesc', "You'll pay significantly less interest. A vehicle depreciates faster than your loan reduces.")}</p>}
-                                {/* CIBIL advice */}
-                                {cibilIdx >= 3 && (() => { const extraInt = Math.abs(rate - (isEV ? CIBIL_TIERS[0].evRange[0] : CIBIL_TIERS[0].petrolRange[0])) * loanAmount / 100 * tenureYears / 2; return <p>📊 <strong>{t('tw.improveCibil', 'Improve CIBIL before applying')}</strong> — {t('tw.improveCibilDesc', { tier: cibil.label, extra: Number.isFinite(extraInt) ? formatINR(Math.round(extraInt)) : '₹0', defaultValue: 'Your score tier ({{tier}}) adds {{extra}} extra interest vs Excellent tier.' })}</p>; })()}
                             </div>
                         </div>
 
@@ -864,12 +806,8 @@ export default function TwoWheelerLoanCalculator() {
                         <div className="p-4 rounded-2xl" style={{ backgroundColor: '#10B98110', border: '1px solid #10B98125' }}>
                             <div className="flex items-center gap-2 mb-3"><Lightbulb className="w-4 h-4 text-emerald-500" /><h3 className="text-sm font-bold text-emerald-600 dark:text-emerald-400">{t('tw.advisorTips')}</h3></div>
                             <div className="space-y-2 text-[11px] leading-relaxed" style={{ color: c.textSecondary }}>
-                                {isEV && <p><strong>⚡ {t('tw.tipEvRate')}:</strong> {t('tw.tipEvRateDesc')}</p>}
-                                {/* Was idx>=2 (Average); now idx>=3 since "Very Good" was inserted at idx 1 */}
-                                {cibilIdx >= 3 && <p><strong>📊 {t('tw.tipCibilAlert')}:</strong> {t('tw.tipCibilAlertDesc')}</p>}
                                 {downPaymentPct < 10 && <p><strong>💰 {t('tw.downPayment')}:</strong> {t('tw.tipDownPaymentDesc')}</p>}
                                 {tenureMonths >= 60 && <p><strong>⏰ {t('tw.tipTenureWarn')}:</strong> {t('tw.tipTenureWarnDesc')}</p>}
-                                {exShowroom > 200000 && <p><strong>🏍 {t('tw.tipPremium')}:</strong> {t('tw.tipPremiumDesc')}</p>}
                                 <p><strong>📋 {t('tw.tipDocs')}:</strong> {t('tw.tipDocsDesc')}</p>
                                 <p><strong>🔍 {t('tw.tipHidden')}:</strong> {t('tw.tipHiddenDesc')}</p>
                             </div>
@@ -985,7 +923,6 @@ export default function TwoWheelerLoanCalculator() {
                     </motion.div>
                 )}
 
-                <RateContextNote type="twoWheeler" />
                 <DisclaimerComponent module="emi" />
             </div>
         </div>

@@ -17,7 +17,8 @@ export default function RdCalc(p: Record<string, unknown>) {
         <Shell campaign={String(p.campaign)} eyebrow={`Post Office RD is ${Number(p.rate ?? 6.7)}% for Oct–Dec 2026`}
             inputs={<>
                 <Field label="Monthly deposit" money prefix="₹" value={monthly} min={100} max={200000} step={100} onChange={(v) => setMonthly(Math.max(100, Math.round(v / 10) * 10))} />
-                <Field label="Interest rate (per year)" suffix="%" value={rate} min={3} max={9.5} step={0.05} onChange={(v) => setRate(Math.round(v * 100) / 100)} />
+                <Field label="Interest rate (per year)" suffix="%" value={rate} min={3} max={9.5} step={0.05} onChange={(v) => setRate(Math.round(v * 100) / 100)}
+                    hint="The Post Office RD rate is filled in. For a bank RD, enter the rate your bank has offered you. You'll find it on your deposit receipt or the bank's rate sheet." />
                 <Field label="Tenure" suffix=" years" value={years} min={1} max={10} step={1} onChange={(v) => setYears(Math.max(1, Math.round(v)))} />
             </>}
             label="Maturity amount"

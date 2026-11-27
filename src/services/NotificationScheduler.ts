@@ -294,7 +294,7 @@ const SAVINGS_TIPS: Array<() => { title: string; body: string; route: string; i1
     }),
     () => ({
         title: '💡 Home Loan Tip',
-        body: 'Paying one extra EMI every year on a 20-year home loan at 8.5% can close it about 3 years early.',
+        body: 'Paying one extra EMI every year can close a long home loan a few years early. Try it in the EMI calculator.',
         route: '/calculator/mortgage-calculator',
         i18n: { pre: '💡', title: 'appUi.notif.tipHomeLoanTitle', body: 'appUi.notif.tipHomeLoanBody' },
     }),

@@ -117,7 +117,6 @@ export default function LiveLoanStatus({ profile, loanCategory = 'home_loan', tr
 
     // Foreclosure charges based on RBI rules
     const isFloating = profile.loanType === 'floating';
-    const foreclosureChargeRate = isFloating ? 0 : 3;
 
     return (
         <div className="space-y-4">
@@ -312,9 +311,9 @@ export default function LiveLoanStatus({ profile, loanCategory = 'home_loan', tr
                                         <span className="font-medium text-amber-500">+{formatINR(status.interestAccruedToday)}</span>
                                     </div>
                                     <div className="flex justify-between text-sm">
-                                        <span style={{ color: c.textSecondary }}>{t('liveStatus.foreclosureChargeLabel', { type: isFloating ? t('liveStatus.nilRbi2014') : `${foreclosureChargeRate}%` })}</span>
-                                        <span className={`font-medium ${status.foreclosureCharge > 0 ? 'text-red-500' : 'text-emerald-500'}`}>
-                                            {status.foreclosureCharge > 0 ? `+${formatINR(status.foreclosureCharge)}` : t('liveStatus.nil')}
+                                        <span style={{ color: c.textSecondary }}>{t('liveStatus.foreclosureChargeLabel', { type: isFloating ? t('liveStatus.nilRbi2014') : t('liveStatus.perAgreement', 'see your loan agreement') })}</span>
+                                        <span className={`font-medium ${status.foreclosureCharge > 0 ? 'text-red-500' : isFloating ? 'text-emerald-500' : ''}`}>
+                                            {status.foreclosureCharge > 0 ? `+${formatINR(status.foreclosureCharge)}` : isFloating ? t('liveStatus.nil') : t('liveStatus.notIncluded', 'Not included')}
                                         </span>
                                     </div>
                                     <div className="border-t pt-2 flex justify-between font-bold" style={{ borderColor: c.border }}>

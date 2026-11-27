@@ -103,7 +103,7 @@ export const rd: FeatureDef = {
     h1: 'RD calculator: monthly deposit to maturity amount',
     crumb: 'RD calculator',
     category: 'investments',
-    updated: '2026-11-17',
+    updated: '2026-11-27',
     analyticsTitle: 'Website - RD',
     eyebrow: `Recurring deposits · ${SMALL_SAVINGS.label}`,
     answer: (

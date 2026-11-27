@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { ArrowLeft, ChevronDown, ChevronUp, Save, Check, ShieldAlert, FileText, ChevronLeft, ChevronRight, Activity, BrainCircuit, TrendingUp, Target, BarChart2, RotateCw, Info, Trash2 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { formatINR } from '../utils/calculations';
-import { useLiveDefault, useLiveRates, useTypicalRange } from '../hooks/useLiveRates';
+import { useLiveDefault, useLiveRates } from '../hooks/useLiveRates';
 import { exportToPDF, exportToExcel, ExportConfig } from '../utils/exportReport';
 import { useCalculatorStore } from '../store/useCalculatorStore';
 import TrackerStartCard, { TrackerFullSection } from '../components/TrackerStartCard';
@@ -20,7 +20,6 @@ const fmtINR = (v: number) => formatINR(Math.round(v));
 export default function RDCalculator() {
     const liveRates = useLiveRates();
     const { t } = useTranslation();
-    const typicalRangeText = useTypicalRange('rd');
     const navigate = useNavigate();
     const { addSaved, removeSaved } = useCalculatorStore();
 
@@ -29,8 +28,7 @@ export default function RDCalculator() {
     const [monthly, setMonthly] = useState(5000);
     const [rate, setRate] = useLiveDefault(liveRates.smallSavings.rates.rd5y);
     const [months, setMonths] = useState(12);
-    const [isSeniorCitizen, setIsSeniorCitizen] = useState(false);
-    const effectiveRate = isSeniorCitizen ? rate + 0.5 : rate;
+    const effectiveRate = rate; // the user's own rate, as entered
 
     // Live Status
     const [rdStartDate, setRdStartDate] = useState('');
@@ -177,7 +175,7 @@ export default function RDCalculator() {
             title: 'Recurring Deposit Report',
             inputs: [
                 { label: 'Monthly Deposit', value: `₹${monthly.toLocaleString('en-IN')}` },
-                { label: 'Interest Rate', value: `${effectiveRate}% p.a.${isSeniorCitizen ? ` (Senior Citizen +0.50%)` : ''}` },
+                { label: 'Interest Rate', value: `${effectiveRate}% p.a.` },
                 { label: 'Tenure', value: `${months} months` },
                 { label: 'Assumed Inflation', value: `${inflationRate}% p.a.` },
             ],
@@ -230,7 +228,7 @@ export default function RDCalculator() {
             title: 'Recurring Deposit Report',
             inputs: [
                 { label: 'Monthly Deposit', value: `₹${monthly.toLocaleString('en-IN')}` },
-                { label: 'Interest Rate', value: `${effectiveRate}% p.a.${isSeniorCitizen ? ` (Senior Citizen +0.50%)` : ''}` },
+                { label: 'Interest Rate', value: `${effectiveRate}% p.a.` },
                 { label: 'Tenure', value: `${months} months` },
             ],
             results: [
@@ -294,7 +292,7 @@ export default function RDCalculator() {
                                 <input type="number" step="0.1" value={rate} onChange={e => setRate(Number(e.target.value)||0)} className={inputCls + " pr-7 bg-muted/30 focus:bg-card"} />
                                 <span className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground font-medium">%</span>
                             </div>
-                            <p className="text-[10px] text-muted-foreground mt-0.5">{typicalRangeText}</p>
+                            <p className="text-[10px] text-muted-foreground mt-0.5">{t('rates.enterDepositRate', "Enter the rate your bank has offered for this deposit. You'll find it on your deposit receipt or the bank's rate sheet.")}</p>
                         </div>
                         <div>
                             <label className="text-muted-foreground text-[10px] uppercase font-bold mb-1.5 block">{t('rd.timePeriod')}</label>
@@ -320,20 +318,6 @@ export default function RDCalculator() {
                         ] : undefined}
                         detailsId="tracker-full"
                     />
-                    {/* Senior Citizen Toggle */}
-                    <div className="flex items-center justify-between p-3 rounded-xl bg-card border border-border">
-                        <div>
-                            <span className="text-xs font-medium text-foreground">{t('rd.seniorCitizen')}</span>
-                            <p className="text-[10px] text-muted-foreground">{t('rd.seniorCitizenExtraRate')}</p>
-                        </div>
-                        <button onClick={() => setIsSeniorCitizen(!isSeniorCitizen)}
-                            className={`w-12 h-6 rounded-full transition-all relative ${isSeniorCitizen ? 'bg-emerald-500' : 'bg-slate-300 dark:bg-slate-600'}`}>
-                            <span className={`absolute top-0.5 w-5 h-5 rounded-full bg-white shadow transition-all ${isSeniorCitizen ? 'left-[26px]' : 'left-0.5'}`} />
-                        </button>
-                    </div>
-                    {isSeniorCitizen && (
-                        <p className="text-[10px] text-emerald-500 font-medium -mt-1">{t('rd.effectiveRateLabel', { effectiveRate, baseRate: rate })}</p>
-                    )}
                 </div>
 
                 {/* 2. RESULTS HERO */}

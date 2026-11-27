@@ -5,7 +5,7 @@
  * the minimum dues.
  */
 import { useState } from 'react';
-import { Field } from '../../../Field';
+import { Field, RATE_HINT } from '../../../Field';
 import { Shell, Toggle, inr } from '../Shell';
 import { calculateAvalanche, calculateMinimumOnly, calculateSnowball, getMinimumDue, type PayoffCardInput } from '../../../../utils/creditCardCalculations';
 import { yearsMonths } from '../../derive';
@@ -39,7 +39,7 @@ export default function CreditCardPayoffCalc(p: Record<string, unknown>) {
         <Shell campaign={String(p.campaign)} eyebrow="Up to three cards, one monthly budget"
             inputs={<>
                 <Field label="Card 1 balance" money prefix="₹" value={b1} min={0} max={500000} step={1000} onChange={setB1} />
-                <Field label="Card 1 rate (per year)" suffix="%" value={r1} min={12} max={48} step={0.5} onChange={(v) => setR1(rate(v))} />
+                <Field label="Card 1 rate (per year)" suffix="%" value={r1} min={12} max={48} step={0.5} onChange={(v) => setR1(rate(v))} hint={RATE_HINT.card} />
                 <Field label="Card 2 balance" money prefix="₹" value={b2} min={0} max={500000} step={1000} onChange={setB2} />
                 <Field label="Card 2 rate (per year)" suffix="%" value={r2} min={12} max={48} step={0.5} onChange={(v) => setR2(rate(v))} />
                 <Field label="Card 3 balance" money prefix="₹" value={b3} min={0} max={500000} step={1000} onChange={setB3} />

@@ -9,6 +9,17 @@ import { formatINR } from '../utils/calculations';
 const digits = (s: string) => Number(s.replace(/[^\d.]/g, '')) || 0;
 const plain = (v: number) => formatINR(v).replace('₹', '');
 
+/**
+ * Helper lines under interest-rate fields. The same wording as the app's `rates.enter*` strings
+ * (English only on the website). No bank name and no market rate may appear here.
+ */
+export const RATE_HINT = {
+    loan: "Enter the rate your bank or lender has offered you. You'll find it in your loan offer or sanction letter.",
+    deposit: "Enter the rate your bank has offered for this deposit. You'll find it on your deposit receipt or the bank's rate sheet.",
+    card: "Enter the rate printed on your card statement or in the card's terms.",
+    od: 'Enter the rate in your overdraft sanction letter.',
+} as const;
+
 export interface FieldProps {
     label: string;
     hint?: string;

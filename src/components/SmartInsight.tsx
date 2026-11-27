@@ -69,11 +69,6 @@ function getInsights(type: string, inputs: Record<string, number>, results: Reco
             if (principal > 5000000) {
                 insights.push({ type: 'tip', text: t('insight.emiExtraPayment') });
             }
-
-            // Best option
-            if (principal > 2000000 && rate > 9) {
-                insights.push({ type: 'best', text: t('insight.emiBestMove', { amount: formatINR(Math.round(totalInterest * 0.15)) }) });
-            }
             break;
         }
         case 'sip': {
@@ -179,9 +174,6 @@ function getInsights(type: string, inputs: Record<string, number>, results: Reco
             const rate = inputs.rate || 0;
             const years = inputs.years || 0;
             const principal = inputs.principal || 0;
-            if (rate > 10) {
-                insights.push({ type: 'warning', text: t('insight.loanHighRate', { rate }) });
-            }
             if (years > 15 && principal > 2000000) {
                 insights.push({ type: 'tip', text: t('insight.loanExtraEmi') });
             }

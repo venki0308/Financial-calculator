@@ -467,7 +467,7 @@ export const schemes: Scheme[] = [
         applicationType: 'Online Application' as ApplicationType,
         benefitAmount: 'Free registration — gateway to all MSME schemes',
         eligibility: ['Any proprietorship, partnership, LLP, company or HUF running a business', 'Micro: investment up to ₹2.5 crore & turnover up to ₹10 crore', 'Small: investment up to ₹25 crore & turnover up to ₹100 crore', 'Medium: investment up to ₹125 crore & turnover up to ₹500 crore (limits revised from 1 Apr 2025)'],
-        benefits: ['Official MSME certificate with lifetime validity — no renewal fee', 'Mandatory prerequisite for CGTMSE, PMEGP, CLCSS, NSIC and RAMP-linked schemes', 'Priority-sector bank lending and lower interest rates at many banks', 'Protection under MSMED Act — buyers must pay within 45 days', 'Preference in government tenders and exemption from some EMD deposits'],
+        benefits: ['Official MSME certificate with lifetime validity — no renewal fee', 'Mandatory prerequisite for CGTMSE, PMEGP, CLCSS, NSIC and RAMP-linked schemes', 'Priority-sector bank lending', 'Protection under MSMED Act — buyers must pay within 45 days', 'Preference in government tenders and exemption from some EMD deposits'],
         documents: ['Aadhaar of proprietor/partner/director', 'PAN of business', 'GSTIN (if applicable)', 'Bank account details'],
         howToApply: ['Visit udyamregistration.gov.in (no fee — beware of paid agent sites)', 'Verify with Aadhaar OTP', 'Enter PAN/GST details — investment & turnover auto-fetched', 'Udyam certificate issued instantly online'],
         notes: 'Registration is completely free on the official portal. Revised (larger) classification limits effective 1 April 2025 let growing businesses retain MSME benefits longer.',

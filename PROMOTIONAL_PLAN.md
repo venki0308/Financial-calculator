@@ -115,7 +115,7 @@ FinCalix Advanced Mortgage Calculator shows:
 -- Amortization schedule month by month
 -- Impact of every prepayment on total interest
 -- Section 80C and 24(b) tax benefits on your home loan
--- CIBIL-based rate suggestions
+-- Works with the rate in your own loan offer
 
 Your bank will never show you this. FinCalix does. For free.
 
@@ -268,7 +268,7 @@ Perfect for small business owners, freelancers, and CA students.
 ```
 Rs 10,000/month for 15 years:
 
-FD (7%): Rs 31.5 Lakh (taxable)
+FD (example rate 7%, use your own bank's rate): Rs 31.5 Lakh (taxable)
 PPF (7.1%): Rs 32.6 Lakh (tax-free)
 SIP (12%): Rs 50.5 Lakh (LTCG after Rs 1.25L)
 
@@ -287,26 +287,27 @@ Which one would you choose? Comment below.
 
 **Day 14 -- April 28, 2026**
 - **Content Type:** Reel (35 seconds)
-- **Topic/Hook:** "Your CIBIL score decides your interest rate. Here's how."
+- **Topic/Hook:** "Your credit report is free once a year. Have you read yours?"
 - **Caption:**
 ```
-CIBIL 750+ : Home Loan at 8.3%
-CIBIL 700-749: Home Loan at 8.8%
-CIBIL 650-699: Home Loan at 9.5%
-CIBIL below 650: Loan REJECTED
+3 things RBI rules give you:
 
-A 0.5% rate difference on a Rs 50L loan = Rs 5.4 Lakh extra interest over 20 years.
+1. One free full credit report with your score every year, from each credit bureau
+2. Scores run from 300 to 900
+3. If a mistake you report is not fixed in 30 days, you are owed Rs 100 for every extra day
 
-FinCalix CIBIL Score integration shows you:
--- Your estimated rate across ALL loan types
--- How much you'll save by improving your score
--- Tips to boost your score
+Every lender has its own policy, so there is no single "pass mark".
 
-Enter your score. See your rates. Free forever.
+The FinCalix CIBIL Score Guide helps you:
+-- Read the score on your own report
+-- See how much of your card limit you are using
+-- Find simple habits that keep your record clean
 
-#CIBIL #CIBILScore #CreditScore #HomeLoan #InterestRate #LoanApproval #FinCalix #CreditHealth #PersonalFinance #BankLoan
+Enter your score. Read it with confidence. Free forever.
+
+#CIBIL #CIBILScore #CreditScore #CreditReport #FinCalix #CreditHealth #PersonalFinance
 ```
-- **Visual Description:** Animated scale showing CIBIL score moving from 600 to 800 with rate dropping. Then app screen showing CIBIL-based rate suggestions across loan types.
+- **Visual Description:** Three cards appearing one by one: "Free report every year", "300 to 900", "Rs 100 a day if a fix is late". Then the app's CIBIL Score Guide screen with a score entered by hand. No interest rates and no bank names on screen.
 - **Best Posting Time:** 7:00 PM IST
 
 ---
@@ -487,24 +488,22 @@ Calculate exact returns on FinCalix.
 Need Rs 5 Lakh urgently?
 
 Gold Loan:
--- Rate: 7-9% per annum
--- Processing fee: 0.5-1%
--- No CIBIL required
--- Instant disbursal
--- Bullet repayment option
+-- Secured by your gold
+-- RBI limit: up to 85% of the gold's value for loans up to Rs 2.5 lakh, 80% up to Rs 5 lakh, 75% above
+-- Bullet repayment possible, for up to 12 months
+-- You get the gold back when the loan is repaid
 
 Personal Loan:
--- Rate: 10.5-18% per annum
--- Processing fee: 1-3%
--- CIBIL 700+ required
--- 2-5 day processing
--- Fixed EMI only
+-- No security needed
+-- The lender looks at your income and credit record
+-- Repaid in fixed EMIs
+-- Check the processing fee and the APR in the Key Facts Statement
 
-FinCalix has calculators for BOTH. Compare side by side. Make the smart choice.
+The rate and fees are different in every offer. Put the numbers from YOUR offers into FinCalix and compare.
 
 #GoldLoan #PersonalLoan #LoanComparison #BorrowSmart #FinCalix #InterestRate #QuickLoan #GoldPledge #LoanTips #EmergencyFund
 ```
-- **Visual Description:** Two-column infographic. Gold Loan (golden theme) vs Personal Loan (purple theme). Key stats in bold. FinCalix app screenshots of both calculators at bottom.
+- **Visual Description:** Two-column infographic. Gold Loan (golden theme) vs Personal Loan (purple theme). Key points in bold, no interest rates and no bank names. FinCalix app screenshots of both calculators at bottom.
 - **Best Posting Time:** 12:30 PM IST
 
 ---
@@ -702,7 +701,7 @@ Thank you for the love. If FinCalix helped you, leave a review on Play Store -- 
 - **Hook (First 3 Seconds):** "Rs 10,000 per month. 20 years. FD gives you 56 lakh. SIP gives you..."
 - **Script Outline:**
   - (0-3s) Hook with suspense on SIP amount
-  - (3-15s) Show FD calculation: Rs 10K/month, 7% for 20 years = Rs 52 lakh (taxable)
+  - (3-15s) Show FD calculation: Rs 10K/month, at an example rate of 7% for 20 years = Rs 52 lakh (taxable). Say on screen: "Example rate. Use your own bank's rate."
   - (15-30s) Show SIP calculation: Rs 10K/month, 12% for 20 years = Rs 99.9 lakh
   - (30-45s) Compare: nearly DOUBLE the returns. Explain compounding effect
   - (45-55s) Show FinCalix calculating both with growth chart side by side
@@ -713,20 +712,20 @@ Thank you for the love. If FinCalix helped you, leave a review on Play Store -- 
 
 ---
 
-### Short 3: "Your CIBIL Score = Your Discount"
+### Short 3: "Your Free Credit Report"
 
-- **Title:** Your CIBIL Score Decides Your Loan Rate | How Much Are YOU Overpaying?
-- **Hook (First 3 Seconds):** "A CIBIL score of 650 vs 800 on a Rs 50 lakh home loan? The difference is Rs 8 LAKH."
+- **Title:** Your Credit Report Is Free Once a Year | 3 RBI Rules Most People Miss
+- **Hook (First 3 Seconds):** "You can get your full credit report, with your score, free every year. Have you read yours?"
 - **Script Outline:**
-  - (0-3s) Hook with Rs 8L number
-  - (3-15s) Show rate comparison: 650 score = 9.5% vs 800 score = 8.3%
-  - (15-30s) Calculate: Rs 50L home loan at 9.5% for 20 years = Rs 56.2L interest vs 8.3% = Rs 48.0L interest
-  - (30-45s) That's Rs 8.2 lakh saved just by having a better CIBIL score
-  - (45-55s) Show FinCalix CIBIL integration suggesting rates for different scores
+  - (0-3s) Hook with the free report
+  - (3-15s) Rule 1: one free full credit report with the score every calendar year, from each credit bureau
+  - (15-30s) Rule 2: if a mistake you report is not fixed in 30 days, you are owed Rs 100 for every extra day
+  - (30-45s) Rule 3: a card payment is reported as late only after it is more than 3 days past the due date
+  - (45-55s) Show the FinCalix CIBIL Score Guide: type in your score, see its band and your card use
   - (55-60s) CTA
-- **On-Screen Text:** "CIBIL 650: Rs 9.5%" / "CIBIL 800: Rs 8.3%" / "DIFFERENCE: Rs 8.2 LAKH" / "Check your rate on FinCalix"
-- **Call to Action:** "Enter your CIBIL score in FinCalix and see your personalized rates."
-- **Target Keyword:** CIBIL score home loan interest rate
+- **On-Screen Text:** "FREE report every year" / "Rs 100 a day if a fix is late" / "3 days after the due date" / "Read your score on FinCalix"
+- **Call to Action:** "Type your score into the FinCalix CIBIL Score Guide and see what it means."
+- **Target Keyword:** free CIBIL report
 
 ---
 
@@ -736,7 +735,7 @@ Thank you for the love. If FinCalix helped you, leave a review on Play Store -- 
 - **Hook (First 3 Seconds):** "You owe Rs 1 lakh on your credit card. You pay the minimum. 8 years later, you've paid Rs 2.4 lakh."
 - **Script Outline:**
   - (0-3s) Hook with Rs 2.4L total
-  - (3-15s) Explain minimum payment trap -- 5% minimum, 42% APR (3.5% per month)
+  - (3-15s) Explain minimum payment trap with an example: a minimum of 5% of the balance and an example rate of 3.5% a month. Tell viewers to use the rate on their own card statement
   - (15-30s) Show how interest compounds month after month, turning Rs 1L into Rs 2.4L
   - (30-40s) Show Avalanche vs Snowball strategies on FinCalix credit card payoff calculator
   - (40-55s) Show the debt-free date moving from 8 years to 18 months with proper strategy
@@ -756,7 +755,7 @@ Thank you for the love. If FinCalix helped you, leave a review on Play Store -- 
   - (3-15s) Explain EEE status -- 80C deduction, interest is tax-free, maturity is tax-free
   - (15-30s) Current rate: 7.1%. Rs 1.5L/year for 15 years = Rs 40.7L (all tax-free)
   - (30-45s) Show FinCalix PPF calculator with year-by-year breakdown, partial withdrawal options
-  - (45-55s) Compare post-tax returns with FD (7% FD in 30% bracket = 4.9% effective)
+  - (45-55s) Compare post-tax returns with an FD (example: an FD at 7% in the 30% bracket leaves 4.9% after tax; viewers should use their own bank's rate)
   - (55-60s) CTA
 - **On-Screen Text:** "EEE = Exempt-Exempt-Exempt" / "Rs 1.5L/year" / "Rs 40.7L maturity" / "ZERO TAX on this"
 - **Call to Action:** "Calculate your PPF returns on FinCalix. Free. No login."
@@ -886,7 +885,7 @@ Hey! Check out FinCalix -- a FREE financial calculator app for India.
 - SIP, FD, RD, PPF, NPS, EPF
 - Income Tax (Budget 2025 updated)
 - GST 2.0 Calculator
-- CIBIL Score Rate Suggestions
+- CIBIL Score Guide
 - Credit Card Payoff Planner
 - Budget & Expense Tracker
 - Sukanya Samriddhi, KVP, NSC, SCSS
@@ -925,7 +924,7 @@ FinCalix - Finance Calculator
 ```
 FinCalix is India's most complete financial calculator app with 44+ calculators for loans, investments, taxes, and budgeting.
 
--- EMI Calculator for Home Loan, Car Loan, Personal Loan, Education Loan, Gold Loan, and Two-Wheeler Loan with CIBIL-based rate suggestions, amortization schedule, and prepayment analysis
+-- EMI Calculator for Home Loan, Car Loan, Personal Loan, Education Loan, Gold Loan, and Two-Wheeler Loan with amortization schedule and prepayment analysis
 -- Income Tax Calculator updated for Budget 2025 / FY 2026-27 with Old vs New Regime comparison, Section 87A marginal relief, HRA exemption, and standard deduction
 -- SIP, Lumpsum, SWP, STP, and CAGR calculators for mutual fund planning with step-up SIP, goal-based investing, and year-by-year growth projections
 -- GST Calculator (GST 2.0 compliant, cess abolished Feb 2026), Credit Card Payoff with Avalanche/Snowball strategies, Insurance Calculator, and Budget/Expense Tracker
@@ -940,8 +939,8 @@ FinCalix is India's most complete financial calculator app with 44+ calculators 
 2. **Screenshot 2:** "Income Tax -- Budget 2025 Updated"
    - Show Income Tax calculator with Old vs New Regime comparison
 
-3. **Screenshot 3:** "EMI Calculator with CIBIL Rate Suggestions"
-   - Show EMI calculator results with CIBIL score badge
+3. **Screenshot 3:** "EMI Calculator with Full Repayment Schedule"
+   - Show EMI calculator results with the repayment schedule (no bank names or rate notes on screen)
 
 4. **Screenshot 4:** "SIP Calculator -- Watch Your Money Grow"
    - Show SIP calculator with growth chart

@@ -147,7 +147,7 @@ function Body() {
             <Rules checked="2026-11-17" items={[
                 { text: 'Self-occupied house (up to two): interest deduction capped at ₹2,00,000 a year in all, or ₹30,000 if the purchase or construction is not completed within five years from the end of the tax year of borrowing; a certificate from the lender is required. Section 22(2) and (5), Income-tax Act, 2025.', source: ACT },
                 { text: 'Pre-construction interest is allowed in five equal instalments from the year of completion; from 1 April 2026 it falls within the same ₹2,00,000 cap.', source: FA26 },
-                { text: 'Principal repaid on a loan from a bank, the Central or a State Government, LIC, the National Housing Bank, a housing finance company or certain employers counts under section 123 (limit ₹1,50,000 with other Schedule XV items), as do stamp duty and registration fees.', source: ACT },
+                { text: 'Principal repaid on a loan from a bank, the Central or a State Government, the National Housing Bank, a housing finance company, certain employers or another lender the section lists counts under section 123 (limit ₹1,50,000 with other Schedule XV items), as do stamp duty and registration fees.', source: ACT },
                 { text: 'New regime (section 202(2)): no deduction for interest on a self-occupied house, no Chapter VIII deductions such as section 123, and no set-off of a house-property loss against other income.', source: ACT },
                 { text: 'Old regime: a house-property loss is set off against other income up to ₹2,00,000 a year (section 109); the rest is carried forward for up to eight tax years (section 110).', source: ACT },
                 { text: 'Floating-rate home loans to individuals carry no pre-payment charge, in part or in full, from any source of funds and without a lock-in; at a rate reset you may choose a higher EMI, a longer tenure or both.', source: RBI_RBC },
@@ -163,7 +163,7 @@ export const homeLoan: FeatureDef = {
     h1: 'Home loan EMI calculator with tax rules for 2026-27',
     crumb: 'Home loan EMI',
     category: 'loans',
-    updated: '2026-11-17',
+    updated: '2026-11-27',
     analyticsTitle: 'Website - Home Loan EMI',
     eyebrow: 'Home loan · EMI and tax',
     answer: (

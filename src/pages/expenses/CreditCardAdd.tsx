@@ -7,12 +7,12 @@ import NumberInput from '../../components/NumberInput';
 import type { CCCard } from '../../utils/creditCardCalculations';
 import {
   createDefaultCard, saveCreditCard, getCreditCardById,
-  CARD_COLORS, BANK_SUGGESTIONS,
+  CARD_COLORS,
 } from '../../utils/creditCardStorage';
 
+// The networks are listed only so the user can record which one their own card is on.
 const NETWORKS: CCCard['cardNetwork'][] = ['Visa', 'Mastercard', 'RuPay', 'Amex', 'Diners'];
 const REWARD_TYPES: CCCard['rewardType'][] = ['none', 'cashback', 'points', 'miles'];
-const APR_PRESETS = [24, 36, 40, 42, 45];
 const TOTAL_STEPS = 5;
 
 export default function CreditCardAdd() {
@@ -24,19 +24,14 @@ export default function CreditCardAdd() {
 
   const [step, setStep] = useState(1);
   const [card, setCard] = useState<CCCard>(() => createDefaultCard());
-  const [bankInput, setBankInput] = useState('');
-  const [showSuggestions, setShowSuggestions] = useState(false);
   const [hasAnnualFee, setHasAnnualFee] = useState(false);
-  const [customApr, setCustomApr] = useState(false);
 
   useEffect(() => {
     if (editId) {
       const existing = getCreditCardById(editId);
       if (existing) {
         setCard(existing);
-        setBankInput(existing.bankName);
         setHasAnnualFee(existing.annualFee > 0);
-        setCustomApr(!APR_PRESETS.includes(existing.annualInterestRate));
       }
     }
   }, [editId]);
@@ -52,11 +47,6 @@ export default function CreditCardAdd() {
     const diff = card.dueDate - card.statementDate;
     return diff > 0 ? diff : diff + 30;
   }, [card.dueDate, card.statementDate]);
-
-  const filteredBanks = useMemo(
-    () => bankInput ? BANK_SUGGESTIONS.filter(b => b.toLowerCase().includes(bankInput.toLowerCase())) : BANK_SUGGESTIONS,
-    [bankInput],
-  );
 
   const handleSave = () => {
     saveCreditCard(card);
@@ -92,28 +82,18 @@ export default function CreditCardAdd() {
 
   const renderStep1 = () => (
     <div style={sectionGap}>
-      {/* Bank Name */}
-      <div style={{ position: 'relative' }}>
+      {/* Bank Name: plain text the user types; the app suggests no bank names */}
+      <div>
         <label style={labelStyle}>{t('cc.bankName', 'Bank Name')}</label>
         <input
-          style={inputStyle} value={bankInput} placeholder={t('appUi.egHdfc', 'e.g. HDFC')}
-          onChange={e => { setBankInput(e.target.value); upd({ bankName: e.target.value }); setShowSuggestions(true); }}
-          onFocus={() => setShowSuggestions(true)} onBlur={() => setTimeout(() => setShowSuggestions(false), 150)}
+          style={inputStyle} value={card.bankName} placeholder={t('cc.bankPlaceholder', "Your card's bank")}
+          onChange={e => upd({ bankName: e.target.value })}
         />
-        {showSuggestions && filteredBanks.length > 0 && (
-          <div style={{ position: 'absolute', top: '100%', left: 0, right: 0, zIndex: 10, background: c.card,
-            border: `1px solid ${c.border}`, borderRadius: 10, maxHeight: 160, overflowY: 'auto', marginTop: 4 }}>
-            {filteredBanks.map(b => (
-              <div key={b} style={{ padding: '8px 12px', cursor: 'pointer', fontSize: 14, color: c.text }}
-                onMouseDown={() => { setBankInput(b); upd({ bankName: b }); setShowSuggestions(false); }}>{b}</div>
-            ))}
-          </div>
-        )}
       </div>
       {/* Card Name */}
       <div>
         <label style={labelStyle}>{t('cc.cardName', 'Card Name')}</label>
-        <input style={inputStyle} value={card.cardName} placeholder={t('appUi.egRegalia', 'e.g. Regalia Gold')}
+        <input style={inputStyle} value={card.cardName} placeholder={t('cc.cardNamePlaceholder', 'A name for this card')}
           onChange={e => upd({ cardName: e.target.value })} />
       </div>
       {/* Card Network */}
@@ -176,21 +156,10 @@ export default function CreditCardAdd() {
 
   const renderStep3 = () => (
     <div style={sectionGap}>
-      {/* APR */}
-      <div>
-        <label style={labelStyle}>{t('cc.apr', 'Annual Interest Rate %')}</label>
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 8 }}>
-          {APR_PRESETS.map(r => (
-            <div key={r} style={chip(card.annualInterestRate === r && !customApr)}
-              onClick={() => { upd({ annualInterestRate: r }); setCustomApr(false); }}>{r}%</div>
-          ))}
-          <div style={chip(customApr)} onClick={() => setCustomApr(true)}>{t('cc.custom', 'Custom')}</div>
-        </div>
-        {customApr && (
-          <NumberInput label="" value={card.annualInterestRate}
-            onChange={v => upd({ annualInterestRate: v })} min={0} max={60} suffix="%" step={0.5} />
-        )}
-      </div>
+      {/* APR: one field the user types; no preset rates */}
+      <NumberInput label={t('cc.apr', 'Annual Interest Rate %')} value={card.annualInterestRate}
+        onChange={v => upd({ annualInterestRate: v })} min={0} max={60} suffix="%" step={0.5}
+        helperText={t('rates.enterCardRate', "Enter the rate printed on your card statement or in the card's terms.")} />
       {/* Annual Fee toggle */}
       <div>
         <label style={labelStyle}>{t('cc.annualFee', 'Annual Fee')}</label>

@@ -23,6 +23,7 @@ export const PROCESS: readonly string[] = [
     'Independent checks re-implement each formula a different way and compare the results over thousands of inputs; the site is not published if any check fails.',
     'Where the app and the official rule disagree, the shared function is corrected for both the app and the website, and the change is listed on the updates page.',
     'Rates are reviewed every quarter when the Government notifies small-savings rates, tax rules after every Budget, and scheme pages show the date they were last verified.',
+    'No bank or lender is named and no bank interest rate is quoted, because such figures go out of date quickly. Loan, deposit and card calculators ask for the rate in your own offer, receipt or statement; a rate inside a worked example is only an example.',
 ];
 
 export interface Update { date: string; title: string; items: string[] }
@@ -31,22 +32,23 @@ export interface Update { date: string; title: string; items: string[] }
 export const UPDATES: readonly Update[] = [
     {
         date: '2026-11-27',
-        title: 'Loan tracker easier to find in the app',
+        title: 'Bank names and bank rates removed; loan tracker easier to find',
         items: [
             'In the app, every loan calculator now has an “Already paying this loan?” card right under Loan Tenure. Enter the date the loan started to see EMIs paid, principal and interest paid, the outstanding balance, EMIs left and the expected closing month. The figures are the same as the repayment schedule for the same inputs.',
             'Savings and investment calculators have the same card: “Already investing?” shows today’s value from your start date.',
             'The privacy policy lists one more usage event: that the tracker card was used, with the calculator’s name only. No date and no amount is sent.',
-            'The “Typical range” hint under interest-rate fields in the app now shows the date the rates were last checked instead of a fixed month.',
+            'Bank names and bank interest rates have been removed from the app and from this website, because they go out of date quickly. The loan, deposit and card calculators now ask you to enter the rate in your own loan offer, deposit receipt or card statement.',
+            'Rates that the Government notifies, such as PPF, Sukanya Samriddhi and Post Office rates, stay, each with its official source and the date it was checked. So do RBI rules, such as the limits on gold loans.',
         ],
     },
     {
         date: '2026-11-24',
-        title: 'Gold rate, loan rates and scheme facts checked again',
+        title: 'Gold rate and scheme facts checked again',
         items: [
             'The gold loan calculator now uses the IBJA 24K (999) rate of 23 Nov 2026, ₹12,495 per gram, and shows that date next to it. Gold had fallen about 8% in a week.',
-            'Two-wheeler loan rates now follow the banks’ own pages (SBI 11.85–15.85%, ICICI from 12%, HDFC from 14.50%). ICICI’s personal loan starting rate is shown as 9.99–10.25% because its own pages show both.',
+            'The loan rate notes in the app were checked again against the lenders’ own pages. (These notes were taken out of the app on 27 Nov 2026.)',
             'Scheme pages were corrected against official sources, with the source and its date: PM-DAKSH has merged into PMKVY; the approved periods of PM-KUSUM (31 Mar 2026), PMEGP (31 Mar 2026) and PMFME (September 2026) have ended and their continuation is not yet announced; the Startup India turnover limit is ₹200 crore; PM Matru Vandana also pays ₹6,000 for a second child who is a girl; Kisan Credit Card concessional interest applies up to ₹3 lakh, with new RBI rules from 1 Jan 2027; NPS scheme names and Point of Presence charges change on 1 Dec 2026.',
-            'Bank and RBI rate notes, the gold price and Post Office rates in the app now carry a “Rates as of” date and can be refreshed without an app update.',
+            'The gold price and Post Office rates in the app now carry a “Rates as of” date and can be refreshed without an app update.',
         ],
     },
     {
@@ -93,6 +95,6 @@ export const UPDATES: readonly Update[] = [
     {
         date: '2026-11-16',
         title: 'Rates checked for October–December 2026',
-        items: ['Small-savings interest rates (unchanged for the quarter), the RBI repo rate and the gold reference rate were checked against the official notifications.'],
+        items: ['Small-savings interest rates (unchanged for the quarter) and the gold reference rate were checked against the official sources.'],
     },
 ];

@@ -18,8 +18,6 @@ import {
 } from '../utils/investmentStatusEngine';
 import NumberInput from '../components/NumberInput';
 import DisclaimerComponent from '../components/DisclaimerComponent';
-import { getLoanRateInsight } from '../data/rateEnvironment';
-import { noteText } from '../data/liveRates';
 import { useLiveRates } from '../hooks/useLiveRates';
 import RatesAsOf from '../components/RatesAsOf';
 import { exportToPDF, exportToExcel, getEnglishT, type ExportConfig } from '../utils/exportReport';
@@ -219,7 +217,6 @@ export default function LoanDetail() {
             'Maturity Date': t('liveStatus.maturityDate'),
             'Days Remaining': t('liveStatus.daysRemaining'),
             'Interest Rate': t('liveStatus.interestRate'),
-            'Premature Value': t('liveStatus.prematureValue'),
             'Monthly Deposit': t('liveStatus.monthlyDeposit'),
             'Tenure': t('liveStatus.tenureLabel'),
             'Completion': t('liveStatus.completionPct'),
@@ -564,7 +561,7 @@ export default function LoanDetail() {
             }
             if (mt('fd', 'fd calculator', 'potd', 'post office td')) {
                 const s = calculateFdStatus({ principal: d.principal, annualRate: d.annualRate, tenureMonths: d.tenureMonths, startDate: d.startDate, compoundingFreq: d.compoundingFreq || 4, payout: mt('potd', 'post office td') ? 'yearly' : 'cumulative' });
-                return { cards: [{ label: tl('Deposited'), value: formatINR(d.principal), color: '#3B82F6' }, { label: tl('Value Today'), value: formatINR(s.valueToday), color: '#10B981' }, { label: tl('Interest'), value: formatINR(s.interestEarnedToday), color: '#F59E0B' }], rows: [[tl('Days Invested'), String(s.daysInvested)], [tl('Daily Earning'), formatINR(s.dailyEarning)], [tl('Maturity Date'), fmtDateUI(s.maturityDate)], [tl('Maturity Value'), formatINR(s.maturityValue)], [tl('Days Remaining'), String(s.daysRemaining)], [tl('Interest Rate'), `${d.annualRate}% p.a.`], [tl('Premature Value'), formatINR(s.prematureValue)]], progress: s.percentComplete, statusText: t('loanUi.pctComplete', '{{pct}}% complete', { pct: s.percentComplete.toFixed(1) }), headline: formatINR(s.valueToday), headlineLabel: tl('Value Today') };
+                return { cards: [{ label: tl('Deposited'), value: formatINR(d.principal), color: '#3B82F6' }, { label: tl('Value Today'), value: formatINR(s.valueToday), color: '#10B981' }, { label: tl('Interest'), value: formatINR(s.interestEarnedToday), color: '#F59E0B' }], rows: [[tl('Days Invested'), String(s.daysInvested)], [tl('Daily Earning'), formatINR(s.dailyEarning)], [tl('Maturity Date'), fmtDateUI(s.maturityDate)], [tl('Maturity Value'), formatINR(s.maturityValue)], [tl('Days Remaining'), String(s.daysRemaining)], [tl('Interest Rate'), `${d.annualRate}% p.a.`]], progress: s.percentComplete, statusText: t('loanUi.pctComplete', '{{pct}}% complete', { pct: s.percentComplete.toFixed(1) }), headline: formatINR(s.valueToday), headlineLabel: tl('Value Today') };
             }
             if (mt('rd')) {
                 const s = calculateRdStatus({ monthlyDeposit: d.monthlyDeposit || 0, annualRate: d.annualRate || 5.8, tenureMonths: d.tenureMonths || 60, startDate: d.startDate });
@@ -1172,7 +1169,7 @@ export default function LoanDetail() {
                             <div className="space-y-1.5 text-xs">
                                 <div className="flex justify-between"><span style={{ color: c.textSecondary }}>{t('liveStatus.principalOutstanding')}</span><span className="font-medium" style={{ color: c.text }}>{formatINR(status.principalOutstanding)}</span></div>
                                 <div className="flex justify-between"><span style={{ color: c.textSecondary }}>{t('liveStatus.interestAccruedDays', { days: status.daysSinceLastEmi, rate: d.annualRate })}</span><span className="font-medium text-amber-500">+{formatINR(status.interestAccruedToday)}</span></div>
-                                <div className="flex justify-between"><span style={{ color: c.textSecondary }}>{t('liveStatus.foreclosureChargeLabel', { type: isFloating ? t('liveStatus.nilRbi2014') : '3%' })}</span><span className={`font-medium ${status.foreclosureCharge > 0 ? 'text-red-500' : 'text-emerald-500'}`}>{status.foreclosureCharge > 0 ? `+${formatINR(status.foreclosureCharge)}` : t('liveStatus.nil')}</span></div>
+                                <div className="flex justify-between"><span style={{ color: c.textSecondary }}>{t('liveStatus.foreclosureChargeLabel', { type: isFloating ? t('liveStatus.nilRbi2014') : t('liveStatus.perAgreement', 'see your loan agreement') })}</span><span className={`font-medium ${status.foreclosureCharge > 0 ? 'text-red-500' : isFloating ? 'text-emerald-500' : ''}`}>{status.foreclosureCharge > 0 ? `+${formatINR(status.foreclosureCharge)}` : isFloating ? t('liveStatus.nil') : t('liveStatus.notIncluded', 'Not included')}</span></div>
                             </div>
                             <p className="text-[10px] mt-3 text-center" style={{ color: c.textSecondary }}>{t('liveStatus.perDay')}: {formatINR(status.dailyInterest)}/{tl('day')}</p>
                         </div>
@@ -1311,22 +1308,6 @@ export default function LoanDetail() {
                             )}
                         </AnimatePresence>
                     </div>
-
-                    {/* Market-rate insight for floating-rate loans (text: public/config.json → rates.notes) */}
-                    {isFloating && (() => {
-                        const rateNow = Number(d.annualRate) || 0;
-                        const ins = getLoanRateInsight(rateNow, profile.calculatorType || '');
-                        const warn = ins.tone === 'warning';
-                        return (
-                            <div className={`p-4 rounded-2xl border flex items-start gap-3 ${warn ? 'bg-amber-500/10 border-amber-500/30' : 'bg-blue-500/10 border-blue-500/30'}`}>
-                                <Lightbulb className={`w-4 h-4 shrink-0 mt-0.5 ${warn ? 'text-amber-500' : 'text-blue-500'}`} />
-                                <div>
-                                    <p className="text-[11px] leading-relaxed" style={{ color: c.text }}>{noteText(liveRates, i18n.language, ins.key, { rate: rateNow })}</p>
-                                    <RatesAsOf className="text-[10px] mt-1 text-muted-foreground" />
-                                </div>
-                            </div>
-                        );
-                    })()}
 
                     {/* Prepayment Simulator */}
                     {!status.loanFullyPaid && !status.loanNotStarted && (

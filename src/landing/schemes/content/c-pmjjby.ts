@@ -79,7 +79,7 @@ export default {
         },
         {
             q: 'How does the nominee get the ₹2 lakh?',
-            a: 'The nominee approaches the bank or post office branch that held the insured account; the claim is settled by LIC or the participating life insurer. The Ministry of Finance says claim processing has been digitised to speed up settlement.',
+            a: 'The nominee approaches the bank or post office branch that held the insured account; the claim is settled by the life insurer that the bank or post office has tied up with for the scheme. The Ministry of Finance says claim processing has been digitised to speed up settlement.',
         },
         {
             q: 'How many PMJJBY claims have been paid?',

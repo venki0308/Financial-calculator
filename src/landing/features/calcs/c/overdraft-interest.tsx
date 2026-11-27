@@ -5,7 +5,7 @@
  * interest, which RBI does not allow).
  */
 import { useState } from 'react';
-import { Field } from '../../../Field';
+import { Field, RATE_HINT } from '../../../Field';
 import { Shell, inr } from '../Shell';
 import { odInterest } from '../../math-credit';
 
@@ -23,7 +23,7 @@ export default function OverdraftInterestCalc(p: Record<string, unknown>) {
                 <Field label="Sanctioned OD limit" money prefix="₹" value={limit} min={10000} max={50000000} step={10000} onChange={setLimit} />
                 <Field label="Amount drawn" money prefix="₹" value={drawn} min={0} max={50000000} step={5000} onChange={setDrawn}
                     hint={drawn > limit ? 'Capped at the limit: drawing beyond it is a breach that can bring a penal charge.' : undefined} />
-                <Field label="Interest rate (per year)" suffix="%" value={rate} min={5} max={24} step={0.05} onChange={(v) => setRate(Math.round(v * 100) / 100)} />
+                <Field label="Interest rate (per year)" suffix="%" value={rate} min={5} max={24} step={0.05} onChange={(v) => setRate(Math.round(v * 100) / 100)} hint={RATE_HINT.od} />
                 <Field label="Days the amount stays drawn" suffix=" days" value={days} min={1} max={365} step={1} onChange={(v) => setDays(Math.max(1, Math.round(v)))} />
             </>}
             label={`Interest for ${days} day${days === 1 ? '' : 's'}`}

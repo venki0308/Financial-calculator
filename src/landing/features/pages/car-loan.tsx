@@ -112,7 +112,7 @@ export const carLoan: FeatureDef = {
     h1: 'Car loan EMI calculator: from on-road price to monthly EMI',
     crumb: 'Car loan EMI',
     category: 'loans',
-    updated: '2026-11-17',
+    updated: '2026-11-27',
     analyticsTitle: 'Website - Car Loan EMI',
     eyebrow: 'Car loan · new or used',
     answer: (

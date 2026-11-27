@@ -13,11 +13,9 @@ import {
 } from '../utils/calculations';
 import { useCalculatorStore } from '../store/useCalculatorStore';
 import DisclaimerComponent from '../components/DisclaimerComponent';
-import RateContextNote from '../components/RateContextNote';
 import LoanTrackerCard from '../components/LoanTrackerCard';
 import { TrackerFullSection } from '../components/TrackerStartCard';
 import { useLoanPrefill } from '../hooks/useLoanPrefill';
-import { useTypicalRange } from '../hooks/useLiveRates';
 import LiveLoanStatus from '../components/LiveLoanStatus';
 import CibilBadge from '../components/CibilBadge';
 import CibilAdvisoryCard from '../components/CibilAdvisoryCard';
@@ -46,11 +44,10 @@ export default function AdvancedMortgageCalculator() {
     const [lastLoanStorageId, setLastLoanStorageId] = useState<string | null>(null);
 
     // ─── Input State ────────────────────────────────────────────────────────
-    // Loan amount is entered DIRECTLY (industry standard — Groww/HDFC/SBI/Axis all
+    // Loan amount is entered DIRECTLY (the usual way lenders ask for it: they all
     // ask for the sanctioned amount). Property value is an OPTIONAL LTV check.
     // A saved loan opened from My Loans (or Back from it): ?loan=<id> fills the same values in.
     const prefill = useLoanPrefill();
-    const typicalRangeText = useTypicalRange('homeLoan');
     const [loanAmount, setLoanAmount] = useState(prefill?.loanAmount ?? 8000000);
     const [propertyValue, setPropertyValue] = useState(0);
     const [showLtvCheck, setShowLtvCheck] = useState(false);
@@ -595,7 +592,7 @@ export default function AdvancedMortgageCalculator() {
                             max={20}
                             step={0.1}
                             suffix="%"
-                            helperText={typicalRangeText}
+                            helperText={t('rates.enterLoanRate', "Enter the rate your bank or lender has offered you. You'll find it in your loan offer or sanction letter.")}
                         />
                         <NumberInput
                             label={t('mortgage.tenureYears')}
@@ -1388,7 +1385,6 @@ export default function AdvancedMortgageCalculator() {
                     <CibilAdvisoryCard score={cibilScore} loanType="home_loan" loanAmount={loanAmount} tenureMonths={months} />
                 </div>
 
-                <RateContextNote type="homeLoan" />
                 <DisclaimerComponent module="mortgage" />
 
                 {/* Spacer so content is not hidden behind safe navigation */}

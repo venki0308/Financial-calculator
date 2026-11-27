@@ -96,7 +96,7 @@ function Body() {
                     <div>
                         <h3>Opening the account</h3>
                         <ul>
-                            <li>Online: on the eNPS portal of a central recordkeeping agency (CAMS, Protean or KFin), including through DigiLocker</li>
+                            <li>Online: on the eNPS portal of a central recordkeeping agency appointed by PFRDA, including through DigiLocker</li>
                             <li>Offline: with the registration form at a Point of Presence, such as a bank branch</li>
                             <li>Documents: the KYC documents asked for in the Subscriber Registration Form</li>
                             <li>You get a 12-digit PRAN that stays with you across jobs and cities</li>
@@ -136,7 +136,7 @@ export const nps: FeatureDef = {
     h1: 'NPS calculator: corpus, lump sum and monthly pension',
     crumb: 'NPS',
     category: 'retire',
-    updated: '2026-11-17',
+    updated: '2026-11-27',
     analyticsTitle: 'Website - NPS',
     eyebrow: 'National Pension System · exit rules of 16 Dec 2025',
     answer: (

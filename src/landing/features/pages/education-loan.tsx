@@ -135,7 +135,7 @@ function Body() {
                 { text: 'Section 129: deduction of interest on a loan for higher education of the individual or a relative (spouse, children, or a student of whom the individual is legal guardian), from a bank, notified financial institution or approved charitable institution, paid out of income chargeable to tax; for the initial tax year and the seven following, or until the interest is paid, if earlier. Higher education = any course after the senior secondary examination.', source: ACT },
                 { text: 'In the new regime (section 202(2)(a)(xii)) Chapter VIII deductions, including section 129, are not allowed.', source: ACT },
                 { text: 'PM-Vidyalaxmi: collateral-free, guarantor-free loans for merit admissions to listed quality institutions; 75% credit guarantee on loans up to ₹7.5 lakh; 3% interest subvention during the moratorium on loans up to ₹10 lakh for family income up to ₹8 lakh.', source: PIB_PMV },
-                { text: 'PM-Vidyalaxmi loans: rate capped at the bank’s EBLR + 0.5%; moratorium = course period plus one year; repayment up to 15 years after it; no upper cut-off on the loan, which follows fees and course-related costs. PM-USP CSIS: full interest subvention during the moratorium for family income up to ₹4.5 lakh, loans up to ₹10 lakh.', source: PIB_PMV_2026 },
+                { text: 'PM-Vidyalaxmi loans: rate capped at the bank’s own benchmark lending rate plus 0.5%; moratorium = course period plus one year; repayment up to 15 years after it; no upper cut-off on the loan, which follows fees and course-related costs. PM-USP CSIS: full interest subvention during the moratorium for family income up to ₹4.5 lakh, loans up to ₹10 lakh.', source: PIB_PMV_2026 },
             ]} />
         </>
     );
@@ -148,7 +148,7 @@ export const educationLoanPage: FeatureDef = {
     h1: 'Education loan EMI calculator, with the moratorium worked out',
     crumb: 'Education loan EMI',
     category: 'loans',
-    updated: '2026-11-17',
+    updated: '2026-11-27',
     analyticsTitle: 'Website - Education Loan EMI',
     eyebrow: 'Education loan · moratorium',
     answer: (

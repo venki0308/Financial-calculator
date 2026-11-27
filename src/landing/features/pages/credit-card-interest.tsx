@@ -30,7 +30,7 @@ function Body() {
                     caption={`Interest plus 18% GST on an unpaid ${inr(BAL)}, by monthly rate and number of days`}
                     head={['Card rate a month (a year)', '15 days', '30 days', '45 days']}
                     rows={rates.map((m) => [`${m}% (${m * 12}%)`, inr(getTrueCost(BAL, m * 12, 15).total), inr(getTrueCost(BAL, m * 12, 30).total), inr(getTrueCost(BAL, m * 12, 45).total)])}
-                    note="Daily-balance method: balance × yearly rate ÷ 365 × days, plus 18% GST on the interest — the same maths as the FinCalix app."
+                    note="The rates in the first column are examples; your card’s own rate is printed on its statement. Daily-balance method: balance × yearly rate ÷ 365 × days, plus 18% GST on the interest — the same maths as the FinCalix app."
                 />
             </Section>
 
@@ -89,12 +89,12 @@ export const creditCardInterest: FeatureDef = {
     h1: 'Credit card interest calculator: the real cost of the minimum due',
     crumb: 'Credit card interest',
     category: 'cards',
-    updated: '2026-11-17',
+    updated: '2026-11-27',
     analyticsTitle: 'Website - Credit Card Interest',
     eyebrow: 'Credit cards · interest and GST',
     answer: (
         <>
-            <p>An unpaid credit card balance of {inr(BAL)} at {MONTHLY}% a month costs {inr(cost.interest)} of interest plus {inr(cost.gst)} of GST — {inr(cost.total)} — for 30 days.</p>
+            <p>Take an unpaid credit card balance of {inr(BAL)} and, as an example, a rate of {MONTHLY}% a month: it costs {inr(cost.interest)} of interest plus {inr(cost.gst)} of GST — {inr(cost.total)} — for 30 days. Put your own card’s rate in the calculator below.</p>
             <p>Paying about {inr(minDue)} a month, close to the minimum due, it takes {yearsMonths(months(minDue))} to clear and costs {inr(interestTill(minDue))} in interest and GST. If you don’t pay the full bill, interest can run from each purchase date.</p>
         </>
     ),

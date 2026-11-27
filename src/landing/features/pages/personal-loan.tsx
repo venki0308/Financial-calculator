@@ -60,7 +60,7 @@ function Body() {
                     caption={`Monthly EMI on common personal loan amounts at ${TABLE_RATE}% a year`}
                     head={['Loan', '1 year', '2 years', '3 years', '4 years', '5 years']}
                     rows={AMOUNTS.map((a) => [amt(a), ...[1, 2, 3, 4, 5].map((y) => inr(emi(a, TABLE_RATE, y).emi))])}
-                    note={`${TABLE_RATE}% is the FinCalix app’s starting rate for a personal loan, not an offer; your rate depends on the lender and your credit record.`}
+                    note={`${TABLE_RATE}% is only an example, not an offer. For your own figure, type the rate from your loan offer or sanction letter into the calculator above.`}
                 />
             </Section>
 
@@ -83,7 +83,7 @@ function Body() {
                         const x = feeFor(P, fp);
                         return [pct(fp), inr(x.fee + x.gst), inr(x.net), pct(aprOnNet(x.net, main.emi, 60)), pct(aprOnNet(x.net, emi(P, R, 2).emi, 24))];
                     })}
-                    note="The shorter the loan, the more a fee raises the APR, because the same charge is spread over fewer months."
+                    note="The fee percentages are examples only; the fee you will pay is in your Key Facts Statement. The shorter the loan, the more a fee raises the APR, because the same charge is spread over fewer months."
                 />
             </Section>
 
@@ -161,13 +161,13 @@ export const personalLoan: FeatureDef = {
     h1: 'Personal loan EMI calculator with processing fee, GST and APR',
     crumb: 'Personal loan EMI',
     category: 'loans',
-    updated: '2026-11-17',
+    updated: '2026-11-27',
     analyticsTitle: 'Website - Personal Loan EMI',
     eyebrow: 'Personal loan · unsecured',
     answer: (
         <>
             <p>A {amt(P)} personal loan at {R}% for 5 years has an EMI of {inr(main.emi)} and costs {inr(main.totalInterest)} in interest.</p>
-            <p>The EMI carries no GST, but a {FEE}% processing fee ({inr(f.fee)}) attracts {GST}% GST ({inr(f.gst)}); if both are deducted, {inr(f.net)} reaches you and the real cost (APR) is {pct(apr)}, not {R}%.</p>
+            <p>The EMI carries no GST, but a processing fee does. Taking a {FEE}% fee as an example ({inr(f.fee)}), {GST}% GST adds {inr(f.gst)}; if both are deducted, {inr(f.net)} reaches you and the real cost (APR) is {pct(apr)}, not {R}%. Both rates are examples: use the ones in your own loan offer.</p>
         </>
     ),
     sources: [GST_EXEMPT, GST_RATE, RBI_RBC, RBI_CIC],

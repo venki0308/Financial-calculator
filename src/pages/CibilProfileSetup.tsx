@@ -1,26 +1,16 @@
-import { useState, useMemo, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { ArrowLeft, Check, Trash2, Plus, TrendingUp, ExternalLink } from 'lucide-react';
+import { ArrowLeft, Check, Trash2, ExternalLink } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { useAppColors } from '../theme/useAppColors';
 import NumberInput from '../components/NumberInput';
 import { useCibil } from '../context/CibilContext';
-import { getCibilTier, getTierId, CIBIL_RANGES, LOAN_CIBIL_RATES } from '../data/cibilData';
+import { getCibilTier, CIBIL_RANGES } from '../data/cibilData';
 import { getCibilColor, type CibilProfile, clearCibilProfile } from '../utils/cibilProfile';
-import { formatINR, calculateReducingEMI } from '../utils/calculations';
 import { useTrackCalculator } from '../hooks/useTrackCalculator';
 import { todayStr } from '../utils/dateUtils';
 import { cibilTierLabel } from '../utils/loanUi';
-
-const EMPLOYMENT_TYPES = [
-    { id: 'salaried_govt', icon: '🏛', labelKey: 'cp.govtSalaried' },
-    { id: 'salaried_private', icon: '💼', labelKey: 'cp.privateSalaried' },
-    { id: 'self_employed', icon: '🏢', labelKey: 'cp.selfEmployed' },
-    { id: 'business_owner', icon: '🏪', labelKey: 'cp.businessOwner' },
-    { id: 'student', icon: '🎓', labelKey: 'cp.student' },
-    { id: 'retired', icon: '🏠', labelKey: 'cp.retired' },
-];
 
 export default function CibilProfileSetup() {
     const { t } = useTranslation();
@@ -31,8 +21,6 @@ export default function CibilProfileSetup() {
 
     const [score, setScore] = useState(profile?.score || 720);
     const [isNTC, setIsNTC] = useState(profile?.isNTC ?? false);
-    const [empType, setEmpType] = useState<string | null>(profile?.employmentType || null);
-    const [gender, setGender] = useState<string | null>(profile?.gender || null);
     const [history, setHistory] = useState<CibilProfile['history']>(profile?.history || []);
     const [saved, setSaved] = useState(false);
     const [showExitModal, setShowExitModal] = useState(false);
@@ -49,56 +37,9 @@ export default function CibilProfileSetup() {
         setShowExitModal(false);
     };
 
-    // Impact calculator
-    const [homeValue, setHomeValue] = useState(5000000);
-    const [carValue, setCarValue] = useState(800000);
-
     const effectiveScore = isNTC ? null : score;
     const tier = getCibilTier(effectiveScore || 0);
     const tierColor = getCibilColor(effectiveScore, isNTC);
-
-    // Rate preview for different loan types
-    const ratePreviews = useMemo(() => {
-        const types = [
-            { key: 'home_loan', label: t('cibil.homeLoan') },
-            { key: 'car_loan', label: t('cibil.carLoan') },
-            { key: 'personal_loan', label: t('cibil.personalLoan') },
-            { key: 'two_wheeler_loan', label: t('cibil.twoWheeler') },
-        ];
-        return types.map(lt => {
-            const cfg = LOAN_CIBIL_RATES[lt.key];
-            if (!cfg) return { ...lt, min: 0, max: 0 };
-            const tierId = isNTC ? 'nh' : getTierId(effectiveScore || 0);
-            const rates = cfg.rates[tierId] || cfg.rates['good'];
-            return { ...lt, min: rates.min, max: rates.max };
-        });
-    }, [effectiveScore, isNTC, t]);
-
-    // Lifetime savings calculator
-    const lifetimeSavings = useMemo(() => {
-        if (isNTC || !effectiveScore) return null;
-        const avgScore = 650; // baseline
-        const avgTier = 'average';
-        const userTier = getTierId(effectiveScore);
-        if (userTier === 'very_poor' || userTier === 'poor' || userTier === 'average') return null;
-
-        const homeCfg = LOAN_CIBIL_RATES['home_loan'];
-        const carCfg = LOAN_CIBIL_RATES['car_loan'];
-
-        const homeUserRate = (homeCfg.rates[userTier].min + homeCfg.rates[userTier].max) / 2;
-        const homeAvgRate = (homeCfg.rates[avgTier].min + homeCfg.rates[avgTier].max) / 2;
-        const homeUser = calculateReducingEMI(homeValue * 0.8, homeUserRate, 240);
-        const homeAvg = calculateReducingEMI(homeValue * 0.8, homeAvgRate, 240);
-        const homeSaving = homeAvg.totalInterest - homeUser.totalInterest;
-
-        const carUserRate = (carCfg.rates[userTier].min + carCfg.rates[userTier].max) / 2;
-        const carAvgRate = (carCfg.rates[avgTier].min + carCfg.rates[avgTier].max) / 2;
-        const carUser = calculateReducingEMI(carValue * 0.85, carUserRate, 60);
-        const carAvg = calculateReducingEMI(carValue * 0.85, carAvgRate, 60);
-        const carSaving = carAvg.totalInterest - carUser.totalInterest;
-
-        return { homeSaving: Math.round(homeSaving), carSaving: Math.round(carSaving), total: Math.round(homeSaving + carSaving) };
-    }, [effectiveScore, isNTC, homeValue, carValue]);
 
     const handleSave = () => {
         // Append today's score to history — but if the last entry is already
@@ -120,8 +61,9 @@ export default function CibilProfileSetup() {
             score: isNTC ? null : score,
             isNTC,
             lastUpdated: new Date().toISOString(),
-            employmentType: empType as any,
-            gender: gender as any,
+            // No longer asked for; whatever an earlier version saved is kept as it was.
+            employmentType: profile?.employmentType ?? null,
+            gender: profile?.gender ?? null,
             history: isNTC ? [] : updatedHistory,
             isSimulated: true,
         };
@@ -135,8 +77,6 @@ export default function CibilProfileSetup() {
         refresh();
         setScore(720);
         setIsNTC(false);
-        setEmpType(null);
-        setGender(null);
         setHistory([]);
         setSaved(false);
     };
@@ -155,9 +95,9 @@ export default function CibilProfileSetup() {
                 <div className="p-4 rounded-2xl" style={{ backgroundColor: '#8B5CF610', border: '1px solid #8B5CF625' }}>
                     <p className="text-xs font-bold mb-2" style={{ color: c.text }}>{t('cp.whyTitle')}</p>
                     <div className="space-y-1.5 text-[11px]" style={{ color: c.textSecondary }}>
-                        <p>🎯 {t('cp.why1')}</p>
+                        <p>🎯 {t('cp.why1', 'See your score and its band on every loan screen')}</p>
                         <p>⚡ {t('cp.why2')}</p>
-                        <p>💡 {t('cp.why3')}</p>
+                        <p>💡 {t('cp.why3', 'Get tips for improving your score that fit your band')}</p>
                     </div>
                     <p className="text-[9px] mt-2 italic" style={{ color: c.textSecondary }}>{t('cp.privacy')}</p>
                 </div>
@@ -196,17 +136,8 @@ export default function CibilProfileSetup() {
                                         <p className="text-[10px]" style={{ color: c.textSecondary }}>{t(tier.description)}</p>
                                     </div>
                                 </div>
-                                <div className="grid grid-cols-2 gap-2 mt-2">
-                                    {ratePreviews.map(rp => (
-                                        <div key={rp.key} className="p-2 rounded-lg text-center" style={{ backgroundColor: c.bg }}>
-                                            <p className="text-[8px] uppercase font-bold" style={{ color: c.textSecondary }}>{rp.label}</p>
-                                            <p className="text-[10px] font-black" style={{ color: tierColor }}>{rp.min.toFixed(1)}%–{rp.max.toFixed(1)}%</p>
-                                        </div>
-                                    ))}
-                                </div>
-                                {/* Indicative-rate footnote (legal compliance) */}
-                                <p className="mt-2 text-[9px] leading-snug italic" style={{ color: c.textSecondary }}>
-                                    {t('cibil.ratesIndicative')}
+                                <p className="mt-2 text-[10px] leading-snug" style={{ color: c.textSecondary }}>
+                                    {t('cibil.approvalGreen', 'A higher score usually makes approval easier and loans cheaper. Your lender decides the final terms.')}
                                 </p>
                             </div>
 
@@ -226,53 +157,6 @@ export default function CibilProfileSetup() {
                         </div>
                     )}
                 </div>
-
-                {/* Employment Type */}
-                <div className="p-4 rounded-2xl border shadow-sm" style={{ backgroundColor: c.card, borderColor: c.border }}>
-                    <h3 className="text-xs font-bold mb-1" style={{ color: c.text }}>{t('cp.employment')}</h3>
-                    <p className="text-[9px] mb-3" style={{ color: c.textSecondary }}>{t('cp.employmentHint')}</p>
-                    <div className="flex flex-wrap gap-2">
-                        {EMPLOYMENT_TYPES.map(et => (
-                            <button key={et.id} onClick={() => setEmpType(empType === et.id ? null : et.id)}
-                                className={`px-3 py-1.5 rounded-xl text-[10px] font-semibold flex items-center gap-1.5 ${empType === et.id ? 'bg-violet-600 text-white' : 'border'}`}
-                                style={empType !== et.id ? { borderColor: c.border, color: c.textSecondary } : {}}
-                            >{et.icon} {t(`loanUi.emp_${et.id}`, t(et.labelKey))}</button>
-                        ))}
-                    </div>
-                </div>
-
-                {/* Gender */}
-                <div className="p-4 rounded-2xl border shadow-sm" style={{ backgroundColor: c.card, borderColor: c.border }}>
-                    <h3 className="text-xs font-bold mb-1" style={{ color: c.text }}>{t('cp.gender')}</h3>
-                    <p className="text-[9px] mb-3" style={{ color: c.textSecondary }}>{t('cp.genderHint')}</p>
-                    <div className="flex gap-2">
-                        {[{ id: 'male', label: t('cp.male') }, { id: 'female', label: t('cp.female') }, { id: 'other', label: t('cp.other') }].map(g => (
-                            <button key={g.id} onClick={() => setGender(gender === g.id ? null : g.id)}
-                                className={`flex-1 py-2 rounded-xl text-xs font-bold ${gender === g.id ? 'bg-violet-600 text-white' : 'border'}`}
-                                style={gender !== g.id ? { borderColor: c.border, color: c.textSecondary } : {}}
-                            >{g.label}</button>
-                        ))}
-                    </div>
-                </div>
-
-                {/* Lifetime Savings */}
-                {lifetimeSavings && lifetimeSavings.total > 10000 && (
-                    <div className="p-4 rounded-2xl border-2 shadow-sm" style={{ backgroundColor: '#10B98108', borderColor: '#10B981' }}>
-                        <div className="flex items-center gap-2 mb-3"><TrendingUp className="w-4 h-4 text-emerald-500" /><h3 className="text-sm font-bold text-emerald-600 dark:text-emerald-400">{t('cp.lifetimeValue')}</h3></div>
-                        <p className="text-3xl font-black text-emerald-500 mb-1">{formatINR(lifetimeSavings.total)}</p>
-                        <p className="text-[10px] mb-3" style={{ color: c.textSecondary }}>{t('cp.lifetimeDesc', { score: score })}</p>
-                        <div className="grid grid-cols-2 gap-2">
-                            <div className="p-2 rounded-lg text-center" style={{ backgroundColor: '#10B98115' }}>
-                                <p className="text-[8px] uppercase font-bold text-emerald-500">{t('cibil.homeLoan')}</p>
-                                <p className="text-[11px] font-black text-emerald-500">{formatINR(lifetimeSavings.homeSaving)}</p>
-                            </div>
-                            <div className="p-2 rounded-lg text-center" style={{ backgroundColor: '#3B82F615' }}>
-                                <p className="text-[8px] uppercase font-bold text-blue-500">{t('cibil.carLoan')}</p>
-                                <p className="text-[11px] font-black text-blue-500">{formatINR(lifetimeSavings.carSaving)}</p>
-                            </div>
-                        </div>
-                    </div>
-                )}
 
                 {/* Score History */}
                 {history.length > 0 && (

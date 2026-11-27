@@ -543,7 +543,7 @@ export default function POTDCalculator() {
                         ]}
                         progressPercent={potdStatus.percentComplete}
                         progressLabel={t('potd.progressLabel', { percent: potdStatus.percentComplete.toFixed(1), daysInvested: potdStatus.daysInvested, totalDays: potdStatus.daysInvested + potdStatus.daysRemaining })}
-                        insightText={potdStatus.daysRemaining > 0 ? t('potd.insightPrematureWithdrawal', { cost: fmtINR(potdStatus.costOfBreaking), maturityDate: potdStatus.maturityDate }) : t('potd.insightMatured', { totalValue: fmtINR(potdStatus.maturityValue) })}
+                        insightText={potdStatus.daysRemaining > 0 ? t('potd.insightPrematureWithdrawal', { maturityDate: potdStatus.maturityDate }) : t('potd.insightMatured', { totalValue: fmtINR(potdStatus.maturityValue) })}
                     />
                 </div>
             )}

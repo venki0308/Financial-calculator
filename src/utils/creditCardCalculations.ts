@@ -521,22 +521,20 @@ interface CardTypeDef {
   loungeVisitsPerYear: number;
   milestoneThreshold: number;
   milestoneBonus: number;
-  forexMarkup: number;
   minIncome: number;
-  minCibil: number;
 }
 
 const CARD_TYPES: CardTypeDef[] = [
-  { id: 'cashback', labelKey: 'ccCompare.typeCashback', emoji: '💰', annualFeeRange: [0, 500], feeWaiverSpend: 50000, baseRate: 1, boosts: { groceries: 2, onlineShopping: 2 }, excluded: ['rent', 'utilities'], fuelSurchargeWaiver: false, loungeVisitsPerYear: 0, milestoneThreshold: 0, milestoneBonus: 0, forexMarkup: 3.5, minIncome: 15000, minCibil: 650 },
-  { id: 'rewards', labelKey: 'ccCompare.typeRewards', emoji: '🎁', annualFeeRange: [500, 2000], feeWaiverSpend: 150000, baseRate: 0.75, boosts: { dining: 3, entertainment: 3, onlineShopping: 2 }, excluded: ['rent', 'utilities'], fuelSurchargeWaiver: false, loungeVisitsPerYear: 2, milestoneThreshold: 200000, milestoneBonus: 2000, forexMarkup: 3.5, minIncome: 30000, minCibil: 700 },
-  { id: 'travel', labelKey: 'ccCompare.typeTravel', emoji: '✈️', annualFeeRange: [2500, 10000], feeWaiverSpend: 500000, baseRate: 0.75, boosts: { travel: 5, dining: 2 }, excluded: ['rent', 'utilities'], fuelSurchargeWaiver: false, loungeVisitsPerYear: 8, milestoneThreshold: 400000, milestoneBonus: 5000, forexMarkup: 1.75, minIncome: 75000, minCibil: 750 },
-  { id: 'fuel', labelKey: 'ccCompare.typeFuel', emoji: '⛽', annualFeeRange: [0, 500], feeWaiverSpend: 50000, baseRate: 0.5, boosts: { fuel: 3 }, excluded: ['rent', 'utilities'], fuelSurchargeWaiver: true, loungeVisitsPerYear: 0, milestoneThreshold: 0, milestoneBonus: 0, forexMarkup: 3.5, minIncome: 15000, minCibil: 650 },
-  { id: 'lifestyle', labelKey: 'ccCompare.typeLifestyle', emoji: '🍽️', annualFeeRange: [500, 3000], feeWaiverSpend: 200000, baseRate: 0.75, boosts: { dining: 5, entertainment: 5 }, excluded: ['rent', 'utilities'], fuelSurchargeWaiver: false, loungeVisitsPerYear: 4, milestoneThreshold: 200000, milestoneBonus: 2500, forexMarkup: 3.5, minIncome: 40000, minCibil: 700 },
-  { id: 'shopping', labelKey: 'ccCompare.typeShopping', emoji: '🛒', annualFeeRange: [0, 1500], feeWaiverSpend: 100000, baseRate: 1, boosts: { onlineShopping: 5, groceries: 2 }, excluded: ['rent', 'utilities'], fuelSurchargeWaiver: false, loungeVisitsPerYear: 0, milestoneThreshold: 150000, milestoneBonus: 1500, forexMarkup: 3.5, minIncome: 25000, minCibil: 680 },
-  { id: 'premium', labelKey: 'ccCompare.typePremium', emoji: '👑', annualFeeRange: [5000, 15000], feeWaiverSpend: 800000, baseRate: 1.5, boosts: { travel: 3, dining: 3, onlineShopping: 2 }, excluded: ['rent'], fuelSurchargeWaiver: true, loungeVisitsPerYear: 12, milestoneThreshold: 500000, milestoneBonus: 10000, forexMarkup: 2, minIncome: 100000, minCibil: 750 },
-  { id: 'entry', labelKey: 'ccCompare.typeEntry', emoji: '🆓', annualFeeRange: [0, 0], feeWaiverSpend: 0, baseRate: 0.5, boosts: {}, excluded: ['rent', 'utilities'], fuelSurchargeWaiver: false, loungeVisitsPerYear: 0, milestoneThreshold: 0, milestoneBonus: 0, forexMarkup: 3.5, minIncome: 12000, minCibil: 0 },
-  { id: 'secured', labelKey: 'ccCompare.typeSecured', emoji: '🔒', annualFeeRange: [0, 500], feeWaiverSpend: 0, baseRate: 0.25, boosts: {}, excluded: ['rent', 'utilities'], fuelSurchargeWaiver: false, loungeVisitsPerYear: 0, milestoneThreshold: 0, milestoneBonus: 0, forexMarkup: 3.5, minIncome: 0, minCibil: 0 },
-  { id: 'rupay', labelKey: 'ccCompare.typeRuPay', emoji: '🇮🇳', annualFeeRange: [0, 500], feeWaiverSpend: 50000, baseRate: 0.75, boosts: { groceries: 1.5 }, excluded: ['rent', 'utilities'], fuelSurchargeWaiver: false, loungeVisitsPerYear: 4, milestoneThreshold: 0, milestoneBonus: 0, forexMarkup: 99, minIncome: 15000, minCibil: 0 },
+  { id: 'cashback', labelKey: 'ccCompare.typeCashback', emoji: '💰', annualFeeRange: [0, 500], feeWaiverSpend: 50000, baseRate: 1, boosts: { groceries: 2, onlineShopping: 2 }, excluded: ['rent', 'utilities'], fuelSurchargeWaiver: false, loungeVisitsPerYear: 0, milestoneThreshold: 0, milestoneBonus: 0, minIncome: 15000 },
+  { id: 'rewards', labelKey: 'ccCompare.typeRewards', emoji: '🎁', annualFeeRange: [500, 2000], feeWaiverSpend: 150000, baseRate: 0.75, boosts: { dining: 3, entertainment: 3, onlineShopping: 2 }, excluded: ['rent', 'utilities'], fuelSurchargeWaiver: false, loungeVisitsPerYear: 2, milestoneThreshold: 200000, milestoneBonus: 2000, minIncome: 30000 },
+  { id: 'travel', labelKey: 'ccCompare.typeTravel', emoji: '✈️', annualFeeRange: [2500, 10000], feeWaiverSpend: 500000, baseRate: 0.75, boosts: { travel: 5, dining: 2 }, excluded: ['rent', 'utilities'], fuelSurchargeWaiver: false, loungeVisitsPerYear: 8, milestoneThreshold: 400000, milestoneBonus: 5000, minIncome: 75000 },
+  { id: 'fuel', labelKey: 'ccCompare.typeFuel', emoji: '⛽', annualFeeRange: [0, 500], feeWaiverSpend: 50000, baseRate: 0.5, boosts: { fuel: 3 }, excluded: ['rent', 'utilities'], fuelSurchargeWaiver: true, loungeVisitsPerYear: 0, milestoneThreshold: 0, milestoneBonus: 0, minIncome: 15000 },
+  { id: 'lifestyle', labelKey: 'ccCompare.typeLifestyle', emoji: '🍽️', annualFeeRange: [500, 3000], feeWaiverSpend: 200000, baseRate: 0.75, boosts: { dining: 5, entertainment: 5 }, excluded: ['rent', 'utilities'], fuelSurchargeWaiver: false, loungeVisitsPerYear: 4, milestoneThreshold: 200000, milestoneBonus: 2500, minIncome: 40000 },
+  { id: 'shopping', labelKey: 'ccCompare.typeShopping', emoji: '🛒', annualFeeRange: [0, 1500], feeWaiverSpend: 100000, baseRate: 1, boosts: { onlineShopping: 5, groceries: 2 }, excluded: ['rent', 'utilities'], fuelSurchargeWaiver: false, loungeVisitsPerYear: 0, milestoneThreshold: 150000, milestoneBonus: 1500, minIncome: 25000 },
+  { id: 'premium', labelKey: 'ccCompare.typePremium', emoji: '👑', annualFeeRange: [5000, 15000], feeWaiverSpend: 800000, baseRate: 1.5, boosts: { travel: 3, dining: 3, onlineShopping: 2 }, excluded: ['rent'], fuelSurchargeWaiver: true, loungeVisitsPerYear: 12, milestoneThreshold: 500000, milestoneBonus: 10000, minIncome: 100000 },
+  { id: 'entry', labelKey: 'ccCompare.typeEntry', emoji: '🆓', annualFeeRange: [0, 0], feeWaiverSpend: 0, baseRate: 0.5, boosts: {}, excluded: ['rent', 'utilities'], fuelSurchargeWaiver: false, loungeVisitsPerYear: 0, milestoneThreshold: 0, milestoneBonus: 0, minIncome: 12000 },
+  { id: 'secured', labelKey: 'ccCompare.typeSecured', emoji: '🔒', annualFeeRange: [0, 500], feeWaiverSpend: 0, baseRate: 0.25, boosts: {}, excluded: ['rent', 'utilities'], fuelSurchargeWaiver: false, loungeVisitsPerYear: 0, milestoneThreshold: 0, milestoneBonus: 0, minIncome: 0 },
+  { id: 'rupay', labelKey: 'ccCompare.typeRuPay', emoji: '🇮🇳', annualFeeRange: [0, 500], feeWaiverSpend: 50000, baseRate: 0.75, boosts: { groceries: 1.5 }, excluded: ['rent', 'utilities'], fuelSurchargeWaiver: false, loungeVisitsPerYear: 4, milestoneThreshold: 0, milestoneBonus: 0, minIncome: 15000 },
 ];
 
 export function getCardTypes(): CardTypeDef[] { return CARD_TYPES; }
@@ -557,7 +555,6 @@ export interface CardTypeResult {
 export function calcCardTypeResults(
   spend: SpendProfile,
   monthlyIncome: number,
-  cibilScore: number,
   domesticFlights: number,
   paysFull: boolean,
   outstandingBalance: number,
@@ -609,25 +606,23 @@ export function calcCardTypeResults(
     const effectiveRate = eligibleSpend > 0 ? annualRewardValue / eligibleSpend : 0;
     const breakEvenSpend = effectiveRate > 0 ? Math.round(annualFee / effectiveRate) : 0;
 
-    // Eligibility
-    const eligible = monthlyIncome >= ct.minIncome && (ct.minCibil === 0 || cibilScore === 0 || cibilScore >= ct.minCibil);
+    // Eligibility (income only; the app holds no credit-score cut-offs for cards)
+    const eligible = monthlyIncome >= ct.minIncome;
 
     // Suitability score (0-100)
     let score = 0;
     // Income match (15%)
     if (monthlyIncome >= ct.minIncome * 2) score += 15;
     else if (monthlyIncome >= ct.minIncome) score += 10;
-    // Spend match (35%) — how well do boosted categories align with user's top spends
+    // Spend match (45%) — how well do boosted categories align with user's top spends
     const sortedSpends = Object.entries(spend).sort((a, b) => b[1] - a[1]).slice(0, 3);
     const topCats = sortedSpends.map(s => s[0]);
     const boostCats = Object.keys(ct.boosts);
     const matchCount = topCats.filter(c => boostCats.includes(c)).length;
-    score += Math.round((matchCount / Math.max(topCats.length, 1)) * 35);
+    score += Math.round((matchCount / Math.max(topCats.length, 1)) * 45);
     // Cost efficiency (25%)
     const efficiencyRatio = annualFee > 0 ? annualRewardValue / annualFee : (annualRewardValue > 0 ? 2 : 0.5);
     score += Math.min(25, Math.round(efficiencyRatio * 12.5));
-    // Credit match (10%)
-    if (ct.minCibil === 0 || cibilScore >= ct.minCibil) score += 10;
     // Travel alignment (15%)
     if (ct.loungeVisitsPerYear > 0 && domesticFlights >= 4) score += 15;
     else if (ct.loungeVisitsPerYear === 0 && domesticFlights < 2) score += 10;

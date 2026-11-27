@@ -17,15 +17,6 @@ import CibilBadge from '../components/CibilBadge';
 
 const fmtINR = (v: number) => formatINR(Math.round(v));
 
-// `key` is the display-only translation of the level word; `label` stays the English default
-const RATE_PRESETS: { rate: number; label: string; key: string }[] = [
-  { rate: 24, label: 'Low 24%', key: 'loanUi.rateLow' },
-  { rate: 30, label: 'Standard 30%', key: 'loanUi.rateStandard' },
-  { rate: 36, label: 'Mid 36%', key: 'loanUi.rateMid' },
-  { rate: 42, label: 'High 42%', key: 'loanUi.rateHigh' },
-  { rate: 45, label: 'Very High 45%', key: 'loanUi.rateVeryHigh' },
-];
-
 interface Insight { text: string; tone: 'warning' | 'success' | 'info' }
 
 function generateCCInsights(balance: number, rate: number, days: number, includeGST: boolean, t: (k: string, fb: string, opts?: Record<string, unknown>) => string): Insight[] {
@@ -61,9 +52,8 @@ export default function CreditCardInterestCalculator() {
 
     // ── Core Inputs ──
     const [balance, setBalance] = useState(50000);
-    const [selectedRate, setSelectedRate] = useState(42);
-    const [customRate, setCustomRate] = useState(42);
-    const [useCustomRate, setUseCustomRate] = useState(false);
+    // A plain starting number; the user types the rate from their own card statement.
+    const [rate, setRate] = useState(42);
     const [days, setDays] = useState(30);
     const [includeGST, setIncludeGST] = useState(true);
 
@@ -72,8 +62,6 @@ export default function CreditCardInterestCalculator() {
     const [caAmount, setCaAmount] = useState(10000);
     const [caFeePercent, setCaFeePercent] = useState(2.5);
     const [caDays, setCaDays] = useState(30);
-
-    const rate = useCustomRate ? customRate : selectedRate;
 
     // ── Calculations ──
     const result = useMemo(() => {
@@ -174,25 +162,6 @@ export default function CreditCardInterestCalculator() {
         return { months: m, totalInterest: Math.round(totalInt), neverEnds: m >= 1200 };
     }, [balance, rate, includeGST]);
 
-    // ── Loan Alternative Comparison ──
-    const loanAlternatives = useMemo(() => {
-        if (balance <= 0) return [];
-        const ccMonthlyRate = rate / 100 / 12;
-        const alts = [
-            { name: t('ccInterest.altCC', 'Credit Card (current)'), apr: rate, color: '#EF4444' },
-            { name: t('ccInterest.altBT', 'Balance Transfer Card'), apr: 12, color: '#F59E0B' },
-            { name: t('ccInterest.altPL', 'Personal Loan'), apr: 14, color: '#3B82F6' },
-        ];
-        return alts.map(({ name, apr, color }) => {
-            const r = apr / 100 / 12;
-            const tenure = 24;
-            const emi = r > 0 ? balance * r * Math.pow(1 + r, tenure) / (Math.pow(1 + r, tenure) - 1) : balance / tenure;
-            const totalPaid = Math.round(emi * tenure);
-            const totalInterest = totalPaid - balance;
-            return { name, apr, emi: Math.round(emi), totalInterest, totalPaid, color };
-        });
-    }, [balance, rate, t]);
-
     // ── History Tracking ──
     useHistoryTracker(
         'CC Interest Calculator',
@@ -280,9 +249,7 @@ export default function CreditCardInterestCalculator() {
                             {savedCards.map(card => (
                                 <button key={card.id} onClick={() => {
                                     setBalance(card.currentBalance);
-                                    setSelectedRate(card.annualInterestRate);
-                                    setCustomRate(card.annualInterestRate);
-                                    setUseCustomRate(false);
+                                    setRate(card.annualInterestRate);
                                 }}
                                     className="flex-shrink-0 px-3 py-2 rounded-xl border text-xs font-semibold transition-all active:scale-95"
                                     style={{ borderColor: c.border, background: c.inputBg, color: c.text }}>
@@ -301,35 +268,13 @@ export default function CreditCardInterestCalculator() {
                     helperText={t('ccInterest.balanceHelper', 'Total unpaid amount on your card')}
                 />
 
-                {/* Annual Interest Rate */}
-                <div>
-                    <NumberInput
-                        label={t('ccInterest.rate', 'Annual Interest Rate')}
-                        value={useCustomRate ? customRate : selectedRate}
-                        onChange={v => { setUseCustomRate(true); setCustomRate(v); }}
-                        min={0} max={60} suffix="%"
-                    />
-                    <div className="flex flex-wrap gap-2 mt-2">
-                        {RATE_PRESETS.map(p => (
-                            <button key={p.rate} onClick={() => { setSelectedRate(p.rate); setUseCustomRate(false); }}
-                                className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition-all ${
-                                    !useCustomRate && selectedRate === p.rate
-                                        ? 'bg-brand-blue/20 border-brand-blue text-brand-blue'
-                                        : 'bg-card border-border text-muted-foreground hover:bg-muted'
-                                }`}>
-                                {t(p.key, p.label, { rate: p.rate })}
-                            </button>
-                        ))}
-                        <button onClick={() => setUseCustomRate(true)}
-                            className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition-all ${
-                                useCustomRate
-                                    ? 'bg-brand-blue/20 border-brand-blue text-brand-blue'
-                                    : 'bg-card border-border text-muted-foreground hover:bg-muted'
-                            }`}>
-                            {t('ccInterest.custom', 'Custom')}
-                        </button>
-                    </div>
-                </div>
+                {/* Annual Interest Rate: typed by the user; no preset rates */}
+                <NumberInput
+                    label={t('ccInterest.rate', 'Annual Interest Rate')}
+                    value={rate} onChange={setRate}
+                    min={0} max={60} suffix="%"
+                    helperText={t('rates.enterCardRate', "Enter the rate printed on your card statement or in the card's terms.")}
+                />
 
                 {/* Days Since Payment */}
                 <NumberInput
@@ -621,40 +566,6 @@ export default function CreditCardInterestCalculator() {
                             <p className="text-[10px] text-muted-foreground mt-3 text-center leading-relaxed">
                                 {t('ccInterest.partialWarning', 'Even ₹1 less than full payment = interest on entire balance from transaction date')}
                             </p>
-                        </div>
-                    </div>
-                )}
-
-                {/* ── Smart Loan Alternatives ── */}
-                {balance >= 25000 && loanAlternatives.length > 0 && (
-                    <div className="rounded-3xl border border-border bg-card overflow-hidden">
-                        <div className="p-5">
-                            <div className="flex items-center gap-2 mb-4">
-                                <div className="p-1.5 bg-blue-500/10 rounded-lg"><CreditCard size={16} className="text-blue-500" /></div>
-                                <span className="text-foreground font-bold text-sm">{t('ccInterest.loanAlt', 'Smarter Alternatives (24 months)')}</span>
-                            </div>
-                            <div className="space-y-2">
-                                {loanAlternatives.map((alt, i) => (
-                                    <div key={i} className={`flex items-center justify-between p-3 rounded-xl border ${i === 0 ? 'border-red-200 dark:border-red-800 bg-red-500/5' : 'border-border/50'}`}>
-                                        <div className="flex items-center gap-2">
-                                            <div className="w-2 h-2 rounded-full flex-shrink-0" style={{ background: alt.color }} />
-                                            <div>
-                                                <p className="text-xs font-bold text-foreground">{alt.name}</p>
-                                                <p className="text-[10px] text-muted-foreground">{alt.apr}% APR · {fmtINR(alt.emi)}{t('expenses.perMonth', '/mo')}</p>
-                                            </div>
-                                        </div>
-                                        <div className="text-right">
-                                            <p className={`text-xs font-black ${i === 0 ? 'text-red-500' : 'text-foreground'}`}>{fmtINR(alt.totalInterest)}</p>
-                                            <p className="text-[9px] text-muted-foreground">{t('ccInterest.totalInt', 'total interest')}</p>
-                                        </div>
-                                    </div>
-                                ))}
-                            </div>
-                            {loanAlternatives.length >= 3 && loanAlternatives[0].totalInterest > loanAlternatives[2].totalInterest && (
-                                <p className="text-[10px] text-green-600 dark:text-green-400 font-semibold mt-3 text-center">
-                                    💡 {t('ccInterest.switchSaves', 'Switching to a personal loan saves {{amount}} in interest', { amount: fmtINR(loanAlternatives[0].totalInterest - loanAlternatives[2].totalInterest) })}
-                                </p>
-                            )}
                         </div>
                     </div>
                 )}

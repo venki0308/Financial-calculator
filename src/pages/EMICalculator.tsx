@@ -18,9 +18,7 @@ import NumberInput from '../components/NumberInput';
 import LoanTrackerCard from '../components/LoanTrackerCard';
 import { TrackerFullSection } from '../components/TrackerStartCard';
 import { useLoanPrefill } from '../hooks/useLoanPrefill';
-import { useTypicalRange } from '../hooks/useLiveRates';
 import DisclaimerComponent from '../components/DisclaimerComponent';
-import RateContextNote from '../components/RateContextNote';
 import LiveLoanStatus from '../components/LiveLoanStatus';
 import { calculateLiveLoanStatus, type LoanProfile } from '../utils/loanStatusEngine';
 
@@ -69,7 +67,7 @@ export default function EMICalculator() {
     const [tenure, setTenure] = useState(prefill ? (prefillYears ? prefill.tenureMonths / 12 : prefill.tenureMonths) : 20);
     const [tenureUnit, setTenureUnit] = useState<'months' | 'years'>(prefill && !prefillYears ? 'months' : 'years');
     const keepPrefill = useRef(!!prefill);
-    const typicalRangeText = useTypicalRange(loanType === 'Car Loan' ? 'carLoan' : loanType === 'Personal Loan' ? 'personalLoan' : loanType === 'Education Loan' ? 'educationLoan' : 'homeLoan');
+
     const [showAmortization, setShowAmortization] = useState(false);
     const [amortPage, setAmortPage] = useState(0);
     const [isSaved, setIsSaved] = useState(false);
@@ -279,7 +277,7 @@ export default function EMICalculator() {
         if (monthlyIncome > 0) {
             const emiRatio = (result.emi / monthlyIncome) * 100;
             if (emiRatio > 40) {
-                items.push({ type: 'warning', text: t('loanUi.emiOver40', 'Your EMI is over {{pct}}% of income. Most banks suggest keeping the EMI below 40% of take-home salary.', { pct: emiRatio.toFixed(0) }) });
+                items.push({ type: 'warning', text: t('loanUi.emiOver40', 'Your EMI is over {{pct}}% of income. A common rule of thumb is to keep EMIs within 40% of take-home pay.', { pct: emiRatio.toFixed(0) }) });
             } else if (emiRatio >= 30) {
                 items.push({ type: 'caution', text: t('loanUi.emi30to40', 'Your EMI is {{pct}}% of income. It is manageable but on the higher side, so keep 6 months of EMI ({{amount}}) as an emergency fund.', { pct: emiRatio.toFixed(0), amount: formatINR(result.emi * 6) }) });
             } else {
@@ -575,8 +573,6 @@ export default function EMICalculator() {
                 </div>
             </div>
 
-            {/* Market context (repo decision, bank floors) — refreshed quarterly in rateEnvironment.ts */}
-            {loanType === 'Car Loan' ? <RateContextNote type="carLoan" /> : loanType === 'Personal Loan' ? <RateContextNote type="personalLoan" /> : loanType === 'Education Loan' ? null : <RateContextNote type="homeLoan" />}
             <DisclaimerComponent module="emi" />
 
             <div className="px-4 pb-28">
@@ -627,7 +623,7 @@ export default function EMICalculator() {
                         helperText={`${formatINR(config.minAmount)} - ${formatINR(config.maxAmount)}`} />
 
                     <NumberInput label={t('emi.interestRate')} value={rate} onChange={setRate}
-                        min={1} max={30} suffix="%" step={0.05} helperText={typicalRangeText} />
+                        min={1} max={30} suffix="%" step={0.05} helperText={t('rates.enterLoanRate', "Enter the rate your bank or lender has offered you. You'll find it in your loan offer or sanction letter.")} />
 
                     <div>
                         <div className="flex rounded-xl bg-slate-100 dark:bg-card border border-slate-200 dark:border-border p-1 mb-2">

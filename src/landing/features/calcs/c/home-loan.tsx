@@ -5,7 +5,7 @@
  * calculateTaxBenefits (src/utils/calculations.ts).
  */
 import { useState } from 'react';
-import { Field } from '../../../Field';
+import { Field, RATE_HINT } from '../../../Field';
 import { Shell, Toggle, inr } from '../Shell';
 import { calculateReducingEMI, calculateTaxBenefits } from '../../../../utils/calculations';
 
@@ -22,7 +22,7 @@ export default function HomeLoanCalc(p: Record<string, unknown>) {
         <Shell campaign={String(p.campaign)} eyebrow="Home loan, reducing balance"
             inputs={<>
                 <Field label="Loan amount" money prefix="₹" value={amount} min={500000} max={30000000} step={100000} onChange={setAmount} />
-                <Field label="Interest rate (per year)" suffix="%" value={rate} min={6} max={14} step={0.05} onChange={(v) => setRate(Math.round(v * 100) / 100)} />
+                <Field label="Interest rate (per year)" suffix="%" value={rate} min={6} max={14} step={0.05} onChange={(v) => setRate(Math.round(v * 100) / 100)} hint={RATE_HINT.loan} />
                 <Field label="Tenure" suffix=" years" value={years} min={5} max={30} step={1} onChange={(v) => setYears(Math.max(1, Math.round(v)))} />
                 <Toggle label="Your tax regime (house you live in)" value={regime} onChange={setRegime}
                     options={[{ id: 'old', label: 'Old regime' }, { id: 'new', label: 'New regime' }]} />

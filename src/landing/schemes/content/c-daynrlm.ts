@@ -17,14 +17,14 @@ export default {
             ['Revolving Fund (RF)', '₹20,000–₹30,000 per SHG', 'Capitalisation support for income-generating and livelihood activities'],
             ['Community Investment Fund (CIF)', 'Up to ₹2.50 lakh per SHG', 'Capitalisation support, including for entrepreneurial ventures'],
             ['Bank loan up to ₹3 lakh', '7% a year', 'Group and member livelihoods; 7% on ₹3 lakh is ₹21,000 a year'],
-            ['Bank loan above ₹3 lakh up to ₹5 lakh', 'Bank\'s 1-year MCLR or external benchmark rate, or 10%, whichever is lower', 'Larger livelihood activities'],
+            ['Bank loan above ₹3 lakh up to ₹5 lakh', 'Bank\'s own benchmark lending rate, or 10%, whichever is lower', 'Larger livelihood activities'],
         ],
         note: 'Source: Minister of State for Rural Development, written reply in Lok Sabha, 4 August 2026 (PIB). Interest worked at simple annual rate on the full amount.',
     },
     benefits: [
         'Membership of a women\'s self-help group supported by the State Rural Livelihoods Mission',
         'Revolving Fund of ₹20,000–₹30,000 and Community Investment Fund of up to ₹2.5 lakh per eligible SHG',
-        'Bank credit at 7% a year for SHG loans up to ₹3 lakh, and at the bank\'s 1-year MCLR or 10% (whichever is lower) from ₹3 lakh to ₹5 lakh',
+        'Bank credit at 7% a year for SHG loans up to ₹3 lakh, and at the bank\'s own benchmark lending rate or 10% (whichever is lower) from ₹3 lakh to ₹5 lakh',
         'Market access for SHG products through SARAS Aajeevika melas and the eSARAS online platform',
         'Support to reach the Lakhpati Didi income level of ₹1 lakh a year per household',
     ],
@@ -54,7 +54,7 @@ export default {
         },
         {
             q: 'How much interest does an SHG pay on a ₹3 lakh loan?',
-            a: '7% a year, which is ₹21,000 a year on the full ₹3 lakh. Above ₹3 lakh and up to ₹5 lakh, the bank charges its one-year MCLR or benchmark rate, or 10%, whichever is lower.',
+            a: '7% a year, which is ₹21,000 a year on the full ₹3 lakh. Above ₹3 lakh and up to ₹5 lakh, the bank charges its own benchmark lending rate, or 10%, whichever is lower.',
         },
         {
             q: 'How much capitalisation support can one SHG get from DAY-NRLM?',

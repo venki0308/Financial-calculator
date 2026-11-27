@@ -75,6 +75,9 @@ async function cardChecks(s, lang, theme) {
     check(`${tag}: the card sits right under Loan Tenure, small, with its title and one line`, !!c && c.state === 'empty' && c.title === T.loanTitle && c.text.includes(T.loanLine) && c.above.includes(loc[lang].emi.loanTenure), c ? `${c.title} | above: ${c.above}` : 'no card');
     check(`${tag}: date field follows the theme (${theme}), with a placeholder and a calendar icon`, (theme === 'dark' ? c.fieldLum < 0.25 : c.fieldLum > 0.85) && c.fieldText === loc[lang].dateInput.selectDate && c.fieldIcon && c.dark === (theme === 'dark'), `luminance ${c.fieldLum.toFixed(2)}, "${c.fieldText}"`);
     check(`${tag}: before a date the full tracker below is a one-line pointer to the card`, c.pointer && !c.full);
+    const screen = await s.evaluate(`({ text: document.body.innerText, note: !!document.querySelector('[data-rate-note]') })`);
+    check(`${tag}: under the rate field only the neutral "enter the rate your bank has offered" line; no rate note, range or bank name`,
+        screen.text.includes(loc[lang].rates.enterLoanRate) && !screen.note && !/\b(SBI|HDFC|ICICI|Axis|Kotak|PNB)\b|Typical range|repo/i.test(screen.text), loc[lang].rates.enterLoanRate.slice(0, 50));
     const topBefore = c.top;
     await showCard(s); shot(`T-${lang}-${theme}-1-before`);
     const st = await pick(s, START);

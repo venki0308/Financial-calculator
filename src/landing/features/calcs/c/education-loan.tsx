@@ -4,7 +4,7 @@
  * the app's calculateReducingEMI — math-loans.educationLoan. The app itself has no moratorium input.
  */
 import { useState } from 'react';
-import { Field } from '../../../Field';
+import { Field, RATE_HINT } from '../../../Field';
 import { Shell, Toggle, inr } from '../Shell';
 import { educationLoan, type MoratoriumMode } from '../../math-loans';
 
@@ -24,7 +24,7 @@ export default function EducationLoanCalc(p: Record<string, unknown>) {
         <Shell campaign={String(p.campaign)} eyebrow="Education loan with moratorium"
             inputs={<>
                 <Field label="Loan amount" money prefix="₹" value={amount} min={50000} max={10000000} step={50000} onChange={setAmount} />
-                <Field label="Interest rate (per year)" suffix="%" value={rate} min={5} max={16} step={0.05} onChange={(v) => setRate(Math.round(v * 100) / 100)} />
+                <Field label="Interest rate (per year)" suffix="%" value={rate} min={5} max={16} step={0.05} onChange={(v) => setRate(Math.round(v * 100) / 100)} hint={RATE_HINT.loan} />
                 <Field label="Moratorium (course + grace)" suffix=" years" value={mor} min={0} max={7} step={0.5} onChange={(v) => setMor(Math.max(0, Math.round(v * 2) / 2))} />
                 <Field label="Repayment period" suffix=" years" value={repay} min={1} max={15} step={1} onChange={(v) => setRepay(Math.max(1, Math.round(v)))} />
                 <Toggle label="Interest during the moratorium" value={mode} onChange={setMode}

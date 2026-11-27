@@ -112,9 +112,6 @@ export interface FdStatus {
     stillToEarn: number;
     dailyEarning: number;
     percentComplete: number;
-    prematureValue: number;
-    prematurePenalty: number;
-    costOfBreaking: number;
     today: string;
 }
 
@@ -151,16 +148,11 @@ export function calculateFdStatus(input: FdStatusInput): FdStatus {
     const interestEarnedToday = valueToday - input.principal;
     const stillToEarn = maturityValue - valueToday;
     const dailyEarning = daysInvested > 0 ? interestEarnedToday / daysInvested : 0;
-    const penaltyRate = 1;
-    const effectiveRate = Math.max(0, input.annualRate - penaltyRate);
-    const prematureValue = valueAfter(daysInvested, effectiveRate, periodsElapsed);
-    const prematurePenalty = valueToday - prematureValue;
-    const costOfBreaking = maturityValue - prematureValue;
     return {
         daysInvested, daysRemaining, maturityDate: fmtISO(matDate),
         interestEarnedToday, valueToday, maturityValue, stillToEarn, dailyEarning,
         percentComplete: totalDays > 0 ? (daysInvested / totalDays) * 100 : 0,
-        prematureValue, prematurePenalty, costOfBreaking, today: fmtISO(t),
+        today: fmtISO(t),
     };
 }
 

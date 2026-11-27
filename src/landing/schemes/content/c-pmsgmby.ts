@@ -3,11 +3,11 @@ import type { SchemeContent } from '../types';
 export default {
     id: 'c-pmsgmby',
     title: 'PM Surya Ghar Muft Bijli Yojana: ₹78,000 Subsidy, Status',
-    description: 'PM Surya Ghar rooftop solar subsidy: ₹30,000 (1 kW), ₹60,000 (2 kW), ₹78,000 (3 kW+), repo-linked loans, how to apply and check status online.',
+    description: 'PM Surya Ghar rooftop solar subsidy: ₹30,000 (1 kW), ₹60,000 (2 kW), ₹78,000 (3 kW+), low-interest loans, how to apply and check status online.',
     h1: 'PM Surya Ghar Muft Bijli Yojana: subsidy by kW, how to apply and track your application',
     answer: [
         'PM Surya Ghar pays a central subsidy of ₹30,000 for a 1 kW rooftop solar system, ₹60,000 for 2 kW and ₹78,000 for 3 kW or more — 60% of the cost up to 2 kW and 40% of the extra cost from 2 to 3 kW, capped at 3 kW (Cabinet decision, PIB, 29 February 2024).',
-        'By 4 August 2026, 50.06 lakh households had rooftop solar under the scheme and ₹28,024 crore of subsidy had been paid straight to their bank accounts; concessional loans were priced at the repo rate plus 0.5 percentage point, 5.75% at that date (PIB).',
+        'By 4 August 2026, 50.06 lakh households had rooftop solar under the scheme and ₹28,024 crore of subsidy had been paid straight to their bank accounts; concessional loans are priced at the RBI policy rate plus 0.5 percentage point (PIB).',
     ],
     table: {
         caption: 'Which rooftop solar size suits your bill, and the subsidy for it',
@@ -27,7 +27,7 @@ export default {
     ],
     benefits: [
         'Central subsidy of ₹30,000 (1 kW), ₹60,000 (2 kW) or ₹78,000 (3 kW and above)',
-        'Collateral-free concessional loan for systems up to 3 kW, benchmarked to the repo rate plus 0.5 percentage point',
+        'Collateral-free concessional loan for systems up to 3 kW, benchmarked to the RBI policy rate plus 0.5 percentage point',
         'Lower or zero electricity bills; PIB reported about 19 lakh households on zero bills by August 2026',
         'Surplus power can be sold to the DISCOM through net metering',
         'Fully online process: no technical feasibility approval needed up to 10 kW, and 32 states and UTs have removed application and net-metering charges',
@@ -57,7 +57,7 @@ export default {
     sources: [
         { label: 'PIB, 29 February 2024 — Cabinet approves PM Surya Ghar: ₹75,021 crore, 60%/40% CFA, ₹30,000/₹60,000/₹78,000, up to 300 free units', url: 'https://www.pib.gov.in/PressReleasePage.aspx?PRID=2010133' },
         { label: 'PIB document, 13 March 2025 — subsidy by monthly consumption, eligibility, nine application steps', url: 'https://static.pib.gov.in/WriteReadData/specificdocs/documents/2025/mar/doc2025313520001.pdf' },
-        { label: 'PIB, 4 August 2026 — 50.06 lakh households, ₹28,024 crore DBT, loans at 5.75% (repo + 50 bps), 10 kW feasibility waiver', url: 'https://www.pib.gov.in/PressReleasePage.aspx?PRID=2294208' },
+        { label: 'PIB, 4 August 2026 — 50.06 lakh households, ₹28,024 crore DBT, loans priced at the RBI policy rate + 50 bps, 10 kW feasibility waiver', url: 'https://www.pib.gov.in/PressReleasePage.aspx?PRID=2294208' },
         { label: 'PIB, 8 December 2025 — 1 crore homes target by FY 2026-27, call centre 15555 in 12 languages', url: 'https://www.pib.gov.in/PressReleasePage.aspx?PRID=2200441' },
     ],
     verified: '2026-11-17',
@@ -76,7 +76,7 @@ export default {
         },
         {
             q: 'What is the interest rate on a PM Surya Ghar solar loan?',
-            a: 'It is linked to the RBI repo rate plus 0.5 percentage point. PIB quoted 5.75% on 4 August 2026; because it is repo-linked, the rate moves when the repo rate moves.',
+            a: 'It is linked to the RBI policy rate plus 0.5 percentage point (PIB, 4 August 2026). Because it follows that rate, it moves when the RBI changes it, so ask your bank for the rate on the day you apply.',
         },
         {
             q: 'Can I get the subsidy if I live in a rented house?',
@@ -96,6 +96,6 @@ export default {
     appIssues: [
         'App says "Up to 300 free units/month" as a fixed benefit; PIB frames it as the aim — a 3 kW system generates over 300 units a month on average — so the free units depend on system size and use.',
         'App eligibility omits that the household must own a house with a suitable roof and must not have taken any other solar subsidy.',
-        'App does not mention the concessional loan (repo rate + 0.5 percentage point) or the subsidy tiers by size (₹30,000 for 1 kW, ₹60,000 for 2 kW).',
+        'App does not mention the concessional loan (RBI policy rate + 0.5 percentage point) or the subsidy tiers by size (₹30,000 for 1 kW, ₹60,000 for 2 kW).',
     ],
 } satisfies SchemeContent;

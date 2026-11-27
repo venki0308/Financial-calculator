@@ -13,7 +13,6 @@ import NumberInput from '../components/NumberInput';
 import TrackerStartCard, { TrackerFullSection } from '../components/TrackerStartCard';
 import LiveStatusCard from '../components/LiveStatusCard';
 import DisclaimerComponent from '../components/DisclaimerComponent';
-import RateContextNote from '../components/RateContextNote';
 import { toLocalDateStr, todayStr, parseLocalDate } from '../utils/dateUtils';
 import { formatDateUI } from '../utils/uiLocale';
 
@@ -27,13 +26,11 @@ import { exportToPDF, exportToExcel, ExportConfig } from '../utils/exportReport'
 import { triggerCalcNotification } from '../services/calcNotifications';
 import { useAppColors } from '../theme/useAppColors';
 import { useHistoryTracker } from '../hooks/useHistoryTracker';
-import { useTypicalRange } from '../hooks/useLiveRates';
 
 ChartJS.register(ArcElement, Tooltip, Legend, CategoryScale, LinearScale, BarElement, PointElement, LineElement, Title);
 
 export default function FDCalculator() {
     const { t } = useTranslation();
-    const typicalRangeText = useTypicalRange('fd');
     useTrackCalculator();
     const navigate = useNavigate();
     const { addSaved, removeSaved, savedCalculations } = useCalculatorStore();
@@ -52,7 +49,8 @@ export default function FDCalculator() {
     const c = useAppColors();
 
     // Senior citizens get +0.50% extra on FD (most banks)
-    const effectiveRate = isSeniorCitizen ? rate + 0.5 : rate;
+    // The rate is the user's own; the senior citizen switch only changes the TDS limit and the form (15H).
+    const effectiveRate = rate;
 
     const fdStatus = useMemo(() => {
         if (!fdStartDate) return null;
@@ -163,7 +161,7 @@ export default function FDCalculator() {
             title: 'Fixed Deposit (FD) Report',
             inputs: [
                 { label: 'Deposit Amount', value: `INR ${principal.toLocaleString('en-IN')}` },
-                { label: 'Interest Rate', value: `${effectiveRate}% p.a.${isSeniorCitizen ? ' (Senior Citizen +0.5%)' : ''}` },
+                { label: 'Interest Rate', value: `${effectiveRate}% p.a.` },
                 { label: 'Tenure', value: `${years} Years` },
                 { label: 'Compounding Frequency', value: compLabel },
                 { label: 'Senior Citizen (60+)', value: isSeniorCitizen ? 'Yes' : 'No' },
@@ -206,7 +204,6 @@ export default function FDCalculator() {
                         ['Days to Maturity', String(fdStatus.daysRemaining)],
                         ['Maturity Value', formatINR(fdStatus.maturityValue)],
                         ['Daily Earning', formatINR(fdStatus.dailyEarning)],
-                        ['Premature Value (if broken today)', formatINR(fdStatus.prematureValue)],
                     ] as Array<Array<string | number>>,
                 }] : []),
             ],
@@ -224,7 +221,7 @@ export default function FDCalculator() {
             title: 'Fixed Deposit (FD) Report',
             inputs: [
                 { label: 'Deposit Amount', value: `INR ${principal.toLocaleString('en-IN')}` },
-                { label: 'Interest Rate', value: `${effectiveRate}% p.a.${isSeniorCitizen ? ' (Senior Citizen +0.5%)' : ''}` },
+                { label: 'Interest Rate', value: `${effectiveRate}% p.a.` },
                 { label: 'Tenure', value: `${years} Years` },
                 { label: 'Compounding Frequency', value: compLabel },
             ],
@@ -246,7 +243,6 @@ export default function FDCalculator() {
                         ['Days to Maturity', String(fdStatus.daysRemaining)],
                         ['Maturity Value', formatINR(fdStatus.maturityValue)],
                         ['Daily Earning', formatINR(fdStatus.dailyEarning)],
-                        ['Premature Value (if broken today)', formatINR(fdStatus.prematureValue)],
                     ] as Array<Array<string | number>>,
                 }] : []),
             ],
@@ -269,7 +265,6 @@ export default function FDCalculator() {
                 </div>
             </div>
 
-            <RateContextNote type="fd" />
             <DisclaimerComponent module="fd" />
 
             <div className="px-4 pb-28 pt-4 space-y-5">
@@ -285,7 +280,7 @@ export default function FDCalculator() {
 
                 <div className="space-y-3">
                     <NumberInput label={t('fd.depositAmount')} value={principal} onChange={setPrincipal} min={1000} max={10000000} prefix="₹" />
-                    <NumberInput label={t('fd.interestRate')} value={rate} onChange={setRate} min={1} max={15} suffix="%" step={0.1} helperText={typicalRangeText} />
+                    <NumberInput label={t('fd.interestRate')} value={rate} onChange={setRate} min={1} max={15} suffix="%" step={0.1} helperText={t('rates.enterDepositRate', "Enter the rate your bank has offered for this deposit. You'll find it on your deposit receipt or the bank's rate sheet.")} />
                     <div className="flex items-center justify-between p-3 rounded-xl bg-card border border-border">
                         <div>
                             <span className="text-xs font-medium text-foreground">{t('fd.seniorCitizen')}</span>
@@ -296,9 +291,6 @@ export default function FDCalculator() {
                             <span className={`absolute top-0.5 w-5 h-5 rounded-full bg-white shadow transition-all ${isSeniorCitizen ? 'left-[26px]' : 'left-0.5'}`} />
                         </button>
                     </div>
-                    {isSeniorCitizen && (
-                        <p className="text-[10px] text-emerald-500 font-medium -mt-1">{t('fd.effectiveRateLabel', { effectiveRate, baseRate: rate })}</p>
-                    )}
                     <NumberInput label={t('fd.tenure')} value={years} onChange={setYears} min={1} max={20} suffix={` ${t('common.years', 'years')}`} />
                     {/* ── Already investing? (entry to the live tracker) ── */}
                     <TrackerStartCard
@@ -490,7 +482,7 @@ export default function FDCalculator() {
                         ]}
                         progressPercent={fdStatus.percentComplete}
                         progressLabel={t('liveStatus.tenureProgress', { percent: fdStatus.percentComplete.toFixed(1), done: fdStatus.daysInvested, total: fdStatus.daysInvested + fdStatus.daysRemaining })}
-                        insightText={fdStatus.daysRemaining > 0 ? t('liveStatus.fdPrematureInsight', { cost: formatINR(fdStatus.costOfBreaking), date: fdStatus.maturityDate }) : t('liveStatus.fdMaturedInsight', { value: formatINR(fdStatus.maturityValue) })}
+                        insightText={fdStatus.daysRemaining > 0 ? t('liveStatus.fdPrematureInsight', { date: fdStatus.maturityDate }) : t('liveStatus.fdMaturedInsight', { value: formatINR(fdStatus.maturityValue) })}
                     />
                 )}
                 </TrackerFullSection>

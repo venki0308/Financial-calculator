@@ -37,7 +37,7 @@ function Body() {
                     caption={`Interest on an overdraft at ${RATE}% a year, by the amount you draw and how long it stays drawn`}
                     head={['Amount drawn', ...spans.map((s) => `${s} days`)]}
                     rows={amounts.map((a) => [amt(a), ...spans.map((s) => inr(odInterest({ limit: LIMIT, utilized: a, rate: RATE, days: s }).totalInterest))])}
-                    note="Amount drawn × rate ÷ 365 × days — the formula in the FinCalix app’s overdraft calculator. The undrawn part of the limit carries no interest in this calculation; check your sanction letter for any charge on the limit itself."
+                    note={`${RATE}% is an example rate, so swap in the one from your own sanction letter. Amount drawn × rate ÷ 365 × days — the formula in the FinCalix app’s overdraft calculator. The undrawn part of the limit carries no interest in this calculation; check your sanction letter for any charge on the limit itself.`}
                 />
             </Section>
 
@@ -81,7 +81,7 @@ function Body() {
 
             <Section title="Examples with real numbers">
                 <Scenarios items={[
-                    { title: `Overdraft against a fixed deposit, ${inr(200000)} for 45 days`, body: <>If the bank charges 8% on the OD, 45 days cost {inr(fdOd.totalInterest)} ({inr(fdOd.dailyInterest)} a day), and the FD keeps earning its own interest.</> },
+                    { title: `Overdraft against a fixed deposit, ${inr(200000)} for 45 days`, body: <>Suppose your sanction letter gives 8% on the OD: 45 days cost {inr(fdOd.totalInterest)} ({inr(fdOd.dailyInterest)} a day), and the FD keeps earning its own interest.</> },
                     { title: `Salary overdraft, ${inr(50000)} for 20 days at 15%`, body: <>Interest comes to {inr(salOd.totalInterest)}. Clearing it when the salary is credited stops the meter.</> },
                     { title: `What a ${FEE}% processing fee does to the cost`, body: <>On the {amt(LIMIT)} limit, {amt(DRAWN)} drawn for {DAYS} days, the app’s first-year effective cost works out to {pct(eff)} a year instead of {RATE}%, because the fee is worked out on the whole limit, not just the part you use.</> },
                     { title: 'Drawing beyond the limit', body: <>Banks may not raise your interest rate as a penalty. A breach can attract a separate penal charge, which must be reasonable and carries no further interest.</> },
@@ -104,7 +104,7 @@ export const overdraftInterest: FeatureDef = {
     h1: 'OD interest calculator: interest on an overdraft, day by day',
     crumb: 'Overdraft interest',
     category: 'loans',
-    updated: '2026-11-17',
+    updated: '2026-11-27',
     analyticsTitle: 'Website - Overdraft Interest',
     eyebrow: 'Loans · overdraft and cash credit',
     answer: (

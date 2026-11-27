@@ -86,6 +86,8 @@ export function savePayoffStrategy(strategy: string): void {
 }
 
 // ─── Default Card Template ───────────────────────────────────────────────────
+// The rate and fee numbers below are plain starting values for the form; the user replaces them
+// with the figures on their own card statement. They are not any issuer's rates.
 
 export function createDefaultCard(partial?: Partial<CCCard>): CCCard {
   const now = new Date().toISOString();
@@ -131,11 +133,4 @@ export const CARD_COLORS = [
   '#7b2cbf', '#9d4edd', '#e63946', '#457b9d', '#1d3557',
   '#2b2d42', '#8d99ae', '#ef476f', '#ffd166', '#06d6a0',
   '#118ab2', '#073b4c',
-];
-
-export const BANK_SUGGESTIONS = [
-  'HDFC', 'SBI', 'ICICI', 'Axis', 'Kotak', 'IndusInd', 'IDFC First',
-  'RBL', 'Yes Bank', 'BOB', 'PNB', 'Canara', 'Union', 'Federal',
-  'Standard Chartered', 'HSBC', 'Citi', 'American Express', 'OneCard',
-  'Scapia', 'Jupiter', 'Fi', 'Slice', 'Kiwi',
 ];

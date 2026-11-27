@@ -189,8 +189,9 @@ export function calculateLiveLoanStatus(profile: LoanProfile, now: Date = new Da
 
     // Exact payoff today
     const exactPayoffToday = principalOutstanding + interestAccruedToday;
-    // Foreclosure rate: floating = 0% (RBI 2014), fixed = user-configured or 3% default.
-    const foreclosureRatePercent = profile.foreclosureChargePercent ?? 3;
+    // Foreclosure charge: none on floating-rate loans (RBI rule). On a fixed-rate loan it is whatever the
+    // loan agreement says: only a percentage the user has entered is applied, never an assumed one.
+    const foreclosureRatePercent = profile.foreclosureChargePercent ?? 0;
     const foreclosureCharge = profile.loanType === 'fixed'
         ? principalOutstanding * (foreclosureRatePercent / 100)
         : 0;

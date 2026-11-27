@@ -74,7 +74,8 @@ export default function CreditCardCompare() {
   const c = useAppColors();
   useTrackCalculator();
   const { profile: cibilProfile } = useCibil();
-  const cibilScore = cibilProfile?.isNTC ? 0 : (cibilProfile?.score ?? 750);
+  // Only shown back to the user in the CIBIL card below; it plays no part in the card comparison.
+  const cibilScore = cibilProfile?.isNTC ? 0 : (cibilProfile?.score ?? 0);
 
   // ── Step ──
   const [step, setStep] = useState<'profile' | 'results'>('profile');
@@ -96,8 +97,8 @@ export default function CreditCardCompare() {
 
   // ── Results ──
   const results = useMemo<CardTypeResult[]>(() => {
-    return calcCardTypeResults(spend, monthlyIncome, cibilScore, domesticFlights, paysFull, outstandingBalance, apr);
-  }, [spend, monthlyIncome, cibilScore, domesticFlights, paysFull, outstandingBalance, apr]);
+    return calcCardTypeResults(spend, monthlyIncome, domesticFlights, paysFull, outstandingBalance, apr);
+  }, [spend, monthlyIncome, domesticFlights, paysFull, outstandingBalance, apr]);
 
   const topResult = results[0];
   useHistoryTracker('Credit Card Compare', { monthlyIncome, totalMonthly, domesticFlights }, { bestType: topResult?.type.id || '', score: topResult?.suitabilityScore || 0 }, topResult?.netAnnualValue || 0);
@@ -110,7 +111,7 @@ export default function CreditCardCompare() {
       out.push({ text: t('ccCompare.insightInterest', { cost: formatINR(intCost), defaultValue: 'Carrying balance costs you {{cost}}/year in interest + GST — this erases ALL reward benefits' }), tone: 'warning' });
     }
     if (spend.rent > 0) out.push({ text: t('ccCompare.insightRent', { amount: formatINR(spend.rent), defaultValue: 'Rent ({{amount}}/mo) is excluded from rewards on most cards' }), tone: 'info' });
-    if (spend.fuel >= 5000) out.push({ text: t('ccCompare.insightFuel', { defaultValue: 'High fuel spend — a fuel card saves via 1% surcharge waiver (capped ₹250/cycle)' }), tone: 'info' });
+    if (spend.fuel >= 5000) out.push({ text: t('ccCompare.insightFuel', { defaultValue: "High fuel spend. A fuel card can waive the fuel surcharge, up to the card's limit." }), tone: 'info' });
     if (domesticFlights >= 6) out.push({ text: t('ccCompare.insightTravel', { defaultValue: 'Frequent flyer — lounge access alone is worth ₹3,000+/year on a travel card' }), tone: 'success' });
     const top = results[0];
     if (top && top.netAnnualValue > 0) out.push({ text: t('ccCompare.insightBest', { type: t(top.type.labelKey), value: formatINR(top.netAnnualValue), defaultValue: 'A {{type}} gives you net ₹{{value}}/year after fees' }), tone: 'success' });
@@ -128,7 +129,6 @@ export default function CreditCardCompare() {
     { titleKey: 'ccCompare.checkInterestFree', descKey: 'ccCompare.checkInterestFreeDesc' },
     { titleKey: 'ccCompare.checkMilestone', descKey: 'ccCompare.checkMilestoneDesc' },
     { titleKey: 'ccCompare.checkForex', descKey: 'ccCompare.checkForexDesc' },
-    { titleKey: 'ccCompare.checkNetwork', descKey: 'ccCompare.checkNetworkDesc' },
   ];
 
   const RBI_RIGHTS = [
@@ -218,7 +218,8 @@ export default function CreditCardCompare() {
                     <NumberInput label={t('ccCompare.outstanding', 'Avg Outstanding Balance')} value={outstandingBalance}
                       onChange={setOutstandingBalance} min={0} max={5000000} prefix="₹" step={5000} />
                     <NumberInput label={t('ccCompare.aprRate', 'APR %')} value={apr}
-                      onChange={setApr} min={12} max={52} suffix="%" step={1} />
+                      onChange={setApr} min={0} max={60} suffix="%" step={0.5}
+                      helperText={t('rates.enterCardRate', "Enter the rate printed on your card statement or in the card's terms.")} />
                   </div>
                 )}
               </div>
@@ -286,7 +287,7 @@ export default function CreditCardCompare() {
                   </table>
                 </div>
                 <p className="mt-2 text-[9px] italic" style={{ color: c.textMuted }}>
-                  {t('ccCompare.tableNote', 'Based on typical market rates. Actual rewards vary by issuer.')}
+                  {t('ccCompare.tableNote', "These are rough estimates from the spending you entered. Real rewards and fees depend on the card you choose, so check the card's terms.")}
                 </p>
               </div>
 
@@ -322,9 +323,8 @@ export default function CreditCardCompare() {
                     <p className="text-xs font-bold mb-2" style={{ color: '#22c55e' }}>{topResult.type.emoji} {t(topResult.type.labelKey)} — Score {topResult.suitabilityScore}/100</p>
                     {[
                       { label: t('ccCompare.factorIncome', 'Income Match'), weight: '15%', score: monthlyIncome >= 50000 ? t('ccCompare.scoreHigh', 'High') : monthlyIncome >= 25000 ? t('ccCompare.scoreMedium', 'Medium') : t('ccCompare.scoreLow', 'Low'), color: monthlyIncome >= 50000 ? '#22c55e' : '#f59e0b' },
-                      { label: t('ccCompare.factorSpend', 'Spending Alignment'), weight: '35%', score: topResult.suitabilityScore >= 70 ? t('ccCompare.scoreStrong', 'Strong') : t('ccCompare.scorePartial', 'Partial'), color: topResult.suitabilityScore >= 70 ? '#22c55e' : '#3b82f6' },
+                      { label: t('ccCompare.factorSpend', 'Spending Alignment'), weight: '45%', score: topResult.suitabilityScore >= 70 ? t('ccCompare.scoreStrong', 'Strong') : t('ccCompare.scorePartial', 'Partial'), color: topResult.suitabilityScore >= 70 ? '#22c55e' : '#3b82f6' },
                       { label: t('ccCompare.factorCost', 'Cost Efficiency'), weight: '25%', score: topResult.netAnnualValue >= 0 ? t('ccCompare.scorePositiveROI', 'Positive ROI') : t('ccCompare.scoreNegativeROI', 'Negative ROI'), color: topResult.netAnnualValue >= 0 ? '#22c55e' : '#ef4444' },
-                      { label: t('ccCompare.factorCredit', 'Credit Profile'), weight: '10%', score: cibilScore >= 750 ? t('ccCompare.scoreExcellent', 'Excellent') : cibilScore >= 650 ? t('ccCompare.scoreGood', 'Good') : t('ccCompare.scoreFair', 'Fair'), color: cibilScore >= 750 ? '#22c55e' : '#f59e0b' },
                       { label: t('ccCompare.factorTravel', 'Travel Fit'), weight: '15%', score: domesticFlights >= 4 ? t('ccCompare.scoreFrequent', 'Frequent') : domesticFlights >= 1 ? t('ccCompare.scoreOccasional', 'Occasional') : t('ccCompare.scoreNone', 'None'), color: domesticFlights >= 4 ? '#22c55e' : '#6b7280' },
                     ].map((factor, i) => (
                       <div key={i} className="flex items-center justify-between py-1.5 border-b last:border-0" style={{ borderColor: `${c.border}40` }}>
@@ -347,7 +347,7 @@ export default function CreditCardCompare() {
                       cashback: {
                         title: t('ccCompare.tipCashback', 'What to Look For in Cashback Cards'),
                         tips: [
-                          t('ccCompare.tipCb1', 'Look for 1-5% cashback on online & grocery spending'),
+                          t('ccCompare.tipCb1', 'Look for good cashback on what you buy most, such as online and grocery spending'),
                           t('ccCompare.tipCb2', 'Check if cashback is auto-credited or needs redemption'),
                           t('ccCompare.tipCb3', 'Compare monthly cashback caps across cards'),
                         ],
@@ -365,13 +365,13 @@ export default function CreditCardCompare() {
                         tips: [
                           t('ccCompare.tipTr1', 'Lounge access (domestic + international) is the biggest perk'),
                           t('ccCompare.tipTr2', 'Look for complimentary travel insurance coverage'),
-                          t('ccCompare.tipTr3', 'Low forex markup (1.5-2%) saves money on international spends'),
+                          t('ccCompare.tipTr3', 'A low forex markup saves money on international spends'),
                         ],
                       },
                       fuel: {
                         title: t('ccCompare.tipFuel', 'What to Look For in Fuel Cards'),
                         tips: [
-                          t('ccCompare.tipFl1', 'Fuel surcharge waiver (1% saved on every fill) is essential'),
+                          t('ccCompare.tipFl1', 'A fuel surcharge waiver saves a little on every fill'),
                           t('ccCompare.tipFl2', 'Check if surcharge waiver has monthly/annual cap'),
                           t('ccCompare.tipFl3', 'Some cards offer extra cashback at specific fuel stations'),
                         ],
@@ -415,7 +415,7 @@ export default function CreditCardCompare() {
                       {missedAnnual > 0 && (
                         <div className="p-3 rounded-xl text-xs" style={{ background: '#f59e0b0d', border: '1px solid #f59e0b20' }}>
                           <p className="font-bold text-amber-500 mb-0.5">🎯 {t('ccCompare.lossPotentialRewards', { amount: formatINR(missedAnnual), defaultValue: 'Potential rewards: ~{{amount}}/year' })}</p>
-                          <p style={{ color: c.textMuted }}>{t('ccCompare.lossPotentialRewardsDesc', { spend: formatINR(rewardableSpend), defaultValue: 'On {{spend}}/mo eligible spend at ~1% average reward rate. The right card could earn even more.' })}</p>
+                          <p style={{ color: c.textMuted }}>{t('ccCompare.lossPotentialRewardsDesc', { spend: formatINR(rewardableSpend), defaultValue: 'On {{spend}}/mo of eligible spend, if rewards work out to about 1%. This is only an example. Your card may give more or less.' })}</p>
                         </div>
                       )}
                       {interestLoss > 0 && (

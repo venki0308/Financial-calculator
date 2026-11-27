@@ -2,50 +2,22 @@ import { useState, useMemo, useEffect } from 'react';
 import { useCalculatedEvent } from '../lib/analytics';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { ArrowLeft, ChevronDown, ChevronUp, Lightbulb, Shield, TrendingUp, Download, AlertTriangle, Target, Zap, Clock } from 'lucide-react';
+import { ArrowLeft, ChevronDown, ChevronUp, Lightbulb, Shield, TrendingUp, Download, AlertTriangle, Target, Clock } from 'lucide-react';
 import { getAllCreditCards } from '../utils/creditCardStorage';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useAppColors } from '../theme/useAppColors';
 import NumberInput from '../components/NumberInput';
 import DisclaimerComponent from '../components/DisclaimerComponent';
-import { formatINR, calculateReducingEMI } from '../utils/calculations';
 import { useTrackCalculator } from '../hooks/useTrackCalculator';
 import { exportToPDF, getEnglishT, type ExportConfig } from '../utils/exportReport';
-import { CIBIL_RANGES, getCibilTier, getTierId, LOAN_CIBIL_RATES, CIBIL_TIPS, CIBIL_MYTHS, RBI_NOTES } from '../data/cibilData';
+import { CIBIL_RANGES, getCibilTier, getTierId, CIBIL_TIPS, CIBIL_MYTHS, RBI_NOTES } from '../data/cibilData';
 import { todayStr } from '../utils/dateUtils';
-import { cibilTierLabel, cibilTipText, loanTypeLabel, tKey } from '../utils/loanUi';
+import { cibilTierLabel, cibilTipText } from '../utils/loanUi';
 
 // Display-only: action-plan priority words in the user's language (the English value is the default)
 const PRIORITY_KEYS: Record<string, string> = {
     Critical: 'loanUi.priorityCritical', Important: 'loanUi.priorityImportant',
     High: 'cibil.probHigh', Medium: 'cibil.probMedium', Low: 'cibil.probLow',
-};
-
-const LOAN_TYPES_FOR_CALC = [
-    { id: 'home_loan', label: 'cibil.homeLoan', icon: '🏠' },
-    { id: 'car_loan', label: 'cibil.carLoan', icon: '🚗' },
-    { id: 'personal_loan', label: 'cibil.personalLoan', icon: '💳' },
-    { id: 'two_wheeler_loan', label: 'cibil.twoWheeler', icon: '🛵' },
-    { id: 'education_loan', label: 'cibil.educationLoan', icon: '🎓' },
-    { id: 'gold_loan', label: 'cibil.goldLoan', icon: '🥇' },
-    { id: 'mortgage', label: 'cibil.mortgage', icon: '🏦' },
-    { id: 'overdraft', label: 'cibil.overdraft', icon: '🏧' },
-    { id: 'credit_card', label: 'cibil.creditCard', icon: '💳' },
-];
-
-// Maps the rate-impact loan type → the actual calculator route. Lets the user
-// jump straight from "here's what your CIBIL costs you" → the calculator that
-// applies, rather than having to leave CIBIL and search for it.
-const LOAN_TYPE_ROUTE: Record<string, string> = {
-    home_loan: '/calculator/loan-emi',
-    car_loan: '/calculator/car-loan',
-    personal_loan: '/calculator/personal-loan',
-    two_wheeler_loan: '/two-wheeler-loan',
-    education_loan: '/calculator/education-loan',
-    gold_loan: '/gold-loan',
-    mortgage: '/calculator/mortgage-calculator',
-    overdraft: '/calculator/overdraft',
-    credit_card: '/calculator/credit-card-interest',
 };
 
 export default function CibilScoreCalculator() {
@@ -56,9 +28,6 @@ export default function CibilScoreCalculator() {
 
     const [score, setScore] = useState(720);
     const [isNH, setIsNH] = useState(false);
-    const [calcLoanType, setCalcLoanType] = useState('home_loan');
-    const [calcAmount, setCalcAmount] = useState(2000000);
-    const [calcTenure, setCalcTenure] = useState(20);
     const [showTips, setShowTips] = useState(true);
     const [showMyths, setShowMyths] = useState(false);
     const [showNtc, setShowNtc] = useState(false);
@@ -66,7 +35,7 @@ export default function CibilScoreCalculator() {
     const [showSimulator, setShowSimulator] = useState(false);
     const [showTimeline, setShowTimeline] = useState(false);
     const [simUtilization, setSimUtilization] = useState(30);
-    useCalculatedEvent([score, isNH, calcLoanType, calcAmount, calcTenure, simUtilization]);
+    useCalculatedEvent([score, isNH, simUtilization]);
     const [simOnTimeMonths, setSimOnTimeMonths] = useState(6);
     const [simNoNewLoans, setSimNoNewLoans] = useState(true);
 
@@ -90,7 +59,7 @@ export default function CibilScoreCalculator() {
         else if (utilization !== null && utilization > 30)
             a.push({ type: 'warning', title: t('cibil.riskModUtil', 'Utilization Above 30%'), desc: t('cibil.riskModUtilDesc', { pct: Math.round(utilization), defaultValue: 'Utilization at {{pct}}% — reducing below 30% boosts your score.' }) });
         if (effectiveScore > 0 && effectiveScore < 650)
-            a.push({ type: 'critical', title: t('cibil.riskLowScore', 'Score Below 650 — Limited Options'), desc: t('cibil.riskLowScoreDesc', 'Most banks need 650+ for unsecured loans. Focus on on-time payments.') });
+            a.push({ type: 'critical', title: t('cibil.riskLowScore', 'Score below 650'), desc: t('cibil.riskLowScoreDesc', 'A score in this band can make approval harder. Paying every EMI and bill on time helps it rise.') });
         if (effectiveScore > 0 && effectiveScore < 750)
             a.push({ type: 'warning', title: t('cibil.riskMissedEmi', '1 Missed EMI = −50 to −100 Points'), desc: t('cibil.riskMissedEmiDesc', 'Payment history is 35% of score. Set auto-pay for all loans & cards.') });
         return a;
@@ -101,7 +70,7 @@ export default function CibilScoreCalculator() {
         const a: Array<{ priority: string; color: string; title: string; desc: string; impact: string; time: string }> = [];
         if (isNH) {
             a.push(
-                { priority: 'High', color: '#F59E0B', title: t('cibil.actGetCard', 'Get a Secured Credit Card'), desc: t('cibil.actGetCardDesc', 'Open a card against FD (₹10K min). Small purchases, pay full bill monthly.'), impact: '0→700+', time: `6-12 ${t('cibil.mo', 'mo')}` },
+                { priority: 'High', color: '#F59E0B', title: t('cibil.actGetCard', 'Get a Secured Credit Card'), desc: t('cibil.actGetCardDesc', 'Open a card against a fixed deposit. Use it for small purchases and pay the full bill every month.'), impact: '0→700+', time: `6-12 ${t('cibil.mo', 'mo')}` },
                 { priority: 'Medium', color: '#3B82F6', title: t('cibil.actSmallLoan', 'Take a Small Consumer Loan'), desc: t('cibil.actSmallLoanDesc', '₹5,000 EMI paid on time for 12 months builds solid credit.'), impact: '+50-100', time: `12 ${t('cibil.mo', 'mo')}` },
                 { priority: 'Medium', color: '#3B82F6', title: t('cibil.actMaintain12', 'Clean Record for 12 Months'), desc: t('cibil.actMaintain12Desc', '12 months clean → 700+ score → qualifies for most loans.'), impact: '→700+', time: `12 ${t('cibil.mo', 'mo')}` },
             );
@@ -118,7 +87,7 @@ export default function CibilScoreCalculator() {
         if (tierId === 'very_poor' || tierId === 'poor' || tierId === 'average')
             a.push({ priority: 'High', color: '#F97316', title: t('cibil.actCheckErrors', 'Check Report for Errors'), desc: t('cibil.actCheckErrorsDesc', '1 in 5 reports has errors. Free check at cibil.com — dispute takes 30 days.'), impact: '+100', time: t('loanUi.time30to45d', '30-45 days') });
         if (cardCount === 0)
-            a.push({ priority: 'Medium', color: '#3B82F6', title: t('cibil.actGetCard', 'Get a Secured Credit Card'), desc: t('cibil.actGetCardDesc', 'Open a card against FD (₹10K min). Small purchases, pay full bill monthly.'), impact: '+30-50', time: `6-12 ${t('cibil.mo', 'mo')}` });
+            a.push({ priority: 'Medium', color: '#3B82F6', title: t('cibil.actGetCard', 'Get a Secured Credit Card'), desc: t('cibil.actGetCardDesc', 'Open a card against a fixed deposit. Use it for small purchases and pay the full bill every month.'), impact: '+30-50', time: `6-12 ${t('cibil.mo', 'mo')}` });
         else if (tierId === 'good' || tierId === 'average')
             a.push({ priority: 'Medium', color: '#3B82F6', title: t('cibil.actCreditMix', 'Diversify Credit Mix'), desc: t('cibil.actCreditMixDesc', 'Both secured (home/car) and unsecured (card) credit improves score.'), impact: '+10-20', time: t('loanUi.timeGradual', 'Gradual') });
         if (tierId === 'excellent' || tierId === 'very_good')
@@ -144,34 +113,6 @@ export default function CibilScoreCalculator() {
     const simTier = getCibilTier(simulatedScore);
     const simDelta = simulatedScore - effectiveScore;
 
-    // ── Money Impact ────────────────────────────────────────────
-    const moneyImpact = useMemo(() => {
-        if (isNH || effectiveScore <= 0 || tierId === 'excellent') return null;
-        const cfg = LOAN_CIBIL_RATES['home_loan'];
-        const curR = cfg.rates[tierId] || cfg.rates['good'];
-        const exR = cfg.rates['excellent'];
-        const curMid = (curR.min + curR.max) / 2;
-        const exMid = (exR.min + exR.max) / 2;
-        const curC = calculateReducingEMI(3000000, curMid, 240);
-        const exC = calculateReducingEMI(3000000, exMid, 240);
-        const extra = curC.totalInterest - exC.totalInterest;
-        return { extraTotal: extra, extraPerMonth: Math.round(extra / 240), extraPerDay: Math.round(extra / 7200), currentRate: curMid, excellentRate: exMid };
-    }, [effectiveScore, isNH, tierId]);
-
-    // ── Probability Eligibility ─────────────────────────────────
-    const probabilityEligibility = useMemo(() => {
-        return Object.entries(LOAN_CIBIL_RATES).map(([key, cfg]) => {
-            let probability: string, pct: number, color: string;
-            if (cfg.minBank === 0) { probability = t('cibil.probHigh', 'High'); pct = 95; color = '#10B981'; }
-            else if (effectiveScore <= 0) { probability = t('cibil.probMedium', 'Medium'); pct = 50; color = '#3B82F6'; }
-            else if (effectiveScore < cfg.minNBFC) { probability = t('cibil.probLow', 'Low'); pct = 15; color = '#EF4444'; }
-            else if (effectiveScore < cfg.minBank) { probability = t('cibil.probMedium', 'Medium'); pct = 55; color = '#F59E0B'; }
-            else if (effectiveScore < cfg.ideal) { probability = t('cibil.probHigh', 'High'); pct = 80; color = '#22C55E'; }
-            else { probability = t('cibil.probHigh', 'High'); pct = 95; color = '#10B981'; }
-            return { key, loanType: cfg.loanType, probability, pct, color };
-        });
-    }, [effectiveScore, t]);
-
     // ── Target Timeline ─────────────────────────────────────────
     const targetTimeline = useMemo(() => {
         if (isNH || effectiveScore <= 0 || effectiveScore >= 780) return null;
@@ -179,44 +120,26 @@ export default function CibilScoreCalculator() {
         return { to750: effectiveScore >= 750 ? 0 : Math.ceil((750 - effectiveScore) / rate), to780: Math.ceil((780 - effectiveScore) / rate), rate };
     }, [effectiveScore, isNH]);
 
-    // Eligibility table
-    const eligibility = useMemo(() => {
-        return Object.entries(LOAN_CIBIL_RATES).map(([key, cfg]) => {
-            let status = '✅'; let statusColor = '#10B981';
-            if (cfg.minBank === 0) { status = '✅'; } // Gold loan
-            else if (effectiveScore <= 0) { status = '🔵'; statusColor = '#3B82F6'; }
-            else if (effectiveScore < cfg.minNBFC) { status = '❌'; statusColor = '#EF4444'; }
-            else if (effectiveScore < cfg.minBank) { status = '🟠'; statusColor = '#F97316'; }
-            return { key, loanType: cfg.loanType, minBank: cfg.minBank, minNBFC: cfg.minNBFC, status, statusColor };
-        });
-    }, [effectiveScore]);
-
-    // Rate impact calculator
-    const rateComparison = useMemo(() => {
-        const config = LOAN_CIBIL_RATES[calcLoanType];
-        if (!config || calcAmount <= 0 || calcTenure <= 0) return [];
-        const tenureMonths = calcTenure * 12;
-        const tiers: [string, string][] = [['very_poor', '300-549'], ['poor', '550-649'], ['average', '650-699'], ['good', '700-749'], ['very_good', '750-779'], ['excellent', '780+']];
-        const bestCalc = calculateReducingEMI(calcAmount, (config.rates['excellent'].min + config.rates['excellent'].max) / 2, tenureMonths);
-        return tiers.map(([tid, label]) => {
-            const rates = config.rates[tid] || config.rates['good'];
-            const midRate = (rates.min + rates.max) / 2;
-            const calc = calculateReducingEMI(calcAmount, midRate, tenureMonths);
-            const isCurrent = tid === tierId;
-            return { label, rate: midRate, emi: calc.emi, totalInterest: calc.totalInterest, extra: calc.totalInterest - bestCalc.totalInterest, isCurrent };
-        });
-    }, [calcLoanType, calcAmount, calcTenure, tierId]);
-
+    // The PDF is always in English (the PDF font cannot draw Indian scripts): the score, its band,
+    // the tips and the myths. No rates, EMIs or lender cut-offs.
     const handlePDF = async () => {
         const te = getEnglishT();
         const config: ExportConfig = {
             title: te('cibil.title', 'CIBIL Score Guide'),
             subtitle: `CIBIL ${effectiveScore > 0 ? effectiveScore : te('cibil.noHistory', 'No History')} — ${tier.label}`,
-            inputs: [{ label: te('cibil.pdfCibilScore', 'CIBIL Score'), value: effectiveScore > 0 ? String(effectiveScore) : te('cibil.noHistory', 'No History') }, { label: te('cibil.pdfTier', 'Tier'), value: `${tier.emoji} ${tier.label}` }],
-            results: eligibility.map(e => ({ label: e.loanType, value: `${e.status} ${te('cibil.pdfBank', 'Bank: ')}${e.minBank || te('cibil.pdfNA', 'N/A')} | ${te('cibil.pdfNBFC', 'NBFC: ')}${e.minNBFC || te('cibil.pdfNA', 'N/A')}` })),
-            projectionTitle: te('cibil.rateImpact', 'Rate Impact Analysis'),
-            projectionColumns: [te('cibil.pdfScore', 'Score'), te('cibil.rate', 'Rate'), te('cibil.pdfEmi', 'EMI'), te('cibil.totalInt', 'Total Interest'), te('cibil.extraCost', 'Extra Cost')],
-            projectionRows: rateComparison.map(r => [r.label, `${r.rate.toFixed(1)}%`, formatINR(r.emi), formatINR(r.totalInterest), r.extra > 0 ? `+${formatINR(r.extra)}` : '—']),
+            inputs: [{ label: te('cibil.pdfCibilScore', 'CIBIL Score'), value: effectiveScore > 0 ? String(effectiveScore) : te('cibil.noHistory', 'No History') }, { label: te('cibil.pdfTier', 'Tier'), value: tier.label }],
+            results: [
+                { label: 'Score band', value: effectiveScore > 0 ? `${tier.label} (${tier.range})` : tier.label },
+                { label: 'About this band', value: te(tier.description) },
+            ],
+            projectionTitle: te('cibil.howToImprove', 'How to Improve Your CIBIL Score'),
+            projectionColumns: ['Tip', 'What to do', 'Impact', 'Time'],
+            projectionRows: CIBIL_TIPS.map(tip => [te(tip.titleKey), te(tip.descKey), tip.impact, tip.time]),
+            additionalTables: [{
+                title: te('cibil.mythsTitle', 'CIBIL Myths'),
+                columns: ['Myth', 'Fact'],
+                rows: CIBIL_MYTHS.map(m => [te(m.mythKey), te(m.factKey)]),
+            }],
             filename: `FinCalix_CIBIL_Guide_${todayStr()}`,
         };
         await exportToPDF(config);
@@ -289,31 +212,10 @@ export default function CibilScoreCalculator() {
                     </div>
                 )}
 
-                {/* ── Money Impact Summary ── */}
-                {moneyImpact && (
-                    <div className="p-4 rounded-2xl border shadow-sm" style={{ backgroundColor: c.card, borderColor: c.border }}>
-                        <h3 className="text-sm font-bold mb-1 flex items-center gap-2" style={{ color: c.text }}>
-                            <Zap className="w-4 h-4 text-amber-500" /> {t('cibil.moneyImpact', 'Your Score Costs You')}
-                        </h3>
-                        <p className="text-[10px] mb-3" style={{ color: c.textSecondary }}>
-                            {t('cibil.moneyImpactSub', { curRate: moneyImpact.currentRate.toFixed(1), exRate: moneyImpact.excellentRate.toFixed(1), defaultValue: 'On ₹30L home loan, 20yr: {{curRate}}% vs {{exRate}}% (780+ score)' })}
-                        </p>
-                        <div className="grid grid-cols-3 gap-2">
-                            <div className="p-3 rounded-xl text-center" style={{ backgroundColor: '#EF444410' }}>
-                                <p className="text-lg font-black text-red-500">₹{moneyImpact.extraPerDay}</p>
-                                <p className="text-[9px] font-bold mt-0.5" style={{ color: c.textSecondary }}>{t('cibil.perDay', 'Per Day')}</p>
-                            </div>
-                            <div className="p-3 rounded-xl text-center" style={{ backgroundColor: '#F59E0B10' }}>
-                                <p className="text-lg font-black text-amber-500">{formatINR(moneyImpact.extraPerMonth)}</p>
-                                <p className="text-[9px] font-bold mt-0.5" style={{ color: c.textSecondary }}>{t('cibil.perMonth', 'Per Month')}</p>
-                            </div>
-                            <div className="p-3 rounded-xl text-center" style={{ backgroundColor: '#EF444410' }}>
-                                <p className="text-lg font-black text-red-500">{formatINR(moneyImpact.extraTotal)}</p>
-                                <p className="text-[9px] font-bold mt-0.5" style={{ color: c.textSecondary }}>{t('cibil.totalExtra', '20yr Extra')}</p>
-                            </div>
-                        </div>
-                    </div>
-                )}
+                {/* A plain line about what a score does; no rates, EMIs or savings are worked out from it. */}
+                <p className="px-1 text-[11px] leading-snug" style={{ color: c.textSecondary }}>
+                    {t('cibil.approvalGreen', 'A higher score usually makes approval easier and loans cheaper. Your lender decides the final terms.')}
+                </p>
 
                 {/* ── Personalized Action Plan ── */}
                 {personalizedActions.length > 0 && (
@@ -454,73 +356,6 @@ export default function CibilScoreCalculator() {
                         </AnimatePresence>
                     </div>
                 )}
-
-                {/* ── Probability-Based Eligibility ── */}
-                <div className="p-4 rounded-2xl border shadow-sm" style={{ backgroundColor: c.card, borderColor: c.border }}>
-                    <h3 className="text-sm font-bold mb-3" style={{ color: c.text }}>{t('cibil.probEligibility', 'Approval Probability')}</h3>
-                    <div className="space-y-2">
-                        {probabilityEligibility.map(e => (
-                            <div key={e.key} className="flex items-center gap-3">
-                                <p className="text-[10px] font-medium w-24 flex-shrink-0" style={{ color: c.text }}>{loanTypeLabel(e.loanType)}</p>
-                                <div className="flex-1 h-4 rounded-full overflow-hidden" style={{ backgroundColor: c.border + '40' }}>
-                                    <div className="h-full rounded-full transition-all" style={{ width: `${e.pct}%`, backgroundColor: e.color }} />
-                                </div>
-                                <span className="text-[9px] font-bold w-12 text-right" style={{ color: e.color }}>{e.probability}</span>
-                            </div>
-                        ))}
-                    </div>
-                    <p className="mt-3 text-[9px] italic" style={{ color: c.textSecondary }}>
-                        {t('cibil.probNote', 'Probability is indicative. Actual approval depends on income, employment, existing debts & lender policy.')}
-                    </p>
-                </div>
-
-                {/* Rate Impact Calculator */}
-                <div className="p-4 rounded-2xl border shadow-sm" style={{ backgroundColor: c.card, borderColor: c.border }}>
-                    <h3 className="text-sm font-bold mb-3" style={{ color: c.text }}>{t('cibil.rateImpact')}</h3>
-                    <div className="flex flex-wrap gap-1.5 mb-3">
-                        {LOAN_TYPES_FOR_CALC.map(lt => (
-                            <button key={lt.id} onClick={() => setCalcLoanType(lt.id)}
-                                className={`px-3 py-1.5 rounded-lg text-[10px] font-semibold ${calcLoanType === lt.id ? 'bg-violet-600 text-white' : 'border'}`}
-                                style={calcLoanType !== lt.id ? { borderColor: c.border, color: c.textSecondary } : {}}
-                            >{lt.icon} {tKey(lt.label)}</button>
-                        ))}
-                    </div>
-                    <div className="grid grid-cols-2 gap-2 mb-3">
-                        <NumberInput label={t('cibil.loanAmount')} value={calcAmount} onChange={setCalcAmount} min={50000} max={100000000} prefix="₹" />
-                        <NumberInput label={t('cibil.tenureYrs')} value={calcTenure} onChange={setCalcTenure} min={1} max={30} suffix={` ${t('si.yrs', 'yrs')}`} />
-                    </div>
-                    {rateComparison.length > 0 && (
-                        <div className="overflow-x-auto">
-                            <table className="w-full text-[9px] min-w-[350px]">
-                                <thead><tr style={{ color: c.textSecondary, borderBottom: `1px solid ${c.border}` }}><th className="py-1.5 text-left font-bold">CIBIL</th><th className="py-1.5 text-right font-bold">{t('cibil.rate')}</th><th className="py-1.5 text-right font-bold">{t('cibil.pdfEmi')}</th><th className="py-1.5 text-right font-bold">{t('cibil.totalInt')}</th><th className="py-1.5 text-right font-bold text-red-500">{t('cibil.extraCost')}</th></tr></thead>
-                                <tbody>
-                                    {rateComparison.map((r, i) => (
-                                        <tr key={i} className={r.isCurrent ? 'bg-emerald-500/10' : ''} style={{ borderBottom: `1px solid ${c.border}40`, color: c.text }}>
-                                            <td className={`py-1.5 ${r.isCurrent ? 'font-bold text-emerald-500' : ''}`}>{r.label}{r.isCurrent ? ' ←' : ''}</td>
-                                            <td className="py-1.5 text-right">{r.rate.toFixed(1)}%</td>
-                                            <td className="py-1.5 text-right font-medium">{formatINR(r.emi)}</td>
-                                            <td className="py-1.5 text-right">{formatINR(r.totalInterest)}</td>
-                                            <td className="py-1.5 text-right text-red-500">{r.extra > 0 ? `+${formatINR(r.extra)}` : '—'}</td>
-                                        </tr>
-                                    ))}
-                                </tbody>
-                            </table>
-                        </div>
-                    )}
-                    {/* Indicative-rate footnote (legal compliance) */}
-                    <p className="mt-3 text-[9px] leading-snug italic" style={{ color: c.textSecondary }}>
-                        {t('cibil.ratesIndicative')}
-                    </p>
-                    {/* CTA — jump to the matching loan calculator */}
-                    {LOAN_TYPE_ROUTE[calcLoanType] && (
-                        <button
-                            onClick={() => navigate(LOAN_TYPE_ROUTE[calcLoanType])}
-                            className="mt-3 w-full py-2.5 rounded-xl text-xs font-bold flex items-center justify-center gap-2 bg-violet-600 text-white transition-all active:scale-95"
-                        >
-                            {t('cibil.openCalculator', 'Open this calculator →')}
-                        </button>
-                    )}
-                </div>
 
                 {/* My Loans shortcut */}
                 <button

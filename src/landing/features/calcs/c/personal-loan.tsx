@@ -5,7 +5,7 @@
  * calculateReducingEMI, the RBI KFS method).
  */
 import { useState } from 'react';
-import { Field } from '../../../Field';
+import { Field, RATE_HINT } from '../../../Field';
 import { Shell, Toggle, inr } from '../Shell';
 import { calculateEffectiveRate, calculateFlatEMI, calculateReducingEMI } from '../../../../utils/calculations';
 import { aprOnNet } from '../../math-loans';
@@ -29,7 +29,7 @@ export default function PersonalLoanCalc(p: Record<string, unknown>) {
         <Shell campaign={String(p.campaign)} eyebrow="Personal loan with fees"
             inputs={<>
                 <Field label="Loan amount" money prefix="₹" value={amount} min={25000} max={4000000} step={5000} onChange={setAmount} />
-                <Field label="Interest rate (per year)" suffix="%" value={rate} min={8} max={30} step={0.05} onChange={(v) => setRate(Math.round(v * 100) / 100)} />
+                <Field label="Interest rate (per year)" suffix="%" value={rate} min={8} max={30} step={0.05} onChange={(v) => setRate(Math.round(v * 100) / 100)} hint={RATE_HINT.loan} />
                 <Field label="Tenure" suffix=" years" value={years} min={1} max={7} step={1} onChange={(v) => setYears(Math.max(1, Math.round(v)))} />
                 <Field label="Processing fee" suffix="%" value={feePct} min={0} max={5} step={0.25} onChange={(v) => setFeePct(Math.max(0, Math.round(v * 100) / 100))} hint="18% GST is added to the fee; both are assumed to be deducted from the disbursal." />
                 <Toggle label="Rate quoted as" value={method} onChange={setMethod}

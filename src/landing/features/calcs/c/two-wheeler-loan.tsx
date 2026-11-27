@@ -4,7 +4,7 @@
  * and the app's calculateReducingEMI (src/utils/calculations.ts).
  */
 import { useState } from 'react';
-import { Field } from '../../../Field';
+import { Field, RATE_HINT } from '../../../Field';
 import { Shell, inr } from '../Shell';
 import { calculateReducingEMI } from '../../../../utils/calculations';
 import { twoWheelerOnRoad } from '../../math-loans';
@@ -29,7 +29,7 @@ export default function TwoWheelerLoanCalc(p: Record<string, unknown>) {
                 <Field label="Insurance" money prefix="₹" value={insurance} min={0} max={30000} step={500} onChange={setInsurance} />
                 <Field label="Handling and accessories" money prefix="₹" value={other} min={0} max={30000} step={500} onChange={setOther} />
                 <Field label="Down payment" suffix="%" value={downPct} min={0} max={50} step={5} onChange={(v) => setDownPct(Math.min(100, Math.max(0, Math.round(v))))} hint={`${inr(o.downPayment)} of the ${inr(o.onRoadPrice)} on-road price`} />
-                <Field label="Interest rate (per year)" suffix="%" value={rate} min={6} max={24} step={0.25} onChange={(v) => setRate(Math.round(v * 100) / 100)} />
+                <Field label="Interest rate (per year)" suffix="%" value={rate} min={6} max={24} step={0.25} onChange={(v) => setRate(Math.round(v * 100) / 100)} hint={RATE_HINT.loan} />
                 <Field label="Tenure" suffix=" months" value={months} min={6} max={60} step={6} onChange={(v) => setMonths(Math.max(1, Math.round(v)))} />
             </>}
             label="Monthly EMI"

@@ -4,7 +4,7 @@
  * (src/utils/calculations.ts); loan = price − down payment.
  */
 import { useState } from 'react';
-import { Field } from '../../../Field';
+import { Field, RATE_HINT } from '../../../Field';
 import { Shell, inr } from '../Shell';
 import { calculateReducingEMI } from '../../../../utils/calculations';
 
@@ -23,7 +23,7 @@ export default function CarLoanCalc(p: Record<string, unknown>) {
             inputs={<>
                 <Field label="On-road price" money prefix="₹" value={onRoad} min={300000} max={5000000} step={10000} onChange={setOnRoad} />
                 <Field label="Down payment" suffix="%" value={downPct} min={0} max={90} step={5} onChange={(v) => setDownPct(Math.min(100, Math.max(0, Math.round(v))))} hint={`${inr(down)} upfront`} />
-                <Field label="Interest rate (per year)" suffix="%" value={rate} min={6} max={18} step={0.05} onChange={(v) => setRate(Math.round(v * 100) / 100)} />
+                <Field label="Interest rate (per year)" suffix="%" value={rate} min={6} max={18} step={0.05} onChange={(v) => setRate(Math.round(v * 100) / 100)} hint={RATE_HINT.loan} />
                 <Field label="Tenure" suffix=" years" value={years} min={1} max={7} step={1} onChange={(v) => setYears(Math.max(1, Math.round(v)))} />
             </>}
             label="Monthly EMI"

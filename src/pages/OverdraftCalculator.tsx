@@ -320,7 +320,7 @@ export default function OverdraftCalculator() {
           rows: [
             ['Interest Calc', 'Daily on utilized amount', 'Reducing/Flat on disbursed amount'],
             ['Flexibility', 'High — borrow/repay anytime', 'Low — fixed EMIs'],
-            ['Pre-closure', 'Usually NIL or very low', 'High (2-5%)'],
+            ['Pre-closure', 'Repay anytime; see your sanction letter for any charge', 'May carry a charge; see your loan agreement'],
             ['Best For', 'Short-term working capital', 'Lump-sum long-term expense'],
           ],
         },
@@ -476,10 +476,7 @@ export default function OverdraftCalculator() {
             <span className="absolute right-4 top-1/2 -translate-y-1/2 font-semibold" style={{ color: c.textMuted }}>%</span>
           </div>
           <p className="text-xs mt-1.5" style={{ color: c.textMuted }}>
-            {odType === 'business' && t('od.hintBusiness')}
-            {odType === 'personal' && t('od.hintPersonal')}
-            {odType === 'salary' && t('od.hintSalary')}
-            {odType === 'fd' && t('od.hintFD')}
+            {t('rates.enterOdRate', 'Enter the rate in your overdraft sanction letter.')}
           </p>
         </div>
 
@@ -548,7 +545,7 @@ export default function OverdraftCalculator() {
                         className="w-full px-3 py-2.5 rounded-xl border text-sm font-semibold shadow-sm"
                         style={{ backgroundColor: c.inputBg, borderColor: c.border, color: c.text }} />
                      <p className="text-[10px] mt-1" style={{ color: c.textMuted }}>
-                       {t('od.excessPenaltyHint')}
+                       {t('od.excessPenaltyHint', 'Added on top of your rate when you use more than the sanctioned limit. Your sanction letter gives the exact figure.')}
                      </p>
                  </div>
              </div>
@@ -910,11 +907,11 @@ export default function OverdraftCalculator() {
 
                   <div className="p-3 rounded-lg border shadow-sm" style={{ backgroundColor: c.card, borderColor: c.border }}>
                       <strong className="block text-emerald-600 dark:text-emerald-400 mb-1">{t('od.preclosure')}</strong>
-                      <span style={{ color: c.textSecondary }}>{t('od.odPreclosureDesc')}</span>
+                      <span style={{ color: c.textSecondary }}>{t('od.odPreclosureDesc', 'You can repay anytime. Check your sanction letter for any charge.')}</span>
                   </div>
                   <div className="p-3 rounded-lg border shadow-sm" style={{ backgroundColor: c.card, borderColor: c.border }}>
                       <strong className="block text-red-600 dark:text-red-400 mb-1">{t('od.preclosure')}</strong>
-                      <span style={{ color: c.textSecondary }}>{t('od.plPreclosureDesc')}</span>
+                      <span style={{ color: c.textSecondary }}>{t('od.plPreclosureDesc', 'Closing early may carry a charge. Check your loan agreement.')}</span>
                   </div>
 
                   <div className="p-3 rounded-lg border shadow-sm" style={{ backgroundColor: c.card, borderColor: c.border }}>
@@ -934,7 +931,7 @@ export default function OverdraftCalculator() {
                   <div>
                       <h4 className="font-bold text-sm" style={{ color: c.text }}>{t('od.smartVerdict')}</h4>
                       <p className="text-xs leading-relaxed mt-1" style={{ color: c.textSecondary }}>
-                          {t('od.smartVerdictDesc', { days: daysNum })}
+                          {t('od.smartVerdictDesc', { days: daysNum, defaultValue: 'For {{days}} days of use, an overdraft charges interest only on the amount you use, for the days you use it. A personal loan charges interest on the full amount from the first day.' })}
                       </p>
                   </div>
               </div>
@@ -957,7 +954,7 @@ export default function OverdraftCalculator() {
           <div className="bg-red-50 dark:bg-red-500/10 border border-red-200 dark:border-red-500/30 p-4 rounded-2xl">
               <span className="text-xl mb-2 block">⚠️</span>
               <strong className="block text-xs text-red-800 dark:text-red-300 font-bold mb-1">{t('od.tipBreachTitle')}</strong>
-              <p className="text-[10px] text-red-600/80 dark:text-red-200/70">{t('od.tipBreachDesc')}</p>
+              <p className="text-[10px] text-red-600/80 dark:text-red-200/70">{t('od.tipBreachDesc', 'Going over the sanctioned limit brings extra penal charges. Keep a buffer for safety.')}</p>
           </div>
           <div className="bg-purple-50 dark:bg-purple-500/10 border border-purple-200 dark:border-purple-500/30 p-4 rounded-2xl">
               <span className="text-xl mb-2 block">🤝</span>

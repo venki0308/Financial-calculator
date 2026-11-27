@@ -84,11 +84,11 @@ function Body() {
                     caption={`${inr(L)} for 5 years (rates for ${SMALL_SAVINGS.months}; the bank rate is an example)`}
                     head={['Option', 'Rate', 'How interest comes', 'Interest over 5 years']}
                     rows={[
-                        ['Bank FD (cumulative)', `${RATE}%`, 'Compounded quarterly, paid at maturity', inr(bank5.interest)],
+                        ['Bank FD (cumulative, example rate)', `${RATE}%`, 'Compounded quarterly, paid at maturity', inr(bank5.interest)],
                         ['Post Office 5-year TD', `${SMALL_SAVINGS.rates.td5y}%`, `Paid yearly, ${inr(td.yearlyInterest)} a year`, inr(td.interest)],
                         ['NSC', `${SMALL_SAVINGS.rates.nsc}%`, 'Compounded yearly, paid at maturity', inr(nsc.interest)],
                     ]}
-                    note="Post Office rates are set by the Government every quarter and stay fixed for the deposit; a bank FD keeps the rate printed on its receipt."
+                    note="Post Office rates are set by the Government every quarter and stay fixed for the deposit. Bank FD rates differ from bank to bank and by tenure, so compare using the rate printed on your own deposit receipt."
                 />
             </Section>
 
@@ -119,7 +119,7 @@ export const fd: FeatureDef = {
     h1: 'FD calculator: maturity, monthly payout and TDS on interest',
     crumb: 'FD calculator',
     category: 'investments',
-    updated: '2026-11-17',
+    updated: '2026-11-27',
     analyticsTitle: 'Website - FD',
     eyebrow: 'Bank fixed deposits · tax year 2026-27',
     answer: (

@@ -12,7 +12,7 @@ Several writers work in this same folder at the same time, each on a different s
   (not exported from `src/utils`): copy it unchanged, name the screen in a comment. Prefer importing
   the app's exported functions from `src/utils/*` (calculations.ts, taxEngine.ts, incomeTax.ts,
   creditCardCalculations.ts, loanStatusEngine.ts, investmentStatusEngine.ts, pragCalculations.ts,
-  stpCalculations.ts, …) and `src/data/rateEnvironment.ts` (current rates).
+  stpCalculations.ts, …) and `src/data/rateEnvironment.ts` (Government small-savings rates only; see gate 13).
 - `scripts/qa-features/<group>.mjs` — your page group's independent checks (see "Audit" below).
 - `seo/research/verified-facts-<group>.md` — every rule/rate/date you state, with the official URL and what it says.
 For scheme writers: `src/landing/schemes/content/<id>.ts` + `seo/research/verified-schemes-<group>.md` (see the scheme section).
@@ -75,6 +75,34 @@ contested rules before using them; if unresolved, leave the claim out)."
     that figure. Report it ("APP BUG: file:function, input, app result, correct result, source") in your
     final report; the coordinator decides.
 12. If a page cannot pass a gate (e.g. no verifiable data), still write it but set `noindex: '<reason>'`, and report it.
+13. **No bank names, no bank rates** (owner's rule since 27 Nov 2026: "They go stale and damage trust"). This covers
+    every text a visitor or a search engine can read: answers, tables, examples, `Rules`, FAQs (also the JSON-LD),
+    titles, descriptions, link notes, calculator labels and hints, disclaimers, alt text.
+    - **Never name** a commercial bank, NBFC, housing-finance company, fintech lender, card issuer, insurer, broker,
+      mutual-fund house or fund. Write "your bank", "a lender", "a life insurer", "an index fund".
+      Allowed names: the Government, RBI, India Post / Post Office, EPFO, PFRDA, IRDAI, SEBI, NHB, NABARD, SIDBI,
+      MUDRA, NPCI, IBJA, CBDT / Income Tax Department, GST Council, UIDAI, and CIBIL and the other credit bureaus
+      (they are not lenders). Card network names only where a government scheme itself names the card.
+    - **Never quote** an interest rate, rate range, fee or charge percentage as what banks, lenders, card issuers or
+      "the market" charge or pay (loans, FDs, RDs, overdrafts, cards, processing or foreclosure fees), and never
+      write "typical", "average", "current", "usually" or "most banks" next to such a figure. No credit-score to
+      interest-rate or "save ₹X with a better score" claims. Do not state the level or direction of the repo rate,
+      MCLR or EBLR.
+    - **What stays:** Government-notified rates and limits with their official link and date (PPF, SSY, SCSS, NSC,
+      KVP, Post Office TD/MIS/RD/savings, EPF, SGB) and the notified terms of government schemes (for example the
+      Kisan Credit Card subvention, or a cap written as "EBLR + 0.5%"); tax, TDS and GST law; RBI regulations stated
+      as rules (gold loan loan-to-value limits, no pre-payment charge on floating-rate loans to individuals); the
+      IBJA gold reference price with its date; plain maths and general education; thumb-rule ratios that are not
+      prices (EMIs within a share of income, low card utilisation).
+    - **Worked examples and defaults** may use a rate or a fee as an input, but the text must say it is an example
+      ("for example, ₹10 lakh at 9% for 5 years …", "taking a 2% fee as an example") and send the reader to their
+      own loan offer, sanction letter, Key Facts Statement, deposit receipt or card statement. Never "at today's
+      rates" or "at a typical bank rate".
+    - **Rate fields in calculators** carry the shared helper line from `RATE_HINT` in `src/landing/Field.tsx`
+      (`loan`, `deposit`, `card`, `od`): "Enter the rate your bank or lender has offered you. You'll find it in
+      your loan offer or sanction letter." Do not write a new one.
+    - `src/data/rateEnvironment.ts` now exports only `SMALL_SAVINGS` (and `RATE_ENVIRONMENT.ratesUpdated`). There is
+      no repo rate, bank-rate note or `RATE_CONTEXT` to import any more.
 
 ## Audit plug-in (`scripts/qa-features/<group>.mjs`)
 `export default async function ({ check, load, inr, page }) { … }` — `check(label, ok, detail?)`;

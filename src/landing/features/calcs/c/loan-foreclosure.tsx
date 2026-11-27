@@ -4,7 +4,7 @@
  * The charge is whatever the user's agreement says (0 for floating-rate loans from banks).
  */
 import { useState } from 'react';
-import { Field } from '../../../Field';
+import { Field, RATE_HINT } from '../../../Field';
 import { Shell, inr } from '../Shell';
 import { calculateForeclosure, calculateReducingEMI } from '../../../../utils/calculations';
 import { yearsMonths } from '../../derive';
@@ -23,7 +23,7 @@ export default function LoanForeclosureCalc(p: Record<string, unknown>) {
         <Shell campaign={String(p.campaign)} eyebrow="Close the loan right after an EMI"
             inputs={<>
                 <Field label="Loan amount" money prefix="₹" value={amount} min={50000} max={20000000} step={10000} onChange={setAmount} />
-                <Field label="Interest rate (per year)" suffix="%" value={rate} min={6} max={24} step={0.05} onChange={(v) => setRate(Math.round(v * 100) / 100)} />
+                <Field label="Interest rate (per year)" suffix="%" value={rate} min={6} max={24} step={0.05} onChange={(v) => setRate(Math.round(v * 100) / 100)} hint={RATE_HINT.loan} />
                 <Field label="Original tenure" suffix=" years" value={years} min={1} max={30} step={1} onChange={(v) => setYears(Math.max(1, Math.round(v)))} />
                 <Field label="EMIs already paid" value={n} min={1} max={months - 1} step={1} onChange={(v) => setPaid(Math.round(v))} />
                 <Field label="Foreclosure charge in your agreement" suffix="%" value={charge} min={0} max={5} step={0.25} onChange={(v) => setCharge(Math.round(v * 100) / 100)}

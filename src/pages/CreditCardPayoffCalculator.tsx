@@ -280,6 +280,7 @@ export default function CreditCardPayoffCalculator() {
                 </div>
               </div>
             ))}
+            <p className="text-[11px] text-gray-500">{t('rates.enterCardRate', "Enter the rate printed on your card statement or in the card's terms.")}</p>
             {manualCards.length < 20 && (
               <button onClick={addCard} className="w-full py-2 rounded-lg border-2 border-dashed border-gray-300 dark:border-gray-600 text-sm text-gray-500 hover:border-blue-400 hover:text-blue-500 flex items-center justify-center gap-1">
                 <Plus size={14} /> {t('ccPayoff.addCard', 'Add Card')}

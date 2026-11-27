@@ -5,7 +5,7 @@
  */
 import { useState } from 'react';
 import type { ComponentType } from 'react';
-import { Field } from '../../Field';
+import { Field, RATE_HINT } from '../../Field';
 import { Shell, Toggle, inr } from './Shell';
 import type { CalcKey } from './keys';
 import { compareSalaryTax } from '../../../utils/incomeTax';
@@ -87,7 +87,7 @@ function PrepaymentCalc(p: P) {
         <Shell campaign={p.campaign} eyebrow="One part-prepayment"
             inputs={<>
                 <Field label="Loan amount" money prefix="₹" value={amount} min={500000} max={30000000} step={100000} onChange={setAmount} />
-                <Field label="Interest rate (per year)" suffix="%" value={rate} min={6} max={14} step={0.05} onChange={(v) => setRate(Math.round(v * 100) / 100)} />
+                <Field label="Interest rate (per year)" suffix="%" value={rate} min={6} max={14} step={0.05} onChange={(v) => setRate(Math.round(v * 100) / 100)} hint={RATE_HINT.loan} />
                 <Field label="Tenure" suffix=" years" value={years} min={5} max={30} step={1} onChange={(v) => setYears(Math.max(1, Math.round(v)))} />
                 <Field label="Prepayment" money prefix="₹" value={prepay} min={0} max={5000000} step={25000} onChange={setPrepay} />
                 <Field label="Paid after" suffix=" years" value={after} min={1} max={Math.max(1, years - 1)} step={1} onChange={(v) => setAfter(Math.max(1, Math.round(v)))} />
@@ -203,7 +203,7 @@ function CcInterestCalc(p: P) {
         <Shell campaign={p.campaign} eyebrow="Interest on a carried balance"
             inputs={<>
                 <Field label="Unpaid balance" money prefix="₹" value={balance} min={1000} max={1000000} step={1000} onChange={setBalance} />
-                <Field label="Card interest rate (per month)" suffix="%" value={monthlyRate} min={1} max={4.5} step={0.05} onChange={(v) => setMonthlyRate(Math.round(v * 100) / 100)} hint={`${pct(apr)} a year. Your card's rate is in its MITC.`} />
+                <Field label="Card interest rate (per month)" suffix="%" value={monthlyRate} min={1} max={4.5} step={0.05} onChange={(v) => setMonthlyRate(Math.round(v * 100) / 100)} hint={`${pct(apr)} a year. ${RATE_HINT.card}`} />
                 <Field label="Days the balance is carried" suffix=" days" value={days} min={1} max={60} step={1} onChange={(v) => setDays(Math.max(1, Math.round(v)))} />
                 <Field label="You pay every month" money prefix="₹" value={pay} min={500} max={500000} step={500} onChange={setPay} />
             </>}
@@ -211,7 +211,7 @@ function CcInterestCalc(p: P) {
             figure={inr(cost.total)}
             words={`${inr(cost.interest)} interest + ${inr(cost.gst)} GST (18%)`}
             rows={[
-                { label: 'Typical minimum due', value: inr(minDue) },
+                { label: 'Minimum due (the app’s estimate)', value: inr(minDue) },
                 { label: `Time to clear at ${inr(pay)}/month`, value: months === Infinity ? 'Never (payment is below the interest)' : yearsMonths(months), tone: months === Infinity ? 'warn' : undefined },
                 { label: 'Interest + GST paid till then', value: totalInt === Infinity ? '—' : inr(totalInt), tone: 'warn' },
             ]}

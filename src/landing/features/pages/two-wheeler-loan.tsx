@@ -119,7 +119,7 @@ export const twoWheelerLoan: FeatureDef = {
     h1: 'Two wheeler loan EMI calculator for bikes and scooters',
     crumb: 'Two-wheeler loan EMI',
     category: 'loans',
-    updated: '2026-11-17',
+    updated: '2026-11-27',
     analyticsTitle: 'Website - Two Wheeler Loan EMI',
     eyebrow: 'Bike and scooter loans',
     answer: (

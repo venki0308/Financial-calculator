@@ -26,7 +26,6 @@ import LoanTrackerCard from '../components/LoanTrackerCard';
 import { TrackerFullSection } from '../components/TrackerStartCard';
 import { useLoanPrefill } from '../hooks/useLoanPrefill';
 import DisclaimerComponent from '../components/DisclaimerComponent';
-import RateContextNote from '../components/RateContextNote';
 import CibilBadge from '../components/CibilBadge';
 import CibilAdvisoryCard from '../components/CibilAdvisoryCard';
 import LiveLoanStatus from '../components/LiveLoanStatus';
@@ -41,7 +40,7 @@ import { saveLoan as saveLoanToStorage, generateLoanId, type SavedLoan } from '.
 import { todayStr } from '../utils/dateUtils';
 import { useCibil } from '../context/CibilContext';
 import { useLiveStatusStore } from '../store/useLiveStatusStore';
-import { useLiveDefault, useLiveRates, useTypicalRange } from '../hooks/useLiveRates';
+import { useLiveDefault, useLiveRates } from '../hooks/useLiveRates';
 import { formatDateUI } from '../utils/uiLocale';
 
 ChartJS.register(ArcElement, Tooltip, Legend);
@@ -79,11 +78,7 @@ const BULLET_MAX_MONTHS = 12;
 // EMI repayment max tenure (industry standard, no RBI cap for EMI loans)
 const EMI_MAX_MONTHS = 36;
 
-// ─── Real-world market limits (verified from public sources, April 2026) ──
-// Sources: Muthoot, IIFL, ICICI, SBI public schedules + RBI Master Directions.
-// Min: Muthoot floors at ₹1,500. Max: ICICI/HDFC/Axis cap at ₹1Cr–₹1.5Cr;
-// large NBFCs effectively have no cap subject to LTV. We use ₹1.5Cr as the
-// slider ceiling — beyond that the user can still type a custom amount.
+// ─── Input limits for the loan amount (how far the field goes, not what any lender offers) ──
 const MIN_LOAN_AMOUNT = 1500;
 const MAX_LOAN_AMOUNT = 15000000;       // ₹1.5 Cr
 
@@ -91,11 +86,10 @@ const MAX_LOAN_AMOUNT = 15000000;       // ₹1.5 Cr
 const MIN_GOLD_WEIGHT = 1;
 const MAX_GOLD_WEIGHT = 1000;            // 1 kg jewellery cap
 
-// Interest rate floor: lowest market rate (Kotak ~8% / SBI ~8.25%) — set
-// floor at 8% so the slider doesn't promise impossible rates.
-// Ceiling 26% reflects highest mainstream NBFC rates.
-const MIN_INTEREST_RATE = 8;
-const MAX_INTEREST_RATE = 26;
+// Input limits for the interest-rate field. The user types the rate their lender offered, so the
+// range is wide and says nothing about what lenders charge.
+const MIN_INTEREST_RATE = 1;
+const MAX_INTEREST_RATE = 36;
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -176,12 +170,11 @@ function computeTrueBullet(principal: number, annualRate: number, months: number
 
 export default function GoldLoanCalculator() {
     const { t } = useTranslation();
-    const typicalRangeText = useTypicalRange('goldLoan');
     const navigate = useNavigate();
     const c = useAppColors();
     useTrackCalculator();
     const { addHistory } = useCalculatorStore();
-    const { profile: cibilProfile, rateFor } = useCibil();
+    const { profile: cibilProfile } = useCibil();
     const addLiveProfile = useLiveStatusStore(s => s.addProfile);
 
 
@@ -193,7 +186,6 @@ export default function GoldLoanCalculator() {
     // A saved loan opened from My Loans (or Back from it): ?loan=<id> opens "by loan amount" with the
     // saved amount, rate and tenure, so the figures stay the loan's own whatever today's gold price is.
     const prefill = useLoanPrefill();
-    const keepPrefillRate = useRef(!!prefill);
     const [mode, setMode] = useState<Mode>(prefill ? 'byAmount' : 'byWeight');
     const [goldWeight, setGoldWeight] = useState(50);
     const [purity, setPurity] = useState<Purity>('22K');
@@ -228,18 +220,7 @@ export default function GoldLoanCalculator() {
 
     const chartRef = useRef<any>(null);
 
-    // ── Auto-suggest rate from CIBIL when score is present ──
-    // Single source of truth: pull suggested rate from the central CIBIL
-    // context (which reads LOAN_CIBIL_RATES['gold_loan']). This guarantees
-    // the input field's auto-filled rate matches what the CibilBadge above
-    // displays — previously they used two different hard-coded tables and
-    // disagreed by 1-3 pp.
-    useEffect(() => {
-        if (keepPrefillRate.current) { keepPrefillRate.current = false; return; } // a saved loan keeps its own rate
-        if (!cibilProfile?.score || cibilProfile.isNTC) return;
-        const r = rateFor('gold_loan');
-        if (r && r.suggested > 0) setInterestRate(r.suggested);
-    }, [cibilProfile?.score, cibilProfile?.isNTC, rateFor]);
+    // The interest rate is typed by the user (a saved loan opens with its own rate); nothing fills it in from a score.
 
     // ── Cap bullet/interest-only tenure at 12 months ──
     useEffect(() => {
@@ -630,8 +611,8 @@ export default function GoldLoanCalculator() {
                     so the CIBIL badge is hidden for small loans. We show a
                     short banner instead so users in either mode (especially
                     Mode B "By Loan Amount") understand WHY no CIBIL UI appears.
-                    Above ₹2.5L the full CIBIL badge renders with rate
-                    suggestions tied to the user's saved score. */}
+                    Above ₹2.5L the CIBIL badge shows the user's saved score
+                    and its band (no rates). */}
                 {loanAmount > TIER_85_MAX ? (
                     <CibilBadge loanType="gold_loan" />
                 ) : loanAmount > 0 ? (
@@ -690,7 +671,7 @@ export default function GoldLoanCalculator() {
                     </div>
 
                     {/* Gold rate */}
-                    <NumberInput label={t('goldLoan.goldRate24K')} value={goldRate24K} onChange={setGoldRate24K} min={1000} max={20000} prefix="₹" suffix={t('loanUi.perGram', '/g')} helperText={t('goldLoan.rateSourceHelper', { rate: liveRates.gold.rate24k.toLocaleString('en-IN'), date: goldRateDate })} />
+                    <NumberInput label={t('goldLoan.goldRate24K')} value={goldRate24K} onChange={setGoldRate24K} min={1000} max={20000} prefix="₹" suffix={t('loanUi.perGram', '/g')} helperText={t('goldLoan.rateSourceHelper', { rate: liveRates.gold.rate24k.toLocaleString('en-IN'), date: goldRateDate, defaultValue: "Reference price: the IBJA 24K (999) rate of ₹{{rate}}/g on {{date}}. You can change it to today's rate from IBJA or your lender." })} />
 
                     {/* Reverse-mode required gold display */}
                     {mode === 'byAmount' && (
@@ -734,7 +715,7 @@ export default function GoldLoanCalculator() {
                     </div>
 
                     {/* Interest rate */}
-                    <NumberInput label={t('goldLoan.rate')} value={interestRate} onChange={setInterestRate} min={MIN_INTEREST_RATE} max={MAX_INTEREST_RATE} suffix="%" step={0.25} helperText={cibilProfile?.score && !cibilProfile.isNTC ? t('goldLoan.cibilSuggestedRate') : typicalRangeText} />
+                    <NumberInput label={t('goldLoan.rate')} value={interestRate} onChange={setInterestRate} min={MIN_INTEREST_RATE} max={MAX_INTEREST_RATE} suffix="%" step={0.25} helperText={t('rates.enterLoanRate', "Enter the rate your bank or lender has offered you. You'll find it in your loan offer or sanction letter.")} />
 
                     {/* Tenure presets */}
                     <div>
@@ -886,7 +867,7 @@ export default function GoldLoanCalculator() {
                                 <div className="p-4 rounded-2xl border-2 border-red-300 dark:border-red-800 bg-red-50 dark:bg-red-950/30 space-y-2">
                                     <div className="flex items-center gap-2"><Info className="w-4 h-4 text-red-500" /><h3 className="text-sm font-bold text-red-600">{t('goldLoan.riskAlerts', 'Gold Loan Risk Alerts')}</h3></div>
                                     {tierResult.ltv >= 80 && <p className="text-[11px] text-red-600 dark:text-red-400">🔴 <strong>{t('goldLoan.auctionRisk', 'Auction Risk')}:</strong> {t('goldLoan.auctionRiskDesc', { ltv: tierResult.ltv, drop: Math.max(0, Math.round((1 - tierResult.ltv / 100) * 100)), defaultValue: "At {{ltv}}% LTV, a {{drop}}% gold price drop would make your loan exceed your gold's value. Lender can auction your gold after due notice." })}</p>}
-                                    {interestRate > 18 && <p className="text-[11px] text-red-600 dark:text-red-400">🔴 <strong>{t('goldLoan.highInterest', 'High Interest')} ({interestRate}%):</strong> {t('goldLoan.highInterestDesc', 'NBFCs charge 14-26%. Consider banks for lower rates if you qualify.')}</p>}
+                                    {interestRate > 18 && <p className="text-[11px] text-red-600 dark:text-red-400">🔴 <strong>{t('goldLoan.highInterest', 'High Interest')} ({interestRate}%):</strong> {t('goldLoan.highInterestDesc', 'This is a high rate. Compare offers from a few lenders before you decide.')}</p>}
                                     {tenureMonths <= 3 && <p className="text-[11px] text-amber-600 dark:text-amber-400">🟡 <strong>{t('goldLoan.shortTenure', 'Short Tenure Pressure')}:</strong> {t('goldLoan.shortTenureDesc', { months: tenureMonths, amount: repaymentMode === 'emi' ? formatINR(emiResult?.emi || 0) : formatINR(loanAmount), defaultValue: '{{months}}-month tenure. Ensure repayment capacity for {{amount}}.' })}</p>}
                                 </div>
                             )}
@@ -1081,7 +1062,7 @@ export default function GoldLoanCalculator() {
                                                 <span className="text-amber-500">{formatINR(charges.trueCost)}</span>
                                             </div>
                                         </div>
-                                        <p className="text-[9px]" style={{ color: c.textSecondary }}>{t('goldLoan.chargesNote')}</p>
+                                        <p className="text-[9px]" style={{ color: c.textSecondary }}>{t('goldLoan.chargesNote', 'Late payment and foreclosure charges differ from lender to lender. Check your loan agreement for the exact charges.')}</p>
                                     </div>
                                 )}
                             </div>
@@ -1128,9 +1109,8 @@ export default function GoldLoanCalculator() {
                                 </TrackerFullSection>
                             )}
 
-                            {/* CIBIL Score Advisory — full rate-impact analysis tied to
-                                the user's saved CIBIL score (or NTC fallback). Renders for
-                                every gold-loan calculation regardless of mode. */}
+                            {/* CIBIL card: the user's saved score and band (when they saved one),
+                                tips and RBI notes. No rates. */}
                             <CibilAdvisoryCard
                                 score={cibilProfile?.score && !cibilProfile.isNTC ? cibilProfile.score : 0}
                                 loanType="gold_loan"
@@ -1210,7 +1190,6 @@ export default function GoldLoanCalculator() {
                 </div>
 
                 {/* ── Disclaimer ── */}
-                <RateContextNote type="goldLoan" />
                 <DisclaimerComponent module="goldLoan" />
             </div>
         </div>

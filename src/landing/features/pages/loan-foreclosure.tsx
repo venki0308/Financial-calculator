@@ -119,7 +119,7 @@ export const loanForeclosure: FeatureDef = {
     h1: 'Loan foreclosure calculator: how much to close your loan today',
     crumb: 'Loan foreclosure',
     category: 'loans',
-    updated: '2026-11-17',
+    updated: '2026-11-27',
     analyticsTitle: 'Website - Loan Foreclosure',
     eyebrow: 'Loans · closing early',
     answer: (

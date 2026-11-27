@@ -4,7 +4,7 @@
  * the same three the app's EMI screen uses.
  */
 import { useState } from 'react';
-import { Field } from '../../../Field';
+import { Field, RATE_HINT } from '../../../Field';
 import { Shell, Toggle, inr } from '../Shell';
 import { calculateEffectiveRate, calculateFlatEMI, calculateReducingEMI } from '../../../../utils/calculations';
 
@@ -22,7 +22,7 @@ export default function EmiCalc(p: Record<string, unknown>) {
         <Shell campaign={String(p.campaign)} eyebrow="Any loan"
             inputs={<>
                 <Field label="Loan amount" money prefix="₹" value={amount} min={10000} max={20000000} step={10000} onChange={setAmount} />
-                <Field label="Interest rate (per year)" suffix="%" value={rate} min={1} max={30} step={0.05} onChange={(v) => setRate(Math.round(v * 100) / 100)} />
+                <Field label="Interest rate (per year)" suffix="%" value={rate} min={1} max={30} step={0.05} onChange={(v) => setRate(Math.round(v * 100) / 100)} hint={RATE_HINT.loan} />
                 <Field label="Tenure" suffix=" years" value={years} min={1} max={30} step={1} onChange={(v) => setYears(Math.max(1, Math.round(v)))} />
                 <Toggle label="How interest is charged" value={method} onChange={setMethod}
                     options={[{ id: 'reducing', label: 'Reducing balance' }, { id: 'flat', label: 'Flat rate' }]} />

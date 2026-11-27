@@ -116,7 +116,7 @@ export const homeLoanPrepayment: FeatureDef = {
     h1: 'Home loan prepayment calculator: reduce tenure or reduce EMI?',
     crumb: 'Home loan prepayment',
     category: 'loans',
-    updated: '2026-11-17',
+    updated: '2026-11-27',
     analyticsTitle: 'Website - Home Loan Prepayment',
     eyebrow: 'Home loan · part-prepayment',
     answer: (

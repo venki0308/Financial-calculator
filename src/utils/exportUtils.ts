@@ -750,7 +750,7 @@ export const exportFDComparisonPDF = async (params: FDComparisonParams): Promise
         y += 5;
         doc.setFontSize(9); doc.setTextColor(13, 59, 46); doc.setFont('helvetica', 'bold');
         doc.text('FD Tips', 14, y); y += 6;
-        ['Compare FD rates across banks — even 0.25% difference matters.', 'Senior citizens get 0.5% extra on FD rates at most banks.', 'Tax-saving FD (5-year lock-in) qualifies for 80C deduction up to 1.5L.', 'FD interest is taxable — consider your tax slab before investing.', 'For large amounts, spread across banks to stay within 5L DICGC insurance.'].forEach((rec, i) => {
+        ['Compare FD rates across banks — even 0.25% difference matters.', 'Senior citizens often get a higher FD rate. Ask your bank for its senior citizen rate.', 'Tax-saving FD (5-year lock-in) qualifies for 80C deduction up to 1.5L.', 'FD interest is taxable — consider your tax slab before investing.', 'For large amounts, spread across banks to stay within 5L DICGC insurance.'].forEach((rec, i) => {
             doc.setFontSize(7.5); doc.setTextColor(80); doc.setFont('helvetica', 'normal');
             doc.text(`${i + 1}. ${rec}`, 18, y); y += 5;
         });
@@ -1126,7 +1126,7 @@ export const exportOverdraftPDF = async (data: OverdraftReportData): Promise<voi
                 body: [
                     ['Interest Calculation', 'Daily on utilized limit', 'Monthly on disbursed amount'],
                     ['Flexibility', 'High (borrow/repay anytime)', 'Low (fixed EMIs)'],
-                    ['Pre-closure Penalty', 'Usually Nil / Very low', 'High (2% - 5%)'],
+                    ['Pre-closure Penalty', 'As per your sanction letter', 'As per your loan agreement'],
                     ['Best Use Case', 'Short-term working capital', 'Lump-sum long-term expense']
                 ],
                 theme: 'grid',
@@ -1145,7 +1145,7 @@ export const exportOverdraftPDF = async (data: OverdraftReportData): Promise<voi
             doc.setFont('helvetica', 'normal');
             const tips = [
                 "• Interest is calculated daily. Deposit idle cash back even on weekends.",
-                "• Avoid breaching your sanctioned limit to prevent penal interest (typically +2% to 4%).",
+                "• Avoid breaching your sanctioned limit to prevent penal interest. Your sanction letter shows the penal rate.",
                 "• If utilization is constantly high, renegotiate rates with your bank.",
                 "• Route incoming payments to the OD account directly to minimize outstanding balance."
             ];

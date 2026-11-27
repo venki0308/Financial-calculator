@@ -6,7 +6,7 @@ export default {
     description: 'PM-Vidyalaxmi: education loans with no collateral or guarantor at 1,425 top institutes, 3% interest subvention up to ₹10 lakh for income up to ₹8 lakh.',
     h1: 'PM Vidya Lakshmi portal and scheme: education loan without collateral, interest help and how to apply',
     answer: [
-        'PM-Vidyalaxmi gives a student admitted on merit to one of 1,425 listed institutions an education loan with no collateral and no guarantor, at no more than the bank\'s EBLR plus 0.5%; if the family earns up to ₹8 lakh a year, the Government also pays 3% interest on up to ₹10 lakh during the course and one year after, which is ₹30,000 a year on a fully disbursed ₹10 lakh loan.',
+        'PM-Vidyalaxmi gives a student admitted on merit to one of 1,425 listed institutions an education loan with no collateral and no guarantor, at no more than the bank\'s own benchmark lending rate plus 0.5%; if the family earns up to ₹8 lakh a year, the Government also pays 3% interest on up to ₹10 lakh during the course and one year after, which is ₹30,000 a year on a fully disbursed ₹10 lakh loan.',
         'The Union Cabinet approved the scheme on 6 November 2024 with ₹3,600 crore for 2024-25 to 2030-31, and students apply, track their application and claim the subvention on pmvidyalaxmi.co.in (PIB, 29 July 2026).',
     ],
     table: {
@@ -58,7 +58,7 @@ export default {
         },
         {
             q: 'What interest rate do banks charge on a PM-Vidyalaxmi loan?',
-            a: 'At most the bank\'s Externally Benchmarked Lending Rate plus 0.5%, which is always lower than the bank\'s other education loans. Banks may cut up to 1% more if you service the interest during the course and moratorium.',
+            a: 'At most the bank\'s Externally Benchmarked Lending Rate plus 0.5%. That cap is part of the scheme; your sanction letter shows the rate you actually get. Banks may cut up to 1% more if you service the interest during the course and moratorium.',
         },
         {
             q: 'Which colleges are covered?',
@@ -89,7 +89,7 @@ export default {
     ],
     appIssues: [
         'App howToApply says "Register at vidyalakshmi.co.in"; the portal is pmvidyalaxmi.co.in.',
-        'App describes only a common loan application portal (launch 2015) and misses the PM-Vidyalaxmi scheme approved on 6 November 2024: collateral- and guarantor-free loans at QHEIs, 75% credit guarantee up to ₹7.5 lakh, 3% subvention up to ₹10 lakh for family income up to ₹8 lakh, and the EBLR + 0.5% cap.',
+        'App describes only a common loan application portal (launch 2015) and misses the PM-Vidyalaxmi scheme approved on 6 November 2024: collateral- and guarantor-free loans at QHEIs, 75% credit guarantee up to ₹7.5 lakh, 3% subvention up to ₹10 lakh for family income up to ₹8 lakh, and the own benchmark lending rate + 0.5% cap.',
         'App eligibility ("admitted to recognised institutions in India") is wider than the official rule: merit-based admission to one of the designated QHEIs.',
     ],
 } satisfies SchemeContent;

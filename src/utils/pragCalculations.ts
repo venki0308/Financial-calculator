@@ -226,7 +226,7 @@ function generateInsights(
         insights.push({ key: 'prag.insightEquityHigh', text: 'Your equity has grown significantly. Consider using STP to shift equity gains to debt gradually.', tone: 'warning' });
     }
     if ((current.international || 0) < 1) {
-        insights.push({ key: 'prag.insightNoIntl', text: 'Adding 5-10% international allocation improves diversification. Consider Nifty Global indices or US equity funds.', tone: 'info' });
+        insights.push({ key: 'prag.insightNoIntl', text: 'Adding 5-10% international allocation improves diversification. Consider international index funds or US equity funds.', tone: 'info' });
     }
     if ((current.cash || 0) > 15) {
         insights.push({ key: 'prag.insightHighCash', text: `You have idle cash. Consider deploying via SIP or STP into equity for better long-term returns.`, tone: 'warning' });

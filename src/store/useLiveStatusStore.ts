@@ -4,7 +4,7 @@ import { safeLocalStorage } from '../utils/safeStorage';
 
 export interface SavedLiveProfile {
     id: string;
-    name: string;                    // User-given name like "PNB Home Loan"
+    name: string;                    // User-given name like "Home Loan"
     calculatorType: string;          // 'EMI', 'Mortgage', 'SIP', 'FD', etc.
     profileData: Record<string, any>; // All inputs needed to recompute status
     createdAt: number;

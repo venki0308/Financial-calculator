@@ -23,7 +23,7 @@ const SRC = {
     ppfRules: 'PPF limit and tax treatment: nsiindia.gov.in/InternalPage.aspx?Id_Pk=55; deduction: incometaxindia.gov.in/w/schedule-xv-3',
     rbi: 'RBI (Pre-payment Charges on Loans) Directions, 2025, para 5(i): rbi.org.in/Scripts/NotificationUser.aspx?Id=12878',
     hra: 'HRA rule, Income-tax Rules 2026, Rule 279: incometaxindia.gov.in/w/rule-279-1',
-    thumb: 'Lender thumb rule, not an official limit',
+    thumb: 'Common thumb rule, not an official limit',
     badge: 'Official Google Play badge artwork, unaltered: play.google.com/intl/en_us/badges',
 };
 
@@ -150,7 +150,7 @@ export function build(F) {
     post('rd', {
         eyebrow: 'RD calculator', headline: 'Save every month. *Watch it add up.*',
         sub: 'A recurring deposit, worked out before you start.',
-        points: ['Maturity amount and interest', 'Goal mode: how much to deposit', 'Senior citizen rates'],
+        points: ['Maturity amount and interest', 'Goal mode: how much to deposit', 'Works with your own bank’s rate'],
         stat: { label: `${F('rd.monthly')} a month for ${F('rd.tenureYears')} at ${F('rd.rate')}`, value: F('rd.maturity') },
         screen: S('rd'),
         caption: `A little every month adds up. See what your RD pays at maturity. ${TAGS} #RecurringDeposit #Savings`,
@@ -308,9 +308,9 @@ export function build(F) {
     });
     tip('emi-to-income', {
         figure: '40%', headline: 'A common thumb rule for *all your EMIs together*',
-        sub: `Many lenders like total EMIs to stay within about 40% of take-home pay. For scale: ${F('emi.principal')} at ${F('emi.rate')} for ${F('emi.tenure')} is an EMI of ${F('emi.emi')}.`,
-        sourceLine: 'Lender thumb rule, not an official limit; EMI from FinCalix',
-        caption: `A thumb rule many lenders use: keep all your EMIs within about 40% of take-home pay. Not an official limit. ${TAGS} #HomeLoan #EMI`,
+        sub: `A common thumb rule is to keep all your EMIs together within about 40% of take-home pay. For scale: ${F('emi.principal')} at ${F('emi.rate')} for ${F('emi.tenure')} is an EMI of ${F('emi.emi')}.`,
+        sourceLine: 'Common thumb rule, not an official limit; EMI from FinCalix',
+        caption: `A common thumb rule: keep all your EMIs within about 40% of take-home pay. Not an official limit. ${TAGS} #HomeLoan #EMI`,
         claims: [], sources: [SRC.thumb, SRC.app],
     });
     tip('sip-compounding', {

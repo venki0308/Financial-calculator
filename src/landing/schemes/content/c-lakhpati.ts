@@ -19,7 +19,7 @@ export default {
             ['Revolving Fund to the SHG', '₹20,000–₹30,000 per SHG'],
             ['Community Investment Fund', 'Up to ₹2.50 lakh per SHG'],
             ['SHG bank loan up to ₹3 lakh', '7% a year'],
-            ['SHG bank loan above ₹3 lakh up to ₹5 lakh', 'Bank\'s 1-year MCLR or external benchmark rate, or 10%, whichever is lower'],
+            ['SHG bank loan above ₹3 lakh up to ₹5 lakh', 'Bank\'s own benchmark lending rate, or 10%, whichever is lower'],
         ],
         note: 'Sources: PIB note on the Lakhpati Didi scheme (August 2024) for the definition; Lok Sabha reply of 4 August 2026 (PIB) for the DAY-NRLM funds and interest rates.',
     },
@@ -58,7 +58,7 @@ export default {
         },
         {
             q: 'At what interest can my SHG borrow?',
-            a: '7% a year on bank loans up to ₹3 lakh. For loans above ₹3 lakh up to ₹5 lakh, the rate is the bank\'s one-year MCLR or benchmark rate, or 10%, whichever is lower.',
+            a: '7% a year on bank loans up to ₹3 lakh. For loans above ₹3 lakh up to ₹5 lakh, the rate is the bank\'s own benchmark lending rate, or 10%, whichever is lower.',
         },
         {
             q: 'How many Lakhpati Didis are there now?',

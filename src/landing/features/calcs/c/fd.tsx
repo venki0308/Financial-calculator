@@ -4,7 +4,7 @@
  * Sl. 5(ii), Income-tax Act 2025 (₹50,000; ₹1,00,000 at 60+), at the 10% rate in force.
  */
 import { useState } from 'react';
-import { Field } from '../../../Field';
+import { Field, RATE_HINT } from '../../../Field';
 import { Shell, Toggle, inr } from '../Shell';
 import { calculateFD } from '../../../../utils/calculations';
 
@@ -26,7 +26,7 @@ export default function FdCalc(p: Record<string, unknown>) {
         <Shell campaign={String(p.campaign)} eyebrow="Bank fixed deposit, interest reinvested"
             inputs={<>
                 <Field label="Deposit" money prefix="₹" value={amount} min={10000} max={10000000} step={10000} onChange={(v) => setAmount(Math.max(1000, Math.round(v)))} />
-                <Field label="Your bank's rate (per year)" suffix="%" value={rate} min={3} max={9.5} step={0.05} onChange={(v) => setRate(Math.round(v * 100) / 100)} />
+                <Field label="Your bank's rate (per year)" suffix="%" value={rate} min={3} max={9.5} step={0.05} onChange={(v) => setRate(Math.round(v * 100) / 100)} hint={RATE_HINT.deposit} />
                 <Field label="Tenure" suffix=" years" value={years} min={1} max={10} step={1} onChange={(v) => setYears(Math.max(1, Math.round(v)))} />
                 <Toggle label="Interest compounded" value={comp} onChange={setComp}
                     options={[{ id: '4', label: 'Quarterly' }, { id: '12', label: 'Monthly' }, { id: '1', label: 'Yearly' }]} />

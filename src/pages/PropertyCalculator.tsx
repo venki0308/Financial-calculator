@@ -855,7 +855,7 @@ export default function PropertyCalculator() {
                                                     const high = loading > 40, ok = loading <= 30;
                                                     return (
                                                         <p className={`text-[10px] mt-1.5 leading-relaxed font-medium ${high ? 'text-red-500' : ok ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-600 dark:text-amber-400'}`}>
-                                                            {t('property.loadingCheck', 'Loading: {{loading}}% — you pay for {{loading}}% more area than you get. Market range is 25-40% (RERA requires selling on carpet area).', { loading: loading.toFixed(0) })}
+                                                            {t('property.loadingCheck', 'Loading: {{loading}}%. You pay for {{loading}}% more area than you get. The usual range is 25-40% (RERA requires selling on carpet area).', { loading: loading.toFixed(0) })}
                                                         </p>
                                                     );
                                                 })()}

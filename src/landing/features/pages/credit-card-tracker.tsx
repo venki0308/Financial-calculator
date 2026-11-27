@@ -75,7 +75,7 @@ function Body() {
                 <Scenarios items={[
                     { title: 'Statement on the 1st, due on the 21st', body: <>A purchase on {d('2026-11-02')} lands on the {d(s1.statement)} statement, due {d(s1.due)}: {s1.interestFreeDays} days without interest if paid in full.</> },
                     { title: 'Buying on the statement day', body: <>On the {nth(STMT)}/{nth(DUE)} card, a purchase on {d('2026-11-15')} is billed the same day and due on {d(late.due)} — only {late.interestFreeDays} interest-free days.</> },
-                    { title: `Missing the full payment on a ${inr(40000)} bill`, body: <>At 3.5% a month, one month of interest on {inr(40000)} is {inr(MISS.interest)} plus {inr(MISS.gst)} of GST — {inr(MISS.total)} before any late fee, and new purchases lose their interest-free days until the bill is cleared.</> },
+                    { title: `Missing the full payment on a ${inr(40000)} bill`, body: <>Taking 3.5% a month as an example rate, one month of interest on {inr(40000)} is {inr(MISS.interest)} plus {inr(MISS.gst)} of GST — {inr(MISS.total)} before any late fee, and new purchases lose their interest-free days until the bill is cleared.</> },
                     { title: `${inr(45000)} spent on a ${inr(150000)} limit`, body: <>That is {getUtilization(45000, 150000)}% of the limit. The app’s card screen shows this utilisation for each card and for all cards together, and flags it when it climbs.</> },
                 ]} />
             </Section>
@@ -109,7 +109,7 @@ export const creditCardTracker: FeatureDef = {
     h1: 'Credit card due date tracker: statement date, due date and reminders',
     crumb: 'Card due date tracker',
     category: 'cards',
-    updated: '2026-11-17',
+    updated: '2026-11-27',
     analyticsTitle: 'Website - Credit Card Tracker',
     eyebrow: 'Credit cards · billing cycle and due dates',
     answer: (
