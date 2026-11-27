@@ -5,7 +5,7 @@ import { ChevronDown, ChevronUp, Shield, TrendingUp, Lightbulb, ExternalLink } f
 import { motion, AnimatePresence } from 'framer-motion';
 import { useAppColors } from '../theme/useAppColors';
 import { useCibil } from '../context/CibilContext';
-import { getCibilTier, getTierId, CIBIL_TIPS, RBI_NOTES } from '../data/cibilData';
+import { getCibilTier, getTierId, cibilFillColor, cibilTextColor, CIBIL_TIPS, RBI_NOTES } from '../data/cibilData';
 import { cibilTierLabel, cibilTipText } from '../utils/loanUi';
 
 interface Props {
@@ -31,7 +31,9 @@ export default function CibilAdvisoryCard({ score }: Props) {
 
     const tier = getCibilTier(score);
     const tierId = getTierId(score);
-    const accent = hasProfile ? tier.color : '#7c3aed';
+    // The tier's own colour, as text on this theme's card and as a fill under white text.
+    const tierText = cibilTextColor(tier.color, c.isDark);
+    const tierFill = cibilFillColor(tier.color);
 
     // Tips selection based on the saved band (general tips when no score is saved)
     const tipsToShow = useMemo(() => {
@@ -46,17 +48,17 @@ export default function CibilAdvisoryCard({ score }: Props) {
             {/* Score and band */}
             <div className="p-4 rounded-2xl border shadow-sm" style={{ backgroundColor: c.card, borderColor: c.border }}>
                 <div className="flex items-center gap-2 mb-3">
-                    <TrendingUp className="w-4 h-4" style={{ color: accent }} />
+                    <TrendingUp className="w-4 h-4" style={{ color: hasProfile ? tierText : c.accent }} />
                     <h3 className="text-sm font-bold" style={{ color: c.text }}>{t('cibil.scoreAnalysis')}</h3>
                 </div>
 
                 {hasProfile && (
                     <div className="flex items-center gap-4 mb-3">
-                        <div className="w-16 h-16 rounded-2xl flex items-center justify-center text-2xl font-black text-white" style={{ backgroundColor: tier.color }}>
+                        <div className="w-16 h-16 rounded-2xl flex items-center justify-center text-2xl font-black text-white shrink-0" style={{ backgroundColor: tierFill }}>
                             {score > 0 ? score : 'NH'}
                         </div>
-                        <div>
-                            <p className="text-sm font-bold" style={{ color: tier.color }}>{tier.emoji} {cibilTierLabel(tier)}{score > 0 ? ` (${tier.range})` : ''}</p>
+                        <div className="min-w-0">
+                            <p className="text-sm font-bold" style={{ color: tierText }}>{tier.emoji} {cibilTierLabel(tier)}{score > 0 ? ` (${tier.range})` : ''}</p>
                             <p className="text-[10px]" style={{ color: c.textSecondary }}>{t(tier.description)}</p>
                         </div>
                     </div>
@@ -119,8 +121,8 @@ export default function CibilAdvisoryCard({ score }: Props) {
             {/* Open the full CIBIL Score guide from any loan calculator. */}
             <button
                 onClick={() => navigate('/cibil-score')}
-                className="w-full py-3 rounded-2xl text-xs font-bold flex items-center justify-center gap-2 transition-all active:scale-95"
-                style={{ backgroundColor: accent, color: '#fff' }}
+                className="w-full py-3 rounded-2xl text-xs font-bold text-white bg-violet-600 flex items-center justify-center gap-2 transition-all active:scale-95"
+                style={hasProfile ? { backgroundColor: tierFill } : undefined}
             >
                 <ExternalLink size={14} />
                 {t('cibil.openFullGuide', 'Open Full CIBIL Guide')}

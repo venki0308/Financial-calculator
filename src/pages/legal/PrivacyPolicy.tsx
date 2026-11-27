@@ -182,7 +182,7 @@ function Card({ children, color }: { children: React.ReactNode; color?: string }
 
 function GoldBox({ children }: { children: React.ReactNode }) {
     const c = useAppColors();
-    const gold = '#C9A84C';
+    const gold = c.warning;
     return (
         <div style={{
             background: c.isDark ? 'rgba(201,168,76,0.08)' : 'rgba(201,168,76,0.05)',
@@ -197,7 +197,7 @@ function GoldBox({ children }: { children: React.ReactNode }) {
 
 function GreenBox({ children }: { children: React.ReactNode }) {
     const c = useAppColors();
-    const green = '#10B981';
+    const green = c.success;
     return (
         <div style={{
             background: c.isDark ? 'rgba(16,185,129,0.08)' : 'rgba(16,185,129,0.05)',
@@ -242,14 +242,14 @@ function Body({ lang }: { lang: Lang }) {
             </div>
 
             {/* 1 */}
-            <Section icon="👁️" color="#8B5CF6" title={t.s.collect}>
+            <Section icon="👁️" color={c.accent} title={t.s.collect}>
                 <p style={{ marginBottom: '10px' }}>{x.collect.intro.before}<strong style={{ color: c.text }}>{x.collect.intro.strong}</strong>{x.collect.intro.after}</p>
                 <Bullets items={x.collect.bullets} />
                 <p>{x.collect.outro}</p>
             </Section>
 
             {/* 2 */}
-            <Section icon="📱" color="#3B82F6" title={t.s.storage}>
+            <Section icon="📱" color={c.info} title={t.s.storage}>
                 <p style={{ marginBottom: '10px' }}>{x.storage.intro.before}<strong style={{ color: c.text }}>{x.storage.intro.strong}</strong>{x.storage.intro.after}</p>
                 <Bullets items={x.storage.bullets} />
                 <GoldBox>
@@ -260,18 +260,18 @@ function Body({ lang }: { lang: Lang }) {
             </Section>
 
             {/* 3 */}
-            <Section icon="📊" color="#EC4899" title={t.s.analytics}>
+            <Section icon="📊" color={c.chart5} title={t.s.analytics}>
                 <p style={{ marginBottom: '14px' }}>{x.analytics.intro}</p>
                 <Card>
                     <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
                         <div>
-                            <div style={{ color: '#10B981', fontSize: '12px', fontWeight: 600, marginBottom: '8px', textTransform: 'uppercase', letterSpacing: '0.8px' }}>{x.analytics.collectedTitle}</div>
+                            <div style={{ color: c.success, fontSize: '12px', fontWeight: 600, marginBottom: '8px', textTransform: 'uppercase', letterSpacing: '0.8px' }}>{x.analytics.collectedTitle}</div>
                             {x.analytics.collected.map(item => (
                                 <div key={item} style={{ color: c.textSecondary, fontSize: '13px', padding: '4px 0', borderBottom: `1px solid ${c.border}` }}>• {item}</div>
                             ))}
                         </div>
                         <div>
-                            <div style={{ color: '#EF4444', fontSize: '12px', fontWeight: 600, marginBottom: '8px', textTransform: 'uppercase', letterSpacing: '0.8px' }}>{x.analytics.neverTitle}</div>
+                            <div style={{ color: c.danger, fontSize: '12px', fontWeight: 600, marginBottom: '8px', textTransform: 'uppercase', letterSpacing: '0.8px' }}>{x.analytics.neverTitle}</div>
                             {x.analytics.never.map(item => (
                                 <div key={item} style={{ color: c.textSecondary, fontSize: '13px', padding: '4px 0', borderBottom: `1px solid ${c.border}` }}>• {item}</div>
                             ))}
@@ -282,7 +282,7 @@ function Body({ lang }: { lang: Lang }) {
             </Section>
 
             {/* 4 */}
-            <Section icon="🔗" color="#3B82F6" title={t.s.thirdParty}>
+            <Section icon="🔗" color={c.info} title={t.s.thirdParty}>
                 <p style={{ marginBottom: '14px' }}>{x.thirdParty.intro}</p>
                 <Card>
                     <div style={{ color: c.text, fontWeight: 600, marginBottom: '6px' }}>{x.thirdParty.cardTitle}</div>
@@ -292,7 +292,7 @@ function Body({ lang }: { lang: Lang }) {
             </Section>
 
             {/* 5 */}
-            <Section icon="🔒" color="#10B981" title={t.s.financial}>
+            <Section icon="🔒" color={c.success} title={t.s.financial}>
                 <GreenBox>
                     💰 <strong>{x.financial.boxTitle}</strong>
                     <Bullets items={x.financial.bullets} />
@@ -300,25 +300,25 @@ function Body({ lang }: { lang: Lang }) {
             </Section>
 
             {/* Backup & Restore */}
-            <Section icon="💾" color="#14B8A6" title={t.s.backup}>
+            <Section icon="💾" color={c.chartReturns} title={t.s.backup}>
                 <p style={{ marginBottom: '10px' }}>{x.backup.intro}</p>
                 <Bullets items={x.backup.bullets} />
             </Section>
 
             {/* 6 */}
-            <Section icon="👶" color="#F59E0B" title={t.s.children}>
+            <Section icon="👶" color={c.warning} title={t.s.children}>
                 <p style={{ marginBottom: '10px' }}>{x.children.p1}</p>
                 <p>{x.children.p2}</p>
             </Section>
 
             {/* 7 */}
-            <Section icon="🛡️" color="#6366F1" title={t.s.security}>
+            <Section icon="🛡️" color={c.chart4} title={t.s.security}>
                 <p style={{ marginBottom: '10px' }}>{x.security.intro}</p>
                 <Bullets items={x.security.bullets} />
             </Section>
 
             {/* 8 */}
-            <Section icon="⚖️" color="#C9A84C" title={t.s.rights}>
+            <Section icon="⚖️" color={c.warning} title={t.s.rights}>
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '14px', marginTop: '4px' }}>
                     {[
                         { title: t.s.access, text: x.rights.access },
@@ -326,7 +326,7 @@ function Body({ lang }: { lang: Lang }) {
                         { title: t.s.portability, text: x.rights.portability },
                     ].map(card => (
                         <Card key={card.title}>
-                            <div style={{ color: '#C9A84C', fontWeight: 600, fontSize: '14px', marginBottom: '8px' }}>{card.title}</div>
+                            <div style={{ color: c.warning, fontWeight: 600, fontSize: '14px', marginBottom: '8px' }}>{card.title}</div>
                             <div style={{ color: c.textSecondary, fontSize: '13px', lineHeight: 1.6 }}>{card.text}</div>
                         </Card>
                     ))}
@@ -334,29 +334,29 @@ function Body({ lang }: { lang: Lang }) {
             </Section>
 
             {/* 9 */}
-            <Section icon="📝" color="#94A3B8" title={t.s.changes}>
+            <Section icon="📝" color={c.textMuted} title={t.s.changes}>
                 <p style={{ marginBottom: '10px' }}>{x.changes.p1}</p>
                 <p>{x.changes.p2}</p>
             </Section>
 
             {/* 10 */}
-            <Section icon="✉️" color="#3B82F6" title={t.s.contact}>
+            <Section icon="✉️" color={c.info} title={t.s.contact}>
                 <p style={{ marginBottom: '14px' }}>{x.contact.intro}</p>
                 <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap' }}>
                     <a href={`mailto:${x.contact.email}`} style={{ textDecoration: 'none' }}>
-                        <Card><div style={{ color: '#C9A84C', fontWeight: 600, fontSize: '14px' }}>📧 {x.contact.email}</div></Card>
+                        <Card><div style={{ color: c.warning, fontWeight: 600, fontSize: '14px' }}>📧 {x.contact.email}</div></Card>
                     </a>
                     <a href={x.contact.siteUrl} target="_blank" rel="noopener noreferrer" style={{ textDecoration: 'none' }}>
-                        <Card><div style={{ color: '#3B82F6', fontWeight: 600, fontSize: '14px' }}>🌐 {x.contact.siteLabel}</div></Card>
+                        <Card><div style={{ color: c.info, fontWeight: 600, fontSize: '14px' }}>🌐 {x.contact.siteLabel}</div></Card>
                     </a>
                 </div>
             </Section>
 
             {/* 11 */}
-            <Section icon="📊" color="#EC4899" title={t.s.reporting}>
+            <Section icon="📊" color={c.chart5} title={t.s.reporting}>
                 <p style={{ marginBottom: '14px' }}>{x.reporting.intro}</p>
                 <GreenBox>
-                    <div style={{ color: '#10B981', fontWeight: 600, marginBottom: '10px' }}>✅ {x.reporting.safetyTitle}</div>
+                    <div style={{ color: c.success, fontWeight: 600, marginBottom: '10px' }}>✅ {x.reporting.safetyTitle}</div>
                     <Bullets items={x.reporting.safetyBullets} />
                 </GreenBox>
                 <div style={{ marginTop: '20px' }}>
@@ -367,7 +367,7 @@ function Body({ lang }: { lang: Lang }) {
                             padding: '12px 24px', borderRadius: '12px',
                             background: c.isDark ? 'rgba(16,185,129,0.1)' : 'rgba(16,185,129,0.08)',
                             border: `1px solid rgba(16,185,129,${c.isDark ? '0.3' : '0.2'})`,
-                            color: '#10B981', fontWeight: 600, fontSize: '14px', textDecoration: 'none',
+                            color: c.success, fontWeight: 600, fontSize: '14px', textDecoration: 'none',
                             transition: 'all 0.2s',
                         }}
                         onMouseEnter={e => { (e.currentTarget as HTMLElement).style.background = 'rgba(16,185,129,0.15)'; }}
@@ -379,7 +379,7 @@ function Body({ lang }: { lang: Lang }) {
             </Section>
 
             {/* 12 — DPDP Act 2023 & Grievance */}
-            <Section icon="⚖️" color="#8B5CF6" title={x.dpdp.title}>
+            <Section icon="⚖️" color={c.accent} title={x.dpdp.title}>
                 <p style={{ marginBottom: '14px' }}>
                     {x.dpdp.intro}
                 </p>
@@ -389,7 +389,7 @@ function Body({ lang }: { lang: Lang }) {
                     border: `1px solid rgba(139,92,246,${c.isDark ? '0.3' : '0.2'})`,
                     borderRadius: '12px', padding: '14px', marginBottom: '14px',
                 }}>
-                    <div style={{ color: '#8B5CF6', fontWeight: 600, marginBottom: '8px' }}>{x.dpdp.rightsTitle}</div>
+                    <div style={{ color: c.accent, fontWeight: 600, marginBottom: '8px' }}>{x.dpdp.rightsTitle}</div>
                     <Bullets items={x.dpdp.rights} />
                 </div>
 
@@ -398,8 +398,8 @@ function Body({ lang }: { lang: Lang }) {
                     border: `1px solid rgba(16,185,129,${c.isDark ? '0.3' : '0.2'})`,
                     borderRadius: '12px', padding: '14px', marginBottom: '14px',
                 }}>
-                    <div style={{ color: '#10B981', fontWeight: 600, marginBottom: '6px' }}>{x.dpdp.grievanceTitle}</div>
-                    <a href={`mailto:${x.contact.email}`} style={{ color: '#10B981', fontWeight: 600, textDecoration: 'underline' }}>
+                    <div style={{ color: c.success, fontWeight: 600, marginBottom: '6px' }}>{x.dpdp.grievanceTitle}</div>
+                    <a href={`mailto:${x.contact.email}`} style={{ color: c.success, fontWeight: 600, textDecoration: 'underline' }}>
                         {x.contact.email}
                     </a>
                 </div>
@@ -409,7 +409,7 @@ function Body({ lang }: { lang: Lang }) {
                     border: `1px solid rgba(245,158,11,${c.isDark ? '0.3' : '0.2'})`,
                     borderRadius: '12px', padding: '14px',
                 }}>
-                    <div style={{ color: '#F59E0B', fontWeight: 600, marginBottom: '6px' }}>{x.dpdp.trademarksTitle}</div>
+                    <div style={{ color: c.warning, fontWeight: 600, marginBottom: '6px' }}>{x.dpdp.trademarksTitle}</div>
                     <p style={{ fontSize: '13px', lineHeight: 1.6, margin: 0 }}>
                         {x.dpdp.trademarks}
                     </p>

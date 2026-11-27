@@ -26,6 +26,7 @@ import { exportToPDF, exportToExcel, ExportConfig } from '../utils/exportReport'
 import { useCalculatorStore } from '../store/useCalculatorStore';
 import { useHistoryTracker } from '../hooks/useHistoryTracker';
 import { useAppColors } from '../theme/useAppColors';
+import { lightColors } from '../theme/colors';
 import ShareableCard from '../components/ShareableCard';
 import { nativeShare } from '../utils/nativeShare';
 
@@ -131,20 +132,21 @@ export default function SSYCalculator() {
         labels: [t('ssy.totalInvested'), t('ssy.interestEarned')],
         datasets: [{
             data: [result.invested, result.totalInterest],
-            backgroundColor: ['#3B82F6', '#10B981'],
+            backgroundColor: [c.chartPrincipal, c.chartInterest],
             borderColor: [c.card, c.card],
             borderWidth: 2,
         }]
-    }), [result, c.card, t]);
+    }), [result, c.card, c.chartPrincipal, c.chartInterest, t]);
+    const chartTooltip = { backgroundColor: c.card, titleColor: c.text, bodyColor: c.text, borderColor: c.border, borderWidth: 1 };
 
     // Year-wise bar chart
     const barData = useMemo(() => ({
         labels: result.timeline.map(row => `${t('ssy.yr')} ${row.year}`),
         datasets: [
-            { label: t('ssy.deposit'), data: result.timeline.map(row => row.cumDeposit), backgroundColor: '#3B82F6' },
-            { label: t('ssy.interest'), data: result.timeline.map(row => row.cumInterest), backgroundColor: '#10B981' },
+            { label: t('ssy.deposit'), data: result.timeline.map(row => row.cumDeposit), backgroundColor: c.chartPrincipal },
+            { label: t('ssy.interest'), data: result.timeline.map(row => row.cumInterest), backgroundColor: c.chartInterest },
         ]
-    }), [result.timeline, t]);
+    }), [result.timeline, c.chartPrincipal, c.chartInterest, t]);
 
     const handleSave = () => {
         const calcId = `ssy-${Date.now()}`;
@@ -187,8 +189,8 @@ export default function SSYCalculator() {
             chart: {
                 type: 'pie',
                 segments: [
-                    { label: 'Total Invested', value: result.invested, color: '#4F46E5' },
-                    { label: 'Interest Earned', value: result.totalInterest, color: '#10B981' },
+                    { label: 'Total Invested', value: result.invested, color: lightColors.chartPrincipal },
+                    { label: 'Interest Earned', value: result.totalInterest, color: lightColors.chartInterest },
                 ],
             },
             projectionTitle: 'Yearly Growth Schedule',
@@ -334,25 +336,26 @@ export default function SSYCalculator() {
 
                 {/* Result Card */}
                 <motion.div initial={{ opacity: 0, y: 15 }} animate={{ opacity: 1, y: 0 }} className="p-5 rounded-2xl bg-gradient-to-br from-pink-100 to-rose-100 dark:from-pink-600/20 dark:to-rose-600/20 border border-pink-300 dark:border-pink-500/20">
-                    <p className="text-pink-500 dark:text-pink-300/60 text-[10px] font-bold uppercase tracking-wider mb-1">{t('ssy.maturityAmount')}</p>
+                    <p className="text-pink-500 dark:text-pink-300 text-[10px] font-bold uppercase tracking-wider mb-1">{t('ssy.maturityAmount')}</p>
                     <p className="text-3xl font-black text-slate-900 dark:text-foreground mb-4">{formatINR(result.maturity)}</p>
 
                     <div className="grid grid-cols-2 gap-3">
+                        {/* On the tinted card: secondary text for labels and the darker shades, so all pass in the light theme. */}
                         <div>
-                            <p className="text-slate-500 dark:text-muted-foreground text-[10px] uppercase font-bold">{t('ssy.totalInvested')}</p>
+                            <p className="text-slate-400 text-[10px] uppercase font-bold">{t('ssy.totalInvested')}</p>
                             <p className="text-slate-800 dark:text-foreground font-bold text-sm">{formatINR(result.invested)}</p>
                         </div>
                         <div>
-                            <p className="text-slate-500 dark:text-muted-foreground text-[10px] uppercase font-bold">{t('ssy.interestEarned')}</p>
-                            <p className="text-emerald-600 dark:text-brand-green font-bold text-sm">{formatINR(result.totalInterest)}</p>
+                            <p className="text-slate-400 text-[10px] uppercase font-bold">{t('ssy.interestEarned')}</p>
+                            <p className="text-emerald-800 dark:text-emerald-400 font-bold text-sm">{formatINR(result.totalInterest)}</p>
                         </div>
                         <div>
-                            <p className="text-slate-500 dark:text-muted-foreground text-[10px] uppercase font-bold">{t('ssy.maturityAge')}</p>
-                            <p className="text-blue-600 dark:text-blue-400 font-bold text-sm">{result.maturityAge} {t('ssy.years')}</p>
+                            <p className="text-slate-400 text-[10px] uppercase font-bold">{t('ssy.maturityAge')}</p>
+                            <p className="text-blue-700 dark:text-blue-400 font-bold text-sm">{result.maturityAge} {t('ssy.years')}</p>
                         </div>
                         <div>
-                            <p className="text-slate-500 dark:text-muted-foreground text-[10px] uppercase font-bold">{t('ssy.returnsMultiplier')}</p>
-                            <p className="text-amber-600 dark:text-amber-400 font-bold text-sm">{(result.maturity / result.invested).toFixed(2)}x</p>
+                            <p className="text-slate-400 text-[10px] uppercase font-bold">{t('ssy.returnsMultiplier')}</p>
+                            <p className="text-amber-800 dark:text-amber-400 font-bold text-sm">{(result.maturity / result.invested).toFixed(2)}x</p>
                         </div>
                     </div>
 
@@ -402,7 +405,7 @@ export default function SSYCalculator() {
                 <div className="p-4 rounded-2xl bg-card border border-border">
                     <h3 className="text-foreground font-bold text-sm mb-3">{t('ssy.investmentVsInterest')}</h3>
                     <div className="w-48 h-48 mx-auto">
-                        <Pie data={pieData} options={{ responsive: true, maintainAspectRatio: true, plugins: { legend: { labels: { color: c.textSecondary, font: { size: 11 } } } } }} />
+                        <Pie data={pieData} options={{ responsive: true, maintainAspectRatio: true, plugins: { legend: { labels: { color: c.textSecondary, font: { size: 11 } } }, tooltip: chartTooltip } }} />
                     </div>
                 </div>
 
@@ -420,7 +423,7 @@ export default function SSYCalculator() {
                                     y: { stacked: true, grid: { color: c.border }, ticks: { color: c.textMuted, font: { size: 8 }, callback: (v: any) => v >= 100000 ? `${(v / 100000).toFixed(0)}L` : `${(v / 1000).toFixed(0)}K` } },
                                     x: { stacked: true, grid: { display: false }, ticks: { color: c.textMuted, font: { size: 8 }, maxRotation: 45 } }
                                 },
-                                plugins: { legend: { labels: { color: c.textSecondary, font: { size: 10 } } } }
+                                plugins: { legend: { labels: { color: c.textSecondary, font: { size: 10 } } }, tooltip: chartTooltip }
                             }}
                         />
                     </div>

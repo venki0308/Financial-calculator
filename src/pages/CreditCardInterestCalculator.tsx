@@ -308,9 +308,9 @@ export default function CreditCardInterestCalculator() {
                         <div className="space-y-3">
                             {[
                                 { label: t('ccInterest.principal', 'Principal Balance'), value: fmtINR(balance), color: c.text },
-                                { label: t('ccInterest.dailyInt', 'Daily Interest'), value: fmtINR(result.dailyInt), color: '#f59e0b' },
-                                { label: t('ccInterest.periodInt', `Interest for ${days} days`), value: fmtINR(result.periodInt), color: '#ef4444' },
-                                { label: t('ccInterest.gstAmount', 'GST (18%)'), value: includeGST ? fmtINR(result.gst) : '---', color: '#8b5cf6' },
+                                { label: t('ccInterest.dailyInt', 'Daily Interest'), value: fmtINR(result.dailyInt), color: c.warning },
+                                { label: t('ccInterest.periodInt', `Interest for ${days} days`), value: fmtINR(result.periodInt), color: c.warning },
+                                { label: t('ccInterest.gstAmount', 'GST (18%)'), value: includeGST ? fmtINR(result.gst) : '---', color: c.accent },
                             ].map((row, i) => (
                                 <div key={i} className="flex justify-between items-center">
                                     <span className="text-xs text-muted-foreground">{row.label}</span>

@@ -2,7 +2,7 @@
  * DateInput — date picker with the app's own calendar.
  *
  * A themed field (calendar icon, placeholder until a date is chosen) that opens an in-app calendar
- * modal: theme-aware (light + dark), years from 1500 to the current year. The same on Android and
+ * modal: theme-aware (light + dark), years from 1500 to the year of `max` (the current year + 2 when no `max` is given). The same on Android and
  * in the browser, so a date field never falls back to the browser's white native control.
  * Callers may pass `className` for the field; without it the default themed style is used.
  */
@@ -11,15 +11,22 @@ import { useState, useMemo, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import { formatDateUI } from '../utils/uiLocale';
 import { CalendarDays } from 'lucide-react';
-import { useSettingsStore } from '../store/useSettingsStore';
 import { useAppColors } from '../theme/useAppColors';
 import { parseLocalDate } from '../utils/dateUtils';
+import { useBackClose } from '../utils/backStack';
 
 /* ────────────────────────── constants ────────────────────────── */
 
 const START_YEAR = 1500;
-const END_YEAR  = new Date().getFullYear();
-const YEARS     = Array.from({ length: END_YEAR - START_YEAR + 1 }, (_, i) => END_YEAR - i);
+/** With no `max`, the year list runs two years past today (a due date next year can be picked directly). */
+const YEARS_AHEAD = 2;
+
+/** Years offered by the year list, newest first: up to the year of `max`, or the current year + 2. */
+function yearList(max?: string): number[] {
+    const maxYear = max && /^\d{4}/.test(max) ? Number(max.slice(0, 4)) : NaN;
+    const end = Number.isFinite(maxYear) && maxYear >= START_YEAR ? maxYear : new Date().getFullYear() + YEARS_AHEAD;
+    return Array.from({ length: end - START_YEAR + 1 }, (_, i) => end - i);
+}
 
 const MONTH_KEYS = [
     'january','february','march','april','may','june',
@@ -64,8 +71,6 @@ interface Props {
 const DEFAULT_FIELD = 'w-full rounded-xl border border-slate-200 dark:border-border bg-white dark:bg-background px-3.5 py-3 text-sm font-semibold text-slate-900 dark:text-foreground focus:outline-none focus:border-brand-blue';
 
 export default function DateInput({ label, value, onChange, className = '', max, min, placeholder }: Props) {
-    const isDark = useSettingsStore(s => s.darkMode);
-
     // The app's own calendar on Android and in the browser alike (no white native date control).
     return (
         <NativeCalendarInput
@@ -76,7 +81,6 @@ export default function DateInput({ label, value, onChange, className = '', max,
             max={max}
             min={min}
             placeholder={placeholder}
-            isDark={isDark}
         />
     );
 }
@@ -87,9 +91,7 @@ export default function DateInput({ label, value, onChange, className = '', max,
    always called unconditionally.
    ================================================================== */
 
-interface NativeProps extends Props { isDark: boolean; }
-
-function NativeCalendarInput({ label, value, onChange, className, max, min, placeholder, isDark }: NativeProps) {
+function NativeCalendarInput({ label, value, onChange, className, max, min, placeholder }: Props) {
     const { t } = useTranslation();
     const [open, setOpen] = useState(false);
 
@@ -121,7 +123,6 @@ function NativeCalendarInput({ label, value, onChange, className, max, min, plac
 
             {open && (
                 <CalendarModal
-                    isDark={isDark}
                     selected={value}
                     initialYear={initial.year}
                     initialMonth={initial.month}
@@ -140,7 +141,6 @@ function NativeCalendarInput({ label, value, onChange, className, max, min, plac
    ================================================================== */
 
 interface ModalProps {
-    isDark: boolean;
     selected: string;
     initialYear: number;
     initialMonth: number;
@@ -150,12 +150,17 @@ interface ModalProps {
     onClose: () => void;
 }
 
-function CalendarModal({ isDark, selected, initialYear, initialMonth, max, min, onSelect, onClose }: ModalProps) {
+function CalendarModal({ selected, initialYear, initialMonth, max, min, onSelect, onClose }: ModalProps) {
     const { t } = useTranslation();
     const [year, setYear]   = useState(initialYear);
     const [month, setMonth] = useState(initialMonth);
     const [showYearPicker, setShowYearPicker] = useState(false);
     const c = useAppColors();
+    const years = useMemo(() => yearList(max), [max]);
+
+    // Android Back: the year list goes back to the month, the calendar closes; the screen stays.
+    useBackClose(true, onClose);
+    useBackClose(showYearPicker, () => setShowYearPicker(false));
 
     /* ── theme colors ──────────────────────────────────────────── */
     const bg          = c.card;
@@ -163,8 +168,11 @@ function CalendarModal({ isDark, selected, initialYear, initialMonth, max, min, 
     const textPrimary = c.text;
     const textMuted   = c.textMuted;
     const border      = c.border;
-    const accent      = '#14b8a6';   // teal-500 — selected highlight
-    const todayRing   = isDark ? '#6366f1' : '#818cf8'; // indigo
+    // The accents are palette classes, which the theme sheet keeps readable in both themes:
+    // the selected day and "Today" are a teal fill under white text, the year and today's date teal / indigo text.
+    const SELECTED_FILL = 'bg-teal-600 text-white';
+    const ACCENT_TEXT   = 'text-teal-600';
+    const TODAY_RING    = 'border-2 border-indigo-500 text-indigo-500';
 
     /* ── derive max / min Date objects ──────────────────────────── */
     // YYYY-MM-DD must parse as LOCAL midnight — `new Date('YYYY-MM-DD')` is
@@ -209,12 +217,11 @@ function CalendarModal({ isDark, selected, initialYear, initialMonth, max, min, 
             <div style={{
                 position: 'fixed', inset: 0, zIndex: 10001,
                 display: 'flex', alignItems: 'center', justifyContent: 'center',
-                background: 'rgba(0,0,0,0.6)',
+                background: c.overlay,
             }} onClick={onClose}>
-                <div onClick={e => e.stopPropagation()} style={{
+                <div onClick={e => e.stopPropagation()} className="shadow-2xl" style={{
                     width: '88%', maxWidth: 360, maxHeight: '70vh',
-                    borderRadius: 20, background: bg,
-                    boxShadow: '0 25px 50px rgba(0,0,0,0.3)',
+                    borderRadius: 20, background: bg, border: `1px solid ${border}`,
                     display: 'flex', flexDirection: 'column', overflow: 'hidden',
                 }}>
                     {/* header */}
@@ -223,22 +230,21 @@ function CalendarModal({ isDark, selected, initialYear, initialMonth, max, min, 
                         display: 'flex', justifyContent: 'space-between', alignItems: 'center',
                     }}>
                         <span style={{ fontWeight: 700, fontSize: 16, color: textPrimary }}>{t('dateInput.selectYear')}</span>
-                        <button onClick={() => setShowYearPicker(false)}
+                        <button onClick={() => setShowYearPicker(false)} aria-label={t('dateInput.cancel')}
                             style={{ color: textMuted, fontSize: 22, background: 'none', border: 'none', lineHeight: 1 }}>✕</button>
                     </div>
                     {/* scrollable list */}
                     <div style={{ overflowY: 'auto', flex: 1, padding: '8px 12px' }}>
                         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 6 }}>
-                            {YEARS.map(y => {
+                            {years.map(y => {
                                 const isCurrent = y === year;
                                 return (
                                     <button key={y} data-cal-year={y} onClick={() => { setYear(y); setShowYearPicker(false); }}
+                                        className={isCurrent ? `border-2 border-teal-600 bg-teal-500/10 ${ACCENT_TEXT}` : ''}
                                         style={{
                                             padding: '10px 0', borderRadius: 12, fontSize: 14, fontWeight: isCurrent ? 700 : 500,
-                                            border: isCurrent ? `2px solid ${accent}` : `1px solid ${border}`,
-                                            background: isCurrent ? (isDark ? 'rgba(20,184,166,0.15)' : 'rgba(20,184,166,0.1)') : 'transparent',
-                                            color: isCurrent ? accent : textPrimary,
                                             cursor: 'pointer',
+                                            ...(isCurrent ? {} : { border: `1px solid ${border}`, background: 'transparent', color: textPrimary }),
                                         }}>
                                         {y}
                                     </button>
@@ -256,12 +262,11 @@ function CalendarModal({ isDark, selected, initialYear, initialMonth, max, min, 
         <div style={{
             position: 'fixed', inset: 0, zIndex: 10001,
             display: 'flex', alignItems: 'center', justifyContent: 'center',
-            background: 'rgba(0,0,0,0.6)',
+            background: c.overlay,
         }} onClick={onClose}>
-            <div onClick={e => e.stopPropagation()} style={{
+            <div onClick={e => e.stopPropagation()} className="shadow-2xl" style={{
                 width: '90%', maxWidth: 370, borderRadius: 20,
-                background: bg,
-                boxShadow: '0 25px 50px rgba(0,0,0,0.3)',
+                background: bg, border: `1px solid ${border}`,
                 overflow: 'hidden',
             }}>
                 {/* ── header: month / year + nav ───────────────── */}
@@ -283,7 +288,7 @@ function CalendarModal({ isDark, selected, initialYear, initialMonth, max, min, 
                         <span style={{ fontWeight: 700, fontSize: 17, color: textPrimary }}>
                             {t(`dateInput.months.${MONTH_KEYS[month]}`)}
                         </span>
-                        <span style={{ fontSize: 13, color: accent, fontWeight: 600 }}>
+                        <span className={ACCENT_TEXT} style={{ fontSize: 13, fontWeight: 600 }}>
                             {year} ▾
                         </span>
                     </button>
@@ -323,36 +328,24 @@ function CalendarModal({ isDark, selected, initialYear, initialMonth, max, min, 
                         const isToday  = dateStr === todayStr;
                         const disabled = isDisabled(day);
 
-                        let cellBg = 'transparent';
-                        let cellColor  = textPrimary;
-                        let cellBorder = 'none';
-                        let fontW: number = 500;
-
-                        if (isSel) {
-                            cellBg    = accent;
-                            cellColor = '#ffffff';
-                            fontW     = 700;
-                        } else if (isToday) {
-                            cellBorder = `2px solid ${todayRing}`;
-                            cellColor  = todayRing;
-                            fontW      = 700;
-                        }
-
-                        if (disabled) {
-                            cellColor = isDark ? 'rgba(255,255,255,0.2)' : 'rgba(0,0,0,0.2)';
-                        }
+                        // Selected: teal fill, white number. Today: indigo ring and number. A day outside
+                        // min / max: the muted text colour at half strength (still visible, clearly off).
+                        const accentClass = disabled ? '' : isSel ? SELECTED_FILL : isToday ? TODAY_RING : '';
+                        const plain = !accentClass;
 
                         return (
                             <button key={dateStr} disabled={disabled} data-cal-day={dateStr}
+                                aria-pressed={isSel}
                                 onClick={() => onSelect(dateStr)}
+                                className={accentClass}
                                 style={{
                                     width: '100%', aspectRatio: '1', borderRadius: '50%',
                                     display: 'flex', alignItems: 'center', justifyContent: 'center',
-                                    fontSize: 14, fontWeight: fontW,
-                                    background: cellBg, color: cellColor,
-                                    border: cellBorder,
+                                    fontSize: 14, fontWeight: isSel || isToday ? 700 : 500,
                                     cursor: disabled ? 'default' : 'pointer',
                                     transition: 'background 0.15s, color 0.15s',
+                                    ...(plain ? { background: 'transparent', border: 'none', color: disabled ? textMuted : textPrimary } : {}),
+                                    ...(disabled ? { opacity: 0.5 } : {}),
                                 }}>
                                 {day}
                             </button>
@@ -373,9 +366,9 @@ function CalendarModal({ isDark, selected, initialYear, initialMonth, max, min, 
                     <button onClick={() => {
                         const now = new Date();
                         onSelect(`${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`);
-                    }} style={{
+                    }} className={SELECTED_FILL} style={{
                         padding: '8px 20px', borderRadius: 10, fontSize: 14, fontWeight: 600,
-                        background: accent, color: '#ffffff', border: 'none',
+                        border: 'none',
                         cursor: 'pointer',
                     }}>{t('dateInput.today')}</button>
                 </div>

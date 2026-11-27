@@ -70,7 +70,7 @@ export const DEFAULT_EXPENSE_CATEGORIES: Category[] = [
   { id: 'insurance',      name: 'Insurance',        icon: '🛡', type: 'expense', color: '#0ea5e9', isCustom: false, isActive: true },
   { id: 'personal_care',  name: 'Personal Care',    icon: '💅', type: 'expense', color: '#f472b6', isCustom: false, isActive: true },
   { id: 'travel',         name: 'Travel',           icon: '✈️', type: 'expense', color: '#14b8a6', isCustom: false, isActive: true },
-  { id: 'subscription',   name: 'Subscriptions',    icon: '📱', type: 'expense', color: '#8b5cf6', isCustom: false, isActive: true },
+  { id: 'subscription',   name: 'Subscriptions',    icon: '📱', type: 'expense', color: '#b45309', isCustom: false, isActive: true },
   { id: 'other_expense',  name: 'Others',           icon: '📦', type: 'expense', color: '#94a3b8', isCustom: false, isActive: true },
 ];
 

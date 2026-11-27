@@ -13,6 +13,7 @@ import { ArrowLeft, Plus, Trash2, ChevronRight, X, Store } from 'lucide-react';
 import { useExpenseTheme } from '../../theme/expenseTheme';
 import { fmtINR } from '../../utils/expenseCalculations';
 import { todayStr } from '../../utils/dateUtils';
+import { useBackClose } from '../../utils/backStack';
 import {
   type Business, type BusinessType, type BizEntry,
   BUSINESS_TYPES, BUSINESS_TYPE_META,
@@ -30,6 +31,8 @@ export default function BusinessTracker() {
 
   const [showAddSheet, setShowAddSheet] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<Business | null>(null);
+  useBackClose(showAddSheet, () => setShowAddSheet(false));
+  useBackClose(!!deleteTarget, () => setDeleteTarget(null));
 
   // Add-business form state
   const [name, setName] = useState('');
@@ -115,8 +118,8 @@ export default function BusinessTracker() {
             <motion.button
               whileTap={{ scale: 0.9 }}
               onClick={() => setShowAddSheet(true)}
-              className="flex items-center gap-1 px-3 py-2 rounded-xl text-xs font-bold text-white"
-              style={{ backgroundColor: et.accentPrimary }}
+              className="flex items-center gap-1 px-3 py-2 rounded-xl text-xs font-bold"
+              style={{ backgroundColor: et.accentPrimary, color: et.onAccent }}
             >
               <Plus size={14} /> {t('biz.add', 'Add')}
             </motion.button>
@@ -142,8 +145,8 @@ export default function BusinessTracker() {
             </p>
             <button
               onClick={() => setShowAddSheet(true)}
-              className="px-6 py-3 rounded-xl text-sm font-bold text-white"
-              style={{ backgroundColor: et.accentPrimary, boxShadow: et.shadowSoft }}
+              className="px-6 py-3 rounded-xl text-sm font-bold"
+              style={{ backgroundColor: et.accentPrimary, color: et.onAccent, boxShadow: et.shadowSoft }}
             >
               {t('biz.addBusiness', 'Add Business')}
             </button>
@@ -268,7 +271,7 @@ export default function BusinessTracker() {
                       whileTap={{ scale: 0.85 }}
                       onClick={() => setShowAddSheet(false)}
                       className="p-1.5 rounded-full"
-                      style={{ backgroundColor: et.borderSubtle, color: et.textSecondary }}
+                      style={{ backgroundColor: et.borderSubtle, color: et.textPrimary }}
                     >
                       <X size={18} />
                     </motion.button>
@@ -288,8 +291,8 @@ export default function BusinessTracker() {
                       onChange={e => setName(e.target.value)}
                       maxLength={40}
                       placeholder={t('biz.businessNamePlaceholder', 'e.g. Sri Krishna Restaurant')}
-                      className="w-full px-4 py-2.5 rounded-xl text-sm focus:outline-none"
-                      style={{ backgroundColor: et.bgCard, border: `1.5px solid ${et.borderSubtle}`, color: et.textPrimary }}
+                      className="w-full px-4 py-2.5 rounded-xl text-sm focus:outline-none border-[1.5px] border-border"
+                      style={{ backgroundColor: et.bgCard, color: et.textPrimary }}
                     />
                   </div>
 
@@ -309,7 +312,7 @@ export default function BusinessTracker() {
                             onClick={() => setType(tp)}
                             className="flex items-center gap-2 px-3 py-2.5 rounded-xl text-xs font-bold transition-all"
                             style={active
-                              ? { backgroundColor: et.accentPrimary, color: '#fff' }
+                              ? { backgroundColor: et.accentPrimary, color: et.onAccent }
                               : { backgroundColor: et.bgCard, border: `1.5px solid ${et.borderSubtle}`, color: et.textMuted }
                             }
                           >
@@ -331,8 +334,8 @@ export default function BusinessTracker() {
                       value={customEmoji}
                       onChange={e => setCustomEmoji(e.target.value.slice(0, 4))}
                       placeholder={BUSINESS_TYPE_META[type].emoji}
-                      className="w-24 px-4 py-2.5 rounded-xl text-lg text-center focus:outline-none"
-                      style={{ backgroundColor: et.bgCard, border: `1.5px solid ${et.borderSubtle}`, color: et.textPrimary }}
+                      className="w-24 px-4 py-2.5 rounded-xl text-lg text-center focus:outline-none border-[1.5px] border-border"
+                      style={{ backgroundColor: et.bgCard, color: et.textPrimary }}
                     />
                   </div>
                 </div>
@@ -350,8 +353,8 @@ export default function BusinessTracker() {
                     whileTap={name.trim() ? { scale: 0.97 } : {}}
                     onClick={handleAdd}
                     disabled={!name.trim()}
-                    className="w-full py-3.5 rounded-2xl text-sm font-extrabold text-white disabled:opacity-40 disabled:cursor-not-allowed transition-all"
-                    style={{ backgroundColor: et.accentPrimary }}
+                    className="w-full py-3.5 rounded-2xl text-sm font-extrabold disabled:opacity-50 disabled:cursor-not-allowed transition-all"
+                    style={{ backgroundColor: et.accentPrimary, color: et.onAccent }}
                   >
                     {t('biz.saveBusiness', 'Save Business')}
                   </motion.button>
@@ -390,14 +393,14 @@ export default function BusinessTracker() {
                   <button
                     onClick={() => setDeleteTarget(null)}
                     className="flex-1 py-2.5 rounded-xl text-sm font-medium"
-                    style={{ backgroundColor: et.borderSubtle, color: et.textSecondary }}
+                    style={{ backgroundColor: et.borderSubtle, color: et.textPrimary }}
                   >
                     {t('common.cancel', 'Cancel')}
                   </button>
                   <button
                     onClick={handleDelete}
-                    className="flex-1 py-2.5 rounded-xl text-sm font-bold text-white"
-                    style={{ backgroundColor: et.accentExpense }}
+                    className="flex-1 py-2.5 rounded-xl text-sm font-bold"
+                    style={{ backgroundColor: et.accentExpense, color: et.onAccent }}
                   >
                     {t('common.delete', 'Delete')}
                   </button>

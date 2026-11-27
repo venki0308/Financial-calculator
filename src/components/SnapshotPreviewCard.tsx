@@ -52,11 +52,13 @@ interface Props {
     notes?: { label: string; value: string }[];
 }
 
+// A tint of the colour as the tile, the colour itself as the text. Palette classes: the theme sheet
+// gives each a shade that passes 4.5:1 on that theme, on the tint as well.
 const TONE_COLORS = {
-    income: { bg: '#10B98115', border: '#10B98130', text: '#10B981' },
-    expense: { bg: '#EF444415', border: '#EF444430', text: '#EF4444' },
-    investment: { bg: '#3B82F615', border: '#3B82F630', text: '#3B82F6' },
-    neutral: { bg: '#F59E0B15', border: '#F59E0B30', text: '#F59E0B' },
+    income: { tile: 'bg-emerald-500/10 border-emerald-500/20', text: 'text-emerald-500' },
+    expense: { tile: 'bg-red-500/10 border-red-500/20', text: 'text-red-500' },
+    investment: { tile: 'bg-blue-500/10 border-blue-500/20', text: 'text-blue-500' },
+    neutral: { tile: 'bg-amber-500/10 border-amber-500/20', text: 'text-amber-500' },
 };
 
 export default function SnapshotPreviewCard(props: Props) {
@@ -94,11 +96,11 @@ export default function SnapshotPreviewCard(props: Props) {
             </div>
 
             {/* 1. HEADLINE CARD */}
-            <div className="p-5 rounded-2xl border-2 shadow-sm" style={{ backgroundColor: c.card, borderColor: '#8B5CF6' }}>
+            <div className="p-5 rounded-2xl border-2 border-violet-500 shadow-sm" style={{ backgroundColor: c.card }}>
                 <p className="text-[10px] uppercase font-bold tracking-wider mb-1" style={{ color: c.textSecondary }}>
                     {headlineLabel}
                 </p>
-                <p className="text-3xl font-black text-violet-500 mb-1">{headline}</p>
+                <p className="text-3xl font-black text-violet-500 mb-1 break-words">{headline}</p>
                 {subtitle && (
                     <p className="text-[10px]" style={{ color: c.textSecondary }}>{subtitle}</p>
                 )}
@@ -107,19 +109,19 @@ export default function SnapshotPreviewCard(props: Props) {
             {/* 2. METRIC CARDS (up to 3) */}
             {metrics.length > 0 && (
                 <div className="p-4 rounded-2xl border shadow-sm" style={{ backgroundColor: c.card, borderColor: c.border }}>
-                    <div className={`grid gap-2 ${metrics.length === 3 ? 'grid-cols-3' : metrics.length === 2 ? 'grid-cols-2' : 'grid-cols-1'}`}>
+                    {/* Side by side when the figures fit, wrapping to another row when they do not (large text, long amounts). */}
+                    <div className="flex flex-wrap gap-2">
                         {metrics.map((m, i) => {
                             const tone = TONE_COLORS[m.tone || 'investment'];
                             return (
                                 <div
                                     key={i}
-                                    className="p-3 rounded-xl text-center"
-                                    style={{ backgroundColor: tone.bg, border: `1px solid ${tone.border}` }}
+                                    className={`grow ${metrics.length === 3 ? 'basis-[30%]' : metrics.length === 2 ? 'basis-[45%]' : 'basis-full'} px-2 py-3 rounded-xl text-center border ${tone.tile}`}
                                 >
-                                    <p className="text-[9px] uppercase font-bold mb-1" style={{ color: tone.text }}>
+                                    <p className={`text-[9px] uppercase font-bold mb-1 ${tone.text}`}>
                                         {m.label}
                                     </p>
-                                    <p className="text-sm font-black" style={{ color: tone.text }}>{m.value}</p>
+                                    <p className={`text-sm font-black ${tone.text}`}>{m.value}</p>
                                 </div>
                             );
                         })}
@@ -132,9 +134,9 @@ export default function SnapshotPreviewCard(props: Props) {
                 <div className="p-4 rounded-2xl border shadow-sm" style={{ backgroundColor: c.card, borderColor: c.border }}>
                     <div className="space-y-2">
                         {notes.map((n, i) => (
-                            <div key={i} className="flex justify-between items-center py-1">
+                            <div key={i} className="flex justify-between items-center gap-3 py-1">
                                 <span className="text-sm" style={{ color: c.textSecondary }}>{n.label}</span>
-                                <span className="text-sm font-bold" style={{ color: c.text }}>{n.value}</span>
+                                <span className="text-sm font-bold text-right" style={{ color: c.text }}>{n.value}</span>
                             </div>
                         ))}
                     </div>

@@ -15,6 +15,7 @@ import {
     StorageFullError,
     checkStorageUsage,
 } from '../utils/safeStorage';
+import { useBackClose } from '../utils/backStack';
 
 type ExportState = 'idle' | 'working' | 'done' | 'failed';
 
@@ -61,6 +62,11 @@ export default function StorageGuard() {
             window.removeEventListener('unhandledrejection', onRejection);
         };
     }, []);
+
+    const closeFullDialog = () => { setIsFull(false); setUnsavedInput(false); setExportState('idle'); };
+    // Android Back does what the dialog's Close button does. The "almost full" banner is not a
+    // dialog (the screen behind it stays usable), so Back is not taken for it.
+    useBackClose(isFull, closeFullDialog);
 
     const handleExport = async () => {
         if (exportState === 'working') return;
@@ -119,7 +125,7 @@ export default function StorageGuard() {
                     {exportButton('w-full py-3')}
                     <button
                         type="button"
-                        onClick={() => { setIsFull(false); setUnsavedInput(false); setExportState('idle'); }}
+                        onClick={closeFullDialog}
                         className="mt-3 w-full rounded-xl border border-border py-3 text-sm font-medium text-foreground active:opacity-80"
                     >
                         {t('storage.close', 'Close')}
@@ -140,7 +146,7 @@ export default function StorageGuard() {
                 <div className="rounded-2xl border border-warning/40 bg-card p-4 shadow-2xl">
                     <div className="flex items-start gap-3">
                         <div className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-xl bg-warning/15">
-                            <AlertTriangle size={18} className="text-warning" />
+                            <AlertTriangle size={18} className="text-[color:var(--warning-text)]" />
                         </div>
                         <div className="min-w-0 flex-1">
                             <p className="text-sm font-semibold text-foreground">

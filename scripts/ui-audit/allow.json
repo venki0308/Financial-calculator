@@ -1,0 +1,26 @@
+{
+    "about": "Findings of scripts/qa-ui-audit.mjs that are accepted on purpose. With --ci the audit fails on any high or medium finding that no entry here matches. An entry matches a finding when every field it gives matches: kind (contrast, placeholder, icon, chart, invisible, native-control, overflow, clipped, overlap, touch-target, error), screen (the screen slug from report.json, or \"*\"), theme (dark or light), text (part of the finding's text), fg and bg (hex colours as in report.json), classes (part of the element's class list). Every entry needs a reason that a reviewer can check.",
+    "example": {
+        "kind": "contrast",
+        "screen": "*",
+        "fg": "#ffffff",
+        "bg": "#84cc16",
+        "text": "742",
+        "reason": "Example only: why this is acceptable, who decided, and when."
+    },
+    "allow": [
+        {
+            "kind": "icon",
+            "screen": "*",
+            "text": "lucide-indian-rupee",
+            "classes": "w-32 h-32",
+            "reason": "Decoration, not information: a large faint rupee watermark behind the mortgage result card (10% opacity, aria-hidden). Raising it to 3:1 would turn a watermark into a second focal point; removing it is the owner's call. Lead, 28 Nov 2026."
+        },
+        {
+            "kind": "contrast",
+            "screen": "*",
+            "classes": "text-3xl font-black leading-none text-red-500",
+            "reason": "Timing, not colour: the Financial Health score fades in (the element still carries opacity 0 when it is read), so it is sometimes measured half-faded. Fully shown it is the red text token on white, which passes. Lead, 28 Nov 2026."
+        }
+    ]
+}

@@ -1,5 +1,6 @@
 import { useState, useMemo, useCallback, useEffect } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
+import { useBackClose } from '../../utils/backStack';
 import { useTranslation } from 'react-i18next';
 import {
   ArrowLeft, CreditCard, Trash2, Edit3, AlertTriangle,
@@ -7,6 +8,7 @@ import {
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useAppColors } from '../../theme/useAppColors';
+import { readableOn, fillPair } from './expenseColors';
 import { formatINR } from '../../utils/calculations';
 import { getCreditCardById, deleteCreditCard } from '../../utils/creditCardStorage';
 import {
@@ -28,12 +30,14 @@ function SectionTitle({ icon, title, color }: { icon: React.ReactNode; title: st
   );
 }
 
-function StatBox({ label, value, sub, color, bg }: { label: string; value: string; sub?: string; color: string; bg: string }) {
+// `muted` is the label colour: the caption and the sub-line stay readable on every tint,
+// only the value carries the meaning colour.
+function StatBox({ label, value, sub, color, bg, muted }: { label: string; value: string; sub?: string; color: string; bg: string; muted: string }) {
   return (
     <div style={{ flex: 1, minWidth: 0, padding: '10px 12px', borderRadius: 10, background: bg }}>
-      <div style={{ fontSize: 11, color, opacity: 0.7, marginBottom: 2 }}>{label}</div>
+      <div style={{ fontSize: 11, color: muted, marginBottom: 2 }}>{label}</div>
       <div style={{ fontSize: 16, fontWeight: 700, color, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{value}</div>
-      {sub && <div style={{ fontSize: 10, color, opacity: 0.6, marginTop: 2 }}>{sub}</div>}
+      {sub && <div style={{ fontSize: 10, color: muted, marginTop: 2 }}>{sub}</div>}
     </div>
   );
 }
@@ -47,6 +51,7 @@ export default function CreditCardDetail() {
   const c = useAppColors();
 
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+  useBackClose(showDeleteConfirm, () => setShowDeleteConfirm(false)); // Android Back closes the confirmation first
   const [daysSincePayment, setDaysSincePayment] = useState(30);
   // null = "not yet initialised"; derived `effectivePayment` below falls back
   // to calc.minDue so the slider never renders an out-of-range value.
@@ -120,7 +125,7 @@ export default function CreditCardDetail() {
   const handleDelete = useCallback(() => {
     if (!id) return;
     deleteCreditCard(id);
-    navigate('/expenses', { state: { switchTab: 'creditCards' }, replace: true });
+    navigate('/expenses?tab=creditCards', { replace: true });
   }, [id, navigate]);
 
   // ── Not found ──────────────────────────────────────────────────────────────
@@ -129,7 +134,7 @@ export default function CreditCardDetail() {
       <div style={{ minHeight: '100vh', background: c.bg, padding: 20, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
         <CreditCard size={48} color={c.textMuted} />
         <p style={{ color: c.textSecondary, marginTop: 12 }}>{t('cc.notFound', 'Card not found')}</p>
-        <button onClick={() => navigate('/expenses', { state: { switchTab: 'creditCards' } })} style={{ marginTop: 16, padding: '8px 20px', borderRadius: 8, background: '#3b82f6', color: '#fff', border: 'none', cursor: 'pointer' }}>
+        <button onClick={() => navigate('/expenses?tab=creditCards', { replace: true })} style={{ marginTop: 16, padding: '8px 20px', borderRadius: 8, background: c.info, color: c.bg, border: 'none', cursor: 'pointer' }}>
           {t('cc.goBack', 'Go Back')}
         </button>
       </div>
@@ -137,6 +142,8 @@ export default function CreditCardDetail() {
   }
 
   const sectionBg = c.card;
+  // The card face keeps the user's colour; its text is white or dark, whichever passes.
+  const face = fillPair(card.cardColor);
   const sectionStyle: React.CSSProperties = { background: sectionBg, borderRadius: 14, padding: 16, marginBottom: 14, border: `1px solid ${c.border}` };
 
   return (
@@ -156,22 +163,22 @@ export default function CreditCardDetail() {
         <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3 }}>
           {/* Card graphic */}
           <div style={{
-            background: `linear-gradient(135deg, ${card.cardColor}, ${card.cardColor}dd)`,
-            borderRadius: 16, padding: '20px 20px 16px', color: '#fff', marginBottom: 14,
+            background: face.bg,
+            borderRadius: 16, padding: '20px 20px 16px', color: face.fg, marginBottom: 14,
             boxShadow: `0 4px 20px ${card.cardColor}44`, position: 'relative', overflow: 'hidden',
           }}>
             <div style={{ position: 'absolute', top: -30, right: -30, width: 120, height: 120, borderRadius: '50%', background: 'rgba(255,255,255,0.08)' }} />
-            <div style={{ fontSize: 12, opacity: 0.85, marginBottom: 4 }}>{card.bankName}</div>
+            <div style={{ fontSize: 12, marginBottom: 4 }}>{card.bankName}</div>
             <div style={{ fontSize: 18, fontWeight: 700, letterSpacing: 4, marginBottom: 16 }}>
               **** **** **** {card.last4Digits || '0000'}
             </div>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end' }}>
               <div>
-                <div style={{ fontSize: 10, opacity: 0.7 }}>{card.cardNetwork}</div>
-                <div style={{ fontSize: 11, opacity: 0.8 }}>{t('cc.due', 'Due')}: {calc.daysUntilDue}d</div>
+                <div style={{ fontSize: 10 }}>{card.cardNetwork}</div>
+                <div style={{ fontSize: 11 }}>{t('cc.due', 'Due')}: {calc.daysUntilDue}d</div>
               </div>
               <div style={{ textAlign: 'right' }}>
-                <div style={{ fontSize: 10, opacity: 0.7 }}>{t('cc.balance', 'Balance')}</div>
+                <div style={{ fontSize: 10 }}>{t('cc.balance', 'Balance')}</div>
                 <div style={{ fontSize: 18, fontWeight: 700 }}>{formatINR(card.currentBalance)}</div>
               </div>
             </div>
@@ -179,20 +186,20 @@ export default function CreditCardDetail() {
 
           {/* Live stats */}
           <div style={sectionStyle}>
-            <SectionTitle icon={<Shield size={16} color="#3b82f6" />} title={t('cc.cardHealth', 'Card Health')} color={c.text} />
+            <SectionTitle icon={<Shield size={16} color={c.info} />} title={t('cc.cardHealth', 'Card Health')} color={c.text} />
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 12 }}>
-              <StatBox label={t('cc.limit', 'Limit')} value={formatINR(card.creditLimit)} color={c.text} bg={c.inputBg} />
-              <StatBox label={t('cc.available', 'Available')} value={formatINR(calc.available)} color={c.text} bg={c.inputBg} />
+              <StatBox label={t('cc.limit', 'Limit')} value={formatINR(card.creditLimit)} color={c.text} bg={c.inputBg} muted={c.textSecondary} />
+              <StatBox label={t('cc.available', 'Available')} value={formatINR(calc.available)} color={c.text} bg={c.inputBg} muted={c.textSecondary} />
             </div>
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 12 }}>
-              <StatBox label={t('cc.apr', 'APR')} value={`${card.annualInterestRate}%`} color={c.text} bg={c.inputBg} />
-              <StatBox label={t('cc.dailyInterest', 'Daily Interest')} value={formatINR(calc.dailyInt)} sub={t('cc.running', 'running')} color={c.text} bg={c.inputBg} />
+              <StatBox label={t('cc.apr', 'APR')} value={`${card.annualInterestRate}%`} color={c.text} bg={c.inputBg} muted={c.textSecondary} />
+              <StatBox label={t('cc.dailyInterest', 'Daily Interest')} value={formatINR(calc.dailyInt)} sub={t('cc.running', 'running')} color={c.text} bg={c.inputBg} muted={c.textSecondary} />
             </div>
             {/* Utilization bar */}
             <div style={{ marginTop: 4 }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 4 }}>
                 <span style={{ fontSize: 12, color: c.textSecondary }}>{t('cc.utilization', 'Utilization')}</span>
-                <span style={{ fontSize: 12, fontWeight: 700, color: calc.utilLabel.color }}>{calc.util}% — {t(calc.utilLabel.labelKey, calc.utilLabel.label)}</span>
+                <span style={{ fontSize: 12, fontWeight: 700, color: readableOn(calc.utilLabel.color, c.card) }}>{calc.util}% — {t(calc.utilLabel.labelKey, calc.utilLabel.label)}</span>
               </div>
               <div style={{ height: 8, borderRadius: 4, background: c.inputBg, overflow: 'hidden' }}>
                 <motion.div initial={{ width: 0 }} animate={{ width: `${Math.min(calc.util, 100)}%` }} transition={{ duration: 0.6 }} style={{ height: '100%', borderRadius: 4, background: calc.utilBarColor }} />
@@ -203,12 +210,12 @@ export default function CreditCardDetail() {
 
         {/* ── Section B: Payment Planning ─────────────────────────────────────── */}
         <motion.div style={sectionStyle} initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.1 }}>
-          <SectionTitle icon={<TrendingUp size={16} color="#22c55e" />} title={t('cc.paymentPlanning', 'Payment Planning')} color={c.text} />
+          <SectionTitle icon={<TrendingUp size={16} color={c.success} />} title={t('cc.paymentPlanning', 'Payment Planning')} color={c.text} />
 
           <div style={{ display: 'flex', gap: 8, marginBottom: 14 }}>
             {/* Option 1 — Minimum */}
-            <div style={{ flex: 1, padding: 10, borderRadius: 10, background: c.inputBg, border: '1px solid #ef444444' }}>
-              <div style={{ fontSize: 10, fontWeight: 700, color: '#ef4444', marginBottom: 4 }}>{t('cc.minOnly', 'MINIMUM DUE')}</div>
+            <div style={{ flex: 1, padding: 10, borderRadius: 10, background: c.inputBg, border: `1px solid ${c.danger}44` }}>
+              <div style={{ fontSize: 10, fontWeight: 700, color: c.danger, marginBottom: 4 }}>{t('cc.minOnly', 'MINIMUM DUE')}</div>
               <div style={{ fontSize: 15, fontWeight: 700, color: c.text }}>{formatINR(calc.minDue)}</div>
               <div style={{ fontSize: 10, color: c.textSecondary, marginTop: 4 }}>
                 {calc.minPayoffMonths === Infinity
@@ -220,17 +227,17 @@ export default function CreditCardDetail() {
                   ? t('cc.infiniteInterest', 'Infinite interest')
                   : `${t('cc.interest', 'Interest')}: ${formatINR(calc.minTotalInterest)}`}
               </div>
-              <div style={{ fontSize: 9, fontWeight: 700, color: '#ef4444', marginTop: 4, display: 'flex', alignItems: 'center', gap: 3 }}>
+              <div style={{ fontSize: 9, fontWeight: 700, color: c.danger, marginTop: 4, display: 'flex', alignItems: 'center', gap: 3 }}>
                 <AlertTriangle size={10} /> {t('cc.minWarning', { apr: card.annualInterestRate, interest: formatINR(calc.minTotalInterest), months: calc.minPayoffMonths, defaultValue: 'Paying only minimum at {{apr}}% APR will cost {{interest}} in interest over {{months}} months' })}
               </div>
             </div>
 
             {/* Option 2 — Full statement */}
-            <div style={{ flex: 1, padding: 10, borderRadius: 10, background: c.inputBg, border: '1px solid #22c55e88' }}>
-              <div style={{ fontSize: 10, fontWeight: 700, color: '#22c55e', marginBottom: 4 }}>{t('cc.fullStmt', 'FULL STATEMENT')}</div>
+            <div style={{ flex: 1, padding: 10, borderRadius: 10, background: c.inputBg, border: `1px solid ${c.success}88` }}>
+              <div style={{ fontSize: 10, fontWeight: 700, color: c.success, marginBottom: 4 }}>{t('cc.fullStmt', 'FULL STATEMENT')}</div>
               <div style={{ fontSize: 15, fontWeight: 700, color: c.text }}>{formatINR(calc.stmtBal)}</div>
-              <div style={{ fontSize: 10, color: '#22c55e', marginTop: 4 }}>{t('cc.noInterest', 'No interest charged')}</div>
-              <div style={{ marginTop: 6, background: '#22c55e', color: '#fff', fontSize: 9, fontWeight: 700, padding: '2px 8px', borderRadius: 4, display: 'inline-flex', alignItems: 'center', gap: 3 }}>
+              <div style={{ fontSize: 10, color: c.success, marginTop: 4 }}>{t('cc.noInterest', 'No interest charged')}</div>
+              <div style={{ marginTop: 6, background: c.success, color: c.bg, fontSize: 9, fontWeight: 700, padding: '2px 8px', borderRadius: 4, display: 'inline-flex', alignItems: 'center', gap: 3 }}>
                 <CheckCircle2 size={10} /> {t('cc.bestOption', 'BEST OPTION')}
               </div>
             </div>
@@ -238,7 +245,7 @@ export default function CreditCardDetail() {
 
           {/* Option 3 — Custom */}
           <div style={{ padding: 12, borderRadius: 10, background: c.inputBg, border: `1px solid ${c.border}` }}>
-            <div style={{ fontSize: 10, fontWeight: 700, color: '#3b82f6', marginBottom: 6 }}>{t('cc.customPayment', 'CUSTOM PAYMENT')}</div>
+            <div style={{ fontSize: 10, fontWeight: 700, color: c.info, marginBottom: 6 }}>{t('cc.customPayment', 'CUSTOM PAYMENT')}</div>
             <div style={{ fontSize: 18, fontWeight: 700, color: c.text, marginBottom: 6 }}>{formatINR(effectivePayment)}</div>
             <input
               type="range"
@@ -246,7 +253,7 @@ export default function CreditCardDetail() {
               max={Math.max(calc.stmtBal, calc.minDue + 1)}
               value={effectivePayment}
               onChange={e => setCustomPayment(Number(e.target.value))}
-              style={{ width: '100%', accentColor: '#3b82f6' }}
+              style={{ width: '100%', height: 48, accentColor: c.info }}
             />
             <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 10, color: c.textMuted, marginTop: 2 }}>
               <span>{formatINR(calc.minDue)}</span>
@@ -274,7 +281,7 @@ export default function CreditCardDetail() {
                   <div style={{ fontSize: 10, color: c.textSecondary }}>
                     {t('cc.savings', { amount: (customCalc.savingsVsMin === Infinity || customCalc.interest === Infinity) ? '---' : formatINR(Math.max(0, customCalc.savingsVsMin)), defaultValue: 'Saves {{amount}} vs minimum' })}
                   </div>
-                  <div style={{ fontSize: 13, fontWeight: 700, color: '#22c55e' }}>
+                  <div style={{ fontSize: 13, fontWeight: 700, color: c.success }}>
                     {customCalc.savingsVsMin === Infinity || customCalc.interest === Infinity ? '---' : formatINR(Math.max(0, customCalc.savingsVsMin))}
                   </div>
                 </div>
@@ -285,7 +292,7 @@ export default function CreditCardDetail() {
 
         {/* ── Section C: Interest Calculator ──────────────────────────────────── */}
         <motion.div style={sectionStyle} initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.2 }}>
-          <SectionTitle icon={<Clock size={16} color="#eab308" />} title={t('cc.interestCalc', 'Interest Calculator (Live)')} color={c.text} />
+          <SectionTitle icon={<Clock size={16} color={c.warning} />} title={t('cc.interestCalc', 'Interest Calculator (Live)')} color={c.text} />
 
           <div style={{ marginBottom: 10 }}>
             <label style={{ fontSize: 11, color: c.textSecondary, display: 'block', marginBottom: 4 }}>
@@ -302,19 +309,19 @@ export default function CreditCardDetail() {
           </div>
 
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-            <StatBox label={t('cc.interestAccrued', 'Interest Accrued')} value={formatINR(calc.interestCalc.interest)} color={c.text} bg={c.inputBg} />
-            <StatBox label={t('cc.gst18', 'GST @18%')} value={formatINR(calc.interestCalc.gst)} color={c.text} bg={c.inputBg} />
+            <StatBox label={t('cc.interestAccrued', 'Interest Accrued')} value={formatINR(calc.interestCalc.interest)} color={c.text} bg={c.inputBg} muted={c.textSecondary} />
+            <StatBox label={t('cc.gst18', 'GST @18%')} value={formatINR(calc.interestCalc.gst)} color={c.text} bg={c.inputBg} muted={c.textSecondary} />
           </div>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 8 }}>
-            <StatBox label={t('cc.totalCharge', 'Total Charge')} value={formatINR(calc.interestCalc.total)} color="#ef4444" bg={c.isDark ? '#ef44441a' : '#fef2f2'} />
-            <StatBox label={t('cc.trueAPR', 'True APR (incl GST)')} value={`${calc.interestCalc.trueAPR}%`} color={c.text} bg={c.inputBg} />
+            <StatBox label={t('cc.totalCharge', 'Total Charge')} value={formatINR(calc.interestCalc.total)} color={readableOn(c.danger, c.card, 4.5, 0.12)} bg={`${c.danger}1a`} muted={c.textSecondary} />
+            <StatBox label={t('cc.trueAPR', 'True APR (incl GST)')} value={`${calc.interestCalc.trueAPR}%`} color={c.text} bg={c.inputBg} muted={c.textSecondary} />
           </div>
 
           {/* Interest-free period */}
-          <div style={{ marginTop: 12, padding: 10, borderRadius: 8, background: calc.interestFreeDays > 0 ? (c.isDark ? '#22c55e1a' : '#f0fdf4') : (c.isDark ? '#ef44441a' : '#fef2f2'), display: 'flex', alignItems: 'center', gap: 8 }}>
-            {calc.interestFreeDays > 0 ? <CheckCircle2 size={16} color="#22c55e" /> : <AlertTriangle size={16} color="#ef4444" />}
+          <div style={{ marginTop: 12, padding: 10, borderRadius: 8, background: `${calc.interestFreeDays > 0 ? c.success : c.danger}1a`, display: 'flex', alignItems: 'center', gap: 8 }}>
+            {calc.interestFreeDays > 0 ? <CheckCircle2 size={16} color={c.success} /> : <AlertTriangle size={16} color={c.danger} />}
             <div>
-              <div style={{ fontSize: 11, fontWeight: 700, color: calc.interestFreeDays > 0 ? '#22c55e' : '#ef4444' }}>
+              <div style={{ fontSize: 11, fontWeight: 700, color: readableOn(calc.interestFreeDays > 0 ? c.success : c.danger, c.card, 4.5, 0.12) }}>
                 {calc.interestFreeDays > 0
                   ? t('cc.interestFreeActive', { days: calc.interestFreeDays, defaultValue: 'Active — {{days}} days remaining' })
                   : t('cc.interestFreeExpired', 'Interest-free period expired')}
@@ -330,15 +337,16 @@ export default function CreditCardDetail() {
 
         {/* ── Section D: Annual Fee ROI ──────────────────────────────────────── */}
         <motion.div style={sectionStyle} initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.3 }}>
-          <SectionTitle icon={<TrendingUp size={16} color="#8b5cf6" />} title={t('cc.annualFeeROI', 'Annual Fee ROI')} color={c.text} />
+          <SectionTitle icon={<TrendingUp size={16} color={c.accent} />} title={t('cc.annualFeeROI', 'Annual Fee ROI')} color={c.text} />
 
           <div style={{ display: 'flex', gap: 8, marginBottom: 10 }}>
-            <StatBox label={t('cc.feeWithGST', 'Fee + GST')} value={formatINR(calc.feeROI.feeWithGst)} color={c.text} bg={c.inputBg} />
+            <StatBox label={t('cc.feeWithGST', 'Fee + GST')} value={formatINR(calc.feeROI.feeWithGst)} color={c.text} bg={c.inputBg} muted={c.textSecondary} />
             <StatBox
               label={t('cc.waiverThreshold', 'Waiver Threshold')}
               value={card.feeWaiverSpend > 0 ? formatINR(card.feeWaiverSpend) : t('cc.na', 'N/A')}
               color={c.text}
               bg={c.inputBg}
+              muted={c.textSecondary}
             />
           </div>
 
@@ -347,7 +355,7 @@ export default function CreditCardDetail() {
             <div style={{ marginBottom: 10 }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 4 }}>
                 <span style={{ fontSize: 11, color: c.textSecondary }}>{t('cc.waiverProgress', 'Waiver Progress')}</span>
-                <span style={{ fontSize: 11, fontWeight: 700, color: calc.feeROI.feeWaived ? '#22c55e' : '#eab308' }}>
+                <span style={{ fontSize: 11, fontWeight: 700, color: calc.feeROI.feeWaived ? c.success : c.warning }}>
                   {calc.feeROI.feeWaiverProgress}%
                 </span>
               </div>
@@ -356,7 +364,7 @@ export default function CreditCardDetail() {
                   initial={{ width: 0 }}
                   animate={{ width: `${calc.feeROI.feeWaiverProgress}%` }}
                   transition={{ duration: 0.6 }}
-                  style={{ height: '100%', borderRadius: 3, background: calc.feeROI.feeWaived ? '#22c55e' : '#eab308' }}
+                  style={{ height: '100%', borderRadius: 3, background: calc.feeROI.feeWaived ? c.success : c.warning }}
                 />
               </div>
               <div style={{ fontSize: 10, color: c.textMuted, marginTop: 2 }}>
@@ -366,19 +374,20 @@ export default function CreditCardDetail() {
           )}
 
           <div style={{ display: 'flex', gap: 8, marginBottom: 10 }}>
-            <StatBox label={t('cc.estRewards', 'Est. Rewards')} value={formatINR(calc.feeROI.estimatedRewards)} color={c.text} bg={c.inputBg} />
+            <StatBox label={t('cc.estRewards', 'Est. Rewards')} value={formatINR(calc.feeROI.estimatedRewards)} color={c.text} bg={c.inputBg} muted={c.textSecondary} />
             <StatBox
               label={t('cc.netValue', 'Net Value')}
               value={formatINR(calc.feeROI.netValue)}
-              color={calc.feeROI.netValue >= 0 ? '#22c55e' : '#ef4444'}
-              bg={calc.feeROI.netValue >= 0 ? (c.isDark ? '#22c55e1a' : '#f0fdf4') : (c.isDark ? '#ef44441a' : '#fef2f2')}
+              color={readableOn(calc.feeROI.netValue >= 0 ? c.success : c.danger, c.card, 4.5, 0.12)}
+              bg={`${calc.feeROI.netValue >= 0 ? c.success : c.danger}1a`}
+              muted={c.textSecondary}
             />
           </div>
 
           {/* Verdict badge */}
           <div style={{
             display: 'inline-flex', alignItems: 'center', gap: 6, padding: '6px 14px', borderRadius: 8,
-            background: calc.feeROI.verdict === 'KEEP' ? '#22c55e' : '#ef4444', color: '#fff', fontWeight: 700, fontSize: 12,
+            background: calc.feeROI.verdict === 'KEEP' ? c.success : c.danger, color: c.bg, fontWeight: 700, fontSize: 12,
           }}>
             {calc.feeROI.verdict === 'KEEP' ? <CheckCircle2 size={14} /> : <AlertTriangle size={14} />}
             {t('cc.verdict', 'Verdict')}: {calc.feeROI.verdict === 'KEEP' ? t('cc.keep', 'KEEP') : t('cc.review', 'REVIEW')}
@@ -388,7 +397,7 @@ export default function CreditCardDetail() {
         {/* ── Section E: Reward Points Tracker ───────────────────────────────── */}
         {card.rewardType !== 'none' && (
           <motion.div style={sectionStyle} initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.35 }}>
-            <SectionTitle icon={<Gift size={16} color="#eab308" />} title={t('cc.rewardTracker', 'Reward Points Tracker')} color={c.text} />
+            <SectionTitle icon={<Gift size={16} color={c.warning} />} title={t('cc.rewardTracker', 'Reward Points Tracker')} color={c.text} />
 
             <div style={{ display: 'flex', gap: 8, marginBottom: 8 }}>
               <StatBox
@@ -397,6 +406,7 @@ export default function CreditCardDetail() {
                 sub={`${t('cc.worth', 'Worth')} ${formatINR(calc.rewardValue)}`}
                 color={c.text}
                 bg={c.inputBg}
+                muted={c.textSecondary}
               />
               <StatBox
                 label={t('cc.rewardType', 'Type')}
@@ -404,6 +414,7 @@ export default function CreditCardDetail() {
                 sub={`${card.baseRewardRate}${card.rewardType === 'cashback' ? '%' : 'x'} ${t('cc.base', 'base')}`}
                 color={c.text}
                 bg={c.inputBg}
+                muted={c.textSecondary}
               />
             </div>
 
@@ -411,11 +422,11 @@ export default function CreditCardDetail() {
             {calc.rewardExpiry !== null && calc.rewardExpiry > 0 && calc.rewardExpiry < 60 && card.pendingRewardPoints > 0 && (
               <div style={{
                 padding: 10, borderRadius: 8, display: 'flex', alignItems: 'center', gap: 8,
-                background: c.isDark ? '#ef44441a' : '#fef2f2',
+                background: `${c.danger}1a`,
               }}>
-                <AlertTriangle size={16} color="#ef4444" />
+                <AlertTriangle size={16} color={c.danger} />
                 <div>
-                  <div style={{ fontSize: 11, fontWeight: 700, color: '#ef4444' }}>
+                  <div style={{ fontSize: 11, fontWeight: 700, color: readableOn(c.danger, c.card, 4.5, 0.12) }}>
                     {t('cc.rewardsExpiring', 'Points expiring soon!')}
                   </div>
                   <div style={{ fontSize: 10, color: c.textSecondary }}>
@@ -443,8 +454,8 @@ export default function CreditCardDetail() {
             <button
               onClick={() => setShowDeleteConfirm(true)}
               style={{
-                flex: 1, padding: '12px 0', borderRadius: 10, border: '1px solid #ef444444',
-                background: c.isDark ? '#ef44441a' : '#fef2f2', color: '#ef4444', fontWeight: 600, fontSize: 14,
+                flex: 1, padding: '12px 0', borderRadius: 10, border: `1px solid ${c.danger}44`,
+                background: `${c.danger}1a`, color: readableOn(c.danger, c.card, 4.5, 0.12), fontWeight: 600, fontSize: 14,
                 cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6,
               }}
             >
@@ -467,7 +478,7 @@ export default function CreditCardDetail() {
               onClick={e => e.stopPropagation()}
               style={{ background: c.card, borderRadius: 16, padding: 24, maxWidth: 340, width: '100%', textAlign: 'center', border: `1px solid ${c.border}` }}
             >
-              <Trash2 size={36} color="#ef4444" style={{ marginBottom: 12 }} />
+              <Trash2 size={36} color={c.danger} style={{ marginBottom: 12 }} />
               <h3 style={{ margin: '0 0 8px', fontSize: 17, fontWeight: 700, color: c.text }}>
                 {t('cc.confirmDelete', 'Delete this card?')}
               </h3>
@@ -483,7 +494,7 @@ export default function CreditCardDetail() {
                 </button>
                 <button
                   onClick={handleDelete}
-                  style={{ flex: 1, padding: '10px 0', borderRadius: 10, border: 'none', background: '#ef4444', color: '#fff', fontWeight: 600, fontSize: 13, cursor: 'pointer' }}
+                  style={{ flex: 1, padding: '10px 0', borderRadius: 10, border: 'none', background: c.danger, color: c.bg, fontWeight: 600, fontSize: 13, cursor: 'pointer' }}
                 >
                   {t('cc.confirmDeleteBtn', 'Yes, Delete')}
                 </button>

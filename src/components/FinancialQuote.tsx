@@ -31,7 +31,7 @@ export default function FinancialQuote({ className = 'mx-4 my-4' }: { className?
                 <div className="flex-1 min-w-0 min-h-[2.5rem]">
                     {/* Letter-spacing and italics are for Latin text only: Indic scripts have no italic
                         (the browser would slant the letters) and spacing breaks their joined letters. */}
-                    <p className={`text-[10px] font-bold text-amber-600 dark:text-amber-400 mb-1 ${lang === 'en' ? 'uppercase tracking-wider' : 'text-[11px]'}`}>💡 {t('quote.dailyTitle')}</p>
+                    <p className={`text-[10px] font-bold text-amber-800 dark:text-amber-400 mb-1 ${lang === 'en' ? 'uppercase tracking-wider' : 'text-[11px]'}`}>💡 {t('quote.dailyTitle')}</p>
                     {quote && (
                         <div lang={quote.lang} data-quote-id={quote.quote.id}>
                             <p className={`text-foreground/80 dark:text-foreground/70 ${quote.lang === 'en' ? 'text-xs leading-relaxed italic' : 'text-[13px] leading-[1.75]'}`}>{formatQuote(quote.text)}</p>

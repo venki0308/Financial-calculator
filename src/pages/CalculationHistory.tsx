@@ -1,6 +1,7 @@
 import { useNavigate } from 'react-router-dom';
-import { ArrowLeft, Clock, Trash2 } from 'lucide-react';
+import { ArrowLeft, ChevronRight, Clock, Trash2 } from 'lucide-react';
 import { useCalculatorStore } from '../store/useCalculatorStore';
+import { calcForSavedType } from '../data/calculatorList';
 import { formatINR } from '../utils/calculations';
 import { useTranslation } from 'react-i18next';
 import { calcNameKey } from '../utils/appUiCalcName';
@@ -51,19 +52,31 @@ export default function CalculationHistory() {
                         {history.map((item) => {
                             const primaryValue = getPrimaryValue(item.resultValues);
                             const nameKey = calcNameKey(item.calculatorType);
-                            return (
-                                <div key={item.id} className="p-4 rounded-2xl bg-card border border-border">
-                                    <div className="flex justify-between items-start mb-1">
-                                        <h3 className="text-foreground font-bold text-sm flex-1 truncate pr-2">{nameKey ? t(nameKey, item.calculatorType) : item.calculatorType}</h3>
-                                        <div className="flex items-center gap-2 shrink-0">
-                                            <span className="text-[10px] text-muted-foreground">{new Date(item.timestamp).toLocaleTimeString(uiLocale(), { hour: '2-digit', minute: '2-digit' })}</span>
-                                            <button onClick={() => removeHistory(item.id)} className="p-1 text-red-400 hover:text-red-500">
-                                                <Trash2 size={13} />
-                                            </button>
-                                        </div>
-                                    </div>
-                                    <p className="text-lg font-bold text-brand-blue">{formatINR(primaryValue)}</p>
+                            // The calculator that produced this entry: tapping the row opens it (with its own defaults).
+                            const tool = calcForSavedType(item.calculatorType);
+                            const body = (
+                                <>
+                                    <h3 className="text-foreground font-bold text-sm break-words mb-1">
+                                        {nameKey ? t(nameKey, item.calculatorType) : item.calculatorType}
+                                        {tool && <ChevronRight size={14} className="inline-block align-[-2px] ml-1 text-muted-foreground" />}
+                                    </h3>
+                                    <p className="text-lg font-bold text-brand-blue break-words">{formatINR(primaryValue)}</p>
                                     <p className="text-[10px] text-muted-foreground mt-1">{formatDateUI(item.timestamp, { day: 'numeric', month: 'short', year: 'numeric' })}</p>
+                                </>
+                            );
+                            return (
+                                <div key={item.id} className="p-4 rounded-2xl bg-card border border-border flex justify-between items-start gap-2">
+                                    {tool ? (
+                                        <button type="button" onClick={() => navigate(tool.path)} data-open-calculator={tool.path} className="flex-1 min-w-0 text-left">{body}</button>
+                                    ) : (
+                                        <div className="flex-1 min-w-0">{body}</div>
+                                    )}
+                                    <div className="flex items-center gap-2 shrink-0">
+                                        <span className="text-[10px] text-muted-foreground">{new Date(item.timestamp).toLocaleTimeString(uiLocale(), { hour: '2-digit', minute: '2-digit' })}</span>
+                                        <button onClick={() => removeHistory(item.id)} className="p-1 text-red-400 hover:text-red-500">
+                                            <Trash2 size={13} />
+                                        </button>
+                                    </div>
                                 </div>
                             );
                         })}

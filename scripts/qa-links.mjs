@@ -64,7 +64,9 @@ console.log('\n1. Wiring');
 
     const list = read('src/pages/Schemes.tsx'), detail = read('src/pages/SchemeDetail.tsx');
     check('Schemes list: notice with the official scheme portal at the top (before search)', /<GovtNotice url=\{SCHEME_PORTAL\.url\}/.test(list) && list.indexOf('<GovtNotice') < list.indexOf('{/* Search */}'));
-    const header = detail.slice(detail.indexOf('sticky top-0'), detail.indexOf('</h1>') + 250);
+    // The header of a real scheme (the one that shows its name), not the "scheme not found" header above it.
+    const nameAt = detail.indexOf('{scheme.name}</h1>');
+    const header = nameAt < 0 ? '' : detail.slice(detail.lastIndexOf('sticky top-0', nameAt), nameAt + 270);
     check("every scheme screen: notice with the scheme's official portal in the header, right under the scheme name (first screen)", /<GovtNotice url=\{scheme\.officialWebsite\}/.test(header));
     check(`every scheme has an https official website (${schemes.length} schemes)`, schemes.every((s) => /^https:\/\//.test(s.officialWebsite || '')), schemes.filter((s) => !/^https:\/\//.test(s.officialWebsite || '')).map((s) => s.id).join(', '));
 

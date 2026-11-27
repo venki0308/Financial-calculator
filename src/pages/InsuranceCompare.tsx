@@ -12,6 +12,7 @@ import DisclaimerComponent from '../components/DisclaimerComponent';
 import { useTrackCalculator } from '../hooks/useTrackCalculator';
 import { useLiveStatusStore } from '../store/useLiveStatusStore';
 import DateInput from '../components/DateInput';
+import { useAppColors } from '../theme/useAppColors';
 import SnapshotPreviewCard from '../components/SnapshotPreviewCard';
 import SaveNameDialog from '../components/SaveNameDialog';
 
@@ -124,7 +125,8 @@ function ScoreDial({ score, label: overrideLabel }: { score: number; label?: str
   const { t } = useTranslation();
   const R = 90;
   const circ = Math.PI * R;
-  const color = score <= 40 ? '#ef4444' : score <= 75 ? '#f59e0b' : '#22c55e';
+  const c = useAppColors();
+  const color = score <= 40 ? c.danger : score <= 75 ? c.warning : c.success;
   const label = overrideLabel || (score <= 40 ? t('insCompare.scoreCriticallyUnderinsured')
     : score <= 60 ? t('insCompare.scoreUnderinsured')
     : score <= 75 ? t('insCompare.scoreAdequateForBasics')
@@ -145,7 +147,7 @@ function ScoreDial({ score, label: overrideLabel }: { score: number; label?: str
           transition={{ duration: 0.9, ease: 'easeOut' }}
         />
         <text x="100" y="82" textAnchor="middle" fontSize="40" fontWeight="900" fill={color}>{score}</text>
-        <text x="100" y="100" textAnchor="middle" fontSize="11" fill="#94a3b8">/100</text>
+        <text x="100" y="100" textAnchor="middle" fontSize="11" fill={c.textMuted}>/100</text>
       </svg>
       <span className="text-sm font-bold mt-1" style={{ color }}>{label}</span>
     </div>
@@ -864,11 +866,11 @@ export default function InsuranceCompare() {
                 </div>
                 <div className="space-y-1.5">
                   {riskContext.scenarios.map((s, i) => (
-                    <div key={i} className="flex items-center justify-between p-2.5 rounded-xl" style={{ background: s.covered ? '#22c55e08' : '#ef44440a' }}>
-                      <span className="text-[11px] font-medium text-foreground">{s.event}</span>
-                      <div className="text-right">
+                    <div key={i} className={`flex items-center justify-between gap-3 p-2.5 rounded-xl ${s.covered ? 'bg-green-500/[0.03]' : 'bg-red-500/[0.04]'}`}>
+                      <span className="text-[11px] font-medium text-foreground min-w-0 break-words">{s.event}</span>
+                      <div className="text-right shrink-0">
                         <span className={`text-[10px] font-bold ${s.covered ? 'text-emerald-400' : 'text-red-400'}`}>{fmt(s.cost)}</span>
-                        <p className="text-[8px]" style={{ color: s.covered ? '#22c55e' : '#ef4444' }}>{s.covered ? '✅ ' + t('ins.cmp.covered', 'Covered') : '⚠ ' + t('ins.cmp.gap', 'Gap!')}</p>
+                        <p className={`text-[8px] ${s.covered ? 'text-green-500' : 'text-red-500'}`}>{s.covered ? '✅ ' + t('ins.cmp.covered', 'Covered') : '⚠ ' + t('ins.cmp.gap', 'Gap!')}</p>
                       </div>
                     </div>
                   ))}
@@ -912,9 +914,9 @@ export default function InsuranceCompare() {
                       </div>
                       <div className="flex items-center gap-2">
                         <div className="w-16 h-2 rounded-full overflow-hidden bg-muted">
-                          <div className="h-full rounded-full" style={{ width: `${o.adequacy}%`, background: o.adequacy >= 75 ? '#22c55e' : o.adequacy >= 50 ? '#f59e0b' : '#ef4444' }} />
+                          <div className="h-full rounded-full" style={{ width: `${o.adequacy}%`, background: o.adequacy >= 75 ? 'var(--success-text)' : o.adequacy >= 50 ? 'var(--warning-text)' : 'var(--danger-text)' }} />
                         </div>
-                        <span className="text-[10px] font-bold w-8 text-right" style={{ color: o.adequacy >= 75 ? '#22c55e' : o.adequacy >= 50 ? '#f59e0b' : '#ef4444' }}>{o.adequacy}%</span>
+                        <span className="text-[10px] font-bold min-w-[2rem] text-right" style={{ color: o.adequacy >= 75 ? 'var(--success-text)' : o.adequacy >= 50 ? 'var(--warning-text)' : 'var(--danger-text)' }}>{o.adequacy}%</span>
                         {o.siL === costOptimization.best.siL && <span className="text-[8px] px-1.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400 font-bold">{t('ins.cmp.bestValue', 'Best')}</span>}
                         {o.isCurrent && o.siL !== costOptimization.best.siL && <span className="text-[8px] px-1.5 py-0.5 rounded-full bg-blue-500/20 text-blue-400 font-bold">{t('ins.cmp.yourPick', 'Yours')}</span>}
                       </div>

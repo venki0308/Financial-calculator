@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { ArrowLeft, Info, Plus, Trash2, ChevronDown, ChevronUp, Calculator, Home, AlertTriangle, AlertCircle, CheckCircle2, IndianRupee, Receipt, FileText, Download, TrendingDown, Sliders, Save, Check } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useAppColors } from '../theme/useAppColors';
+import { lightColors } from '../theme/colors';
 import NumberInput from '../components/NumberInput';
 import {
     calculateAdvancedMortgage,
@@ -35,6 +36,8 @@ export default function AdvancedMortgageCalculator() {
     const { t } = useTranslation();
     const navigate = useNavigate();
     const c = useAppColors();
+    // Text on a filled control: the fills are dark in the light theme and bright in the dark theme.
+    const onFill = c.isDark ? c.bg : c.card;
     const { addSaved, removeSaved } = useCalculatorStore();
     const { profile: cibilProfile } = useCibil();
     const cibilScore = cibilProfile?.isNTC ? 0 : (cibilProfile?.score ?? 750);
@@ -123,7 +126,7 @@ export default function AdvancedMortgageCalculator() {
         labels: [t('mortgage.chartPrincipal'), t('mortgage.chartInterest')],
         datasets: [{
             data: [loanAmount, result.totalInterest],
-            backgroundColor: ['#10B981', '#F59E0B'],
+            backgroundColor: [c.chartPrincipal, c.chartInterest],
             borderColor: [c.card, c.card],
             borderWidth: 2,
         }]
@@ -140,6 +143,7 @@ export default function AdvancedMortgageCalculator() {
                 }
             },
             tooltip: {
+                backgroundColor: c.card, titleColor: c.text, bodyColor: c.text, borderColor: c.border, borderWidth: 1,
                 callbacks: {
                     label: (context: any) => ` ${context.label}: ${formatINR(context.raw)}`
                 }
@@ -341,8 +345,9 @@ export default function AdvancedMortgageCalculator() {
             chart: {
                 type: 'pie',
                 segments: [
-                    { label: 'Principal', value: loanAmount, color: '#10B981' },
-                    { label: 'Total Interest', value: result.totalInterest + preEmiInterest, color: '#F59E0B' },
+                    // The report is on white paper: the light-theme principal/interest pair.
+                    { label: 'Principal', value: loanAmount, color: lightColors.chartPrincipal },
+                    { label: 'Total Interest', value: result.totalInterest + preEmiInterest, color: lightColors.chartInterest },
                 ],
             },
             projectionTitle: 'EMI Schedule',
@@ -526,7 +531,7 @@ export default function AdvancedMortgageCalculator() {
                 {/* 1. INPUTS SECTION */}
                 <div className="p-5 rounded-2xl border shadow-sm space-y-6" style={{ backgroundColor: c.card, borderColor: c.border }}>
                     <div className="flex items-center gap-2 pb-2 border-b" style={{ borderColor: c.border }}>
-                        <Home className="w-5 h-5" style={{ color: '#10B981' }} />
+                        <Home className="w-5 h-5" style={{ color: c.success }} />
                         <h2 className="font-semibold text-lg">{t('mortgage.propertyLoanDetails')}</h2>
                     </div>
 
@@ -545,7 +550,7 @@ export default function AdvancedMortgageCalculator() {
                     <div>
                         <button onClick={() => setShowLtvCheck(v => !v)}
                             className="flex items-center gap-1.5 text-sm font-medium transition-colors"
-                            style={{ color: showLtvCheck ? '#10B981' : c.textSecondary }}>
+                            style={{ color: showLtvCheck ? c.success : c.textSecondary }}>
                             {showLtvCheck ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
                             {t('mortgage.ltvCheckToggle')}
                         </button>
@@ -634,12 +639,12 @@ export default function AdvancedMortgageCalculator() {
                         <div className="flex rounded-lg overflow-hidden border" style={{ borderColor: c.border }}>
                             <button onClick={() => { setLoanRateType('floating'); setFcRateType('floating'); setFcChargePercent(0); }}
                                 className="flex-1 py-2.5 text-sm font-medium transition-colors"
-                                style={{ backgroundColor: loanRateType === 'floating' ? '#10B981' : 'transparent', color: loanRateType === 'floating' ? '#fff' : c.textSecondary }}>
+                                style={{ backgroundColor: loanRateType === 'floating' ? c.success : 'transparent', color: loanRateType === 'floating' ? onFill : c.textSecondary }}>
                                 {t('mortgage.floatingRate')}
                             </button>
                             <button onClick={() => { setLoanRateType('fixed'); setFcRateType('fixed'); setFcChargePercent(2); }}
                                 className="flex-1 py-2.5 text-sm font-medium transition-colors border-l"
-                                style={{ borderColor: c.border, backgroundColor: loanRateType === 'fixed' ? '#F59E0B' : 'transparent', color: loanRateType === 'fixed' ? '#fff' : c.textSecondary }}>
+                                style={{ borderColor: c.border, backgroundColor: loanRateType === 'fixed' ? c.warning : 'transparent', color: loanRateType === 'fixed' ? onFill : c.textSecondary }}>
                                 {t('mortgage.fixedRate')}
                             </button>
                         </div>
@@ -662,9 +667,9 @@ export default function AdvancedMortgageCalculator() {
                                 <button key={opt.id} onClick={() => setLoanPurpose(opt.id)}
                                     className="px-3.5 py-2 rounded-xl text-xs font-bold transition-all border"
                                     style={{
-                                        backgroundColor: loanPurpose === opt.id ? '#3B82F6' : 'transparent',
-                                        color: loanPurpose === opt.id ? '#fff' : c.textSecondary,
-                                        borderColor: loanPurpose === opt.id ? '#3B82F6' : c.border,
+                                        backgroundColor: loanPurpose === opt.id ? c.info : 'transparent',
+                                        color: loanPurpose === opt.id ? onFill : c.textSecondary,
+                                        borderColor: loanPurpose === opt.id ? c.info : c.border,
                                     }}>
                                     {opt.label}
                                 </button>
@@ -687,22 +692,22 @@ export default function AdvancedMortgageCalculator() {
                 {/* 2. AFFORDABILITY & INSIGHTS */}
                 <div className="p-5 rounded-2xl border shadow-sm" style={{ backgroundColor: c.card, borderColor: c.border }}>
                     <div className="flex items-center gap-2 mb-4">
-                        <AlertCircle className="w-5 h-5" style={{ color: '#10B981' }} />
+                        <AlertCircle className="w-5 h-5" style={{ color: c.success }} />
                         <h2 className="font-semibold text-lg">{t('mortgage.affordabilityAnalysis')}</h2>
                     </div>
                     
                     {(() => {
                         const emiRatio = monthlyIncome > 0 ? (result.originalEmi / monthlyIncome) * 100 : 0;
-                        let statusColor = '#10B981'; // Emerald
+                        let statusColor = c.success;
                         let icon = <CheckCircle2 className="w-5 h-5 text-emerald-500" />;
                         let message = t('mortgage.emiSafe');
 
                         if (emiRatio > 50) {
-                            statusColor = '#EF4444'; // Red
+                            statusColor = c.danger;
                             icon = <AlertTriangle className="w-5 h-5 text-red-500" />;
                             message = t('mortgage.emiDanger');
                         } else if (emiRatio > 40) {
-                            statusColor = '#F59E0B'; // Amber
+                            statusColor = c.warning;
                             icon = <AlertTriangle className="w-5 h-5 text-amber-500" />;
                             message = t('mortgage.emiCaution');
                         }
@@ -711,7 +716,7 @@ export default function AdvancedMortgageCalculator() {
                             <p className="text-sm italic" style={{ color: c.textSecondary }}>{t('mortgage.enterIncomeForInsights')}</p>
                         ) : (
                             <div className="space-y-4">
-                                <div className="flex items-start gap-3 p-4 rounded-xl" style={{ backgroundColor: `${statusColor}1A` }}>
+                                <div className="flex items-start gap-3 p-4 rounded-xl" style={{ backgroundColor: `${statusColor}10` }}>
                                     {icon}
                                     <div>
                                         <p className="font-semibold" style={{ color: statusColor }}>{t('mortgage.emiToIncomeRatio')}: {emiRatio.toFixed(1)}%</p>
@@ -730,7 +735,7 @@ export default function AdvancedMortgageCalculator() {
                 <div className="p-5 rounded-2xl border shadow-sm space-y-4" style={{ backgroundColor: c.card, borderColor: c.border }}>
                     <div className="flex items-center justify-between">
                         <div className="flex items-center gap-2">
-                            <Calculator className="w-5 h-5" style={{ color: '#10B981' }} />
+                            <Calculator className="w-5 h-5" style={{ color: c.success }} />
                             <h2 className="font-semibold text-lg">{t('mortgage.smartPrepaymentEngine')}</h2>
                         </div>
                         <label className="relative inline-flex items-center cursor-pointer">
@@ -756,8 +761,8 @@ export default function AdvancedMortgageCalculator() {
                                             onClick={() => setPrepaymentMode('reduce_tenure')}
                                             className="flex-1 py-2 text-sm font-medium transition-colors"
                                             style={{
-                                                backgroundColor: prepaymentMode === 'reduce_tenure' ? '#10B981' : 'transparent',
-                                                color: prepaymentMode === 'reduce_tenure' ? '#fff' : c.textSecondary
+                                                backgroundColor: prepaymentMode === 'reduce_tenure' ? c.success : 'transparent',
+                                                color: prepaymentMode === 'reduce_tenure' ? onFill : c.textSecondary
                                             }}
                                         >
                                             {t('mortgage.reduceTenure')}
@@ -767,8 +772,8 @@ export default function AdvancedMortgageCalculator() {
                                             className="flex-1 py-2 text-sm font-medium transition-colors border-l"
                                             style={{
                                                 borderColor: c.border,
-                                                backgroundColor: prepaymentMode === 'reduce_emi' ? '#10B981' : 'transparent',
-                                                color: prepaymentMode === 'reduce_emi' ? '#fff' : c.textSecondary
+                                                backgroundColor: prepaymentMode === 'reduce_emi' ? c.success : 'transparent',
+                                                color: prepaymentMode === 'reduce_emi' ? onFill : c.textSecondary
                                             }}
                                         >
                                             {t('mortgage.reduceEMI')}
@@ -850,42 +855,43 @@ export default function AdvancedMortgageCalculator() {
                 <CibilBadge loanType="home_loan" />
 
                 {/* 4. RESULTS SECTION */}
-                <div className="p-5 rounded-2xl shadow-sm text-white relative overflow-hidden"
-                     style={{ background: `linear-gradient(135deg, #10B981, #059669)` }}>
-                    <div className="absolute top-0 right-0 p-4 opacity-10 pointer-events-none">
+                <div className="p-5 rounded-2xl shadow-sm text-white relative overflow-hidden bg-gradient-to-br from-emerald-700 to-emerald-800">
+                    {/* Decorative watermark: faint on purpose, hidden from screen readers. */}
+                    <div className="absolute top-0 right-0 p-4 opacity-10 pointer-events-none" aria-hidden="true">
                         <IndianRupee className="w-32 h-32" />
                     </div>
                     
-                    <div className="relative z-10 grid grid-cols-2 gap-y-6">
-                        <div className="col-span-2">
+                    {/* Two totals side by side while they fit; one under the other at large text sizes. */}
+                    <div className="relative z-10 flex flex-wrap gap-x-4 gap-y-6">
+                        <div className="w-full min-w-0">
                             <p className="text-emerald-100 text-sm font-medium">{t('mortgage.baseMonthlyEMI')}</p>
-                            <p className="text-4xl font-bold mt-1 tracking-tight">
+                            <p className="text-4xl font-bold mt-1 tracking-tight break-words">
                                 {formatINR(result.originalEmi)}
                             </p>
                             {enablePrepayment && result.emi !== result.originalEmi && (
-                                <p className="text-sm mt-1 text-emerald-200">
+                                <p className="text-sm mt-1 text-emerald-100">
                                     {t('mortgage.currentEffectiveEMI')}: {formatINR(result.emi)}
                                 </p>
                             )}
                         </div>
 
-                        <div>
+                        <div className="flex-1 basis-[40%]">
                             <p className="text-emerald-100 text-xs font-medium uppercase tracking-wider">{t('mortgage.totalInterest')}</p>
                             {preEmiInterest > 0 ? (
                                 <div>
-                                    <p className="text-xl font-bold mt-1">{formatINR(result.totalInterest + preEmiInterest)}</p>
-                                    <p className="text-emerald-200/70 text-[10px] mt-0.5">
+                                    <p className="text-xl font-bold mt-1 whitespace-nowrap">{formatINR(result.totalInterest + preEmiInterest)}</p>
+                                    <p className="text-emerald-100 text-[10px] mt-0.5">
                                         {t('mortgage.emiLabel')}: {formatINRShort(result.totalInterest)} + {t('mortgage.preEmiLabel')}: {formatINRShort(preEmiInterest)}
                                     </p>
                                 </div>
                             ) : (
-                                <p className="text-xl font-bold mt-1">{formatINR(result.totalInterest)}</p>
+                                <p className="text-xl font-bold mt-1 whitespace-nowrap">{formatINR(result.totalInterest)}</p>
                             )}
                         </div>
 
-                        <div>
+                        <div className="flex-1 basis-[40%]">
                             <p className="text-emerald-100 text-xs font-medium uppercase tracking-wider">{t('mortgage.totalPayment')}</p>
-                            <p className="text-xl font-bold mt-1">{formatINR(result.totalPayment + preEmiInterest)}</p>
+                            <p className="text-xl font-bold mt-1 whitespace-nowrap">{formatINR(result.totalPayment + preEmiInterest)}</p>
                         </div>
                     </div>
                 </div>
@@ -907,10 +913,10 @@ export default function AdvancedMortgageCalculator() {
                 {/* Save / Remove Button */}
                 {saved ? (
                     <div className="flex gap-2">
-                        <div className="flex-1 py-3 rounded-2xl text-sm font-bold flex items-center justify-center gap-2" style={{ backgroundColor: '#10B98115', color: '#10B981', border: '1px solid #10B98130' }}>
+                        <div className="flex-1 py-3 rounded-2xl text-sm font-bold flex items-center justify-center gap-2 bg-emerald-500/10 text-emerald-500 border border-emerald-500/20">
                             <Check size={16} /> {t('mortgage.saved')}
                         </div>
-                        <button onClick={handleRemove} className="px-4 py-3 rounded-2xl text-sm font-bold flex items-center justify-center gap-2" style={{ backgroundColor: '#EF444415', color: '#EF4444', border: '1px solid #EF444430' }}>
+                        <button onClick={handleRemove} className="px-4 py-3 rounded-2xl text-sm font-bold flex items-center justify-center gap-2 bg-red-500/10 text-red-500 border border-red-500/20">
                             <Trash2 size={16} />
                         </button>
                     </div>
@@ -924,7 +930,7 @@ export default function AdvancedMortgageCalculator() {
                 {/* Savings Banner */}
                 {enablePrepayment && (result.interestSaved > 0 || result.timeSavedMonths > 0) && (
                     <div className="p-4 rounded-xl border flex flex-col md:flex-row gap-4 items-start md:items-center justify-between" 
-                         style={{ backgroundColor: c.card, borderColor: '#10B981', borderLeftWidth: '4px' }}>
+                         style={{ backgroundColor: c.card, borderColor: c.success, borderLeftWidth: '4px' }}>
                         <div>
                             <h3 className="font-bold text-lg" style={{ color: c.text }}>{t('mortgage.prepaymentImpact')}</h3>
                             <p className="text-sm mt-1" style={{ color: c.textSecondary }}>{t('mortgage.prepaymentImpactDesc')}</p>
@@ -952,7 +958,7 @@ export default function AdvancedMortgageCalculator() {
                 {trueCost.extras > 0 && (
                     <div className="p-5 rounded-2xl border shadow-sm" style={{ backgroundColor: c.card, borderColor: c.border }}>
                         <div className="flex items-center gap-2 mb-4">
-                            <IndianRupee className="w-5 h-5" style={{ color: '#EF4444' }} />
+                            <IndianRupee className="w-5 h-5" style={{ color: c.danger }} />
                             <h2 className="font-semibold text-lg">{t('mortgage.trueCostOfLoan')}</h2>
                         </div>
                         <div className="space-y-2">
@@ -995,7 +1001,7 @@ export default function AdvancedMortgageCalculator() {
                 {/* 6. TAX BENEFITS */}
                 <div className="p-5 rounded-2xl border shadow-sm space-y-4" style={{ backgroundColor: c.card, borderColor: c.border }}>
                     <div className="flex items-center gap-2">
-                        <Receipt className="w-5 h-5" style={{ color: '#10B981' }} />
+                        <Receipt className="w-5 h-5" style={{ color: c.success }} />
                         <h2 className="font-semibold text-lg">{t('mortgage.incomeTaxBenefits')}</h2>
                     </div>
                     <p className="text-sm" style={{ color: c.textSecondary }}>
@@ -1004,7 +1010,7 @@ export default function AdvancedMortgageCalculator() {
 
                     {/* Plot Loan Tax Warning */}
                     {loanPurpose === 'plot' && (
-                        <div className="p-4 rounded-xl border border-amber-500/30" style={{ backgroundColor: '#F59E0B15' }}>
+                        <div className="p-4 rounded-xl border border-amber-500/30 bg-amber-500/10">
                             <div className="flex items-start gap-2 mb-2">
                                 <AlertTriangle className="w-4 h-4 text-amber-500 flex-shrink-0 mt-0.5" />
                                 <p className="text-sm font-bold text-amber-600 dark:text-amber-400">{t('mortgage.plotLoanTitle')}</p>
@@ -1021,7 +1027,7 @@ export default function AdvancedMortgageCalculator() {
                     <div className="grid grid-cols-2 gap-4 mt-4">
                         <div className="p-4 rounded-xl border" style={{ backgroundColor: c.bg, borderColor: c.border }}>
                             <p className="text-xs font-bold uppercase tracking-wider mb-1" style={{ color: c.textSecondary }}>{t('mortgage.sec80CPrincipal')}</p>
-                            <p className="text-2xl font-bold text-emerald-500">{formatINRShort(result.taxBenefits.total80C)}</p>
+                            <p className="text-2xl font-bold text-blue-500">{formatINRShort(result.taxBenefits.total80C)}</p>
                             <div className="flex items-center gap-1 mt-1">
                                 <p className="text-xs" style={{ color: c.textSecondary }}>{t('mortgage.totalPotentialClaim')}</p>
                                 {loanPurpose === 'plot' && (
@@ -1124,7 +1130,7 @@ export default function AdvancedMortgageCalculator() {
                     <button onClick={() => setShowForeclosure(!showForeclosure)}
                         className="w-full flex items-center justify-between font-semibold text-lg" style={{ color: c.text }}>
                         <div className="flex items-center gap-2">
-                            <TrendingDown className="w-5 h-5" style={{ color: '#EF4444' }} />
+                            <TrendingDown className="w-5 h-5" style={{ color: c.danger }} />
                             {t('mortgage.foreclosureSimulator')}
                         </div>
                         {showForeclosure ? <ChevronUp className="w-5 h-5" /> : <ChevronDown className="w-5 h-5" />}
@@ -1136,7 +1142,7 @@ export default function AdvancedMortgageCalculator() {
                                 exit={{ opacity: 0, height: 0 }} className="mt-4 space-y-4 overflow-hidden">
 
                                 <div className="p-3 rounded-xl" style={{ backgroundColor: `${c.bg}`, border: `1px solid ${c.border}` }}>
-                                    <p className="text-xs font-medium mb-1" style={{ color: '#10B981' }}>{t('mortgage.rbiRule')}</p>
+                                    <p className="text-xs font-medium mb-1" style={{ color: c.success }}>{t('mortgage.rbiRule')}</p>
                                     <p className="text-xs" style={{ color: c.textSecondary }}>
                                         {t('mortgage.rbiRuleDesc')}
                                     </p>
@@ -1151,15 +1157,15 @@ export default function AdvancedMortgageCalculator() {
                                         <div className="flex rounded-lg overflow-hidden border" style={{ borderColor: c.border }}>
                                             <button onClick={() => { setFcRateType('floating'); setFcChargePercent(0); }}
                                                 className="flex-1 py-2 text-xs font-medium transition-colors"
-                                                style={{ backgroundColor: fcRateType === 'floating' ? '#10B981' : 'transparent',
-                                                    color: fcRateType === 'floating' ? '#fff' : c.textSecondary }}>
+                                                style={{ backgroundColor: fcRateType === 'floating' ? c.success : 'transparent',
+                                                    color: fcRateType === 'floating' ? onFill : c.textSecondary }}>
                                                 {t('mortgage.floating')}
                                             </button>
                                             <button onClick={() => { setFcRateType('fixed'); setFcChargePercent(2); }}
                                                 className="flex-1 py-2 text-xs font-medium transition-colors border-l"
                                                 style={{ borderColor: c.border,
-                                                    backgroundColor: fcRateType === 'fixed' ? '#F59E0B' : 'transparent',
-                                                    color: fcRateType === 'fixed' ? '#fff' : c.textSecondary }}>
+                                                    backgroundColor: fcRateType === 'fixed' ? c.warning : 'transparent',
+                                                    color: fcRateType === 'fixed' ? onFill : c.textSecondary }}>
                                                 {t('mortgage.fixed')}
                                             </button>
                                         </div>
@@ -1198,7 +1204,7 @@ export default function AdvancedMortgageCalculator() {
                                             ))}
                                         </div>
 
-                                        <div className="p-4 rounded-xl text-center" style={{ background: 'linear-gradient(135deg, #10B981, #059669)' }}>
+                                        <div className="p-4 rounded-xl text-center bg-gradient-to-br from-emerald-700 to-emerald-800">
                                             <p className="text-emerald-100 text-[10px] uppercase font-bold tracking-wider mb-1">{t('mortgage.payBankTodayToClose')}</p>
                                             <p className="text-2xl font-bold text-white">{formatINR(fcResult.settlement)}</p>
                                         </div>
@@ -1243,7 +1249,7 @@ export default function AdvancedMortgageCalculator() {
                                                                     <tr key={t.year} style={{
                                                                         borderBottom: `1px solid ${c.border}`,
                                                                         color: c.text,
-                                                                        backgroundColor: isBest ? '#10B98115' : 'transparent',
+                                                                        backgroundColor: isBest ? `${c.success}15` : 'transparent',
                                                                     }}>
                                                                         <td className="py-2 px-2 text-center font-medium">
                                                                             {t.year}{isBest && <span className="text-emerald-500 text-[8px] ml-0.5">★</span>}
@@ -1288,7 +1294,7 @@ export default function AdvancedMortgageCalculator() {
                     <button onClick={() => { setShowWhatIf(!showWhatIf); if (!showWhatIf) { setWiRate(interestRate); setWiTenure(tenureYears); } }}
                         className="w-full flex items-center justify-between font-semibold text-lg" style={{ color: c.text }}>
                         <div className="flex items-center gap-2">
-                            <Sliders className="w-5 h-5" style={{ color: '#3B82F6' }} />
+                            <Sliders className="w-5 h-5" style={{ color: c.info }} />
                             {t('mortgage.whatIfSimulator')}
                         </div>
                         {showWhatIf ? <ChevronUp className="w-5 h-5" /> : <ChevronDown className="w-5 h-5" />}
@@ -1312,17 +1318,18 @@ export default function AdvancedMortgageCalculator() {
 
                                 {wiResult && (
                                     <div className="space-y-3">
-                                        <div className="grid grid-cols-3 gap-2">
+                                        {/* Three in a row while the amounts fit; a card moves to the next row at large text sizes. */}
+                                        <div className="flex flex-wrap gap-2">
                                             {[
                                                 { label: t('mortgage.emiChange'), current: formatINR(result.originalEmi), newVal: formatINR(wiResult.emi), diff: wiResult.emiDiff },
                                                 { label: t('mortgage.interestChange'), current: formatINR(result.totalInterest), newVal: formatINR(wiResult.totalInterest), diff: wiResult.interestDiff },
                                                 { label: t('mortgage.totalChange'), current: formatINR(result.totalPayment), newVal: formatINR(wiResult.totalPayment), diff: wiResult.paymentDiff },
                                             ].map(item => (
-                                                <div key={item.label} className="p-3 rounded-xl text-center" style={{ backgroundColor: c.bg }}>
+                                                <div key={item.label} className="flex-1 basis-[30%] p-3 rounded-xl text-center" style={{ backgroundColor: c.bg }}>
                                                     <p className="text-[8px] uppercase font-bold mb-1" style={{ color: c.textSecondary }}>{item.label}</p>
-                                                    <p className="text-[10px]" style={{ color: c.textSecondary }}>{item.current}</p>
-                                                    <p className="text-xs font-bold" style={{ color: c.text }}>{item.newVal}</p>
-                                                    <p className={`text-[10px] font-bold mt-1 ${item.diff < 0 ? 'text-emerald-500' : item.diff > 0 ? 'text-red-500' : ''}`}
+                                                    <p className="text-[10px] whitespace-nowrap" style={{ color: c.textSecondary }}>{item.current}</p>
+                                                    <p className="text-xs font-bold whitespace-nowrap" style={{ color: c.text }}>{item.newVal}</p>
+                                                    <p className={`text-[10px] font-bold mt-1 whitespace-nowrap ${item.diff < 0 ? 'text-emerald-500' : item.diff > 0 ? 'text-red-500' : ''}`}
                                                         style={item.diff === 0 ? { color: c.textSecondary } : undefined}>
                                                         {item.diff > 0 ? '+' : ''}{formatINR(item.diff)}
                                                     </p>
@@ -1332,9 +1339,8 @@ export default function AdvancedMortgageCalculator() {
 
                                         {wiResult.interestDiff !== 0 && (
                                             <div className={`p-3 rounded-xl border text-center ${wiResult.interestDiff < 0
-                                                ? 'border-emerald-500/30'
-                                                : 'border-red-500/30'}`}
-                                                style={{ backgroundColor: wiResult.interestDiff < 0 ? '#10B98115' : '#EF444415' }}>
+                                                ? 'border-emerald-500/30 bg-emerald-500/10'
+                                                : 'border-red-500/30 bg-red-500/10'}`}>
                                                 <p className={`text-sm font-bold ${wiResult.interestDiff < 0 ? 'text-emerald-500' : 'text-red-500'}`}>
                                                     {wiResult.interestDiff < 0
                                                         ? t('mortgage.youSaveInInterest', { amount: formatINR(Math.abs(wiResult.interestDiff)) })
@@ -1347,8 +1353,8 @@ export default function AdvancedMortgageCalculator() {
                                         )}
 
                                         {(wiRate < interestRate) && (
-                                            <div className="p-3 rounded-xl" style={{ backgroundColor: '#3B82F615', border: '1px solid #3B82F630' }}>
-                                                <p className="text-xs font-bold" style={{ color: '#3B82F6' }}>{t('mortgage.balanceTransferTip')}</p>
+                                            <div className="p-3 rounded-xl bg-blue-500/10 border border-blue-500/20">
+                                                <p className="text-xs font-bold" style={{ color: c.info }}>{t('mortgage.balanceTransferTip')}</p>
                                                 <p className="text-xs mt-1" style={{ color: c.textSecondary }}>
                                                     {t('mortgage.balanceTransferDesc', { rate: wiRate, savings: formatINR(Math.abs(wiResult.interestDiff)) })}
                                                 </p>

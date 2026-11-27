@@ -244,8 +244,8 @@ export default function SubscriptionsTab() {
             </AnimatePresence>
 
             {/* ── Header Summary Card ───────────────────────────────────── */}
-            <div className="bg-gradient-to-br from-brand-purple via-purple-600 to-indigo-600 rounded-3xl p-5 text-white shadow-xl shadow-brand-purple/25">
-                <div className="flex items-center gap-2 mb-1 text-purple-200">
+            <div className="bg-gradient-to-br from-violet-800 via-purple-800 to-indigo-800 rounded-3xl p-5 text-white shadow-xl shadow-brand-purple/25">
+                <div className="flex items-center gap-2 mb-1 text-purple-100">
                     <CreditCard size={16} />
                     <span className="font-semibold text-xs uppercase tracking-wider">{t('expenses.monthlyCommitment')}</span>
                     {renewalsSoon.length > 0 && (
@@ -256,26 +256,26 @@ export default function SubscriptionsTab() {
                 </div>
                 <h2 className="text-4xl font-extrabold tracking-tight">
                     ₹{Math.round(totalMonthly).toLocaleString('en-IN')}
-                    <span className="text-base font-medium text-purple-200 ml-1">{t('appUi.sub.perMo', '/mo')}</span>
+                    <span className="text-base font-medium text-purple-100 ml-1">{t('appUi.sub.perMo', '/mo')}</span>
                 </h2>
 
                 {/* 3-col Impact Breakdown */}
                 <div className="grid grid-cols-3 gap-2 mt-4">
                     <div className="bg-white/10 rounded-2xl p-3 text-center">
-                        <p className="text-purple-200 text-[10px] font-bold uppercase tracking-wider">{t('expenses.yearly')}</p>
-                        <p className="text-foreground font-bold text-sm mt-0.5">
+                        <p className="text-purple-100 text-[10px] font-bold uppercase tracking-wider">{t('expenses.yearly')}</p>
+                        <p className="text-white font-bold text-sm mt-0.5">
                             ₹{Math.round(totalYearly).toLocaleString('en-IN')}
                         </p>
                     </div>
                     <div className="bg-white/10 rounded-2xl p-3 text-center">
-                        <p className="text-purple-200 text-[10px] font-bold uppercase tracking-wider">{t('expenses.active')}</p>
-                        <p className="text-foreground font-bold text-sm mt-0.5">
+                        <p className="text-purple-100 text-[10px] font-bold uppercase tracking-wider">{t('expenses.active')}</p>
+                        <p className="text-white font-bold text-sm mt-0.5">
                             {subscriptions.filter(s => s.isActive).length}
                         </p>
                     </div>
                     <div className="bg-white/10 rounded-2xl p-3 text-center">
-                        <p className="text-purple-200 text-[10px] font-bold uppercase tracking-wider">{t('expenses.pctIncome')}</p>
-                        <p className={`font-bold text-sm mt-0.5 ${riskPct > 0.10 ? 'text-red-300' : 'text-green-300'}`}>
+                        <p className="text-purple-100 text-[10px] font-bold uppercase tracking-wider">{t('expenses.pctIncome')}</p>
+                        <p className={`font-bold text-sm mt-0.5 ${riskPct > 0.10 ? 'text-red-200' : 'text-emerald-200'}`}>
                             {monthlyIncome > 0 ? `${(riskPct * 100).toFixed(1)}%` : '—'}
                         </p>
                     </div>

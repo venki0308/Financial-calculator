@@ -8,6 +8,8 @@ import { useTranslation } from 'react-i18next';
 import { catNameUI, noteUI } from '../../utils/appUiLabels';
 import { rangeLabelUI, weekdayShortUI, fullDateUI } from '../../utils/appUiDates';
 import { useExpenseTheme } from '../../theme/expenseTheme';
+import { useAppColors } from '../../theme/useAppColors';
+import { readableOn } from './expenseColors';
 import { getEntriesForDateRange, getCategoryById, deleteEntriesInRange } from '../../utils/expenseStorage';
 import {
   calculateSummary, getWeekRange, fmtINR, fmtPct,
@@ -20,6 +22,7 @@ import {
 } from '../../utils/expenseCalculations';
 import type { Entry } from '../../types/expense';
 import { toLocalDateStr, todayStr } from '../../utils/dateUtils';
+import { useBackClose } from '../../utils/backStack';
 // Bridge subscription store so weekly totals can include billings
 // (BUG 3.2 fix).
 import { useBudgetTrackerStore } from '../../store/useBudgetTrackerStore';
@@ -58,10 +61,11 @@ function typeBg(et: ReturnType<typeof useExpenseTheme>, type: SubTab): string {
   return et.bgExpense;
 }
 
-function entryTypeColor(et: ReturnType<typeof useExpenseTheme>, type: string): string {
+// Transfers use the theme's neutral blue (the "information" colour).
+function entryTypeColor(et: ReturnType<typeof useExpenseTheme>, type: string, transferColor: string): string {
   if (type === 'income') return et.accentIncome;
   if (type === 'investment') return et.accentInvestment;
-  if (type === 'transfer') return '#0284c7';
+  if (type === 'transfer') return transferColor;
   return et.accentExpense;
 }
 
@@ -82,11 +86,13 @@ interface WeeklyTabProps {
 export default function WeeklyTab({ refreshKey = 0, onEditEntry }: WeeklyTabProps) {
   const { t } = useTranslation();
   const et = useExpenseTheme();
+  const transferColor = useAppColors().info;
 
   const [weekOffset, setWeekOffset] = useState(0);
   const [activeSubTab, setActiveSubTab] = useState<SubTab>('expense');
   const [expandedDay, setExpandedDay] = useState<number | null>(null);
   const [showClearAll, setShowClearAll] = useState(false);
+  useBackClose(showClearAll, () => setShowClearAll(false));
   const [localRefresh, setLocalRefresh] = useState(0);
 
   const isCurrentWeek = weekOffset === 0;
@@ -313,7 +319,7 @@ export default function WeeklyTab({ refreshKey = 0, onEditEntry }: WeeklyTabProp
               className="inline-block mt-0.5 px-2 py-0.5 rounded-full text-[10px] font-bold"
               style={{
                 backgroundColor: `${et.accentInvestment}18`,
-                color: et.accentInvestment,
+                color: readableOn(et.accentInvestment, et.bgCard, 4.5, 0.1),
               }}
             >
               {t('expenses.thisWeek', 'This Week')}
@@ -324,7 +330,7 @@ export default function WeeklyTab({ refreshKey = 0, onEditEntry }: WeeklyTabProp
         <button
           onClick={() => { setWeekOffset((w) => w + 1); setExpandedDay(null); }}
           disabled={isCurrentWeek}
-          className="p-2.5 rounded-2xl transition-all active:scale-95 disabled:opacity-30"
+          className="p-2.5 rounded-2xl transition-all active:scale-95 disabled:opacity-50"
           style={{
             backgroundColor: et.bgCard,
             border: `1px solid ${et.borderSubtle}`,
@@ -338,7 +344,7 @@ export default function WeeklyTab({ refreshKey = 0, onEditEntry }: WeeklyTabProp
       {/* Clear All button */}
       {weekEntries.length > 0 && (
         <div className="flex justify-end">
-          <button onClick={() => setShowClearAll(true)} className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[10px] font-semibold" style={{ color: et.accentExpense, backgroundColor: et.accentExpense + '15' }}>
+          <button onClick={() => setShowClearAll(true)} className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[10px] font-semibold" style={{ color: readableOn(et.accentExpense, et.bgPrimary, 4.5, 0.09), backgroundColor: et.accentExpense + '15' }}>
             <Trash2 size={11} /> {t('expenses.clearAllEntries', 'Clear All')}
           </button>
         </div>
@@ -352,8 +358,8 @@ export default function WeeklyTab({ refreshKey = 0, onEditEntry }: WeeklyTabProp
               <p className="font-bold text-base mb-2" style={{ color: et.textPrimary }}>{t('expenses.clearAllTitle', 'Clear All Entries?')}</p>
               <p className="text-sm mb-5" style={{ color: et.textSecondary }}>{t('expenses.clearAllWeekMsg', 'All entries for this week will be deleted. This cannot be undone.')}</p>
               <div className="flex gap-3">
-                <button onClick={() => setShowClearAll(false)} className="flex-1 py-2.5 rounded-xl text-sm font-medium" style={{ backgroundColor: et.borderSubtle, color: et.textSecondary }}>{t('common.cancel', 'Cancel')}</button>
-                <button onClick={handleClearAllWeek} className="flex-1 py-2.5 rounded-xl text-sm font-bold text-white" style={{ backgroundColor: et.accentExpense }}>{t('expenses.clearAll', 'Clear All')}</button>
+                <button onClick={() => setShowClearAll(false)} className="flex-1 py-2.5 rounded-xl text-sm font-medium" style={{ backgroundColor: et.borderSubtle, color: et.textPrimary }}>{t('common.cancel', 'Cancel')}</button>
+                <button onClick={handleClearAllWeek} className="flex-1 py-2.5 rounded-xl text-sm font-bold" style={{ backgroundColor: et.accentExpense, color: et.onAccent }}>{t('expenses.clearAll', 'Clear All')}</button>
               </div>
             </motion.div>
           </motion.div>
@@ -398,7 +404,7 @@ export default function WeeklyTab({ refreshKey = 0, onEditEntry }: WeeklyTabProp
             className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold mt-1"
             style={{
               backgroundColor: `${change.color}14`,
-              color: change.color,
+              color: readableOn(change.color, et.bgCard, 4.5, 0.09),
             }}
           >
             {change.tone === 'new' ? (
@@ -468,7 +474,7 @@ export default function WeeklyTab({ refreshKey = 0, onEditEntry }: WeeklyTabProp
                 {stat.icon}
               </div>
               <div className="min-w-0">
-                <p className="text-[10px] font-medium" style={{ color: et.textMuted }}>
+                <p className="text-[10px] font-medium" style={{ color: et.textSecondary }}>
                   {stat.label}
                 </p>
                 <p className="text-sm font-bold truncate" style={{ color: stat.color }}>
@@ -501,7 +507,7 @@ export default function WeeklyTab({ refreshKey = 0, onEditEntry }: WeeklyTabProp
               className="flex-1 py-2 text-xs font-bold rounded-xl transition-all"
               style={
                 active
-                  ? { backgroundColor: color, color: '#fff' }
+                  ? { backgroundColor: color, color: et.onAccent }
                   : { color: et.textSecondary }
               }
             >
@@ -617,7 +623,7 @@ export default function WeeklyTab({ refreshKey = 0, onEditEntry }: WeeklyTabProp
                                 <span
                                   className="w-6 h-6 rounded-md flex items-center justify-center text-xs flex-shrink-0"
                                   style={{
-                                    backgroundColor: `${cat?.color ?? '#8b5cf6'}20`,
+                                    backgroundColor: `${cat?.color ?? et.accentInvestment}20`,
                                   }}
                                 >
                                   {cat?.icon ?? '\uD83D\uDCE6'}
@@ -766,7 +772,7 @@ export default function WeeklyTab({ refreshKey = 0, onEditEntry }: WeeklyTabProp
             >
               <CalendarDays
                 size={28}
-                style={{ color: et.accentInvestment, opacity: 0.6 }}
+                style={{ color: et.accentInvestment }}
               />
             </div>
             <p className="text-sm font-semibold mb-1" style={{ color: et.textSecondary }}>
@@ -798,7 +804,7 @@ export default function WeeklyTab({ refreshKey = 0, onEditEntry }: WeeklyTabProp
                 <div className="space-y-2">
                   {group.entries.map((entry) => {
                     const cat = getCategoryById(entry.category);
-                    const color = entryTypeColor(et, entry.type);
+                    const color = entryTypeColor(et, entry.type, transferColor);
                     const prefix =
                       entry.type === 'income'
                         ? '+'
@@ -836,7 +842,7 @@ export default function WeeklyTab({ refreshKey = 0, onEditEntry }: WeeklyTabProp
                           style={{
                             backgroundColor: entry.type === 'transfer'
                               ? `${color}20`
-                              : `${cat?.color ?? '#8b5cf6'}20`,
+                              : `${cat?.color ?? et.accentInvestment}20`,
                           }}
                         >
                           {entry.type === 'transfer' ? '\uD83D\uDD04' : (cat?.icon ?? '\uD83D\uDCE6')}
@@ -858,7 +864,7 @@ export default function WeeklyTab({ refreshKey = 0, onEditEntry }: WeeklyTabProp
                               className="px-1.5 py-0.5 rounded text-[8px] font-bold"
                               style={{
                                 backgroundColor: `${color}18`,
-                                color: color,
+                                color: readableOn(color, et.bgCard, 4.5, 0.1),
                               }}
                             >
                               {badgeLabel}

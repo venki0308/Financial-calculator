@@ -9,13 +9,17 @@ import { formatINR } from '../utils/calculations';
 import { exportToPDF as exportToPDFNew, dateTag, type ExportConfig } from '../utils/exportReport';
 import { nativeShare } from '../utils/nativeShare';
 import { useAppColors } from '../theme/useAppColors';
+import { lightColors } from '../theme/colors';
+
+/** The colour of a recommendation's icon: a theme token (useAppColors), resolved when it is drawn. */
+type RecTone = 'success' | 'info' | 'accent' | 'warning' | 'chart5';
 
 interface GoalPlan {
     goalId: string;
     goalLabel: string;
     icon: React.ElementType;
     gradient: string;
-    recommendations: { icon: React.ElementType; title: string; value: string; detail: string; color: string }[];
+    recommendations: { icon: React.ElementType; title: string; value: string; detail: string; color: RecTone }[];
     timeline: string;
     monthlySIP: number;
     targetCorpus: number;
@@ -162,9 +166,9 @@ export default function AIFinancialAssistant() {
                     targetCorpus = downPayment;
                     timeline = downPaymentYears > 0 ? t('advisor.rec.yearsToSaveDownPayment', { years: downPaymentYears }) : t('advisor.rec.downPaymentReady');
                     recs.push(
-                        { icon: Home, title: t('advisor.rec.homeLoanAffordability'), value: formatINR(affordability), detail: t('advisor.rec.basedOn5xIncome'), color: '#10B981' },
-                        { icon: PiggyBank, title: t('advisor.rec.recommendedMaxEMI'), value: formatINR(recommendedEMI) + '/mo', detail: t('advisor.rec.pctOfMonthlyIncome', { pct: 28 }), color: '#3B82F6' },
-                        { icon: Shield, title: t('advisor.rec.downPaymentTarget'), value: formatINR(downPayment), detail: t('advisor.rec.pctOfPropertyValue', { pct: 20, timeline }), color: '#8B5CF6' },
+                        { icon: Home, title: t('advisor.rec.homeLoanAffordability'), value: formatINR(affordability), detail: t('advisor.rec.basedOn5xIncome'), color: 'success' },
+                        { icon: PiggyBank, title: t('advisor.rec.recommendedMaxEMI'), value: formatINR(recommendedEMI) + '/mo', detail: t('advisor.rec.pctOfMonthlyIncome', { pct: 28 }), color: 'info' },
+                        { icon: Shield, title: t('advisor.rec.downPaymentTarget'), value: formatINR(downPayment), detail: t('advisor.rec.pctOfPropertyValue', { pct: 20, timeline }), color: 'accent' },
                     );
                     break;
                 }
@@ -175,9 +179,9 @@ export default function AIFinancialAssistant() {
                     targetCorpus = educationCost;
                     timeline = t('advisor.rec.nYears', { n: yearsToEducation });
                     recs.push(
-                        { icon: GraduationCap, title: t('advisor.rec.educationCorpusTarget'), value: formatINR(educationCost), detail: t('advisor.rec.inYearsAtCurrentCosts', { years: yearsToEducation }), color: '#3B82F6' },
-                        { icon: TrendingUp, title: t('advisor.rec.requiredMonthlySIP'), value: formatINR(monthlySIP) + '/mo', detail: t('advisor.rec.investEquityForYears', { years: yearsToEducation }), color: '#10B981' },
-                        { icon: PiggyBank, title: t('advisor.rec.projectedGrowth'), value: formatINR(sipFV(monthlySIP, yearsToEducation)), detail: t('advisor.rec.at12Return'), color: '#8B5CF6' },
+                        { icon: GraduationCap, title: t('advisor.rec.educationCorpusTarget'), value: formatINR(educationCost), detail: t('advisor.rec.inYearsAtCurrentCosts', { years: yearsToEducation }), color: 'info' },
+                        { icon: TrendingUp, title: t('advisor.rec.requiredMonthlySIP'), value: formatINR(monthlySIP) + '/mo', detail: t('advisor.rec.investEquityForYears', { years: yearsToEducation }), color: 'success' },
+                        { icon: PiggyBank, title: t('advisor.rec.projectedGrowth'), value: formatINR(sipFV(monthlySIP, yearsToEducation)), detail: t('advisor.rec.at12Return'), color: 'accent' },
                     );
                     break;
                 }
@@ -193,9 +197,9 @@ export default function AIFinancialAssistant() {
                     targetCorpus = corpusNeeded;
                     timeline = t('advisor.rec.yearsToRetirement', { years: yearsToRetire });
                     recs.push(
-                        { icon: Umbrella, title: t('advisor.rec.retirementCorpus'), value: formatINR(corpusNeeded), detail: t('advisor.rec.comfortableLifeAfterAge', { age: retireAge }), color: '#8B5CF6' },
-                        { icon: TrendingUp, title: t('advisor.rec.monthlySIPRequired'), value: formatINR(monthlySIP) + '/mo', detail: t('advisor.rec.yearsOfInvesting', { years: yearsToRetire }), color: '#10B981' },
-                        { icon: Shield, title: t('advisor.rec.monthlyPension'), value: formatINR(monthlyCorpus) + '/mo', detail: t('advisor.rec.withdrawalRate', { pct: 4 }), color: '#F59E0B' },
+                        { icon: Umbrella, title: t('advisor.rec.retirementCorpus'), value: formatINR(corpusNeeded), detail: t('advisor.rec.comfortableLifeAfterAge', { age: retireAge }), color: 'accent' },
+                        { icon: TrendingUp, title: t('advisor.rec.monthlySIPRequired'), value: formatINR(monthlySIP) + '/mo', detail: t('advisor.rec.yearsOfInvesting', { years: yearsToRetire }), color: 'success' },
+                        { icon: Shield, title: t('advisor.rec.monthlyPension'), value: formatINR(monthlyCorpus) + '/mo', detail: t('advisor.rec.withdrawalRate', { pct: 4 }), color: 'warning' },
                     );
                     break;
                 }
@@ -208,9 +212,9 @@ export default function AIFinancialAssistant() {
                     targetCorpus = carBudget;
                     timeline = t('advisor.rec.yearsToSaveDownPayment', { years: Math.ceil(saveMonths / 12) });
                     recs.push(
-                        { icon: Car, title: t('advisor.rec.affordableCarBudget'), value: formatINR(carBudget), detail: t('advisor.rec.monthsSalary', { months: 15 }), color: '#F59E0B' },
-                        { icon: PiggyBank, title: t('advisor.rec.downPayment20'), value: formatINR(downPay), detail: t('advisor.rec.savePerMonthForMonths', { amount: formatINR(monthlySIP), months: saveMonths }), color: '#3B82F6' },
-                        { icon: Shield, title: t('advisor.rec.estimatedCarEMI'), value: formatINR(carEMI) + '/mo', detail: t('advisor.rec.financedOverYears', { pct: 80, years: 5 }), color: '#10B981' },
+                        { icon: Car, title: t('advisor.rec.affordableCarBudget'), value: formatINR(carBudget), detail: t('advisor.rec.monthsSalary', { months: 15 }), color: 'warning' },
+                        { icon: PiggyBank, title: t('advisor.rec.downPayment20'), value: formatINR(downPay), detail: t('advisor.rec.savePerMonthForMonths', { amount: formatINR(monthlySIP), months: saveMonths }), color: 'info' },
+                        { icon: Shield, title: t('advisor.rec.estimatedCarEMI'), value: formatINR(carEMI) + '/mo', detail: t('advisor.rec.financedOverYears', { pct: 80, years: 5 }), color: 'success' },
                     );
                     break;
                 }
@@ -223,10 +227,10 @@ export default function AIFinancialAssistant() {
                     targetCorpus = fv10;
                     timeline = t('advisor.rec.growthPlanTimeline');
                     recs.push(
-                        { icon: TrendingUp, title: t('advisor.rec.monthlySIPLabel'), value: formatINR(idealSIP) + '/mo', detail: t('advisor.rec.pctOfSurplus', { pct: 50 }), color: '#10B981' },
-                        { icon: PiggyBank, title: t('advisor.rec.fiveYearValue'), value: formatINR(fv5), detail: t('advisor.rec.at12Return'), color: '#3B82F6' },
-                        { icon: Shield, title: t('advisor.rec.tenYearValue'), value: formatINR(fv10), detail: t('advisor.rec.powerOfCompounding'), color: '#8B5CF6' },
-                        { icon: Sparkles, title: t('advisor.rec.twentyYearValue'), value: formatINR(fv20), detail: t('advisor.rec.longTermWealthCreation'), color: '#F59E0B' },
+                        { icon: TrendingUp, title: t('advisor.rec.monthlySIPLabel'), value: formatINR(idealSIP) + '/mo', detail: t('advisor.rec.pctOfSurplus', { pct: 50 }), color: 'success' },
+                        { icon: PiggyBank, title: t('advisor.rec.fiveYearValue'), value: formatINR(fv5), detail: t('advisor.rec.at12Return'), color: 'info' },
+                        { icon: Shield, title: t('advisor.rec.tenYearValue'), value: formatINR(fv10), detail: t('advisor.rec.powerOfCompounding'), color: 'accent' },
+                        { icon: Sparkles, title: t('advisor.rec.twentyYearValue'), value: formatINR(fv20), detail: t('advisor.rec.longTermWealthCreation'), color: 'warning' },
                     );
                     break;
                 }
@@ -237,9 +241,9 @@ export default function AIFinancialAssistant() {
                     targetCorpus = businessFund;
                     timeline = t('advisor.rec.yearsToBuildFund', { years: saveYears });
                     recs.push(
-                        { icon: Briefcase, title: t('advisor.rec.businessFundTarget'), value: formatINR(businessFund), detail: t('advisor.rec.annualIncomeRecommended', { factor: '1.5x' }), color: '#EC4899' },
-                        { icon: TrendingUp, title: t('advisor.rec.monthlySavingsNeeded'), value: formatINR(monthlySIP) + '/mo', detail: t('advisor.rec.saveOverYears', { years: saveYears }), color: '#10B981' },
-                        { icon: Shield, title: t('advisor.rec.emergencyBuffer'), value: formatINR(expenses * 12), detail: t('advisor.rec.monthsExpensesBeforeStarting', { months: 12 }), color: '#F59E0B' },
+                        { icon: Briefcase, title: t('advisor.rec.businessFundTarget'), value: formatINR(businessFund), detail: t('advisor.rec.annualIncomeRecommended', { factor: '1.5x' }), color: 'chart5' },
+                        { icon: TrendingUp, title: t('advisor.rec.monthlySavingsNeeded'), value: formatINR(monthlySIP) + '/mo', detail: t('advisor.rec.saveOverYears', { years: saveYears }), color: 'success' },
+                        { icon: Shield, title: t('advisor.rec.emergencyBuffer'), value: formatINR(expenses * 12), detail: t('advisor.rec.monthsExpensesBeforeStarting', { months: 12 }), color: 'warning' },
                     );
                     break;
                 }
@@ -328,10 +332,10 @@ export default function AIFinancialAssistant() {
             chart: {
                 type: 'pie',
                 segments: [
-                    { label: t('advisor.chart.expenses'), value: expenses, color: '#EF4444' },
-                    { label: t('advisor.chart.emi'), value: emi || 1, color: '#F59E0B' },
-                    { label: t('advisor.chart.investmentsSIP'), value: plan.totalMonthlySIP, color: '#10B981' },
-                    { label: t('advisor.chart.remaining'), value: Math.max(0, salary - expenses - emi - plan.totalMonthlySIP), color: '#6366F1' },
+                    { label: t('advisor.chart.expenses'), value: expenses, color: lightColors.chart5 },
+                    { label: t('advisor.chart.emi'), value: emi || 1, color: lightColors.chartInterest },
+                    { label: t('advisor.chart.investmentsSIP'), value: plan.totalMonthlySIP, color: lightColors.chartReturns },
+                    { label: t('advisor.chart.remaining'), value: Math.max(0, salary - expenses - emi - plan.totalMonthlySIP), color: lightColors.chartPrincipal },
                 ],
             },
             projectionTitle: t('advisor.export.projectionTitle'),
@@ -408,11 +412,12 @@ export default function AIFinancialAssistant() {
                                             >
                                                 {isSelected && (
                                                     <motion.div initial={{ scale: 0 }} animate={{ scale: 1 }} className="absolute top-2 right-2 w-5 h-5 rounded-full bg-white/20 flex items-center justify-center">
-                                                        <Check size={12} className="text-foreground" />
+                                                        <Check size={12} className="text-white" />
                                                     </motion.div>
                                                 )}
-                                                <Icon size={20} className={isSelected ? 'text-foreground' : 'text-muted-foreground'} />
-                                                <p className={`text-xs font-bold mt-2 ${isSelected ? 'text-foreground' : 'text-muted-foreground/80'}`}>{g.label}</p>
+                                                {/* Selected: white on the gradient (the theme sheet darkens the gradient until white passes). */}
+                                                <Icon size={20} className={isSelected ? 'text-white' : 'text-muted-foreground'} />
+                                                <p className={`text-xs font-bold mt-2 ${isSelected ? 'text-white' : 'text-muted-foreground'}`}>{g.label}</p>
                                             </motion.button>
                                         );
                                     })}
@@ -448,7 +453,7 @@ export default function AIFinancialAssistant() {
                                         <circle cx="60" cy="60" r="50" stroke={c.border} strokeWidth="10" fill="none" />
                                         <motion.circle
                                             cx="60" cy="60" r="50"
-                                            stroke={plan.score >= 70 ? '#10B981' : plan.score >= 40 ? '#F59E0B' : '#EF4444'}
+                                            stroke={plan.score >= 70 ? c.success : plan.score >= 40 ? c.warning : c.danger}
                                             strokeWidth="10" fill="none"
                                             strokeLinecap="round"
                                             strokeDasharray={`${plan.score * 3.14} 314`}
@@ -475,10 +480,10 @@ export default function AIFinancialAssistant() {
                             <div className="p-4 rounded-2xl bg-card border border-border mb-4">
                                 <h3 className="text-xs font-bold text-muted-foreground uppercase tracking-wider mb-3">{t('advisor.monthlyBudget')}</h3>
                                 <div className="grid grid-cols-2 gap-2.5">
-                                    <BudgetCard label={t('advisor.budget.grossIncome')} value={formatINR(salary)} color="#10B981" />
-                                    <BudgetCard label={t('advisor.budget.estPostTax')} value={formatINR(plan.postTaxMonthly)} color="#3B82F6" />
-                                    <BudgetCard label={t('advisor.expenses')} value={formatINR(expenses)} color="#EF4444" />
-                                    <BudgetCard label={t('advisor.emi')} value={formatINR(emi)} color="#F59E0B" />
+                                    <BudgetCard label={t('advisor.budget.grossIncome')} value={formatINR(salary)} color={c.success} />
+                                    <BudgetCard label={t('advisor.budget.estPostTax')} value={formatINR(plan.postTaxMonthly)} color={c.info} />
+                                    <BudgetCard label={t('advisor.expenses')} value={formatINR(expenses)} color={c.danger} />
+                                    <BudgetCard label={t('advisor.emi')} value={formatINR(emi)} color={c.warning} />
                                 </div>
                                 <div className="mt-3 p-3 rounded-xl bg-amber-500/5 border border-amber-500/20">
                                     <div className="flex justify-between items-center">
@@ -499,25 +504,25 @@ export default function AIFinancialAssistant() {
                                 <p className="text-[10px] text-muted-foreground mb-3">{t('advisor.estPostTax')}: <span className="font-bold text-foreground">{formatINR(plan.postTaxMonthly)}/mo</span> ({t('advisor.taxPerYear', { amount: formatINR(plan.annualTax) })})</p>
                                 {/* Progress bar */}
                                 <div className="flex rounded-full overflow-hidden h-3 mb-3">
-                                    <div style={{ width: '50%' }} className="bg-blue-500" />
-                                    <div style={{ width: '30%' }} className="bg-purple-500" />
-                                    <div style={{ width: '20%' }} className="bg-green-500" />
+                                    <div style={{ width: '50%', backgroundColor: c.chartPrincipal }} />
+                                    <div style={{ width: '30%', backgroundColor: c.chart4 }} />
+                                    <div style={{ width: '20%', backgroundColor: c.chartReturns }} />
                                 </div>
                                 <div className="grid grid-cols-3 gap-2 text-center">
-                                    <div>
-                                        <div className="w-2 h-2 rounded-full bg-blue-500 mx-auto mb-1" />
+                                    <div className="min-w-0 break-words">
+                                        <div className="w-2 h-2 rounded-full mx-auto mb-1" style={{ backgroundColor: c.chartPrincipal }} />
                                         <p className="text-[10px] text-muted-foreground font-bold">{t('advisor.budget.needs')}</p>
                                         <p className="text-foreground text-xs font-bold">{formatINR(plan.needs50)}</p>
                                         <p className="text-[9px] text-muted-foreground">50%</p>
                                     </div>
-                                    <div>
-                                        <div className="w-2 h-2 rounded-full bg-purple-500 mx-auto mb-1" />
+                                    <div className="min-w-0 break-words">
+                                        <div className="w-2 h-2 rounded-full mx-auto mb-1" style={{ backgroundColor: c.chart4 }} />
                                         <p className="text-[10px] text-muted-foreground font-bold">{t('advisor.budget.wants')}</p>
                                         <p className="text-foreground text-xs font-bold">{formatINR(plan.wants30)}</p>
                                         <p className="text-[9px] text-muted-foreground">30%</p>
                                     </div>
-                                    <div>
-                                        <div className="w-2 h-2 rounded-full bg-green-500 mx-auto mb-1" />
+                                    <div className="min-w-0 break-words">
+                                        <div className="w-2 h-2 rounded-full mx-auto mb-1" style={{ backgroundColor: c.chartReturns }} />
                                         <p className="text-[10px] text-muted-foreground font-bold">{t('advisor.budget.savingsLabel')}</p>
                                         <p className="text-foreground text-xs font-bold">{formatINR(plan.savings20)}</p>
                                         <p className="text-[9px] text-muted-foreground">20%</p>
@@ -599,18 +604,19 @@ export default function AIFinancialAssistant() {
                                                     onClick={() => setExpandedGoal(isExpanded ? null : gp.goalId)}
                                                     className={`w-full p-4 flex items-center gap-3 bg-gradient-to-r ${gp.gradient}`}
                                                 >
-                                                    <div className="w-10 h-10 rounded-xl bg-white/15 flex items-center justify-center">
-                                                        <Icon size={20} className="text-foreground" />
+                                                    {/* White on the gradient: the theme sheet darkens the gradient until white passes. */}
+                                                    <div className="w-10 h-10 shrink-0 rounded-xl bg-white/15 flex items-center justify-center">
+                                                        <Icon size={20} className="text-white" />
                                                     </div>
                                                     <div className="flex-1 text-left">
-                                                        <p className="text-foreground font-bold text-sm">{gp.goalLabel}</p>
-                                                        <p className="text-foreground/70 text-[11px]">{gp.timeline}</p>
+                                                        <p className="text-white font-bold text-sm">{gp.goalLabel}</p>
+                                                        <p className="text-white text-[11px]">{gp.timeline}</p>
                                                     </div>
                                                     <div className="text-right mr-2">
-                                                        <p className="text-foreground font-bold text-sm">{formatINR(gp.monthlySIP)}/mo</p>
-                                                        <p className="text-foreground/50 text-[10px]">{t('advisor.monthlySIP')}</p>
+                                                        <p className="text-white font-bold text-sm">{formatINR(gp.monthlySIP)}/mo</p>
+                                                        <p className="text-white text-[10px]">{t('advisor.monthlySIP')}</p>
                                                     </div>
-                                                    {isExpanded ? <ChevronUp size={16} className="text-foreground/60" /> : <ChevronDown size={16} className="text-foreground/60" />}
+                                                    {isExpanded ? <ChevronUp size={16} className="text-white shrink-0" /> : <ChevronDown size={16} className="text-white shrink-0" />}
                                                 </button>
 
                                                 {/* Expanded Details */}
@@ -630,10 +636,11 @@ export default function AIFinancialAssistant() {
                                                                 </div>
                                                                 {gp.recommendations.map((rec, i) => {
                                                                     const RecIcon = rec.icon;
+                                                                    const recColor = c[rec.color];
                                                                     return (
                                                                         <div key={i} className="flex items-center gap-3">
-                                                                            <div className="w-9 h-9 rounded-lg flex items-center justify-center flex-shrink-0" style={{ backgroundColor: `${rec.color}15` }}>
-                                                                                <RecIcon size={16} style={{ color: rec.color }} />
+                                                                            <div className="w-9 h-9 rounded-lg flex items-center justify-center flex-shrink-0" style={{ backgroundColor: `${recColor}15` }}>
+                                                                                <RecIcon size={16} style={{ color: recColor }} />
                                                                             </div>
                                                                             <div className="flex-1">
                                                                                 <p className="text-muted-foreground text-[10px] uppercase font-bold tracking-wider">{rec.title}</p>

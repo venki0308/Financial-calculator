@@ -37,6 +37,17 @@ const CITY_OPTION_VALUES: ('metro' | 'tier2' | 'tier3')[] = ['metro', 'tier2', '
 
 // ─── Formatting ─────────────────────────────────────────────────────────────────
 
+// Tinted rows, chips and notes. The fill carries the colour's identity; the text class is one the theme
+// sheet (readable.generated.css) maps to a shade that passes 4.5:1 on that tint in the light and dark theme.
+const TONE = {
+  green: { text: 'text-green-500', row: 'bg-green-500/[0.03] border border-green-500/[0.12]', chip: 'bg-green-500/[0.08]', soft: 'bg-green-500/[0.06]', faint: 'bg-green-500/[0.04]', note: 'bg-green-500/[0.06] border border-green-500/20' },
+  lime: { text: 'text-lime-500', row: 'bg-lime-500/[0.03] border border-lime-500/[0.12]', chip: 'bg-lime-500/[0.08]', soft: 'bg-lime-500/[0.06]', faint: 'bg-lime-500/[0.04]', note: 'bg-lime-500/[0.06] border border-lime-500/20' },
+  amber: { text: 'text-amber-500', row: 'bg-amber-500/[0.03] border border-amber-500/[0.12]', chip: 'bg-amber-500/[0.08]', soft: 'bg-amber-500/[0.06]', faint: 'bg-amber-500/[0.04]', note: 'bg-amber-500/[0.06] border border-amber-500/20' },
+  red: { text: 'text-red-500', row: 'bg-red-500/[0.03] border border-red-500/[0.12]', chip: 'bg-red-500/[0.08]', soft: 'bg-red-500/[0.06]', faint: 'bg-red-500/[0.04]', note: 'bg-red-500/[0.08] border border-red-500/25' },
+  blue: { text: 'text-blue-500', row: 'bg-blue-500/[0.03] border border-blue-500/[0.12]', chip: 'bg-blue-500/[0.08]', soft: 'bg-blue-500/[0.06]', faint: 'bg-blue-500/[0.04]', note: 'bg-blue-500/[0.06] border border-blue-500/20' },
+} as const;
+type Tone = keyof typeof TONE;
+
 function fmt(n: number): string {
   return '₹' + Math.round(n).toLocaleString('en-IN');
 }
@@ -208,7 +219,7 @@ function ScoreDial({ score, label: overrideLabel }: { score: number; label?: str
   const c = useAppColors();
   const R = 90;
   const circ = Math.PI * R;
-  const color = score <= 40 ? '#ef4444' : score <= 75 ? '#f59e0b' : '#22c55e';
+  const color = score <= 40 ? c.danger : score <= 75 ? c.warning : c.success;
   const label = overrideLabel || (score <= 40 ? t('ins.health.scoreUnderinsured')
     : score <= 60 ? t('ins.health.scoreUnder')
     : score <= 75 ? t('ins.health.scoreAdequate')
@@ -699,10 +710,10 @@ export default function InsuranceCalculator() {
   const csrInsight = useMemo(() => {
     // Illustrative: show how CSR affects claim probability
     return [
-      { csr: 98, label: t('ins.advisor.csrExcellent', 'CSR 98%+'), desc: t('ins.advisor.csrExcellentDesc', '98 out of 100 claims settled. Top-tier insurers. Look for this.'), color: '#22c55e' },
-      { csr: 95, label: t('ins.advisor.csrGood', 'CSR 95-97%'), desc: t('ins.advisor.csrGoodDesc', '95-97 claims settled per 100. Reliable. Most major insurers fall here.'), color: '#84cc16' },
-      { csr: 90, label: t('ins.advisor.csrAvg', 'CSR 90-94%'), desc: t('ins.advisor.csrAvgDesc', '5-10 claims rejected per 100. Check complaint ratio before choosing.'), color: '#f59e0b' },
-      { csr: 85, label: t('ins.advisor.csrPoor', 'CSR <90%'), desc: t('ins.advisor.csrPoorDesc', 'More than 10% claims rejected. Avoid unless very low premiums justify the risk.'), color: '#ef4444' },
+      { csr: 98, label: t('ins.advisor.csrExcellent', 'CSR 98%+'), desc: t('ins.advisor.csrExcellentDesc', '98 out of 100 claims settled. Top-tier insurers. Look for this.'), tone: 'green' as Tone },
+      { csr: 95, label: t('ins.advisor.csrGood', 'CSR 95-97%'), desc: t('ins.advisor.csrGoodDesc', '95-97 claims settled per 100. Reliable. Most major insurers fall here.'), tone: 'lime' as Tone },
+      { csr: 90, label: t('ins.advisor.csrAvg', 'CSR 90-94%'), desc: t('ins.advisor.csrAvgDesc', '5-10 claims rejected per 100. Check complaint ratio before choosing.'), tone: 'amber' as Tone },
+      { csr: 85, label: t('ins.advisor.csrPoor', 'CSR <90%'), desc: t('ins.advisor.csrPoorDesc', 'More than 10% claims rejected. Avoid unless very low premiums justify the risk.'), tone: 'red' as Tone },
     ];
   }, [t]);
 
@@ -787,7 +798,7 @@ export default function InsuranceCalculator() {
     <div className="min-h-dvh bg-white dark:bg-background animate-fade-in">
 
       {/* ─── Header ──────────────────────────────────────────────────────────── */}
-      <div className="sticky top-0 z-10 bg-white dark:bg-[#0F172A] px-4 pt-14 pb-3 border-b border-slate-200 dark:border-border">
+      <div className="sticky top-0 z-10 bg-white dark:bg-background px-4 pt-14 pb-3 border-b border-slate-200 dark:border-border">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3">
             <button onClick={() => navigate(-1)} className="p-2 rounded-xl bg-slate-100 dark:bg-card border border-slate-200 dark:border-border">
@@ -987,10 +998,10 @@ export default function InsuranceCalculator() {
                   {underinsuranceAlerts.length > 0 && (
                     <div className="space-y-2">
                       {underinsuranceAlerts.map((alert, i) => (
-                        <div key={i} className="p-3 rounded-2xl flex gap-3 items-start" style={{ backgroundColor: alert.type === 'critical' ? '#EF444415' : '#F59E0B15', border: `1px solid ${alert.type === 'critical' ? '#EF444440' : '#F59E0B40'}` }}>
-                          <AlertTriangle className="w-5 h-5 flex-shrink-0 mt-0.5" style={{ color: alert.type === 'critical' ? '#EF4444' : '#F59E0B' }} />
+                        <div key={i} className={`p-3 rounded-2xl flex gap-3 items-start ${alert.type === 'critical' ? 'bg-red-500/[0.08] border border-red-500/25' : 'bg-amber-500/[0.08] border border-amber-500/25'}`}>
+                          <AlertTriangle className={`w-5 h-5 flex-shrink-0 mt-0.5 ${alert.type === 'critical' ? TONE.red.text : TONE.amber.text}`} />
                           <div>
-                            <p className="text-xs font-bold" style={{ color: alert.type === 'critical' ? '#EF4444' : '#F59E0B' }}>{alert.title}</p>
+                            <p className={`text-xs font-bold ${alert.type === 'critical' ? TONE.red.text : TONE.amber.text}`}>{alert.title}</p>
                             <p className="text-[10px] mt-0.5 text-muted-foreground">{alert.desc}</p>
                           </div>
                         </div>
@@ -1005,21 +1016,21 @@ export default function InsuranceCalculator() {
                       <h3 className="text-sm font-bold text-foreground">{t('ins.advisor.recTitle', 'Coverage Recommendation')}</h3>
                     </div>
                     <div className={`grid ${healthRec.topUpNeeded > 0 ? 'grid-cols-2' : 'grid-cols-1'} gap-2 mb-3`}>
-                      <div className="p-3 rounded-xl text-center" style={{ background: '#22c55e10' }}>
+                      <div className={`p-3 rounded-xl text-center min-w-0 ${TONE.green.soft}`}>
                         <p className="text-[9px] uppercase font-bold text-emerald-500">{t('ins.advisor.basePlan', 'Base Plan')}</p>
                         <p className="text-lg font-black text-emerald-600">{fmtCr(si)}</p>
                         <p className="text-[9px] text-muted-foreground">{t('ins.advisor.yourCurrent', 'Your current selection')}</p>
                       </div>
                       {healthRec.topUpNeeded > 0 && (
-                        <div className="p-3 rounded-xl text-center" style={{ background: '#3b82f610' }}>
+                        <div className={`p-3 rounded-xl text-center min-w-0 ${TONE.blue.soft}`}>
                           <p className="text-[9px] uppercase font-bold text-blue-500">{t('ins.advisor.topUp', '+ Top-Up Plan')}</p>
                           <p className="text-lg font-black text-blue-600">{fmtCr(healthRec.topUpNeeded)}</p>
                           <p className="text-[9px] text-muted-foreground">~{fmt(healthRec.topUpPremiumEst)}/{t('ins.life.yr', 'yr')}</p>
                         </div>
                       )}
                     </div>
-                    <div className="p-3 rounded-xl" style={{ background: healthRec.isAdequate ? '#22c55e10' : '#f59e0b10', border: `1px solid ${healthRec.isAdequate ? '#22c55e30' : '#f59e0b30'}` }}>
-                      <p className="text-[11px] leading-relaxed" style={{ color: healthRec.isAdequate ? '#22c55e' : '#f59e0b' }}>
+                    <div className={`p-3 rounded-xl ${healthRec.isAdequate ? TONE.green.note : TONE.amber.note}`}>
+                      <p className={`text-[11px] leading-relaxed ${healthRec.isAdequate ? TONE.green.text : TONE.amber.text}`}>
                         {healthRec.isAdequate
                           ? t('ins.advisor.recAdequate', 'Your coverage meets the recommended level for your city and family profile.')
                           : t('ins.advisor.recTopUp', { total: fmtCr(healthRec.totalNeed), topUp: fmtCr(healthRec.topUpNeeded), premium: fmt(healthRec.topUpPremiumEst), defaultValue: 'Recommended total: {{total}}. Add a top-up of {{topUp}} at ~{{premium}}/yr for full protection.' })}
@@ -1226,9 +1237,9 @@ export default function InsuranceCalculator() {
                     </div>
                     <div className="space-y-1.5">
                       {hospitalCosts.map((item, i) => (
-                        <div key={i} className="flex items-center justify-between p-2 rounded-lg" style={{ background: si < item.cost ? '#ef44440a' : '#22c55e0a' }}>
-                          <span className="text-[11px] font-medium text-foreground">{item.procedure}</span>
-                          <div className="text-right">
+                        <div key={i} className={`flex items-center justify-between gap-3 p-2 rounded-lg ${si < item.cost ? TONE.red.faint : TONE.green.faint}`}>
+                          <span className="text-[11px] font-medium text-foreground min-w-0 break-words">{item.procedure}</span>
+                          <div className="text-right shrink-0">
                             <span className={`text-[10px] font-bold ${si < item.cost ? 'text-red-500' : 'text-emerald-500'}`}>{item.range}</span>
                             {si < item.cost && <p className="text-[8px] text-red-400">{t('ins.advisor.exceedsCover', 'exceeds your cover')}</p>}
                           </div>
@@ -1268,10 +1279,11 @@ export default function InsuranceCalculator() {
                         <span className="text-[10px] font-bold text-foreground">{t('ins.advisor.whatIfCover', 'Coverage')}</span>
                         <span className="text-[10px] font-bold text-blue-500">{fmtCr(whatIfSi)}</span>
                       </div>
-                      <input type="range" min={300000} max={10000000} step={100000} value={whatIfSi} onChange={e => setWhatIfSi(Number(e.target.value))} className="w-full accent-blue-500 h-2" />
+                      {/* 48 px tall for the finger; the negative margin keeps the row where it was. */}
+                      <input type="range" min={300000} max={10000000} step={100000} value={whatIfSi} onChange={e => setWhatIfSi(Number(e.target.value))} className="w-full accent-blue-500 h-12 -my-5" />
                       <div className="flex justify-between text-[8px] text-muted-foreground"><span>₹3L</span><span>₹25L</span><span>₹50L</span><span>₹1Cr</span></div>
                     </div>
-                    <div className="p-3 rounded-xl text-center" style={{ background: '#3b82f610' }}>
+                    <div className={`p-3 rounded-xl text-center ${TONE.blue.soft}`}>
                       <p className="text-[9px] text-muted-foreground uppercase font-bold">{t('ins.advisor.whatIfPremium', 'Estimated Annual Premium')}</p>
                       <p className="text-xl font-black text-blue-600">{fmtRange(whatIfHealthPremium.lo, whatIfHealthPremium.hi)}</p>
                       <p className="text-[9px] text-muted-foreground mt-0.5">≈ {fmtRange(Math.round(whatIfHealthPremium.lo / 12 / 100) * 100, Math.round(whatIfHealthPremium.hi / 12 / 100) * 100)}/{t('ins.health.perMonth', 'mo')}</p>
@@ -1287,12 +1299,12 @@ export default function InsuranceCalculator() {
                     <p className="text-[10px] text-muted-foreground mb-3">{t('ins.advisor.csrDesc', 'CSR (Claim Settlement Ratio) = claims paid ÷ claims received. Higher = better.')}</p>
                     <div className="space-y-1.5">
                       {csrInsight.map((tier, i) => (
-                        <div key={i} className="flex items-center gap-3 p-2.5 rounded-xl" style={{ background: `${tier.color}08`, border: `1px solid ${tier.color}20` }}>
-                          <div className="w-10 h-10 rounded-lg flex items-center justify-center flex-shrink-0" style={{ background: `${tier.color}15` }}>
-                            <span className="text-sm font-black" style={{ color: tier.color }}>{tier.csr}%</span>
+                        <div key={i} className={`flex items-center gap-3 p-2.5 rounded-xl ${TONE[tier.tone].row}`}>
+                          <div className={`min-w-[2.5rem] min-h-[2.5rem] px-1 rounded-lg flex items-center justify-center flex-shrink-0 ${TONE[tier.tone].chip}`}>
+                            <span className={`text-sm font-black ${TONE[tier.tone].text}`}>{tier.csr}%</span>
                           </div>
-                          <div className="flex-1">
-                            <p className="text-[11px] font-bold" style={{ color: tier.color }}>{tier.label}</p>
+                          <div className="flex-1 min-w-0">
+                            <p className={`text-[11px] font-bold ${TONE[tier.tone].text}`}>{tier.label}</p>
                             <p className="text-[10px] text-muted-foreground">{tier.desc}</p>
                           </div>
                         </div>
@@ -1399,7 +1411,7 @@ export default function InsuranceCalculator() {
               </div>
               <input type="range" min={10} max={40} step={5} value={policyTerm}
                 onChange={e => setPolicyTerm(Number(e.target.value))}
-                className="w-full h-2 rounded-full accent-brand-green cursor-pointer" />
+                className="w-full h-12 -my-5 rounded-full accent-brand-green cursor-pointer" />
               <div className="flex justify-between text-[9px] text-muted-foreground mt-1">
                 {[10, 15, 20, 25, 30, 35, 40].map(y => <span key={y}>{y}</span>)}
               </div>
@@ -1475,14 +1487,14 @@ export default function InsuranceCalculator() {
               </div>
               <div className="space-y-2">
                 {[
-                  { label: t('ins.advisor.lifeIncome', 'Income Replacement (15× annual)'), value: lifeCoverDetailed.incomeReplace, color: '#22c55e' },
-                  ...(lifeCoverDetailed.loanCover > 0 ? [{ label: t('ins.advisor.lifeLoan', 'Outstanding Loans'), value: lifeCoverDetailed.loanCover, color: '#ef4444' }] : []),
-                  { label: t('ins.advisor.lifeChild', 'Children Education Fund'), value: lifeCoverDetailed.childEducation, color: '#3b82f6' },
-                  { label: t('ins.advisor.lifeEmergency', 'Emergency Fund (1 yr income)'), value: lifeCoverDetailed.emergencyFund, color: '#f59e0b' },
+                  { label: t('ins.advisor.lifeIncome', 'Income Replacement (15× annual)'), value: lifeCoverDetailed.incomeReplace, tone: 'green' as Tone },
+                  ...(lifeCoverDetailed.loanCover > 0 ? [{ label: t('ins.advisor.lifeLoan', 'Outstanding Loans'), value: lifeCoverDetailed.loanCover, tone: 'red' as Tone }] : []),
+                  { label: t('ins.advisor.lifeChild', 'Children Education Fund'), value: lifeCoverDetailed.childEducation, tone: 'blue' as Tone },
+                  { label: t('ins.advisor.lifeEmergency', 'Emergency Fund (1 yr income)'), value: lifeCoverDetailed.emergencyFund, tone: 'amber' as Tone },
                 ].map((item, i) => (
-                  <div key={i} className="flex items-center justify-between p-2.5 rounded-xl" style={{ background: `${item.color}08` }}>
-                    <span className="text-[11px] text-muted-foreground">{item.label}</span>
-                    <span className="text-xs font-bold" style={{ color: item.color }}>{fmtCr(item.value)}</span>
+                  <div key={i} className={`flex items-center justify-between gap-3 p-2.5 rounded-xl ${TONE[item.tone].faint}`}>
+                    <span className="text-[11px] text-muted-foreground min-w-0 break-words">{item.label}</span>
+                    <span className={`text-xs font-bold shrink-0 ${TONE[item.tone].text}`}>{fmtCr(item.value)}</span>
                   </div>
                 ))}
                 <div className="flex items-center justify-between p-3 rounded-xl bg-brand-green/10 border border-brand-green/20 mt-1">
@@ -1616,14 +1628,14 @@ export default function InsuranceCalculator() {
                   <span className="text-[10px] font-bold text-foreground">{t('ins.advisor.whatIfTerm', 'Policy Term')}</span>
                   <span className="text-[10px] font-bold text-blue-500">{whatIfTerm} {t('ins.health.years', 'years')}</span>
                 </div>
-                <input type="range" min={10} max={40} step={5} value={whatIfTerm} onChange={e => setWhatIfTerm(Number(e.target.value))} className="w-full accent-blue-500 h-2" />
+                <input type="range" min={10} max={40} step={5} value={whatIfTerm} onChange={e => setWhatIfTerm(Number(e.target.value))} className="w-full accent-blue-500 h-12 -my-5" />
                 <div className="flex justify-between text-[8px] text-muted-foreground">{[10, 15, 20, 25, 30, 35, 40].map(y => <span key={y}>{y}</span>)}</div>
               </div>
-              <div className="p-3 rounded-xl text-center" style={{ background: '#3b82f610' }}>
+              <div className={`p-3 rounded-xl text-center ${TONE.blue.soft}`}>
                 <p className="text-[9px] text-muted-foreground uppercase font-bold">{fmtCr(activeCover)} · {whatIfTerm}-{t('ins.life.yearTerm', 'year term')}</p>
                 <p className="text-xl font-black text-blue-600">{fmtRange(whatIfLifePremium.lo, whatIfLifePremium.hi)}<span className="text-xs font-normal text-muted-foreground"> /{t('ins.life.year', 'year')}</span></p>
                 {whatIfTerm !== policyTerm && (
-                  <p className="text-[10px] mt-1" style={{ color: whatIfLifePremium.lo < termRange.lo ? '#22c55e' : '#f59e0b' }}>
+                  <p className={`text-[10px] mt-1 ${whatIfLifePremium.lo < termRange.lo ? TONE.green.text : TONE.amber.text}`}>
                     {whatIfLifePremium.lo < termRange.lo
                       ? `↓ ${fmt(termRange.lo - whatIfLifePremium.lo)} ${t('ins.advisor.lessPerYear', 'less/year vs your selection')}`
                       : `↑ ${fmt(whatIfLifePremium.lo - termRange.lo)} ${t('ins.advisor.morePerYear', 'more/year vs your selection')}`}

@@ -92,8 +92,8 @@ function showToast(message: string, isError = false) {
         border: `1px solid ${c.border}`,
         borderLeft: `4px solid ${isError ? (isDark ? '#ef4444' : '#dc2626') : (isDark ? '#10B981' : '#059669')}`,
         padding: '12px 22px', borderRadius: '12px', fontSize: '14px', fontWeight: '600',
-        zIndex: '99999', boxShadow: isDark ? '0 4px 20px rgba(0,0,0,0.5)' : '0 4px 20px rgba(0,0,0,0.1)', whiteSpace: 'nowrap',
-        maxWidth: '90vw', textAlign: 'center',
+        zIndex: '99999', boxShadow: isDark ? '0 4px 20px rgba(0,0,0,0.5)' : '0 4px 20px rgba(0,0,0,0.1)',
+        width: 'max-content', maxWidth: '90vw', overflowWrap: 'anywhere', textAlign: 'center',
     });
     document.body.appendChild(t);
     setTimeout(() => t.remove(), 4000);

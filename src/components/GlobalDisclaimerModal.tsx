@@ -60,11 +60,11 @@ export default function GlobalDisclaimerModal() {
     if (!visible) return null;
 
     return (
-        <div className="fixed inset-0 z-[99999] flex items-center justify-center p-4" style={{ backgroundColor: 'rgba(0,0,0,0.7)' }}>
+        <div className="fixed inset-0 z-[99999] flex items-center justify-center p-4 bg-black/70">
             <div className="w-full max-w-md bg-card border border-border rounded-2xl flex flex-col shadow-2xl overflow-hidden" style={{ maxHeight: '85vh' }}>
                 {/* Header */}
                 <div className="p-6 pb-4 border-b border-border text-center">
-                    <h2 className="text-2xl font-bold bg-gradient-to-r from-emerald-500 to-teal-500 dark:from-emerald-400 dark:to-teal-400 bg-clip-text text-transparent mb-1">
+                    <h2 className="text-2xl font-bold bg-gradient-to-r from-emerald-600 to-teal-600 dark:from-emerald-400 dark:to-teal-400 bg-clip-text text-transparent mb-1">
                         {t('disclaimer.welcome')}
                     </h2>
                     <p className="text-muted-foreground text-sm font-medium">{t('disclaimer.subtitle')}</p>

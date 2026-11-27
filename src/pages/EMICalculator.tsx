@@ -8,6 +8,7 @@ import {
 } from 'lucide-react';
 import { nativeShare } from '../utils/nativeShare';
 import { useAppColors } from '../theme/useAppColors';
+import { lightColors } from '../theme/colors';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
     Chart as ChartJS, ArcElement, Tooltip, Legend,
@@ -264,7 +265,7 @@ export default function EMICalculator() {
         labels: [t('emi.principal'), t('emi.interest')],
         datasets: [{
             data: [principal, result.totalInterest],
-            backgroundColor: ['#10B981', '#F59E0B'],
+            backgroundColor: [c.chartPrincipal, c.chartInterest],
             borderColor: [c.card, c.card],
             borderWidth: 2,
         }]
@@ -476,8 +477,9 @@ export default function EMICalculator() {
             chart: {
                 type: 'pie',
                 segments: [
-                    { label: 'Principal Amount', value: principal, color: '#10B981' },
-                    { label: 'Total Interest', value: result.totalInterest, color: '#EF4444' },
+                    // The report is on white paper: the light-theme principal/interest pair.
+                    { label: 'Principal Amount', value: principal, color: lightColors.chartPrincipal },
+                    { label: 'Total Interest', value: result.totalInterest, color: lightColors.chartInterest },
                 ],
             },
             projectionTitle: 'Amortization Schedule',
@@ -550,7 +552,7 @@ export default function EMICalculator() {
     return (
         <div className="min-h-dvh bg-white dark:bg-background animate-fade-in">
             {/* ── Header ───────────────────────────────────────────── */}
-            <div className="sticky top-0 z-10 bg-white dark:bg-[#0F172A]  px-4 pt-14 pb-3">
+            <div className="sticky top-0 z-10 bg-white dark:bg-background  px-4 pt-14 pb-3">
                 <div className="flex items-center justify-between">
                     <div className="flex items-center gap-3">
                         <button onClick={() => navigate(-1)} className="p-2 rounded-xl bg-slate-100 dark:bg-card border border-slate-200 dark:border-border">
@@ -664,7 +666,7 @@ export default function EMICalculator() {
                     <div className="text-center mb-5">
                         <p className="text-muted-foreground text-sm mb-1">{t('emi.monthlyEmi')}</p>
                         <motion.p key={result.emi} initial={{ scale: 0.9, opacity: 0 }} animate={{ scale: 1, opacity: 1 }}
-                            className="text-3xl font-bold bg-gradient-to-r from-emerald-600 to-green-500 dark:from-emerald-400 dark:to-green-300 bg-clip-text text-transparent">
+                            className="text-3xl font-bold bg-gradient-to-r from-emerald-700 to-emerald-600 dark:from-emerald-400 dark:to-green-300 bg-clip-text text-transparent">
                             {formatINR(result.emi)}
                         </motion.p>
                         {result.emi > 100000 && (
@@ -676,14 +678,17 @@ export default function EMICalculator() {
                     <div className="h-44 mb-6 flex justify-center">
                         <Pie ref={chartRef} data={chartData} options={{
                             responsive: true, maintainAspectRatio: false,
-                            plugins: { legend: { display: false }, tooltip: { enabled: true } }
+                            plugins: {
+                                legend: { display: false },
+                                tooltip: { enabled: true, backgroundColor: c.card, titleColor: c.text, bodyColor: c.text, borderColor: c.border, borderWidth: 1 },
+                            }
                         }} />
                     </div>
 
                     <div className="grid grid-cols-2 gap-3 mb-5">
                         <div className="text-center p-3 rounded-xl bg-muted/30 border border-slate-200 dark:border-transparent">
                             <div className="flex items-center justify-center gap-1.5 mb-1">
-                                <span className="w-2.5 h-2.5 rounded-full bg-emerald-500" />
+                                <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: c.chartPrincipal }} />
                                 <span className="text-slate-600 dark:text-muted-foreground text-[10px] uppercase font-bold tracking-wider">{t('emi.principal')}</span>
                             </div>
                             <p className="text-slate-900 dark:text-foreground font-bold text-sm">{formatINR(principal)}</p>
@@ -691,7 +696,7 @@ export default function EMICalculator() {
                         </div>
                         <div className="text-center p-3 rounded-xl bg-muted/30 border border-slate-200 dark:border-transparent">
                             <div className="flex items-center justify-center gap-1.5 mb-1">
-                                <span className="w-2.5 h-2.5 rounded-full bg-amber-500" />
+                                <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: c.chartInterest }} />
                                 <span className="text-slate-600 dark:text-muted-foreground text-[10px] uppercase font-bold tracking-wider">{t('emi.interest')}</span>
                             </div>
                             <p className="text-slate-900 dark:text-foreground font-bold text-sm">{formatINR(result.totalInterest)}</p>
@@ -770,7 +775,7 @@ export default function EMICalculator() {
                                                             </td>
                                                             <td className="py-1.5 text-right text-muted-foreground dark:text-muted-foreground">{formatINR(row.openingBalance)}</td>
                                                             <td className="py-1.5 text-right text-slate-800 dark:text-foreground font-medium">{formatINR(row.emi)}</td>
-                                                            <td className="py-1.5 text-right text-emerald-600 dark:text-emerald-400">{formatINR(row.principal)}</td>
+                                                            <td className="py-1.5 text-right text-blue-600 dark:text-blue-400">{formatINR(row.principal)}</td>
                                                             <td className="py-1.5 text-right text-amber-600 dark:text-amber-400">{formatINR(row.interest)}</td>
                                                             <td className="py-1.5 text-right text-slate-800 dark:text-foreground">{formatINR(row.closingBalance)}</td>
                                                             <td className="py-1.5 text-right text-muted-foreground dark:text-muted-foreground">{formatINR(row.cumulativePrincipal)}</td>
@@ -785,7 +790,7 @@ export default function EMICalculator() {
                                             <div className="flex items-center justify-between pt-3 border-t border-slate-200 dark:border-border mt-2">
                                                 <button onClick={() => setAmortPage(Math.max(0, amortPage - 1))}
                                                     disabled={amortPage === 0}
-                                                    className="p-2 rounded-lg bg-slate-100 dark:bg-card border-border text-muted-foreground dark:text-muted-foreground disabled:opacity-30">
+                                                    className="p-2 rounded-lg bg-slate-100 dark:bg-card border-border text-muted-foreground dark:text-muted-foreground disabled:opacity-50">
                                                     <ChevronLeft size={14} />
                                                 </button>
                                                 <span className="text-muted-foreground text-[10px] font-medium">
@@ -793,7 +798,7 @@ export default function EMICalculator() {
                                                 </span>
                                                 <button onClick={() => setAmortPage(Math.min(totalPages - 1, amortPage + 1))}
                                                     disabled={amortPage === totalPages - 1}
-                                                    className="p-2 rounded-lg bg-slate-100 dark:bg-card border-border text-muted-foreground dark:text-muted-foreground disabled:opacity-30">
+                                                    className="p-2 rounded-lg bg-slate-100 dark:bg-card border-border text-muted-foreground dark:text-muted-foreground disabled:opacity-50">
                                                     <ChevronRight size={14} />
                                                 </button>
                                             </div>
@@ -873,15 +878,16 @@ export default function EMICalculator() {
                                                         })}
                                                     </p>
                                                 </div>
-                                                <div className="grid grid-cols-3 gap-2">
+                                                {/* Three in a row while the amounts fit; a card moves to the next row at large text sizes. */}
+                                                <div className="flex flex-wrap gap-2">
                                                     {[
                                                         { label: t('emi.payMoreNewTenure', 'New tenure'), value: `${Math.floor(payMoreResult.monthsNew / 12)}y ${payMoreResult.monthsNew % 12}m`, color: 'text-slate-800 dark:text-foreground' },
                                                         { label: t('emi.payMoreMonthsSaved', 'Months saved'), value: String(payMoreResult.monthsSaved), color: 'text-indigo-600 dark:text-indigo-400' },
                                                         { label: t('emi.prepayInterestSaved', 'Interest saved'), value: formatINR(payMoreResult.interestSaved), color: 'text-emerald-600 dark:text-emerald-400' },
                                                     ].map(item => (
-                                                        <div key={item.label} className="p-3 rounded-xl bg-muted/40 text-center">
+                                                        <div key={item.label} className="flex-1 basis-[30%] p-3 rounded-xl bg-muted/40 text-center">
                                                             <p className="text-muted-foreground text-[9px] uppercase font-bold mb-1">{item.label}</p>
-                                                            <p className={`font-bold text-xs ${item.color}`}>{item.value}</p>
+                                                            <p className={`font-bold text-xs whitespace-nowrap ${item.color}`}>{item.value}</p>
                                                         </div>
                                                     ))}
                                                 </div>
@@ -1092,7 +1098,7 @@ export default function EMICalculator() {
 
                 {/* ── Reminder Config ─────────────────────────────── */}
                 <div className="bg-white dark:bg-card border border-slate-200 dark:border-border rounded-2xl p-4 mb-5 shadow-sm dark:shadow-none">
-                    <label className="flex items-center gap-3 cursor-pointer">
+                    <label className="flex items-center gap-3 cursor-pointer min-h-[48px]">
                         <input type="checkbox" checked={enableReminder} onChange={(e) => setEnableReminder(e.target.checked)} className="w-5 h-5 accent-violet-600 rounded-md" />
                         <div>
                             <p className="font-bold text-slate-800 dark:text-foreground text-sm">{t('emi.monthlyEmiReminder')}</p>

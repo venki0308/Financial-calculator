@@ -22,6 +22,7 @@ import { calculateScssStatus, type ScssStatusInput } from '../utils/investmentSt
 import { exportToPDF, exportToExcel, ExportConfig } from '../utils/exportReport';
 import { useCalculatorStore } from '../store/useCalculatorStore';
 import { useAppColors } from '../theme/useAppColors';
+import { lightColors } from '../theme/colors';
 import { todayStr, parseLocalDate } from '../utils/dateUtils';
 import { formatDateUI } from '../utils/uiLocale';
 import { useHistoryTracker } from '../hooks/useHistoryTracker';
@@ -105,11 +106,12 @@ export default function SCSSCalculator() {
         labels: [t('scss.principalLabel'), t('scss.totalInterestLabel')],
         datasets: [{
             data: [investment, result.totalInterest],
-            backgroundColor: ['#3B82F6', '#8B5CF6'],
+            backgroundColor: [c.chartPrincipal, c.chartInterest],
             borderColor: [c.card, c.card],
             borderWidth: 2,
         }],
-    }), [investment, result.totalInterest, c.card, t]);
+    }), [investment, result.totalInterest, c.card, c.chartPrincipal, c.chartInterest, t]);
+    const chartTooltip = { backgroundColor: c.card, titleColor: c.text, bodyColor: c.text, borderColor: c.border, borderWidth: 1 };
 
     const handleSave = () => {
         const calcId = `scss-${Date.now()}`;
@@ -155,8 +157,8 @@ export default function SCSSCalculator() {
             chart: {
                 type: 'pie',
                 segments: [
-                    { label: 'Principal Invested', value: investment, color: '#4F46E5' },
-                    { label: 'Total Interest', value: result.totalInterest, color: '#10B981' },
+                    { label: 'Principal Invested', value: investment, color: lightColors.chartPrincipal },
+                    { label: 'Total Interest', value: result.totalInterest, color: lightColors.chartInterest },
                 ],
             },
             projectionTitle: 'Annual Interest Payout Schedule',
@@ -283,24 +285,25 @@ export default function SCSSCalculator() {
 
                 {/* Result Card */}
                 <motion.div initial={{ opacity: 0, y: 15 }} animate={{ opacity: 1, y: 0 }} className="p-5 rounded-2xl bg-gradient-to-br from-purple-600/20 to-indigo-600/20 border border-purple-500/30">
-                    <p className="text-purple-600 dark:text-purple-300 text-[10px] font-bold uppercase tracking-wider mb-1">{t('scss.quarterlyIncome')}</p>
+                    {/* On the tinted card: secondary text for labels and the darker shades, so all pass in the light theme. */}
+                    <p className="text-purple-700 dark:text-purple-300 text-[10px] font-bold uppercase tracking-wider mb-1">{t('scss.quarterlyIncome')}</p>
                     <p className="text-3xl font-black text-foreground mb-4">{formatINR(result.quarterlyIncome)}</p>
                     <div className="grid grid-cols-2 gap-3">
                         <div>
-                            <p className="text-slate-500 dark:text-slate-400 text-[10px] uppercase font-bold">{t('scss.annualIncome')}</p>
-                            <p className="text-green-600 dark:text-brand-green font-bold text-sm">{formatINR(result.annualInterest)}</p>
+                            <p className="text-slate-400 text-[10px] uppercase font-bold">{t('scss.annualIncome')}</p>
+                            <p className="text-green-800 dark:text-emerald-400 font-bold text-sm">{formatINR(result.annualInterest)}</p>
                         </div>
                         <div>
-                            <p className="text-slate-500 dark:text-slate-400 text-[10px] uppercase font-bold">{t('scss.totalInterestYrs', { years: tenure })}</p>
+                            <p className="text-slate-400 text-[10px] uppercase font-bold">{t('scss.totalInterestYrs', { years: tenure })}</p>
                             <p className="text-slate-800 dark:text-slate-100 font-bold text-sm">{formatINR(result.totalInterest)}</p>
                         </div>
                         <div>
-                            <p className="text-slate-500 dark:text-slate-400 text-[10px] uppercase font-bold">{t('scss.principal')}</p>
-                            <p className="text-blue-600 dark:text-blue-400 font-bold text-sm">{formatINR(investment)}</p>
+                            <p className="text-slate-400 text-[10px] uppercase font-bold">{t('scss.principal')}</p>
+                            <p className="text-blue-700 dark:text-blue-400 font-bold text-sm">{formatINR(investment)}</p>
                         </div>
                         <div>
-                            <p className="text-slate-500 dark:text-slate-400 text-[10px] uppercase font-bold">{t('scss.maturityAmount')}</p>
-                            <p className="text-amber-600 dark:text-amber-400 font-bold text-sm">{formatINR(result.maturityAmount)}</p>
+                            <p className="text-slate-400 text-[10px] uppercase font-bold">{t('scss.maturityAmount')}</p>
+                            <p className="text-amber-800 dark:text-amber-400 font-bold text-sm">{formatINR(result.maturityAmount)}</p>
                         </div>
                     </div>
                     {saved ? (
@@ -325,9 +328,9 @@ export default function SCSSCalculator() {
                     <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="p-4 rounded-2xl bg-amber-500/10 border border-amber-500/20 flex items-start gap-3">
                         <IndianRupee size={16} className="text-amber-400 shrink-0 mt-0.5" />
                         <div>
-                            <p className="text-amber-600 dark:text-amber-400 font-bold text-xs mb-1">{t('scss.tdsApplicableTitle')}</p>
+                            <p className="text-amber-800 dark:text-amber-400 font-bold text-xs mb-1">{t('scss.tdsApplicableTitle')}</p>
                             <p className="text-slate-600 dark:text-slate-300 text-xs">{t('scss.tdsApplicableDesc', { annualInterest: formatINR(result.annualInterest), annualTDS: formatINR(result.annualTDS) })}</p>
-                            <p className="text-green-600 dark:text-brand-green font-bold text-xs mt-1">{t('scss.netQuarterlyAfterTDS', { amount: formatINR(result.netQuarterlyIncome) })}</p>
+                            <p className="text-green-800 dark:text-emerald-400 font-bold text-xs mt-1">{t('scss.netQuarterlyAfterTDS', { amount: formatINR(result.netQuarterlyIncome) })}</p>
                         </div>
                     </motion.div>
                 )}
@@ -336,7 +339,7 @@ export default function SCSSCalculator() {
                 <div className="p-4 rounded-2xl bg-card border border-border">
                     <h3 className="text-foreground font-bold text-sm mb-3">{t('scss.principalVsInterest')}</h3>
                     <div className="w-44 h-44 mx-auto">
-                        <Pie data={pieData} options={{ responsive: true, maintainAspectRatio: true, plugins: { legend: { labels: { color: c.textSecondary, font: { size: 11 } } } } }} />
+                        <Pie data={pieData} options={{ responsive: true, maintainAspectRatio: true, plugins: { legend: { labels: { color: c.textSecondary, font: { size: 11 } } }, tooltip: chartTooltip } }} />
                     </div>
                 </div>
 

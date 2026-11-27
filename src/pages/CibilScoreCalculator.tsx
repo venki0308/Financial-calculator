@@ -10,7 +10,7 @@ import NumberInput from '../components/NumberInput';
 import DisclaimerComponent from '../components/DisclaimerComponent';
 import { useTrackCalculator } from '../hooks/useTrackCalculator';
 import { exportToPDF, getEnglishT, type ExportConfig } from '../utils/exportReport';
-import { CIBIL_RANGES, getCibilTier, getTierId, CIBIL_TIPS, CIBIL_MYTHS, RBI_NOTES } from '../data/cibilData';
+import { CIBIL_RANGES, getCibilTier, getTierId, CIBIL_TIPS, CIBIL_MYTHS, RBI_NOTES, cibilTextColor, cibilFillColor } from '../data/cibilData';
 import { todayStr } from '../utils/dateUtils';
 import { cibilTierLabel, cibilTipText } from '../utils/loanUi';
 
@@ -42,6 +42,9 @@ export default function CibilScoreCalculator() {
     const effectiveScore = isNH ? 0 : score;
     const tier = getCibilTier(effectiveScore);
     const tierId = getTierId(effectiveScore);
+    // The tier colour as readable text in this theme, and as a fill that carries white text.
+    const tierText = cibilTextColor(tier.color, c.isDark);
+    const tierFill = cibilFillColor(tier.color);
 
     // Credit card data for personalization
     const cards = getAllCreditCards().filter(cc => cc.isActive);
@@ -70,30 +73,30 @@ export default function CibilScoreCalculator() {
         const a: Array<{ priority: string; color: string; title: string; desc: string; impact: string; time: string }> = [];
         if (isNH) {
             a.push(
-                { priority: 'High', color: '#F59E0B', title: t('cibil.actGetCard', 'Get a Secured Credit Card'), desc: t('cibil.actGetCardDesc', 'Open a card against a fixed deposit. Use it for small purchases and pay the full bill every month.'), impact: '0→700+', time: `6-12 ${t('cibil.mo', 'mo')}` },
-                { priority: 'Medium', color: '#3B82F6', title: t('cibil.actSmallLoan', 'Take a Small Consumer Loan'), desc: t('cibil.actSmallLoanDesc', '₹5,000 EMI paid on time for 12 months builds solid credit.'), impact: '+50-100', time: `12 ${t('cibil.mo', 'mo')}` },
-                { priority: 'Medium', color: '#3B82F6', title: t('cibil.actMaintain12', 'Clean Record for 12 Months'), desc: t('cibil.actMaintain12Desc', '12 months clean → 700+ score → qualifies for most loans.'), impact: '→700+', time: `12 ${t('cibil.mo', 'mo')}` },
+                { priority: 'High', color: c.warning, title: t('cibil.actGetCard', 'Get a Secured Credit Card'), desc: t('cibil.actGetCardDesc', 'Open a card against a fixed deposit. Use it for small purchases and pay the full bill every month.'), impact: '0→700+', time: `6-12 ${t('cibil.mo', 'mo')}` },
+                { priority: 'Medium', color: c.info, title: t('cibil.actSmallLoan', 'Take a Small Consumer Loan'), desc: t('cibil.actSmallLoanDesc', '₹5,000 EMI paid on time for 12 months builds solid credit.'), impact: '+50-100', time: `12 ${t('cibil.mo', 'mo')}` },
+                { priority: 'Medium', color: c.info, title: t('cibil.actMaintain12', 'Clean Record for 12 Months'), desc: t('cibil.actMaintain12Desc', '12 months clean → 700+ score → qualifies for most loans.'), impact: '→700+', time: `12 ${t('cibil.mo', 'mo')}` },
             );
             return a;
         }
         if (utilization !== null && utilization > 50)
-            a.push({ priority: 'Critical', color: '#EF4444', title: t('cibil.actReduceUtil', 'Urgently Reduce Utilization'), desc: t('cibil.actReduceUtilDesc', { pct: Math.round(utilization), defaultValue: 'At {{pct}}% — pay down to below 30% of limit.' }), impact: '+20-50', time: `1-2 ${t('cibil.mo', 'mo')}` });
+            a.push({ priority: 'Critical', color: c.danger, title: t('cibil.actReduceUtil', 'Urgently Reduce Utilization'), desc: t('cibil.actReduceUtilDesc', { pct: Math.round(utilization), defaultValue: 'At {{pct}}% — pay down to below 30% of limit.' }), impact: '+20-50', time: `1-2 ${t('cibil.mo', 'mo')}` });
         else if (utilization !== null && utilization > 30)
-            a.push({ priority: 'Important', color: '#F59E0B', title: t('cibil.actOptimizeUtil', 'Reduce Utilization Below 30%'), desc: t('cibil.actOptimizeUtilDesc', { pct: Math.round(utilization), defaultValue: 'Currently {{pct}}% — drop below 30% for +10-25 pts.' }), impact: '+10-25', time: `1-2 ${t('cibil.mo', 'mo')}` });
+            a.push({ priority: 'Important', color: c.warning, title: t('cibil.actOptimizeUtil', 'Reduce Utilization Below 30%'), desc: t('cibil.actOptimizeUtilDesc', { pct: Math.round(utilization), defaultValue: 'Currently {{pct}}% — drop below 30% for +10-25 pts.' }), impact: '+10-25', time: `1-2 ${t('cibil.mo', 'mo')}` });
         if (tierId === 'very_poor' || tierId === 'poor')
-            a.push({ priority: 'Critical', color: '#EF4444', title: t('cibil.actPayOnTime', 'Pay All EMIs & Bills On Time'), desc: t('cibil.actPayOnTimeDesc', 'Payment history = 35% of score. Set auto-pay. 1 miss = −50-100 pts.'), impact: '+50-100', time: `3-6 ${t('cibil.mo', 'mo')}` });
+            a.push({ priority: 'Critical', color: c.danger, title: t('cibil.actPayOnTime', 'Pay All EMIs & Bills On Time'), desc: t('cibil.actPayOnTimeDesc', 'Payment history = 35% of score. Set auto-pay. 1 miss = −50-100 pts.'), impact: '+50-100', time: `3-6 ${t('cibil.mo', 'mo')}` });
         else if (tierId !== 'excellent')
-            a.push({ priority: 'Important', color: '#F59E0B', title: t('cibil.actPayOnTime', 'Pay All EMIs & Bills On Time'), desc: t('cibil.actPayOnTimeDesc', 'Payment history = 35% of score. Set auto-pay. 1 miss = −50-100 pts.'), impact: '+50-100', time: `3-6 ${t('cibil.mo', 'mo')}` });
+            a.push({ priority: 'Important', color: c.warning, title: t('cibil.actPayOnTime', 'Pay All EMIs & Bills On Time'), desc: t('cibil.actPayOnTimeDesc', 'Payment history = 35% of score. Set auto-pay. 1 miss = −50-100 pts.'), impact: '+50-100', time: `3-6 ${t('cibil.mo', 'mo')}` });
         if (tierId === 'very_poor' || tierId === 'poor' || tierId === 'average')
-            a.push({ priority: 'High', color: '#F97316', title: t('cibil.actCheckErrors', 'Check Report for Errors'), desc: t('cibil.actCheckErrorsDesc', '1 in 5 reports has errors. Free check at cibil.com — dispute takes 30 days.'), impact: '+100', time: t('loanUi.time30to45d', '30-45 days') });
+            a.push({ priority: 'High', color: c.warning, title: t('cibil.actCheckErrors', 'Check Report for Errors'), desc: t('cibil.actCheckErrorsDesc', '1 in 5 reports has errors. Free check at cibil.com — dispute takes 30 days.'), impact: '+100', time: t('loanUi.time30to45d', '30-45 days') });
         if (cardCount === 0)
-            a.push({ priority: 'Medium', color: '#3B82F6', title: t('cibil.actGetCard', 'Get a Secured Credit Card'), desc: t('cibil.actGetCardDesc', 'Open a card against a fixed deposit. Use it for small purchases and pay the full bill every month.'), impact: '+30-50', time: `6-12 ${t('cibil.mo', 'mo')}` });
+            a.push({ priority: 'Medium', color: c.info, title: t('cibil.actGetCard', 'Get a Secured Credit Card'), desc: t('cibil.actGetCardDesc', 'Open a card against a fixed deposit. Use it for small purchases and pay the full bill every month.'), impact: '+30-50', time: `6-12 ${t('cibil.mo', 'mo')}` });
         else if (tierId === 'good' || tierId === 'average')
-            a.push({ priority: 'Medium', color: '#3B82F6', title: t('cibil.actCreditMix', 'Diversify Credit Mix'), desc: t('cibil.actCreditMixDesc', 'Both secured (home/car) and unsecured (card) credit improves score.'), impact: '+10-20', time: t('loanUi.timeGradual', 'Gradual') });
+            a.push({ priority: 'Medium', color: c.info, title: t('cibil.actCreditMix', 'Diversify Credit Mix'), desc: t('cibil.actCreditMixDesc', 'Both secured (home/car) and unsecured (card) credit improves score.'), impact: '+10-20', time: t('loanUi.timeGradual', 'Gradual') });
         if (tierId === 'excellent' || tierId === 'very_good')
-            a.push({ priority: 'Low', color: '#10B981', title: t('cibil.actMaintain', 'Maintain Excellent Habits'), desc: t('cibil.actMaintainDesc', 'Keep utilization <30%, never miss payments, keep old accounts open.'), impact: t('loanUi.impactMaintain', 'Maintain'), time: t('loanUi.timeOngoing', 'Ongoing') });
+            a.push({ priority: 'Low', color: c.success, title: t('cibil.actMaintain', 'Maintain Excellent Habits'), desc: t('cibil.actMaintainDesc', 'Keep utilization <30%, never miss payments, keep old accounts open.'), impact: t('loanUi.impactMaintain', 'Maintain'), time: t('loanUi.timeOngoing', 'Ongoing') });
         return a.slice(0, 3);
-    }, [isNH, tierId, utilization, cardCount, t]);
+    }, [isNH, tierId, utilization, cardCount, t, c.isDark]);
 
     // ── Score Simulator ─────────────────────────────────────────
     const simulatedScore = useMemo(() => {
@@ -111,6 +114,7 @@ export default function CibilScoreCalculator() {
         return Math.min(900, effectiveScore + delta);
     }, [effectiveScore, isNH, utilization, simUtilization, simOnTimeMonths, simNoNewLoans]);
     const simTier = getCibilTier(simulatedScore);
+    const simTierText = cibilTextColor(simTier.color, c.isDark);
     const simDelta = simulatedScore - effectiveScore;
 
     // ── Target Timeline ─────────────────────────────────────────
@@ -165,21 +169,21 @@ export default function CibilScoreCalculator() {
                     {!isNH ? (
                         <>
                             <NumberInput label={t('cibil.enterScore')} value={score} onChange={setScore} min={300} max={900} />
-                            <input type="range" min={300} max={900} value={score} onChange={e => setScore(Number(e.target.value))} className="w-full mt-2 accent-violet-600" />
+                            <input type="range" min={300} max={900} value={score} onChange={e => setScore(Number(e.target.value))} className="w-full h-12 -mt-2 -mb-4 accent-violet-600" />
                             {/* User-entered disclaimer (legal compliance) */}
                             <p className="mt-2 text-[10px] leading-snug italic" style={{ color: c.textSecondary }}>
                                 ⓘ {t('cibil.userEnteredDisclaimer')}
                             </p>
                             <div className="flex items-center gap-3 mt-3">
-                                <div className="w-14 h-14 rounded-2xl flex items-center justify-center text-xl font-black text-white" style={{ backgroundColor: tier.color }}>{score}</div>
+                                <div className="w-14 h-14 rounded-2xl flex items-center justify-center text-xl font-black text-white flex-shrink-0" style={{ backgroundColor: tierFill }}>{score}</div>
                                 <div>
-                                    <p className="text-sm font-bold" style={{ color: tier.color }}>{tier.emoji} {cibilTierLabel(tier)}</p>
+                                    <p className="text-sm font-bold" style={{ color: tierText }}>{tier.emoji} {cibilTierLabel(tier)}</p>
                                     <p className="text-[10px]" style={{ color: c.textSecondary }}>{t(tier.description)}</p>
                                 </div>
                             </div>
                         </>
                     ) : (
-                        <div className="p-3 rounded-xl" style={{ backgroundColor: '#3B82F615', border: '1px solid #3B82F630' }}>
+                        <div className="p-3 rounded-xl bg-blue-500/10 border border-blue-500/20">
                             <p className="text-xs text-blue-600 dark:text-blue-400">{t('cibil.nhExplain')}</p>
                         </div>
                     )}
@@ -201,10 +205,10 @@ export default function CibilScoreCalculator() {
                 {riskAlerts.length > 0 && (
                     <div className="space-y-2">
                         {riskAlerts.map((alert, i) => (
-                            <div key={i} className="p-3 rounded-2xl flex gap-3 items-start" style={{ backgroundColor: alert.type === 'critical' ? '#EF444415' : '#F59E0B15', border: `1px solid ${alert.type === 'critical' ? '#EF444440' : '#F59E0B40'}` }}>
-                                <AlertTriangle className="w-5 h-5 flex-shrink-0 mt-0.5" style={{ color: alert.type === 'critical' ? '#EF4444' : '#F59E0B' }} />
+                            <div key={i} className={`p-3 rounded-2xl flex gap-3 items-start border ${alert.type === 'critical' ? 'bg-red-500/10 border-red-500/25' : 'bg-amber-500/10 border-amber-500/25'}`}>
+                                <AlertTriangle className="w-5 h-5 flex-shrink-0 mt-0.5" style={{ color: alert.type === 'critical' ? c.danger : c.warning }} />
                                 <div>
-                                    <p className="text-xs font-bold" style={{ color: alert.type === 'critical' ? '#EF4444' : '#F59E0B' }}>{alert.title}</p>
+                                    <p className="text-xs font-bold" style={{ color: alert.type === 'critical' ? c.danger : c.warning }}>{alert.title}</p>
                                     <p className="text-[10px] mt-0.5" style={{ color: c.textSecondary }}>{alert.desc}</p>
                                 </div>
                             </div>
@@ -232,7 +236,7 @@ export default function CibilScoreCalculator() {
                                             <div key={i} className="p-3 rounded-xl border" style={{ borderColor: c.border }}>
                                                 <div className="flex items-center justify-between mb-1">
                                                     <p className="text-xs font-bold flex-1" style={{ color: c.text }}>{action.title}</p>
-                                                    <span className="text-[8px] px-1.5 py-0.5 rounded-full font-bold ml-2" style={{ backgroundColor: action.color + '20', color: action.color }}>{t(PRIORITY_KEYS[action.priority] || action.priority, action.priority)}</span>
+                                                    <span className="text-[8px] px-1.5 py-0.5 rounded-full font-bold ml-2" style={{ backgroundColor: action.color + '10', color: action.color }}>{t(PRIORITY_KEYS[action.priority] || action.priority, action.priority)}</span>
                                                 </div>
                                                 <p className="text-[10px]" style={{ color: c.textSecondary }}>{action.desc}</p>
                                                 <div className="flex gap-3 mt-1.5">
@@ -263,9 +267,9 @@ export default function CibilScoreCalculator() {
                                         <div>
                                             <div className="flex justify-between mb-1">
                                                 <p className="text-[10px] font-bold" style={{ color: c.text }}>{t('cibil.simUtil', 'Target Credit Utilization')}</p>
-                                                <p className="text-[10px] font-bold" style={{ color: simUtilization <= 30 ? '#10B981' : simUtilization <= 50 ? '#F59E0B' : '#EF4444' }}>{simUtilization}%</p>
+                                                <p className="text-[10px] font-bold" style={{ color: simUtilization <= 30 ? c.success : simUtilization <= 50 ? c.warning : c.danger }}>{simUtilization}%</p>
                                             </div>
-                                            <input type="range" min={0} max={100} value={simUtilization} onChange={e => setSimUtilization(Number(e.target.value))} className="w-full accent-violet-600" />
+                                            <input type="range" min={0} max={100} value={simUtilization} onChange={e => setSimUtilization(Number(e.target.value))} className="w-full h-12 -my-4 accent-violet-600" />
                                             <div className="flex justify-between text-[8px]" style={{ color: c.textSecondary }}><span>0%</span><span>30%</span><span>50%</span><span>100%</span></div>
                                         </div>
                                         {/* On-time months slider */}
@@ -274,7 +278,7 @@ export default function CibilScoreCalculator() {
                                                 <p className="text-[10px] font-bold" style={{ color: c.text }}>{t('cibil.simOnTime', 'On-Time Payments')}</p>
                                                 <p className="text-[10px] font-bold text-emerald-500">{simOnTimeMonths} {t('cibil.simMonths', 'months')}</p>
                                             </div>
-                                            <input type="range" min={1} max={24} value={simOnTimeMonths} onChange={e => setSimOnTimeMonths(Number(e.target.value))} className="w-full accent-violet-600" />
+                                            <input type="range" min={1} max={24} value={simOnTimeMonths} onChange={e => setSimOnTimeMonths(Number(e.target.value))} className="w-full h-12 -my-4 accent-violet-600" />
                                             <div className="flex justify-between text-[8px]" style={{ color: c.textSecondary }}><span>1</span><span>6</span><span>12</span><span>24</span></div>
                                         </div>
                                         {/* No new loans toggle */}
@@ -289,14 +293,14 @@ export default function CibilScoreCalculator() {
                                             <div className="flex items-center justify-center gap-6">
                                                 <div>
                                                     <p className="text-[9px] font-bold" style={{ color: c.textSecondary }}>{t('cibil.simCurrent', 'Current')}</p>
-                                                    <p className="text-2xl font-black" style={{ color: tier.color }}>{effectiveScore}</p>
-                                                    <p className="text-[9px]" style={{ color: tier.color }}>{tier.emoji} {cibilTierLabel(tier)}</p>
+                                                    <p className="text-2xl font-black" style={{ color: tierText }}>{effectiveScore}</p>
+                                                    <p className="text-[9px]" style={{ color: tierText }}>{tier.emoji} {cibilTierLabel(tier)}</p>
                                                 </div>
                                                 <div className="text-xl" style={{ color: c.textSecondary }}>→</div>
                                                 <div>
                                                     <p className="text-[9px] font-bold" style={{ color: c.textSecondary }}>{t('cibil.simPredicted', 'Predicted')}</p>
-                                                    <p className="text-2xl font-black" style={{ color: simTier.color }}>{simulatedScore}</p>
-                                                    <p className="text-[9px]" style={{ color: simTier.color }}>{simTier.emoji} {cibilTierLabel(simTier)}</p>
+                                                    <p className="text-2xl font-black" style={{ color: simTierText }}>{simulatedScore}</p>
+                                                    <p className="text-[9px]" style={{ color: simTierText }}>{simTier.emoji} {cibilTierLabel(simTier)}</p>
                                                 </div>
                                             </div>
                                             {simDelta > 0 && (
@@ -437,7 +441,7 @@ export default function CibilScoreCalculator() {
                 )}
 
                 {/* RBI Rights */}
-                <div className="p-3 rounded-2xl" style={{ backgroundColor: '#3B82F610', border: '1px solid #3B82F625' }}>
+                <div className="p-3 rounded-2xl bg-blue-500/5 border border-blue-500/20">
                     {RBI_NOTES.slice(0, 3).map((key, i) => (
                         <div key={i} className="flex gap-2 text-[10px] py-1" style={{ color: c.textSecondary }}>
                             <span className="text-blue-500">✅</span><p>{t(key)}</p>

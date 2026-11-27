@@ -6,6 +6,8 @@ import { useTranslation } from 'react-i18next';
 import { catNameUI, noteUI, pmLabelUI } from '../../utils/appUiLabels';
 import { fullDateUI, weekdayShortUI } from '../../utils/appUiDates';
 import { useExpenseTheme, TYPE_COLORS, getGreetingKey, calculateStreak } from '../../theme/expenseTheme';
+import { useAppColors } from '../../theme/useAppColors';
+import { readableOn } from './expenseColors';
 import type { Entry, EntryType, Category } from '../../types/expense';
 import {
   DEFAULT_EXPENSE_CATEGORIES,
@@ -17,6 +19,7 @@ import {
 } from '../../utils/expenseStorage';
 import { fmtINR, getTodayStr, formatFullDate } from '../../utils/expenseCalculations';
 import SharedAddEntrySheet from '../../components/AddEntrySheet';
+import { useBackClose } from '../../utils/backStack';
 
 /* ══════════════════════════════════════════════════════════════
    CONSTANTS
@@ -30,9 +33,6 @@ const ENTRY_TYPES: { id: EntryType; label: string; emoji: string }[] = [
 
 const SUB_TAB_IDS = ['all', 'expense', 'income', 'investment', 'transfer'] as const;
 type SubTab = (typeof SUB_TAB_IDS)[number];
-
-// Neutral blue for transfers — matches WeeklyTab's entryTypeColor
-const TRANSFER_COLOR = '#0284c7';
 
 const QUICK_AMOUNTS = [100, 250, 500, 1000, 5000];
 
@@ -71,14 +71,15 @@ function buildWeekStrip(center: string): { date: string; dayName: string; dayNum
   return days;
 }
 
-function typeColor(type: EntryType, et: ReturnType<typeof useExpenseTheme>): string {
+// Transfers use the theme's neutral blue (the "information" colour).
+function typeColor(type: EntryType, et: ReturnType<typeof useExpenseTheme>, TRANSFER_COLOR: string): string {
   if (type === 'income') return et.accentIncome;
   if (type === 'investment') return et.accentInvestment;
   if (type === 'transfer') return TRANSFER_COLOR;
   return et.accentExpense;
 }
 
-function subTabColor(tab: SubTab, et: ReturnType<typeof useExpenseTheme>): string {
+function subTabColor(tab: SubTab, et: ReturnType<typeof useExpenseTheme>, TRANSFER_COLOR: string): string {
   if (tab === 'expense') return et.accentExpense;
   if (tab === 'income') return et.accentIncome;
   if (tab === 'investment') return et.accentInvestment;
@@ -93,6 +94,7 @@ function subTabColor(tab: SubTab, et: ReturnType<typeof useExpenseTheme>): strin
 export default function DailyTab() {
   const { t } = useTranslation();
   const et = useExpenseTheme();
+  const TRANSFER_COLOR = useAppColors().info;
 
   /* ── state ── */
   const [selectedDate, setSelectedDate] = useState(() => {
@@ -112,6 +114,7 @@ export default function DailyTab() {
   // When set, the shared AddEntrySheet opens in EDIT mode pre-filled with this entry
   const [editingEntry, setEditingEntry] = useState<Entry | null>(null);
   const [deleteConfirm, setDeleteConfirm] = useState<string | null>(null);
+  useBackClose(!!deleteConfirm, () => setDeleteConfirm(null));
   const [refreshKey, setRefreshKey] = useState(0);
 
   const refresh = useCallback(() => setRefreshKey(k => k + 1), []);
@@ -183,6 +186,7 @@ export default function DailyTab() {
 
   // ── clear all entries for the selected day ──
   const [showClearAll, setShowClearAll] = useState(false);
+  useBackClose(showClearAll, () => setShowClearAll(false));
   const handleClearAll = () => {
     deleteEntriesInRange(selectedDate, selectedDate);
     setShowClearAll(false);
@@ -221,7 +225,7 @@ export default function DailyTab() {
             {isToday && (
               <span
                 className="ml-2 text-[9px] font-extrabold px-1.5 py-0.5 rounded-full"
-                style={{ backgroundColor: et.accentIncome + '20', color: et.accentIncome }}
+                style={{ backgroundColor: et.accentIncome + '20', color: readableOn(et.accentIncome, et.bgCard, 4.5, 0.13) }}
               >
                 {t('expenses.today', 'Today')}
               </span>
@@ -231,7 +235,7 @@ export default function DailyTab() {
             whileTap={{ scale: 0.9 }}
             onClick={goNext}
             disabled={!canGoForward}
-            className="w-11 h-11 rounded-full flex items-center justify-center disabled:opacity-30"
+            className="w-11 h-11 rounded-full flex items-center justify-center disabled:opacity-50"
             style={{ backgroundColor: et.bgPrimary }}
           >
             <ChevronRight size={16} style={{ color: et.textSecondary }} />
@@ -260,19 +264,19 @@ export default function DailyTab() {
                     : day.isToday
                     ? et.accentIncome + '15'
                     : 'transparent',
-                  opacity: isFuture ? 0.3 : 1,
+                  opacity: isFuture ? 0.5 : 1,
                 }}
               >
                 <span
                   className="text-[9px] font-medium"
-                  style={{ color: isSelected ? '#fff' : et.textMuted }}
+                  style={{ color: isSelected ? et.onAccent : et.textMuted }}
                 >
                   {day.dayName}
                 </span>
                 <span
                   className="text-sm font-bold"
                   style={{
-                    color: isSelected ? '#fff' : day.isToday ? et.accentIncome : et.textPrimary,
+                    color: isSelected ? et.onAccent : day.isToday ? et.accentIncome : et.textPrimary,
                   }}
                 >
                   {day.dayNum}
@@ -307,7 +311,7 @@ export default function DailyTab() {
                 className="text-[11px] font-semibold px-2 py-0.5 rounded-full inline-flex items-center gap-1"
                 style={{
                   backgroundColor: et.accentGold + '18',
-                  color: et.accentGold,
+                  color: readableOn(et.accentGold, et.bgPrimary, 4.5, 0.1),
                 }}
               >
                 <span>🔥</span>
@@ -442,7 +446,7 @@ export default function DailyTab() {
             transfer: t('expenses.transfers', 'Transfers'),
           };
           const active = subTab === id;
-          const color = subTabColor(id, et);
+          const color = subTabColor(id, et, TRANSFER_COLOR);
 
           return (
             <motion.button
@@ -453,7 +457,7 @@ export default function DailyTab() {
               style={{
                 borderRadius: 999,
                 ...(active
-                  ? { backgroundColor: color, color: '#fff' }
+                  ? { backgroundColor: color, color: et.onAccent }
                   : {
                       backgroundColor: 'transparent',
                       border: `1.5px solid ${et.borderSubtle}`,
@@ -494,7 +498,7 @@ export default function DailyTab() {
                 className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-full transition-colors"
                 style={{
                   backgroundColor: cat.color + '15',
-                  color: cat.color,
+                  color: readableOn(cat.color, et.bgCard, 4.5, 0.09),
                   border: `1px solid ${cat.color}30`,
                 }}
               >
@@ -512,7 +516,7 @@ export default function DailyTab() {
             <button
               onClick={() => setShowClearAll(true)}
               className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[10px] font-semibold"
-              style={{ color: et.accentExpense, backgroundColor: et.accentExpense + '15' }}
+              style={{ color: readableOn(et.accentExpense, et.bgPrimary, 4.5, 0.09), backgroundColor: et.accentExpense + '15' }}
             >
               <Trash2 size={11} />
               {t('expenses.clearAllEntries', 'Clear All')}
@@ -521,7 +525,7 @@ export default function DailyTab() {
           <AnimatePresence mode="popLayout">
             {filteredEntries.map((entry, idx) => {
               const cat = catFor(entry);
-              const color = typeColor(entry.type, et);
+              const color = typeColor(entry.type, et, TRANSFER_COLOR);
               const pmLabel = PAYMENT_METHOD_LABELS[entry.paymentMethod];
 
               return (
@@ -648,15 +652,15 @@ export default function DailyTab() {
                     className="flex-1 py-2.5 rounded-xl text-sm font-medium"
                     style={{
                       backgroundColor: et.borderSubtle,
-                      color: et.textSecondary,
+                      color: et.textPrimary,
                     }}
                   >
                     {t('common.cancel', 'Cancel')}
                   </button>
                   <button
                     onClick={() => handleDelete(deleteConfirm)}
-                    className="flex-1 py-2.5 rounded-xl text-sm font-bold text-white"
-                    style={{ backgroundColor: et.accentExpense }}
+                    className="flex-1 py-2.5 rounded-xl text-sm font-bold"
+                    style={{ backgroundColor: et.accentExpense, color: et.onAccent }}
                   >
                     {t('common.delete', 'Delete')}
                   </button>
@@ -694,10 +698,10 @@ export default function DailyTab() {
                   {t('expenses.clearAllDayMsg', 'All entries for this day will be deleted. This cannot be undone.')}
                 </p>
                 <div className="flex gap-3">
-                  <button onClick={() => setShowClearAll(false)} className="flex-1 py-2.5 rounded-xl text-sm font-medium" style={{ backgroundColor: et.borderSubtle, color: et.textSecondary }}>
+                  <button onClick={() => setShowClearAll(false)} className="flex-1 py-2.5 rounded-xl text-sm font-medium" style={{ backgroundColor: et.borderSubtle, color: et.textPrimary }}>
                     {t('common.cancel', 'Cancel')}
                   </button>
-                  <button onClick={handleClearAll} className="flex-1 py-2.5 rounded-xl text-sm font-bold text-white" style={{ backgroundColor: et.accentExpense }}>
+                  <button onClick={handleClearAll} className="flex-1 py-2.5 rounded-xl text-sm font-bold" style={{ backgroundColor: et.accentExpense, color: et.onAccent }}>
                     {t('expenses.clearAll', 'Clear All')}
                   </button>
                 </div>
@@ -723,7 +727,7 @@ export default function DailyTab() {
           boxShadow: '0 6px 24px rgba(0,0,0,0.18)',
         }}
       >
-        <Plus size={26} color="#fff" />
+        <Plus size={26} color={et.onAccent} />
       </motion.button>
 
       {/* ════════════════════════════════════════════════════════

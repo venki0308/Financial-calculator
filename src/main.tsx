@@ -2,6 +2,7 @@ import './i18n';
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import './index.css'
+import './theme/readable.generated.css'
 import App from './App'
 import { Capacitor } from '@capacitor/core'
 

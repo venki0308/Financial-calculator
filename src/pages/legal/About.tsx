@@ -13,11 +13,11 @@ const T = {
     ml: { title: 'FinCalix-നെക്കുറിച്ച്', updated: 'അവസാനം പുതുക്കിയത്: 17 നവംബർ 2026', s: { ref: 'റഫറൻസ് ടൂൾ', accuracy: 'ഡാറ്റയുടെ കൃത്യത', official: 'ഔദ്യോഗിക സ്രോതസ്സുകൾ', resources: 'പ്രധാന ലിങ്കുകൾ', trademarks: 'ട്രേഡ്‌മാർക്കുകളും നിരാകരണങ്ങളും' } },
 } as const;
 
-// Link colour and dot per official resource; name, URL and domain come from ./text (about.resources).
+// Link colour (a theme token of useAppColors) and dot per official resource; name, URL and domain come from ./text (about.resources).
 const RESOURCE_STYLE = [
-    { color: '#3B82F6', icon: '🔵' },
-    { color: '#10B981', icon: '🟢' },
-    { color: '#F59E0B', icon: '🟡' },
+    { color: 'info', icon: '🔵' },
+    { color: 'success', icon: '🟢' },
+    { color: 'warning', icon: '🟡' },
 ] as const;
 
 // Page text, shared by the website page below and the app screen (src/pages/About.tsx).
@@ -25,10 +25,10 @@ function Body({ lang }: { lang: Lang }) {
     const t = T[lang];
     const x = legalText(lang).about;
     const c = useAppColors();
-    const resources = RESOURCE_STYLE.map((s, i) => ({ ...s, ...x.resources[i] }));
+    const resources = RESOURCE_STYLE.map((s, i) => ({ ...s, color: c[s.color], ...x.resources[i] }));
 
-    const goldColor = c.isDark ? '#C9A84C' : '#A68A3D';
-    const emeraldColor = c.isDark ? '#10B981' : '#059669';
+    const goldColor = c.warning;
+    const emeraldColor = c.success;
     const bgOpacity = c.isDark ? '30' : '20';
 
     return (
@@ -58,15 +58,15 @@ function Body({ lang }: { lang: Lang }) {
             <div style={{ display: 'flex', flexDirection: 'column', gap: '16px', marginBottom: '48px' }}>
                 {[
                     {
-                        icon: '🔵', color: c.isDark ? '#3B82F6' : '#2563EB', title: t.s.ref,
+                        icon: '🔵', color: c.info, title: t.s.ref,
                         text: x.cards[0],
                     },
                     {
-                        icon: '🟢', color: c.isDark ? '#10B981' : '#059669', title: t.s.accuracy,
+                        icon: '🟢', color: c.success, title: t.s.accuracy,
                         text: x.cards[1],
                     },
                     {
-                        icon: '🟡', color: c.isDark ? '#F59E0B' : '#D97706', title: t.s.official,
+                        icon: '🟡', color: c.warning, title: t.s.official,
                         text: x.cards[2],
                     },
                 ].map(card => (
@@ -126,7 +126,7 @@ function Body({ lang }: { lang: Lang }) {
                             </div>
                             <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                                 <span style={{ color: c.textSecondary, fontSize: '12px' }}>{r.domain}</span>
-                                <span style={{ color: c.isDark ? r.color : emeraldColor, fontSize: '16px' }}>↗</span>
+                                <span style={{ color: r.color, fontSize: '16px' }}>↗</span>
                             </div>
                         </a>
                     ))}

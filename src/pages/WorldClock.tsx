@@ -13,6 +13,7 @@ import { WORLD_TIMEZONES, POPULAR_IANA, TimezoneInfo } from '../data/timezones';
 import { getWorldClockExtras } from '../data/worldClockCurrencies';
 import { uiLocale } from '../utils/uiLocale';
 import { cityNameUI, countryNameUI } from '../utils/loanUiClock';
+import { useBackClose } from '../utils/backStack';
 
 // ── Display helpers ─────────────────────────────────────────────────
 // Intl.DateTimeFormat returns offsets prefixed with "GMT" (e.g.
@@ -227,7 +228,7 @@ const TZPickerSheet = memo(({
                         placeholder={t('worldClock.searchCityOrCountry')}
                         value={search}
                         onChange={e => setSearch(e.target.value)}
-                        className="w-full bg-input border border-border rounded-xl py-2.5 pl-9 pr-8 text-sm text-foreground outline-none focus:border-primary"
+                        className="w-full bg-background border border-border rounded-xl py-2.5 pl-9 pr-8 text-sm text-foreground outline-none focus:border-primary"
                     />
                 </div>
             </div>
@@ -470,7 +471,7 @@ function CompareView() {
                         <Globe size={15} />
                     </div>
                     <div className="flex-1 min-w-0">
-                        <p className="text-sm font-bold text-foreground truncate">{getZoneLabel(srcTZ)}</p>
+                        <p className="text-sm font-bold text-foreground break-words">{getZoneLabel(srcTZ)}</p>
                         {srcResult && (
                             <p className="text-[11px] text-muted-foreground font-medium">
                                 {formatUtcOffset(srcResult.dst.offset)}
@@ -478,7 +479,7 @@ function CompareView() {
                             </p>
                         )}
                     </div>
-                    <span className="text-[10px] text-muted-foreground font-semibold uppercase">{t('worldClock.change')}</span>
+                    <span className="text-[10px] text-muted-foreground font-semibold uppercase flex-shrink-0">{t('worldClock.change')}</span>
                 </button>
             </div>
 
@@ -569,21 +570,21 @@ function CompareView() {
                     <div className="rounded-[24px] bg-gradient-to-br from-[#4F46E5] to-[#4338CA] p-5 shadow-lg shadow-indigo-500/20 border border-white/10">
                         <div className="flex items-start justify-between mb-1">
                             <div className="flex items-center gap-2 flex-wrap">
-                                <span className="text-[10px] font-black uppercase tracking-widest bg-white/15 text-white px-2.5 py-1 rounded-full">{t('worldClock.source')}</span>
-                                <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${srcResult.dst.currentlyDST ? 'bg-amber-400/30 text-amber-200' : 'bg-white/10 text-indigo-200'}`}>
+                                <span className="text-[10px] font-black uppercase tracking-widest bg-black/20 text-white px-2.5 py-1 rounded-full">{t('worldClock.source')}</span>
+                                <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${srcResult.dst.currentlyDST ? 'bg-black/25 text-amber-200' : 'bg-black/20 text-white'}`}>
                                     {srcResult.dst.currentlyDST
                                         ? '☀️ ' + (realTzAbbreviation(srcResult.dst.abbr) || t('worldClock.dstActive'))
                                         : '📍 ' + (realTzAbbreviation(srcResult.dst.abbr) || t('worldClock.standardTimeShort', 'Standard'))}
                                 </span>
                             </div>
-                            <span className="text-indigo-200 text-[11px] font-bold flex-shrink-0">{formatUtcOffset(srcResult.dst.offset)}</span>
+                            <span className="text-indigo-100 text-[11px] font-bold flex-shrink-0">{formatUtcOffset(srcResult.dst.offset)}</span>
                         </div>
                         <p className="text-white font-black text-[40px] leading-none font-mono mt-3 mb-1 tracking-tight">{srcResult.time}</p>
-                        <p className="text-indigo-200 text-xs font-medium">{srcResult.weekday}, {srcResult.date}</p>
-                        <p className="text-indigo-300 text-[10px] font-medium mt-1 truncate">{getZoneLabel(srcTZ)}</p>
+                        <p className="text-indigo-100 text-xs font-medium">{srcResult.weekday}, {srcResult.date}</p>
+                        <p className="text-indigo-100 text-[10px] font-medium mt-1 break-words">{getZoneLabel(srcTZ)}</p>
                         {srcResult.dst.nextDST && (
                             <div className="mt-3 pt-3 border-t border-white/10">
-                                <p className="text-[10px] text-amber-300 font-bold">
+                                <p className="text-[10px] text-amber-100 font-bold">
                                     🕐 {t('worldClock.nextDst')}: {t('worldClock.clocksGo', { direction: srcResult.dst.nextDST.type === 'forward' ? t('loanUi.dirForward', 'forward') : t('loanUi.dirBackward', 'backward') })} {t('worldClock.on')} {new Intl.DateTimeFormat(uiLocale(), { timeZone: srcTZ, month: 'short', day: 'numeric', hour: 'numeric', hour12: true }).format(srcResult.dst.nextDST.date)}
                                 </p>
                             </div>
@@ -624,20 +625,20 @@ function CompareView() {
                             <div className="p-5">
                                 <div className="flex items-start justify-between mb-1">
                                     <div className="flex items-center gap-2 flex-wrap">
-                                        <span className="text-[10px] font-black uppercase tracking-widest bg-white/15 text-white px-2.5 py-1 rounded-full">
+                                        <span className="text-[10px] font-black uppercase tracking-widest bg-black/20 text-white px-2.5 py-1 rounded-full">
                                             {t('worldClock.target')} {targetTZs.length > 1 ? idx + 1 : ''}
                                         </span>
-                                        <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${res.dst.currentlyDST ? 'bg-amber-400/30 text-amber-200' : 'bg-white/10 text-emerald-200'}`}>
+                                        <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${res.dst.currentlyDST ? 'bg-black/25 text-amber-200' : 'bg-black/20 text-white'}`}>
                                             {res.dst.currentlyDST
                                                 ? '☀️ ' + (realTzAbbreviation(res.dst.abbr) || t('worldClock.dstActive'))
                                                 : '📍 ' + (realTzAbbreviation(res.dst.abbr) || t('worldClock.standardTimeShort', 'Standard'))}
                                         </span>
-                                        <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${res.dayCross === t('worldClock.sameDay') ? 'bg-white/10 text-emerald-200' : 'bg-amber-400/25 text-amber-200'}`}>
+                                        <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${res.dayCross === t('worldClock.sameDay') ? 'bg-black/20 text-white' : 'bg-black/25 text-amber-200'}`}>
                                             {res.dayCross}
                                         </span>
                                     </div>
                                     <div className="flex items-center gap-1.5 flex-shrink-0">
-                                        <span className="text-emerald-200 text-[11px] font-bold">{formatUtcOffset(res.dst.offset)}</span>
+                                        <span className="text-emerald-100 text-[11px] font-bold">{formatUtcOffset(res.dst.offset)}</span>
                                         <button
                                             onClick={() => { setEditingTargetIdx(idx); setShowTgtPicker(true); }}
                                             className="p-1 rounded-lg bg-white/10 hover:bg-white/20 transition-colors"
@@ -653,12 +654,12 @@ function CompareView() {
                                     </div>
                                 </div>
                                 <p className="text-white font-black text-[40px] leading-none font-mono mt-3 mb-1 tracking-tight">{res.time}</p>
-                                <p className="text-emerald-200 text-xs font-medium">{res.weekday}, {res.date}</p>
-                                <p className="text-emerald-300 text-[10px] font-medium mt-1 truncate">{getZoneLabel(res.iana)}</p>
+                                <p className="text-emerald-100 text-xs font-medium">{res.weekday}, {res.date}</p>
+                                <p className="text-emerald-100 text-[10px] font-medium mt-1 break-words">{getZoneLabel(res.iana)}</p>
                             </div>
                             {res.dst.nextDST && (
-                                <div className="bg-amber-500/20 border-t border-amber-500/20 px-5 py-2">
-                                    <p className="text-[10px] text-amber-300 font-bold">
+                                <div className="bg-black/20 border-t border-white/10 px-5 py-2">
+                                    <p className="text-[10px] text-amber-100 font-bold">
                                         🕐 {t('worldClock.nextDstChange')}: {t('worldClock.clocksGo', { direction: res.dst.nextDST.type === 'forward' ? t('loanUi.dirForward', 'forward') : t('loanUi.dirBackward', 'backward') })} {t('worldClock.on')} {new Intl.DateTimeFormat(uiLocale(), { timeZone: res.iana, month: 'short', day: 'numeric', hour: 'numeric', hour12: true }).format(res.dst.nextDST.date)}
                                     </p>
                                 </div>
@@ -677,7 +678,7 @@ function CompareView() {
                     <span className="text-base">📅</span>
                     <div className="text-left">
                         <p className="text-sm font-bold">{t('worldClock.whatIfScheduler')}</p>
-                        <p className="text-[10px] font-medium opacity-70">{t('worldClock.seeHowTimeLands')}</p>
+                        <p className="text-[10px] font-medium">{t('worldClock.seeHowTimeLands')}</p>
                     </div>
                 </div>
                 <span className="text-[11px] font-bold uppercase">{showScenario ? t('worldClock.hide') + ' ▲' : t('worldClock.show') + ' ▼'}</span>
@@ -1000,19 +1001,19 @@ function CityDetailView({ clock, onBack }: { clock: SavedClock; onBack: () => vo
                         <div className="absolute -left-4 -bottom-4 w-24 h-24 rounded-full bg-black/10" />
                         <div className="relative">
                             <h3 className="text-foreground font-bold text-xl">{cityNameUI(clock.cityName)}</h3>
-                            <p className="text-indigo-200 text-xs uppercase tracking-wider mb-4">{countryNameUI(clock.countryName).toUpperCase()}</p>
+                            <p className="text-indigo-100 text-xs uppercase tracking-wider mb-4">{countryNameUI(clock.countryName).toUpperCase()}</p>
                             <div className="flex items-center gap-4">
                                 <AnalogClock hour={td.hour} minute={td.minute} second={td.second} />
                                 <div className="flex-1">
                                     <div className="font-mono text-foreground font-bold tracking-widest leading-none mb-1 text-4xl" style={{ textShadow: '0 0 20px rgba(255,255,255,0.3)' }}>
                                         {td.displayHour}:{td.displayMin}
                                     </div>
-                                    <p className="text-indigo-200 text-xs">{td.weekday}, {td.day} {td.month}</p>
+                                    <p className="text-indigo-100 text-xs">{td.weekday}, {td.day} {td.month}</p>
                                     <div className="mt-2 flex flex-wrap items-center gap-2">
                                         <span className="text-[10px] bg-white/20 text-foreground px-2 py-0.5 rounded-full font-medium">{offsetLabel}</span>
                                         <span className="text-[10px] bg-white/20 text-foreground px-2 py-0.5 rounded-full font-medium">{diffText}</span>
                                         {td.currentlyDST && dstChipLabel && (
-                                            <span className="text-[10px] bg-amber-400/30 text-amber-200 px-2 py-0.5 rounded-full font-bold">☀️ {dstChipLabel}</span>
+                                            <span className="text-[10px] bg-black/25 text-amber-200 px-2 py-0.5 rounded-full font-bold">☀️ {dstChipLabel}</span>
                                         )}
                                     </div>
                                 </div>
@@ -1046,18 +1047,18 @@ function CityDetailView({ clock, onBack }: { clock: SavedClock; onBack: () => vo
                     <div className="rounded-2xl bg-gradient-to-r from-indigo-500 to-violet-600 p-4 flex items-center gap-4 shadow-lg">
                         <div className="flex-shrink-0">
                             <div className="w-12 h-12 rounded-xl bg-white/20 flex flex-col items-center justify-center">
-                                <span className="text-[9px] text-indigo-200 font-semibold uppercase">{t('worldClock.currency')}</span>
+                                <span className="text-[9px] text-indigo-100 font-semibold uppercase">{t('worldClock.currency')}</span>
                                 <span className="text-yellow-300 font-bold text-xl leading-none">{meta.currencySymbol || '—'}</span>
                             </div>
                         </div>
                         <div className="flex-1 min-w-0">
                             <div className="flex items-center justify-between gap-2 mb-0.5">
                                 <div className="flex items-center gap-2">
-                                    <DollarSign size={12} className="text-indigo-200" />
-                                    <span className="text-[10px] text-indigo-200 uppercase font-bold">{t('worldClock.currency')}</span>
+                                    <DollarSign size={12} className="text-indigo-100" />
+                                    <span className="text-[10px] text-indigo-100 uppercase font-bold">{t('worldClock.currency')}</span>
                                 </div>
                                 {extras?.currencyCode && (
-                                    <span className="text-[10px] font-black text-yellow-300 bg-white/15 px-2 py-0.5 rounded-md tracking-wider">
+                                    <span className="text-[10px] font-black text-yellow-200 bg-black/20 px-2 py-0.5 rounded-md tracking-wider">
                                         {extras.currencyCode}
                                     </span>
                                 )}
@@ -1065,7 +1066,7 @@ function CityDetailView({ clock, onBack }: { clock: SavedClock; onBack: () => vo
                             {meta.currencyName ? (
                                 <p className="text-foreground font-bold text-base truncate">{meta.currencyName}</p>
                             ) : (
-                                <p className="text-indigo-200 italic text-xs">
+                                <p className="text-indigo-100 italic text-xs">
                                     {t('worldClock.currencyUnavailable', 'Currency data unavailable')}
                                     {meta.countryCode ? ` (${meta.countryCode})` : ''}
                                 </p>
@@ -1245,7 +1246,7 @@ const LiveClockCard = memo(function LiveClockCard({ clock, index, onDetail, onRe
                                     className={`text-[9px] px-1.5 py-0.5 rounded-full font-bold ${
                                         dstBadge.tone === 'amber'
                                             ? 'bg-amber-500/20 text-amber-500'
-                                            : 'bg-slate-500/15 text-slate-500'
+                                            : 'bg-slate-500/15 text-foreground/70'
                                     }`}
                                     title={td.currentlyDST ? t('worldClock.dstActive') : t('worldClock.standardTime')}
                                 >
@@ -1351,6 +1352,8 @@ export default function WorldClock() {
     const [searchQuery, setSearchQuery] = useState('');
     const [detailClock, setDetailClock] = useState<SavedClock | null>(null);
     const [toastMessage, setToastMessage] = useState<string | null>(null);
+    useBackClose(!!detailClock, () => setDetailClock(null));
+    useBackClose(showAddPanel, () => { setShowAddPanel(false); setSearchQuery(''); });
 
     // Mount logic - Read from LocalStorage
     useEffect(() => {
@@ -1587,7 +1590,7 @@ export default function WorldClock() {
                                         value={searchQuery}
                                         onChange={(e) => setSearchQuery(e.target.value)}
                                         autoFocus
-                                        className="w-full bg-input border border-border rounded-xl py-3 pl-11 pr-10 text-sm text-foreground outline-none focus:border-primary transition-colors"
+                                        className="w-full bg-background border border-border rounded-xl py-3 pl-11 pr-10 text-sm text-foreground outline-none focus:border-primary transition-colors"
                                     />
                                     {searchQuery && (
                                         <button onClick={() => setSearchQuery('')} className="absolute inset-y-0 my-auto right-4 text-muted-foreground">

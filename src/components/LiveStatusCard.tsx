@@ -27,12 +27,14 @@ interface LiveStatusCardProps {
     profileData?: Record<string, any>;
 }
 
+// A tint of the colour as the tile, the colour itself as the figure. Palette classes: the theme sheet
+// gives each a shade that passes 4.5:1 on that theme, on the tint as well.
 const COLOR_MAP = {
-    green: { text: 'text-emerald-500', bg: '#10B98115', border: '#10B98130' },
-    red: { text: 'text-red-500', bg: '#EF444415', border: '#EF444430' },
-    blue: { text: 'text-blue-500', bg: '#3B82F615', border: '#3B82F630' },
-    amber: { text: 'text-amber-500', bg: '#F59E0B15', border: '#F59E0B30' },
-    default: { text: '', bg: '', border: '' },
+    green: { text: 'text-emerald-500', tile: 'bg-emerald-500/10 border-emerald-500/20' },
+    red: { text: 'text-red-500', tile: 'bg-red-500/10 border-red-500/20' },
+    blue: { text: 'text-blue-500', tile: 'bg-blue-500/10 border-blue-500/20' },
+    amber: { text: 'text-amber-500', tile: 'bg-amber-500/10 border-amber-500/20' },
+    default: { text: '', tile: '' },
 };
 
 function fmtDate(dateStr: string): string {
@@ -117,15 +119,13 @@ export default function LiveStatusCard({ title, subtitle, startDate, metrics, pr
             </div>
 
             {/* Metrics Row */}
-            <div className={`grid gap-2 ${metrics.length === 2 ? 'grid-cols-2' : 'grid-cols-3'}`}>
+            {/* Side by side when the figures fit, wrapping to another row when they do not (large text, long amounts). */}
+            <div className="flex flex-wrap gap-2">
                 {metrics.map((m, i) => {
                     const clr = m.color ? COLOR_MAP[m.color] : COLOR_MAP.default;
                     return (
-                        <div key={i} className="p-3 rounded-xl border text-center"
-                            style={{
-                                backgroundColor: clr.bg || c.card,
-                                borderColor: clr.border || c.border,
-                            }}>
+                        <div key={i} className={`grow ${metrics.length === 2 ? 'basis-[45%]' : 'basis-[30%]'} px-2 py-3 rounded-xl border text-center ${clr.tile}`}
+                            style={clr.tile ? undefined : { backgroundColor: c.card, borderColor: c.border }}>
                             <p className="text-[9px] uppercase font-bold tracking-wider mb-1" style={{ color: c.textSecondary }}>{m.label}</p>
                             <p className={`text-sm font-black ${clr.text}`} style={!m.color ? { color: c.text } : undefined}>{m.value}</p>
                             {m.subValue && <p className="text-[10px] mt-0.5" style={{ color: c.textSecondary }}>{m.subValue}</p>}
@@ -152,7 +152,7 @@ export default function LiveStatusCard({ title, subtitle, startDate, metrics, pr
 
             {/* Insight */}
             {insightText && (
-                <div className="p-3 rounded-xl flex items-start gap-2" style={{ backgroundColor: '#10B98115', border: '1px solid #10B98130' }}>
+                <div className="p-3 rounded-xl flex items-start gap-2 bg-emerald-500/10 border border-emerald-500/20">
                     <Lightbulb className="w-4 h-4 text-emerald-500 flex-shrink-0 mt-0.5" />
                     <p className="text-xs text-emerald-600 dark:text-emerald-400 leading-relaxed">{insightText}</p>
                 </div>
@@ -160,7 +160,7 @@ export default function LiveStatusCard({ title, subtitle, startDate, metrics, pr
 
             {/* Warning */}
             {warningText && (
-                <div className="p-3 rounded-xl flex items-start gap-2" style={{ backgroundColor: '#F59E0B15', border: '1px solid #F59E0B30' }}>
+                <div className="p-3 rounded-xl flex items-start gap-2 bg-amber-500/10 border border-amber-500/20">
                     <AlertTriangle className="w-4 h-4 text-amber-500 flex-shrink-0 mt-0.5" />
                     <p className="text-xs text-amber-600 dark:text-amber-400 leading-relaxed">{warningText}</p>
                 </div>
@@ -170,9 +170,9 @@ export default function LiveStatusCard({ title, subtitle, startDate, metrics, pr
             {canSave && (
                 <div className="p-4 rounded-2xl border shadow-sm" style={{ backgroundColor: c.card, borderColor: c.border }}>
                     {isAlreadySaved ? (
-                        <div className="flex items-center justify-between">
+                        <div className="flex items-center justify-between gap-2 flex-wrap">
                             <div className="flex items-center gap-2">
-                                <Check className="w-4 h-4 text-emerald-500" />
+                                <Check className="w-4 h-4 text-emerald-500 shrink-0" />
                                 <span className="text-sm font-bold text-emerald-500">{t('liveStatus.savedToProfile')}</span>
                             </div>
                             <button

@@ -47,7 +47,7 @@ export default function LRSTCSCalculator() {
                     <div className="grid grid-cols-2 gap-2">
                         {PURPOSES.map(p => (
                             <button key={p.id} onClick={() => setPurpose(p.id)}
-                                className={`py-2.5 px-2 rounded-xl text-xs font-bold border transition-all leading-tight ${purpose === p.id ? 'bg-primary text-white border-primary shadow-sm' : 'bg-card border-border text-foreground'}`}>
+                                className={`py-2.5 px-2 rounded-xl text-xs font-bold border transition-all leading-tight ${purpose === p.id ? 'bg-primary text-primary-foreground border-primary shadow-sm' : 'bg-card border-border text-foreground'}`}>
                                 {t(p.key)}
                             </button>
                         ))}
@@ -61,16 +61,18 @@ export default function LRSTCSCalculator() {
 
                 {/* Results */}
                 <div className={`rounded-[24px] overflow-hidden border p-6 ${r.tcs > 0 ? 'bg-gradient-to-br from-amber-500/20 to-orange-500/10 border-amber-500/30' : 'bg-gradient-to-br from-brand-green/20 to-emerald-500/10 border-brand-green/30'}`}>
-                    <p className="text-muted-foreground text-[11px] font-bold uppercase tracking-wider mb-1">{t('lrs.tcs')}</p>
-                    <p className={`font-black text-4xl tracking-tight mb-1 ${r.tcs > 0 ? 'text-amber-600' : 'text-brand-green'}`}>{fmtINR(r.tcs)}</p>
-                    <p className="text-[10px] text-muted-foreground mb-4">{t('lrs.rateApplied')}: {r.rate}%</p>
-                    <div className="grid grid-cols-2 gap-3">
-                        <div className="bg-background/50 p-3 rounded-xl border border-border/50">
-                            <p className="text-muted-foreground text-[10px] uppercase font-bold truncate">{t('lrs.taxablePortion')}</p>
+                    {/* On the tinted card the muted grey falls under 4.5:1 in the light theme: foreground at 70% instead. */}
+                    <p className="text-foreground/70 text-[11px] font-bold uppercase tracking-wider mb-1">{t('lrs.tcs')}</p>
+                    <p className={`font-black text-4xl tracking-tight mb-1 break-words ${r.tcs > 0 ? 'text-amber-600' : 'text-brand-green'}`}>{fmtINR(r.tcs)}</p>
+                    <p className="text-[10px] text-foreground/70 mb-4">{t('lrs.rateApplied')}: {r.rate}%</p>
+                    {/* Two tiles side by side while both amounts fit; one under the other at a large font size. */}
+                    <div className="flex flex-wrap gap-3">
+                        <div className="flex-1 basis-[calc(50%-0.375rem)] bg-background/50 p-3 rounded-xl border border-border/50">
+                            <p className="text-foreground/70 text-[10px] uppercase font-bold break-words">{t('lrs.taxablePortion')}</p>
                             <p className="text-foreground font-bold text-lg">{fmtINR(r.taxableAmount)}</p>
                         </div>
-                        <div className="bg-background/50 p-3 rounded-xl border border-border/50">
-                            <p className="text-muted-foreground text-[10px] uppercase font-bold truncate">{t('lrs.totalOutflow')}</p>
+                        <div className="flex-1 basis-[calc(50%-0.375rem)] bg-background/50 p-3 rounded-xl border border-border/50">
+                            <p className="text-foreground/70 text-[10px] uppercase font-bold break-words">{t('lrs.totalOutflow')}</p>
                             <p className="text-foreground font-bold text-lg">{fmtINR(r.totalOutflow)}</p>
                         </div>
                     </div>

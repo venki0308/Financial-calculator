@@ -100,7 +100,7 @@ export default function LiveLoanStatus({ profile, loanCategory = 'home_loan', tr
     // Loan fully paid
     if (status.loanFullyPaid) {
         return (
-            <div className="p-5 rounded-2xl border-2 shadow-sm" style={{ backgroundColor: '#10B98115', borderColor: '#10B98140' }}>
+            <div className="p-5 rounded-2xl border-2 shadow-sm bg-emerald-500/10 border-emerald-500/25">
                 <div className="flex items-center gap-2 mb-2">
                     <CheckCircle2 className="w-5 h-5 text-emerald-500" />
                     <h3 className="font-bold text-sm text-emerald-600 dark:text-emerald-400">{t('liveStatus.loanFullyPaid')}</h3>
@@ -121,9 +121,9 @@ export default function LiveLoanStatus({ profile, loanCategory = 'home_loan', tr
     return (
         <div className="space-y-4">
             {/* HEADER */}
-            <div className="flex items-center justify-between px-1">
-                <div className="flex items-center gap-2">
-                    <span className="relative flex h-2.5 w-2.5">
+            <div className="flex items-center justify-between gap-2 flex-wrap px-1">
+                <div className="flex items-center gap-2 min-w-0">
+                    <span className="relative flex h-2.5 w-2.5 shrink-0">
                         <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
                         <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500"></span>
                     </span>
@@ -173,18 +173,19 @@ export default function LiveLoanStatus({ profile, loanCategory = 'home_loan', tr
                     <Banknote className="w-4 h-4 text-emerald-500" />
                     <h3 className="text-sm font-bold" style={{ color: c.text }}>{t('liveStatus.paidTillDate')}</h3>
                 </div>
-                <div className="grid grid-cols-3 gap-2">
-                    <div className="p-3 rounded-xl text-center" style={{ backgroundColor: '#10B98115', border: '1px solid #10B98130' }}>
+                {/* Three across when the amounts fit, wrapping to a second row when they do not (large text, long amounts). */}
+                <div className="flex flex-wrap gap-2">
+                    <div className="grow basis-[30%] px-2 py-3 rounded-xl text-center bg-emerald-500/10 border border-emerald-500/20">
                         <p className="text-[9px] uppercase font-bold text-emerald-500 mb-1">{t('liveStatus.totalPaid')}</p>
                         <p className="text-sm font-black text-emerald-500">{formatINR(status.totalPaidSoFar)}</p>
                         <p className="text-[9px] mt-0.5" style={{ color: c.textSecondary }}>{t('liveStatus.nEmis', { count: status.emisPaid })}</p>
                     </div>
-                    <div className="p-3 rounded-xl text-center" style={{ backgroundColor: '#3B82F615', border: '1px solid #3B82F630' }}>
+                    <div className="grow basis-[30%] px-2 py-3 rounded-xl text-center bg-blue-500/10 border border-blue-500/20">
                         <p className="text-[9px] uppercase font-bold text-blue-500 mb-1">{t('liveStatus.principalLabel')}</p>
                         <p className="text-sm font-black text-blue-500">{formatINR(status.principalPaidSoFar)}</p>
                         <p className="text-[9px] mt-0.5" style={{ color: c.textSecondary }}>{t('liveStatus.percentOfEmis', { percent: (status.totalPaidSoFar > 0 ? (status.principalPaidSoFar / status.totalPaidSoFar * 100) : 0).toFixed(0) })}</p>
                     </div>
-                    <div className="p-3 rounded-xl text-center" style={{ backgroundColor: '#F59E0B15', border: '1px solid #F59E0B30' }}>
+                    <div className="grow basis-[30%] px-2 py-3 rounded-xl text-center bg-amber-500/10 border border-amber-500/20">
                         <p className="text-[9px] uppercase font-bold text-amber-500 mb-1">{t('liveStatus.interestLabel')}</p>
                         <p className="text-sm font-black text-amber-500">{formatINR(status.interestPaidSoFar)}</p>
                         <p className="text-[9px] mt-0.5" style={{ color: c.textSecondary }}>{t('liveStatus.percentOfEmis', { percent: (status.totalPaidSoFar > 0 ? (status.interestPaidSoFar / status.totalPaidSoFar * 100) : 0).toFixed(0) })}</p>
@@ -199,15 +200,15 @@ export default function LiveLoanStatus({ profile, loanCategory = 'home_loan', tr
                     <h3 className="text-sm font-bold" style={{ color: c.text }}>{t('liveStatus.whatYouStillOwe')}</h3>
                 </div>
                 <div className="space-y-2">
-                    <div className="flex justify-between items-center py-1">
+                    <div className="flex justify-between items-center gap-3 py-1">
                         <span className="text-sm" style={{ color: c.textSecondary }}>{t('liveStatus.principalOutstanding')}</span>
                         <span className="text-sm font-bold" style={{ color: c.text }}>{formatINR(status.principalOutstanding)}</span>
                     </div>
-                    <div className="flex justify-between items-center py-1">
+                    <div className="flex justify-between items-center gap-3 py-1">
                         <span className="text-sm" style={{ color: c.textSecondary }}>{t('liveStatus.remainingEmisCount', { count: status.emisRemaining })}</span>
                         <span className="text-sm font-medium" style={{ color: c.text }}>{formatINR(status.emisRemaining * profile.emiAmount)}</span>
                     </div>
-                    <div className="flex justify-between items-center py-1">
+                    <div className="flex justify-between items-center gap-3 py-1">
                         <span className="text-sm" style={{ color: c.textSecondary }}>{t('liveStatus.remainingInterest')}</span>
                         <span className="text-sm font-medium text-amber-500">{formatINR((status.emisRemaining * profile.emiAmount) - status.principalOutstanding)}</span>
                     </div>
@@ -220,50 +221,50 @@ export default function LiveLoanStatus({ profile, loanCategory = 'home_loan', tr
 
             {/* 4. NEXT EMI DETAILS */}
             <div className="p-4 rounded-2xl border shadow-sm" style={{ backgroundColor: c.card, borderColor: c.border }}>
-                <div className="flex items-center justify-between mb-3">
-                    <div className="flex items-center gap-2">
-                        <Calendar className="w-4 h-4 text-blue-500" />
+                <div className="flex items-center justify-between gap-2 flex-wrap mb-3">
+                    <div className="flex items-center gap-2 min-w-0">
+                        <Calendar className="w-4 h-4 text-blue-500 shrink-0" />
                         <h3 className="text-sm font-bold" style={{ color: c.text }}>{t('liveStatus.nextEmiAmount', { amount: formatINR(profile.emiAmount) })}</h3>
                     </div>
-                    <span className="text-xs font-bold px-2 py-0.5 rounded-lg bg-blue-500/10 text-blue-500 border border-blue-500/20">
+                    <span className="text-xs font-bold px-2 py-0.5 rounded-lg bg-blue-500/10 text-blue-500 border border-blue-500/20 shrink-0">
                         {status.daysToNextEmi === 0 ? t('liveStatus.dueToday') : t('liveStatus.inNDays', { days: status.daysToNextEmi })}
                     </span>
                 </div>
                 <p className="text-xs mb-3" style={{ color: c.textSecondary }}>{t('liveStatus.dueOn', { date: fmtDate(status.nextEmiDate) })}</p>
                 <div className="space-y-2">
                     <div>
-                        <div className="flex justify-between text-xs mb-1">
+                        <div className="flex justify-between gap-3 text-xs mb-1">
                             <span style={{ color: c.textSecondary }}>{t('liveStatus.interestToBank')}</span>
-                            <span className="font-medium text-amber-500">{formatINR(status.nextEmiInterest)} ({interestPct.toFixed(1)}%)</span>
+                            <span className="font-medium text-amber-500 shrink-0">{formatINR(status.nextEmiInterest)} ({interestPct.toFixed(1)}%)</span>
                         </div>
                         <div className="w-full h-2 rounded-full overflow-hidden" style={{ backgroundColor: c.bg }}>
-                            <div className="h-full bg-amber-500 rounded-full" style={{ width: `${interestPct}%` }}></div>
+                            <div className="h-full rounded-full" style={{ width: `${interestPct}%`, backgroundColor: c.chartInterest }}></div>
                         </div>
                     </div>
                     <div>
-                        <div className="flex justify-between text-xs mb-1">
+                        <div className="flex justify-between gap-3 text-xs mb-1">
                             <span style={{ color: c.textSecondary }}>{t('liveStatus.principalToEquity')}</span>
-                            <span className="font-medium text-emerald-500">{formatINR(status.nextEmiPrincipal)} ({principalPct.toFixed(1)}%)</span>
+                            <span className="font-medium text-blue-500 shrink-0">{formatINR(status.nextEmiPrincipal)} ({principalPct.toFixed(1)}%)</span>
                         </div>
                         <div className="w-full h-2 rounded-full overflow-hidden" style={{ backgroundColor: c.bg }}>
-                            <div className="h-full bg-emerald-500 rounded-full" style={{ width: `${principalPct}%` }}></div>
+                            <div className="h-full rounded-full" style={{ width: `${principalPct}%`, backgroundColor: c.chartPrincipal }}></div>
                         </div>
                     </div>
                 </div>
             </div>
 
             {/* 5. DAILY INTEREST COST */}
-            <div className="p-4 rounded-2xl border shadow-sm" style={{ backgroundColor: '#F59E0B08', borderColor: '#F59E0B30' }}>
+            <div className="p-4 rounded-2xl border shadow-sm bg-amber-500/5 border-amber-500/20">
                 <div className="flex items-center gap-2 mb-3">
                     <Clock className="w-4 h-4 text-amber-500" />
                     <h3 className="text-sm font-bold" style={{ color: c.text }}>{t('liveStatus.interestRunningNow')}</h3>
                 </div>
                 <div className="grid grid-cols-2 gap-3 mb-3">
-                    <div className="p-3 rounded-xl text-center" style={{ backgroundColor: '#F59E0B15', border: '1px solid #F59E0B30' }}>
+                    <div className="grow basis-[30%] px-2 py-3 rounded-xl text-center bg-amber-500/10 border border-amber-500/20">
                         <p className="text-[9px] uppercase font-bold text-amber-500 mb-1">{t('liveStatus.perDay')}</p>
                         <p className="text-lg font-black text-amber-500">{formatINR(status.dailyInterest)}</p>
                     </div>
-                    <div className="p-3 rounded-xl text-center" style={{ backgroundColor: '#F59E0B15', border: '1px solid #F59E0B30' }}>
+                    <div className="grow basis-[30%] px-2 py-3 rounded-xl text-center bg-amber-500/10 border border-amber-500/20">
                         <p className="text-[9px] uppercase font-bold text-amber-500 mb-1">{t('liveStatus.perHour')}</p>
                         <p className="text-lg font-black text-amber-500">{formatINR(status.hourlyInterest)}</p>
                     </div>
@@ -280,17 +281,17 @@ export default function LiveLoanStatus({ profile, loanCategory = 'home_loan', tr
             </div>
 
             {/* 6. FORECLOSURE / CLOSE TODAY */}
-            <div className="rounded-2xl border-2 shadow-sm overflow-hidden" style={{ backgroundColor: c.card, borderColor: '#10B981' }}>
+            <div className="rounded-2xl border-2 border-emerald-500 shadow-sm overflow-hidden" style={{ backgroundColor: c.card }}>
                 <button onClick={() => setExpandForeclosure(!expandForeclosure)}
-                    className="w-full p-4 flex items-center justify-between">
-                    <div className="flex items-center gap-2">
-                        <IndianRupee className="w-5 h-5 text-emerald-500" />
-                        <div className="text-left">
+                    className="w-full p-4 flex items-center justify-between gap-3">
+                    <div className="flex items-center gap-2 min-w-0">
+                        <IndianRupee className="w-5 h-5 text-emerald-500 shrink-0" />
+                        <div className="text-left min-w-0">
                             <h3 className="text-sm font-bold" style={{ color: c.text }}>{t('liveStatus.closeThisLoanToday')}</h3>
                             <p className="text-[10px]" style={{ color: c.textSecondary }}>{t('liveStatus.exactForeclosureAmount')}</p>
                         </div>
                     </div>
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-2 shrink-0">
                         <span className="text-sm font-black text-emerald-500">{formatINR(status.totalSettlementToday)}</span>
                         {expandForeclosure ? <ChevronUp size={16} style={{ color: c.textSecondary }} /> : <ChevronDown size={16} style={{ color: c.textSecondary }} />}
                     </div>
@@ -302,15 +303,15 @@ export default function LiveLoanStatus({ profile, loanCategory = 'home_loan', tr
                             className="overflow-hidden">
                             <div className="px-4 pb-4 space-y-3 border-t" style={{ borderColor: c.border }}>
                                 <div className="space-y-2 pt-3">
-                                    <div className="flex justify-between text-sm">
+                                    <div className="flex justify-between gap-3 text-sm">
                                         <span style={{ color: c.textSecondary }}>{t('liveStatus.principalOutstanding')}</span>
                                         <span className="font-medium" style={{ color: c.text }}>{formatINR(status.principalOutstanding)}</span>
                                     </div>
-                                    <div className="flex justify-between text-sm">
+                                    <div className="flex justify-between gap-3 text-sm">
                                         <span style={{ color: c.textSecondary }}>{t('liveStatus.interestAccruedDays', { days: status.daysSinceLastEmi, rate: profile.annualRate })}</span>
                                         <span className="font-medium text-amber-500">+{formatINR(status.interestAccruedToday)}</span>
                                     </div>
-                                    <div className="flex justify-between text-sm">
+                                    <div className="flex justify-between gap-3 text-sm">
                                         <span style={{ color: c.textSecondary }}>{t('liveStatus.foreclosureChargeLabel', { type: isFloating ? t('liveStatus.nilRbi2014') : t('liveStatus.perAgreement', 'see your loan agreement') })}</span>
                                         <span className={`font-medium ${status.foreclosureCharge > 0 ? 'text-red-500' : isFloating ? 'text-emerald-500' : ''}`}>
                                             {status.foreclosureCharge > 0 ? `+${formatINR(status.foreclosureCharge)}` : isFloating ? t('liveStatus.nil') : t('liveStatus.notIncluded', 'Not included')}
@@ -323,7 +324,7 @@ export default function LiveLoanStatus({ profile, loanCategory = 'home_loan', tr
                                 </div>
 
                                 {/* Savings analysis */}
-                                <div className="p-3 rounded-xl" style={{ backgroundColor: '#10B98115', border: '1px solid #10B98130' }}>
+                                <div className="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/20">
                                     <p className="text-xs font-bold text-emerald-600 dark:text-emerald-400 mb-1">{t('liveStatus.ifYouCloseYouSave')}</p>
                                     <div className="grid grid-cols-2 gap-2">
                                         <div>
@@ -339,7 +340,7 @@ export default function LiveLoanStatus({ profile, loanCategory = 'home_loan', tr
 
                                 {/* RBI Rule */}
                                 {isFloating && (
-                                    <div className="p-3 rounded-xl flex items-start gap-2" style={{ backgroundColor: '#3B82F615', border: '1px solid #3B82F630' }}>
+                                    <div className="p-3 rounded-xl flex items-start gap-2 bg-blue-500/10 border border-blue-500/20">
                                         <Shield className="w-4 h-4 text-blue-500 flex-shrink-0 mt-0.5" />
                                         <p className="text-[10px] text-blue-600 dark:text-blue-400 leading-relaxed">
                                             <strong>{t('liveStatus.rbiCircular2014Title')}:</strong> {t('liveStatus.rbiCircular2014Desc')}
@@ -347,7 +348,7 @@ export default function LiveLoanStatus({ profile, loanCategory = 'home_loan', tr
                                     </div>
                                 )}
                                 {!isFloating && (
-                                    <div className="p-3 rounded-xl flex items-start gap-2" style={{ backgroundColor: '#F59E0B15', border: '1px solid #F59E0B30' }}>
+                                    <div className="p-3 rounded-xl flex items-start gap-2 bg-amber-500/10 border border-amber-500/20">
                                         <AlertTriangle className="w-4 h-4 text-amber-500 flex-shrink-0 mt-0.5" />
                                         <p className="text-[10px] text-amber-600 dark:text-amber-400 leading-relaxed">
                                             <strong>{t('liveStatus.fixedRateLoanTitle')}:</strong> {t('liveStatus.fixedRateLoanDesc')}
@@ -415,7 +416,7 @@ export default function LiveLoanStatus({ profile, loanCategory = 'home_loan', tr
             </div>
 
             {/* 8. SMART INSIGHT */}
-            <div className="p-4 rounded-2xl" style={{ backgroundColor: '#10B98110', border: '1px solid #10B98125' }}>
+            <div className="p-4 rounded-2xl bg-emerald-500/5 border border-emerald-500/15">
                 <div className="flex items-start gap-2">
                     <Lightbulb className="w-4 h-4 text-emerald-500 flex-shrink-0 mt-0.5" />
                     <div>
@@ -438,9 +439,9 @@ export default function LiveLoanStatus({ profile, loanCategory = 'home_loan', tr
             {/* 9. SAVE THIS TRACKER */}
             <div className="p-4 rounded-2xl border shadow-sm" style={{ backgroundColor: c.card, borderColor: c.border }}>
                 {isAlreadySaved ? (
-                    <div className="flex items-center justify-between">
+                    <div className="flex items-center justify-between gap-2 flex-wrap">
                         <div className="flex items-center gap-2">
-                            <Check className="w-4 h-4 text-emerald-500" />
+                            <Check className="w-4 h-4 text-emerald-500 shrink-0" />
                             <span className="text-sm font-bold text-emerald-500">{t('liveStatus.savedToProfile')}</span>
                         </div>
                         <button

@@ -36,54 +36,117 @@ input:focus {
 
 @layer base {
   :root {
-    --background: #ffffff;
-    --foreground: #0f172a;
-    --card: #f8fafc;
-    --card-foreground: #0f172a;
-    --muted: #f1f5f9;
-    --muted-foreground: #64748b;
-    --border: #e2e8f0;
-    --input: #e2e8f0;
-    --primary: #6366f1;
-    --primary-foreground: #ffffff;
-    --secondary: #f1f5f9;
-    --secondary-foreground: #0f172a;
-    --accent: #f1f5f9;
-    --accent-foreground: #0f172a;
-    --destructive: #ef4444;
-    --destructive-foreground: #ffffff;
-    --success: #22c55e;
-    --success-foreground: #ffffff;
-    --warning: #f59e0b;
-    --warning-foreground: #ffffff;
-    --chart-1: #6366f1;
-    --chart-2: #8b5cf6;
-    --chart-3: #06b6d4;
-    --chart-4: #22c55e;
-    --chart-5: #f59e0b;
+    /* Each colour is defined once, as R G B channels, so Tailwind classes can add opacity
+       (border-border/50, bg-muted/30 ...); the plain --x variables are derived from them. */
+    --background-rgb: 248 250 252; /* #f8fafc: the page, the same as --color-bg */
+    --foreground-rgb: 15 23 42; /* #0f172a */
+    --card-rgb: 255 255 255; /* #ffffff: cards, the same as --color-card */
+    --card-foreground-rgb: 15 23 42; /* #0f172a */
+    --muted-rgb: 241 245 249; /* #f1f5f9 */
+    --muted-foreground-rgb: 96 112 135; /* #607087 */
+    --border-rgb: 203 213 225; /* #cbd5e1: an edge that shows on a white page */
+    --input-rgb: 203 213 225; /* #cbd5e1 */
+    --primary-rgb: 79 70 229; /* #4f46e5 */
+    --primary-foreground-rgb: 255 255 255; /* #ffffff */
+    --secondary-rgb: 241 245 249; /* #f1f5f9 */
+    --secondary-foreground-rgb: 15 23 42; /* #0f172a */
+    --accent-rgb: 241 245 249; /* #f1f5f9 */
+    --accent-foreground-rgb: 15 23 42; /* #0f172a */
+    --destructive-rgb: 220 38 38; /* #dc2626 */
+    --destructive-foreground-rgb: 255 255 255; /* #ffffff */
+    --success-rgb: 4 120 87; /* #047857 */
+    --success-foreground-rgb: 255 255 255; /* #ffffff */
+    --warning-rgb: 245 158 11; /* #f59e0b */
+    --warning-foreground-rgb: 15 23 42; /* #0f172a */
+    --background: rgb(var(--background-rgb));
+    --foreground: rgb(var(--foreground-rgb));
+    --card: rgb(var(--card-rgb));
+    --card-foreground: rgb(var(--card-foreground-rgb));
+    --muted: rgb(var(--muted-rgb));
+    --muted-foreground: rgb(var(--muted-foreground-rgb));
+    --border: rgb(var(--border-rgb));
+    --input: rgb(var(--input-rgb));
+    --primary: rgb(var(--primary-rgb));
+    --primary-foreground: rgb(var(--primary-foreground-rgb));
+    --secondary: rgb(var(--secondary-rgb));
+    --secondary-foreground: rgb(var(--secondary-foreground-rgb));
+    --accent: rgb(var(--accent-rgb));
+    --accent-foreground: rgb(var(--accent-foreground-rgb));
+    --destructive: rgb(var(--destructive-rgb));
+    --destructive-foreground: rgb(var(--destructive-foreground-rgb));
+    --success: rgb(var(--success-rgb));
+    --success-foreground: rgb(var(--success-foreground-rgb));
+    --warning: rgb(var(--warning-rgb));
+    --warning-foreground: rgb(var(--warning-foreground-rgb));
+    /* What a colour means, the same everywhere: text that passes contrast on this theme, and chart series. */
+    --success-text: #047857;
+    --warning-text: #b45309;
+    --danger-text: #b91c1c;
+    --info-text: #1d4ed8;
+    --accent-text: #6d28d9;
+    --chart-principal: #2563eb;
+    --chart-interest: #d97706;
+    --chart-returns: #059669;
+    --chart-4: #7c3aed;
+    --chart-5: #e11d48;
+    --chart-6: #64748b;
   }
 
   .dark {
-    --background: #0f172a;
-    --foreground: #f8fafc;
-    --card: #1e293b;
-    --card-foreground: #f8fafc;
-    --muted: #1e293b;
-    --muted-foreground: #94a3b8;
-    --border: #334155;
-    --input: #334155;
-    --primary: #818cf8;
-    --primary-foreground: #0f172a;
-    --secondary: #1e293b;
-    --secondary-foreground: #f8fafc;
-    --accent: #1e293b;
-    --accent-foreground: #f8fafc;
-    --destructive: #f87171;
-    --destructive-foreground: #0f172a;
-    --success: #4ade80;
-    --success-foreground: #0f172a;
-    --warning: #fbbf24;
-    --warning-foreground: #0f172a;
+    /* Each colour is defined once, as R G B channels, so Tailwind classes can add opacity
+       (border-border/50, bg-muted/30 ...); the plain --x variables are derived from them. */
+    --background-rgb: 15 23 42; /* #0f172a */
+    --foreground-rgb: 248 250 252; /* #f8fafc */
+    --card-rgb: 30 41 59; /* #1e293b */
+    --card-foreground-rgb: 248 250 252; /* #f8fafc */
+    --muted-rgb: 30 41 59; /* #1e293b */
+    --muted-foreground-rgb: 148 163 184; /* #94a3b8 */
+    --border-rgb: 51 65 85; /* #334155 */
+    --input-rgb: 51 65 85; /* #334155 */
+    --primary-rgb: 129 140 248; /* #818cf8 */
+    --primary-foreground-rgb: 15 23 42; /* #0f172a */
+    --secondary-rgb: 30 41 59; /* #1e293b */
+    --secondary-foreground-rgb: 248 250 252; /* #f8fafc */
+    --accent-rgb: 30 41 59; /* #1e293b */
+    --accent-foreground-rgb: 248 250 252; /* #f8fafc */
+    --destructive-rgb: 248 113 113; /* #f87171 */
+    --destructive-foreground-rgb: 15 23 42; /* #0f172a */
+    --success-rgb: 74 222 128; /* #4ade80 */
+    --success-foreground-rgb: 15 23 42; /* #0f172a */
+    --warning-rgb: 251 191 36; /* #fbbf24 */
+    --warning-foreground-rgb: 15 23 42; /* #0f172a */
+    --background: rgb(var(--background-rgb));
+    --foreground: rgb(var(--foreground-rgb));
+    --card: rgb(var(--card-rgb));
+    --card-foreground: rgb(var(--card-foreground-rgb));
+    --muted: rgb(var(--muted-rgb));
+    --muted-foreground: rgb(var(--muted-foreground-rgb));
+    --border: rgb(var(--border-rgb));
+    --input: rgb(var(--input-rgb));
+    --primary: rgb(var(--primary-rgb));
+    --primary-foreground: rgb(var(--primary-foreground-rgb));
+    --secondary: rgb(var(--secondary-rgb));
+    --secondary-foreground: rgb(var(--secondary-foreground-rgb));
+    --accent: rgb(var(--accent-rgb));
+    --accent-foreground: rgb(var(--accent-foreground-rgb));
+    --destructive: rgb(var(--destructive-rgb));
+    --destructive-foreground: rgb(var(--destructive-foreground-rgb));
+    --success: rgb(var(--success-rgb));
+    --success-foreground: rgb(var(--success-foreground-rgb));
+    --warning: rgb(var(--warning-rgb));
+    --warning-foreground: rgb(var(--warning-foreground-rgb));
+    /* What a colour means, the same everywhere: text that passes contrast on this theme, and chart series. */
+    --success-text: #34d399;
+    --warning-text: #fbbf24;
+    --danger-text: #f87171;
+    --info-text: #60a5fa;
+    --accent-text: #a78bfa;
+    --chart-principal: #60a5fa;
+    --chart-interest: #fbbf24;
+    --chart-returns: #34d399;
+    --chart-4: #c4b5fd;
+    --chart-5: #fb7185;
+    --chart-6: #94a3b8;
   }
 }
 
@@ -123,7 +186,7 @@ html.dark {
     --color-border: #334155;
     --color-text: #F8FAFC;
     --color-text-secondary: #94A3B8;
-    --color-text-muted: #64748B;
+    --color-text-muted: #8292A7;
     --color-input-bg: #0F172A;
     --color-nav-bg: rgba(30, 41, 59, 0.95);
     --color-overlay: rgba(0, 0, 0, 0.6);
@@ -138,10 +201,10 @@ html.light body {
 html.light {
     --color-bg: #F8FAFC;
     --color-card: #FFFFFF;
-    --color-border: #E2E8F0;
+    --color-border: #CBD5E1;
     --color-text: #0F172A;
     --color-text-secondary: #475569;
-    --color-text-muted: #94A3B8;
+    --color-text-muted: #607087;
     --color-input-bg: #F1F5F9;
     --color-nav-bg: rgba(255, 255, 255, 0.95);
     --color-overlay: rgba(0, 0, 0, 0.3);
@@ -213,7 +276,7 @@ html.light .text-slate-500 {
 }
 
 html.light .text-slate-600 {
-    color: #94A3B8 !important;
+    color: #475569 !important;
 }
 
 /* ═══════════════════════════════════════
@@ -385,15 +448,6 @@ html.light input,
 html.light select,
 html.light textarea {
     color: #0F172A !important;
-}
-
-html.light input::placeholder,
-html.light textarea::placeholder {
-    color: #94A3B8 !important;
-}
-
-html.light .placeholder-slate-500::placeholder {
-    color: #94A3B8 !important;
 }
 
 /* ═══════════════════════════════════════

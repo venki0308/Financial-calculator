@@ -246,9 +246,9 @@ export default function LiveInvestmentTracker(props: Props) {
     return (
         <div className="space-y-4">
             {/* HEADER — live as of today + completion badge */}
-            <div className="flex items-center justify-between px-1">
-                <div className="flex items-center gap-2">
-                    <span className="relative flex h-2.5 w-2.5">
+            <div className="flex items-center justify-between gap-2 flex-wrap px-1">
+                <div className="flex items-center gap-2 min-w-0">
+                    <span className="relative flex h-2.5 w-2.5 shrink-0">
                         <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
                         <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500" />
                     </span>
@@ -320,14 +320,15 @@ export default function LiveInvestmentTracker(props: Props) {
                             : t('liveInvest.earnedTillDate', 'Earned Till Date')}
                     </h3>
                 </div>
-                <div className="grid grid-cols-3 gap-2">
-                    <div className="p-3 rounded-xl text-center" style={{ backgroundColor: '#3B82F615', border: '1px solid #3B82F630' }}>
+                {/* Three across when the amounts fit, wrapping to a second row when they do not (large text, long amounts). */}
+                <div className="flex flex-wrap gap-2">
+                    <div className="grow basis-[30%] px-2 py-3 rounded-xl text-center bg-blue-500/10 border border-blue-500/20">
                         <p className="text-[9px] uppercase font-bold text-blue-500 mb-1">
                             {mode === 'swp' ? t('liveInvest.corpus', 'Corpus') : t('liveInvest.invested', 'Invested')}
                         </p>
                         <p className="text-sm font-black text-blue-500">{formatINR(Math.round(status.investedSoFar))}</p>
                     </div>
-                    <div className="p-3 rounded-xl text-center" style={{ backgroundColor: '#10B98115', border: '1px solid #10B98130' }}>
+                    <div className="grow basis-[30%] px-2 py-3 rounded-xl text-center bg-emerald-500/10 border border-emerald-500/20">
                         <p className="text-[9px] uppercase font-bold text-emerald-500 mb-1">
                             {mode === 'swp' ? t('liveInvest.balance', 'Balance') : t('liveInvest.valueToday', 'Value Today')}
                         </p>
@@ -335,7 +336,7 @@ export default function LiveInvestmentTracker(props: Props) {
                             {formatINR(Math.round(mode === 'swp' ? (status.balanceRemaining ?? 0) : status.valueToday))}
                         </p>
                     </div>
-                    <div className="p-3 rounded-xl text-center" style={{ backgroundColor: '#F59E0B15', border: '1px solid #F59E0B30' }}>
+                    <div className="grow basis-[30%] px-2 py-3 rounded-xl text-center bg-amber-500/10 border border-amber-500/20">
                         <p className="text-[9px] uppercase font-bold text-amber-500 mb-1">
                             {mode === 'swp' ? t('liveInvest.withdrawn', 'Withdrawn') : t('liveInvest.gain', 'Gain')}
                         </p>
@@ -358,7 +359,7 @@ export default function LiveInvestmentTracker(props: Props) {
                         </h3>
                     </div>
                     <div className="space-y-2">
-                        <div className="flex justify-between items-center py-1">
+                        <div className="flex justify-between items-center gap-3 py-1">
                             <span className="text-sm" style={{ color: c.textSecondary }}>
                                 {mode === 'swp'
                                     ? t('liveInvest.endingBalance', 'Ending balance')
@@ -369,7 +370,7 @@ export default function LiveInvestmentTracker(props: Props) {
                             </span>
                         </div>
                         {mode !== 'swp' && (
-                            <div className="flex justify-between items-center py-1">
+                            <div className="flex justify-between items-center gap-3 py-1">
                                 <span className="text-sm" style={{ color: c.textSecondary }}>
                                     {t('liveInvest.remainingGain', 'Remaining gain')}
                                 </span>
@@ -379,7 +380,7 @@ export default function LiveInvestmentTracker(props: Props) {
                             </div>
                         )}
                         {mode === 'swp' && status.monthsRemaining !== undefined && (
-                            <div className="flex justify-between items-center py-1">
+                            <div className="flex justify-between items-center gap-3 py-1">
                                 <span className="text-sm" style={{ color: c.textSecondary }}>
                                     {t('liveInvest.payoutsLeft', 'Withdrawals left')}
                                 </span>
@@ -403,9 +404,9 @@ export default function LiveInvestmentTracker(props: Props) {
             {/* 4. NEXT MILESTONE — next anniversary tick */}
             {!isComplete && status.daysToNextMilestone > 0 && (
                 <div className="p-4 rounded-2xl border shadow-sm" style={{ backgroundColor: c.card, borderColor: c.border }}>
-                    <div className="flex items-center justify-between mb-2">
-                        <div className="flex items-center gap-2">
-                            <TrendingUp className="w-4 h-4 text-blue-500" />
+                    <div className="flex items-center justify-between gap-2 flex-wrap mb-2">
+                        <div className="flex items-center gap-2 min-w-0">
+                            <TrendingUp className="w-4 h-4 text-blue-500 shrink-0" />
                             <h3 className="text-sm font-bold" style={{ color: c.text }}>
                                 {t('liveInvest.nextMilestone', 'Next Milestone')}
                             </h3>

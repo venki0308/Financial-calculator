@@ -44,10 +44,10 @@ export default function BookmarkedSchemes() {
                                         <Trash2 size={14} />
                                     </button>
                                 </div>
-                                <div onClick={() => navigate(`/scheme/${scheme.id}`)} className="active:scale-[0.98] transition-transform cursor-pointer">
-                                    <h3 className="text-foreground font-bold text-base mb-1">{scheme.name}</h3>
-                                    <p className="text-muted-foreground text-xs line-clamp-2">{scheme.description}</p>
-                                </div>
+                                <button type="button" onClick={() => navigate(`/scheme/${scheme.id}`)} className="w-full text-left active:scale-[0.98] transition-transform cursor-pointer">
+                                    <h3 className="text-foreground font-bold text-base mb-1 break-words">{scheme.name}</h3>
+                                    <p className="text-muted-foreground text-xs line-clamp-2 break-words">{scheme.description}</p>
+                                </button>
                             </div>
                         ))}
                     </div>

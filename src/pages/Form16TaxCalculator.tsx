@@ -5,6 +5,7 @@ import { ArrowLeft, Plus, Trash2, Download, AlertTriangle, Briefcase, FileText, 
 import { motion, AnimatePresence } from 'framer-motion';
 import { exportToPDF, exportToExcel, ExportConfig } from '../utils/exportReport';
 import DisclaimerComponent from '../components/DisclaimerComponent';
+import DateInput from '../components/DateInput';
 import { useHistoryTracker } from '../hooks/useHistoryTracker';
 import { useTrackCalculator } from '../hooks/useTrackCalculator';
 import {
@@ -308,7 +309,7 @@ export default function Form16TaxCalculator() {
     return (
         <div className="min-h-dvh bg-slate-50 dark:bg-background">
             {/* Header */}
-            <div className="sticky top-0 z-30 bg-slate-50/95 dark:bg-[#0F172A] border-b border-slate-200 dark:border-white/10 pt-14 px-4 py-3 flex items-center gap-3">
+            <div className="sticky top-0 z-30 bg-slate-50/95 dark:bg-background border-b border-slate-200 dark:border-white/10 pt-14 px-4 py-3 flex items-center gap-3">
                 <button onClick={() => navigate(-1)} className="p-2 rounded-xl bg-white dark:bg-white/5 border border-slate-200 dark:border-white/10">
                     <ArrowLeft size={18} className="text-slate-700 dark:text-foreground" />
                 </button>
@@ -368,7 +369,7 @@ export default function Form16TaxCalculator() {
                             className={`flex-1 py-3 text-xs font-bold rounded-lg transition-all ${regime === r ? 'bg-brand-purple text-white shadow-lg shadow-brand-purple/30' : 'text-muted-foreground'}`}>
                             {r === 'new' ? t('tax.newRegime', 'New Regime') : t('tax.oldRegime', 'Old Regime')}
                             <br />
-                            <span className="font-normal text-[9px] opacity-80">
+                            <span className="font-normal text-[9px]">
                                 {r === 'new' ? `${t('jobTax.stdDed', 'Std deduction')} ${fmt(STD_DEDUCTION_NEW)}` : `${t('jobTax.stdDed', 'Std deduction')} ${fmt(STD_DEDUCTION_OLD)}`}
                             </span>
                         </button>
@@ -400,7 +401,7 @@ export default function Form16TaxCalculator() {
                                 type="text"
                                 value={emp.name}
                                 onChange={(e) => setEmp(i, 'name', e.target.value)}
-                                className="flex-1 bg-transparent text-slate-900 dark:text-foreground text-sm font-bold outline-none border-b border-transparent focus:border-brand-purple"
+                                className="flex-1 bg-transparent text-slate-900 dark:text-foreground text-sm font-bold outline-none border-b border-border focus:border-brand-purple min-w-0"
                                 placeholder={t('jobTax.employerName', 'Employer name (top of your Form 16)')}
                             />
                             {employers.length > 1 && (
@@ -608,17 +609,17 @@ export default function Form16TaxCalculator() {
                             <div className="bg-white dark:bg-white/5 border border-slate-200 dark:border-white/10 rounded-2xl p-4 space-y-3">
                                 <h3 className="font-bold text-slate-900 dark:text-foreground text-sm">{t('jobTax.interestTitle', 'Interest & late fee check (234A/B/C/F)')}</h3>
                                 <p className="text-muted-foreground text-[10px] -mt-1.5">{t('jobTax.interestSub', 'Due date: {{due}}. Pick when you plan to pay and file — FinCalix computes the interest a CA would.', { due: dueDateUI(fy) })}</p>
-                                <div className="grid grid-cols-2 gap-3">
+                                {/* One field per row: the chosen date stays readable at a large font size and in Telugu. */}
+                                <div className="grid grid-cols-1 gap-3">
                                     {[
                                         { label: t('jobTax.paymentDate', 'I will pay tax on'), value: paymentDate, set: setPaymentDate },
                                         { label: t('jobTax.filingDate', 'I will file ITR on'), value: filingDate, set: setFilingDate },
                                     ].map((d) => (
                                         <div key={d.label} className="space-y-1">
                                             <label className="text-muted-foreground text-xs font-semibold">{d.label}</label>
-                                            <input
-                                                type="date"
+                                            <DateInput
                                                 value={d.value}
-                                                onChange={(e) => d.set(e.target.value)}
+                                                onChange={d.set}
                                                 className="w-full bg-slate-50 dark:bg-card border border-border rounded-xl px-3 py-2.5 text-slate-900 dark:text-foreground text-sm font-semibold outline-none focus:border-brand-purple"
                                             />
                                         </div>

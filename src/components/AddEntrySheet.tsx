@@ -3,18 +3,22 @@
 // ═══════════════════════════════════════════════════════════════
 
 import { safeSetItem } from '../utils/safeStorage';
-import { useState, useMemo } from 'react';
+import { useState, useMemo, type CSSProperties } from 'react';
 import { motion } from 'framer-motion';
 import { X, Trash2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { catNameUI, pmLabelUI, transferOptionUI } from '../utils/appUiLabels';
 import { useExpenseTheme } from '../theme/expenseTheme';
+import { useAppColors } from '../theme/useAppColors';
+import { fillPair } from '../pages/expenses/expenseColors';
+import DateInput from './DateInput';
 import type { Category, Entry, EntryType, PaymentMethod } from '../types/expense';
 import { PAYMENT_METHOD_LABELS } from '../types/expense';
 import { saveEntry, createEntry, deleteEntry, getAllCategories, getAllAccounts, saveCustomCategory } from '../utils/expenseStorage';
 import { checkBudgetAlerts } from '../utils/budgetAlerts';
 import { getAllCreditCards } from '../utils/creditCardStorage';
 import { getTodayStr } from '../utils/expenseCalculations';
+import { useBackClose } from '../utils/backStack';
 
 const ENTRY_TYPES: { id: EntryType; emoji: string }[] = [
   { id: 'expense', emoji: '💸' },
@@ -25,13 +29,12 @@ const ENTRY_TYPES: { id: EntryType; emoji: string }[] = [
 
 const PM_LIST: PaymentMethod[] = ['cash', 'upi', 'debit_card', 'credit_card', 'net_banking', 'auto_debit'];
 
-// Neutral blue for transfers — matches WeeklyTab's entryTypeColor
-const TRANSFER_COLOR = '#0284c7';
-
-function typeColor(type: EntryType, et: ReturnType<typeof useExpenseTheme>): string {
+// Transfers use the theme's neutral blue (the "information" colour), which
+// passes with the on-accent text in both themes.
+function typeColor(type: EntryType, et: ReturnType<typeof useExpenseTheme>, transferColor: string): string {
   if (type === 'income') return et.accentIncome;
   if (type === 'investment') return et.accentInvestment;
-  if (type === 'transfer') return TRANSFER_COLOR;
+  if (type === 'transfer') return transferColor;
   return et.accentExpense;
 }
 
@@ -92,6 +95,8 @@ interface Props {
 export default function AddEntrySheet({ defaultDate, editEntry, onSave, onClose }: Props) {
   const { t } = useTranslation();
   const et = useExpenseTheme();
+  const transferColor = useAppColors().info;
+  useBackClose(true, onClose);
   // State (not memo) so creating a custom category refreshes the pills in place.
   const [categories, setCategories] = useState<Category[]>(() => getAllCategories());
   const isEditMode = !!editEntry;
@@ -239,7 +244,7 @@ export default function AddEntrySheet({ defaultDate, editEntry, onSave, onClose 
     return 'net_banking';
   };
 
-  const currentTypeColor = typeColor(entryType, et);
+  const currentTypeColor = typeColor(entryType, et, transferColor);
   // Round to 2 decimals on save and reject anything ≤ 0 OR > ₹100 Cr.
   // Previously sub-rupee values like 0.00001 would slip through and corrupt
   // category totals. Cap at 100 Cr so a typo doesn't blow up reports either.
@@ -354,7 +359,7 @@ export default function AddEntrySheet({ defaultDate, editEntry, onSave, onClose 
               whileTap={{ scale: 0.85 }}
               onClick={onClose}
               className="p-1.5 rounded-full"
-              style={{ backgroundColor: et.borderSubtle, color: et.textSecondary }}
+              style={{ backgroundColor: et.borderSubtle, color: et.textPrimary }}
             >
               <X size={18} />
             </motion.button>
@@ -368,7 +373,7 @@ export default function AddEntrySheet({ defaultDate, editEntry, onSave, onClose 
             <div className="grid grid-cols-4 gap-2">
               {ENTRY_TYPES.map(tp => {
                 const active = entryType === tp.id;
-                const color = typeColor(tp.id, et);
+                const color = typeColor(tp.id, et, transferColor);
                 const labelMap: Record<string, string> = {
                   expense: t('expenses.expense', 'Expense'),
                   income: t('expenses.income', 'Income'),
@@ -382,7 +387,7 @@ export default function AddEntrySheet({ defaultDate, editEntry, onSave, onClose 
                     onClick={() => handleTypeChange(tp.id)}
                     className="py-2.5 rounded-xl text-center text-xs font-bold transition-all"
                     style={active
-                      ? { backgroundColor: color, color: '#fff' }
+                      ? { backgroundColor: color, color: et.onAccent }
                       : { backgroundColor: et.bgCard, border: `1.5px solid ${et.borderSubtle}`, color: et.textMuted }
                     }
                   >
@@ -394,7 +399,7 @@ export default function AddEntrySheet({ defaultDate, editEntry, onSave, onClose 
             </div>
 
             {/* Amount input */}
-            <div className="rounded-2xl p-4" style={{ backgroundColor: et.bgCard, boxShadow: et.shadowSoft }}>
+            <div className="rounded-2xl p-4 border border-border" style={{ backgroundColor: et.bgCard, boxShadow: et.shadowSoft }}>
               <label className="text-[11px] font-semibold block mb-2 text-center" style={{ color: et.textMuted }}>
                 {t('expenses.amountLabel', 'Amount')}
               </label>
@@ -433,8 +438,8 @@ export default function AddEntrySheet({ defaultDate, editEntry, onSave, onClose 
                     <select
                       value={transferFrom}
                       onChange={e => setTransferFrom(e.target.value)}
-                      className="w-full px-3 py-2.5 rounded-xl text-sm font-semibold focus:outline-none appearance-none"
-                      style={{ backgroundColor: et.bgCard, border: `1.5px solid ${et.borderSubtle}`, color: et.textPrimary }}
+                      className="w-full px-3 py-2.5 rounded-xl text-sm font-semibold focus:outline-none appearance-none border-[1.5px] border-border"
+                      style={{ backgroundColor: et.bgCard, color: et.textPrimary }}
                     >
                       {transferOptions.map(opt => (
                         <option key={opt} value={opt}>{transferOptionUI(opt, t)}</option>
@@ -448,8 +453,8 @@ export default function AddEntrySheet({ defaultDate, editEntry, onSave, onClose 
                     <select
                       value={transferTo}
                       onChange={e => setTransferTo(e.target.value)}
-                      className="w-full px-3 py-2.5 rounded-xl text-sm font-semibold focus:outline-none appearance-none"
-                      style={{ backgroundColor: et.bgCard, border: `1.5px solid ${et.borderSubtle}`, color: et.textPrimary }}
+                      className="w-full px-3 py-2.5 rounded-xl text-sm font-semibold focus:outline-none appearance-none border-[1.5px] border-border"
+                      style={{ backgroundColor: et.bgCard, color: et.textPrimary }}
                     >
                       {transferOptions.map(opt => (
                         <option key={opt} value={opt}>{transferOptionUI(opt, t)}</option>
@@ -474,7 +479,8 @@ export default function AddEntrySheet({ defaultDate, editEntry, onSave, onClose 
               <label className="text-[11px] font-semibold mb-2 block" style={{ color: et.textMuted }}>
                 {t('expenses.category', 'Category')}
               </label>
-              <div className="grid grid-cols-3 gap-2 max-h-48 overflow-y-auto pr-1">
+              {/* All categories are shown; the sheet body scrolls (no list-inside-a-list that cuts a row). */}
+              <div className="grid grid-cols-3 gap-2">
                 {typeCats.map(cat => {
                   const active = categoryId === cat.id;
                   return (
@@ -486,7 +492,7 @@ export default function AddEntrySheet({ defaultDate, editEntry, onSave, onClose 
                       style={{
                         borderRadius: 999,
                         ...(active
-                          ? { backgroundColor: cat.color, color: '#fff' }
+                          ? { backgroundColor: fillPair(cat.color).bg, color: fillPair(cat.color).fg }
                           : { backgroundColor: cat.color + '12', color: et.textSecondary, border: `1px solid ${cat.color}30` }),
                       }}
                     >
@@ -534,13 +540,13 @@ export default function AddEntrySheet({ defaultDate, editEntry, onSave, onClose 
                       onKeyDown={e => { if (e.key === 'Enter') handleCreateCategory(); }}
                       maxLength={24}
                       placeholder={t('expenses.newCategoryName', 'Category name')}
-                      className="flex-1 px-3 py-2 rounded-lg text-sm focus:outline-none"
-                      style={{ backgroundColor: et.bgCardElevated, border: `1.5px solid ${et.borderSubtle}`, color: et.textPrimary }}
+                      className="flex-1 px-3 py-2 rounded-lg text-sm focus:outline-none border-[1.5px] border-border"
+                      style={{ backgroundColor: et.bgCardElevated, color: et.textPrimary }}
                     />
                     <button
                       onClick={handleCreateCategory}
                       disabled={!newCatName.trim()}
-                      className="px-4 py-2 rounded-lg text-xs font-bold disabled:opacity-40"
+                      className="px-4 py-2 rounded-lg text-xs font-bold disabled:opacity-50"
                       style={{ backgroundColor: et.textPrimary, color: et.bgCard }}
                     >
                       {t('common.add', 'Add')}
@@ -561,8 +567,8 @@ export default function AddEntrySheet({ defaultDate, editEntry, onSave, onClose 
                 value={description}
                 onChange={e => setDescription(e.target.value)}
                 placeholder={t('expenses.descriptionPlaceholder', 'e.g. Lunch at restaurant')}
-                className="w-full px-4 py-2.5 rounded-xl text-sm focus:outline-none"
-                style={{ backgroundColor: et.bgCard, border: `1.5px solid ${et.borderSubtle}`, color: et.textPrimary }}
+                className="w-full px-4 py-2.5 rounded-xl text-sm focus:outline-none border-[1.5px] border-border"
+                style={{ backgroundColor: et.bgCard, color: et.textPrimary }}
               />
             </div>
 
@@ -571,26 +577,23 @@ export default function AddEntrySheet({ defaultDate, editEntry, onSave, onClose 
               <label className="text-[11px] font-semibold mb-1.5 block" style={{ color: et.textMuted }}>
                 {t('expenses.date', 'Date')}
               </label>
-              <input
-                type="date"
-                value={date}
-                /* min: 2020-01-01 — earliest plausible date for an Indian
-                   personal-finance entry on this app (launched 2024). Without
-                   a min, some browsers happily accept years like 1900 or
-                   even 0001, polluting historical aggregations. */
-                min="2020-01-01"
-                max={getTodayStr()}
-                onChange={e => {
-                    const v = e.target.value;
-                    // Defensive double-check: even if HTML min/max is bypassed
-                    // (some date pickers on older Android), reject anything
-                    // outside the allowed window before it lands in state.
+              {/* The app's own calendar. min 2020-01-01: earliest plausible date
+                  for an entry on this app (launched 2024); without a min, years
+                  like 1900 would pollute historical aggregations. */}
+              <div style={{ '--et-field': et.bgCard, '--et-ink': et.textPrimary } as CSSProperties}>
+                <DateInput
+                  value={date}
+                  min="2020-01-01"
+                  max={getTodayStr()}
+                  onChange={v => {
+                    // Defensive double-check: reject anything outside the
+                    // allowed window before it lands in state.
                     if (v && (v < '2020-01-01' || v > getTodayStr())) return;
                     setDate(v);
-                }}
-                className="w-full px-4 py-2.5 rounded-xl text-sm font-semibold focus:outline-none"
-                style={{ backgroundColor: et.bgCard, border: `1.5px solid ${et.borderSubtle}`, color: et.textPrimary }}
-              />
+                  }}
+                  className="w-full px-4 py-2.5 rounded-xl text-sm font-semibold focus:outline-none border-[1.5px] border-border bg-[var(--et-field)] text-[color:var(--et-ink)]"
+                />
+              </div>
             </div>
 
             {/* Payment method (derived from the From selection for transfers) */}
@@ -612,7 +615,7 @@ export default function AddEntrySheet({ defaultDate, editEntry, onSave, onClose 
                       style={{
                         borderRadius: 999,
                         ...(active
-                          ? { backgroundColor: currentTypeColor, color: '#fff' }
+                          ? { backgroundColor: currentTypeColor, color: et.onAccent }
                           : { backgroundColor: et.bgCard, border: `1.5px solid ${et.borderSubtle}`, color: et.textMuted }),
                       }}
                     >
@@ -644,7 +647,7 @@ export default function AddEntrySheet({ defaultDate, editEntry, onSave, onClose 
                 className="px-4 py-3.5 rounded-2xl text-xs font-bold flex items-center justify-center gap-1.5 transition-colors"
                 style={{
                   backgroundColor: confirmDelete ? et.accentExpense : et.accentExpense + '15',
-                  color: confirmDelete ? '#fff' : et.accentExpense,
+                  color: confirmDelete ? et.onAccent : et.accentExpense,
                   border: `1.5px solid ${et.accentExpense}${confirmDelete ? '' : '40'}`,
                 }}
                 aria-label={t('expenses.deleteEntry', 'Delete')}
@@ -657,8 +660,8 @@ export default function AddEntrySheet({ defaultDate, editEntry, onSave, onClose 
               whileTap={isValid ? { scale: 0.97 } : {}}
               onClick={handleSave}
               disabled={!isValid}
-              className="flex-1 py-3.5 rounded-2xl text-sm font-extrabold text-white disabled:opacity-40 disabled:cursor-not-allowed transition-all"
-              style={{ backgroundColor: currentTypeColor }}
+              className="flex-1 py-3.5 rounded-2xl text-sm font-extrabold disabled:opacity-50 disabled:cursor-not-allowed transition-all"
+              style={{ backgroundColor: currentTypeColor, color: et.onAccent }}
             >
               {isEditMode
                 ? t('expenses.updateEntry', 'Update Entry')

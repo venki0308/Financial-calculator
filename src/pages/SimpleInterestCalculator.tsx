@@ -390,7 +390,7 @@ export default function SimpleInterestCalculator() {
     return (
         <div className="min-h-dvh bg-slate-50 dark:bg-background animate-fade-in">
             {/* Header */}
-            <div className="sticky top-0 z-10 bg-white dark:bg-[#0F172A]  px-4 pt-14 pb-3 border-b border-slate-200 dark:border-border">
+            <div className="sticky top-0 z-10 bg-white dark:bg-background  px-4 pt-14 pb-3 border-b border-slate-200 dark:border-border">
                 <div className="flex items-center justify-between">
                     <div className="flex items-center gap-3">
                         <button onClick={() => navigate(-1)} className="p-2 rounded-xl bg-slate-100 dark:bg-card border border-slate-200 dark:border-border">
@@ -458,7 +458,7 @@ export default function SimpleInterestCalculator() {
                             <div className={`w-5 h-5 rounded-full bg-white shadow transition-transform ${interestFree ? 'translate-x-4' : ''}`} />
                         </div>
                         <div className="flex-1 text-left">
-                            <p className="text-xs font-bold" style={{ color: interestFree ? '#10b981' : undefined }}>
+                            <p className={`text-xs font-bold ${interestFree ? 'text-emerald-500' : ''}`}>
                                 🤝 {t('si.interestFreeTitle', 'Interest-free borrowing')}
                             </p>
                             <p className="text-[10px] text-muted-foreground mt-0.5">
@@ -834,7 +834,7 @@ export default function SimpleInterestCalculator() {
                                 <p className="text-xs font-bold text-foreground">{FREQ_LABEL[payFreq]} {t('si.interestSchedule')}</p>
                                 <p className="text-[10px] text-muted-foreground">{periodRows.length} {t('si.periods')} · {tenure} {t('si.monthsTotal')}</p>
                             </div>
-                            <span className={`text-[10px] font-bold px-2 py-1 rounded-full ${mode === 'flat' ? 'bg-amber-500/10 text-amber-600' : 'bg-brand-blue/10 text-brand-blue'}`}>
+                            <span className={`text-[10px] font-bold px-2 py-1 rounded-full ${mode === 'flat' ? 'bg-amber-500/10 text-amber-600 dark:text-amber-400' : 'bg-brand-blue/10 text-brand-blue'}`}>
                                 {mode === 'flat' ? t('si.flat') : t('si.si')}
                             </span>
                         </div>
@@ -850,7 +850,7 @@ export default function SimpleInterestCalculator() {
                                 </thead>
                                 <tbody>
                                     {periodRows.map((row, i) => (
-                                        <tr key={row.period} className={`border-b border-slate-200 dark:border-slate-700 transition-colors ${i % 2 === 0 ? 'bg-white dark:bg-[#0F172A]' : 'bg-slate-50 dark:bg-slate-800/40'}`}>
+                                        <tr key={row.period} className={`border-b border-slate-200 dark:border-slate-700 transition-colors ${i % 2 === 0 ? 'bg-white dark:bg-background' : 'bg-slate-50 dark:bg-slate-800/40'}`}>
                                             <td className="py-2.5 px-3 font-bold text-slate-900 dark:text-foreground">{row.period}</td>
                                             <td className="py-2.5 px-3 font-medium text-slate-600 dark:text-slate-300">{formatDateUI(row.due, { day: '2-digit', month: 'short', year: 'numeric' })}</td>
                                             <td className="py-2.5 px-3 text-right text-amber-600 dark:text-amber-400 font-bold">{formatINR(row.interest)}</td>

@@ -65,10 +65,11 @@ export default function BreakEvenCalculator() {
     const chartData = useMemo(() => ({
         labels: result.projection.map(p => `${p.units}`),
         datasets: [
-            { label: t('breakeven.revenue'), data: result.projection.map(p => p.revenue), borderColor: '#10B981', backgroundColor: '#10B98130', fill: false, tension: 0.3, pointRadius: 2, borderWidth: 2 },
-            { label: t('breakeven.totalCost'), data: result.projection.map(p => p.totalCost), borderColor: '#EF4444', backgroundColor: '#EF444430', fill: false, tension: 0.3, pointRadius: 2, borderWidth: 2 },
+            { label: t('breakeven.revenue'), data: result.projection.map(p => p.revenue), borderColor: c.chartReturns, backgroundColor: c.chartReturns, fill: false, tension: 0.3, pointRadius: 2, borderWidth: 2 },
+            // Dashed, so the two lines differ by more than colour.
+            { label: t('breakeven.totalCost'), data: result.projection.map(p => p.totalCost), borderColor: c.chart5, backgroundColor: c.chart5, borderDash: [6, 4], fill: false, tension: 0.3, pointRadius: 2, borderWidth: 2 },
         ]
-    }), [result.projection, t]);
+    }), [result.projection, t, c.chartReturns, c.chart5]);
 
     // Profit bar chart
     const profitChart = useMemo(() => ({
@@ -76,9 +77,11 @@ export default function BreakEvenCalculator() {
         datasets: [{
             label: t('breakeven.profitLoss'),
             data: result.projection.map(p => p.profit),
-            backgroundColor: result.projection.map(p => p.profit >= 0 ? '#10B981' : '#EF4444'),
+            backgroundColor: result.projection.map(p => p.profit >= 0 ? c.chartReturns : c.chart5),
         }]
-    }), [result.projection, t]);
+    }), [result.projection, t, c.chartReturns, c.chart5]);
+
+    const chartTooltip = { backgroundColor: c.card, titleColor: c.text, bodyColor: c.text, borderColor: c.border, borderWidth: 1 };
 
     const handleSave = () => {
         const calcId = `be-${Date.now()}`;
@@ -184,15 +187,16 @@ export default function BreakEvenCalculator() {
                         <p className="text-red-500 font-bold text-sm mb-4">{t('breakeven.neverBreaksEven', 'Selling price must exceed variable cost — this business can never break even')}</p>
                     ) : (
                         <>
-                            <p className="text-emerald-300/60 text-[10px] font-bold uppercase tracking-wider mb-1">{t('breakeven.unitsToBreakEven')}</p>
+                            <p className="text-foreground/70 text-[10px] font-bold uppercase tracking-wider mb-1">{t('breakeven.unitsToBreakEven')}</p>
                             <p className="text-3xl font-black text-foreground mb-4">{result.breakEvenUnits.toLocaleString('en-IN')}</p>
                         </>
                     )}
                     <div className="grid grid-cols-2 gap-3">
-                        <div><p className="text-muted-foreground text-[10px] uppercase font-bold">{t('breakeven.breakEvenRevenue')}</p><p className="text-brand-green font-bold text-sm">{formatINR(result.breakEvenSales)}</p></div>
-                        <div><p className="text-muted-foreground text-[10px] uppercase font-bold">{t('breakeven.marginPerUnit')}</p><p className="text-blue-400 font-bold text-sm">{formatINR(result.contribution)}</p></div>
-                        <div><p className="text-muted-foreground text-[10px] uppercase font-bold">{t('breakeven.contributionMargin')}</p><p className="text-amber-400 font-bold text-sm">{result.marginPct}%</p></div>
-                        <div><p className="text-muted-foreground text-[10px] uppercase font-bold">{t('breakeven.fixedCostRecovery')}</p><p className="text-foreground font-bold text-sm">{formatINR(fixed)}</p></div>
+                        {/* On the green tint the usual label and value shades fall under 4.5:1 in the light theme: darker shades there. */}
+                        <div className="min-w-0"><p className="text-foreground/70 text-[10px] uppercase font-bold break-words">{t('breakeven.breakEvenRevenue')}</p><p className={`${c.isDark ? 'text-emerald-400' : 'text-emerald-800'} font-bold text-sm break-words`}>{formatINR(result.breakEvenSales)}</p></div>
+                        <div className="min-w-0"><p className="text-foreground/70 text-[10px] uppercase font-bold break-words">{t('breakeven.marginPerUnit')}</p><p className={`${c.isDark ? 'text-blue-400' : 'text-blue-700'} font-bold text-sm break-words`}>{formatINR(result.contribution)}</p></div>
+                        <div className="min-w-0"><p className="text-foreground/70 text-[10px] uppercase font-bold break-words">{t('breakeven.contributionMargin')}</p><p className={`${c.isDark ? 'text-amber-400' : 'text-amber-800'} font-bold text-sm break-words`}>{result.marginPct}%</p></div>
+                        <div className="min-w-0"><p className="text-foreground/70 text-[10px] uppercase font-bold break-words">{t('breakeven.fixedCostRecovery')}</p><p className="text-foreground font-bold text-sm break-words">{formatINR(fixed)}</p></div>
                     </div>
                     {saved ? (
                         <div className="flex gap-2 mt-4">
@@ -205,7 +209,7 @@ export default function BreakEvenCalculator() {
                             </button>
                         </div>
                     ) : (
-                        <motion.button whileTap={{ scale: 0.95 }} onClick={handleSave} className="mt-4 w-full flex items-center justify-center gap-2 py-3 rounded-xl bg-white/10 text-foreground font-bold text-sm">
+                        <motion.button whileTap={{ scale: 0.95 }} onClick={handleSave} className="mt-4 w-full flex items-center justify-center gap-2 py-3 rounded-xl bg-foreground/10 text-foreground font-bold text-sm">
                             <Save size={16} /> {t('breakeven.saveCalculation')}
                         </motion.button>
                     )}
@@ -221,7 +225,7 @@ export default function BreakEvenCalculator() {
                                 y: { grid: { color: c.border }, ticks: { color: c.textMuted, font: { size: 8 }, callback: (v: any) => v >= 100000 ? `${(v / 100000).toFixed(0)}L` : `${(v / 1000).toFixed(0)}K` } },
                                 x: { grid: { display: false }, ticks: { color: c.textMuted, font: { size: 9 } }, title: { display: true, text: t('breakeven.units'), color: c.textMuted, font: { size: 9 } } },
                             },
-                            plugins: { legend: { labels: { color: c.textSecondary, font: { size: 10 } } } }
+                            plugins: { legend: { labels: { color: c.textSecondary, font: { size: 10 } } }, tooltip: chartTooltip }
                         }} />
                     </div>
                     <p className="text-muted-foreground text-[10px] mt-2 text-center">{t('breakeven.chartDescription', { units: result.breakEvenUnits })}</p>
@@ -237,7 +241,7 @@ export default function BreakEvenCalculator() {
                                 y: { grid: { color: c.border }, ticks: { color: c.textMuted, font: { size: 8 }, callback: (v: any) => v >= 100000 ? `${(v / 100000).toFixed(0)}L` : `${(v / 1000).toFixed(0)}K` } },
                                 x: { grid: { display: false }, ticks: { color: c.textMuted, font: { size: 9 } }, title: { display: true, text: t('breakeven.units'), color: c.textMuted, font: { size: 9 } } },
                             },
-                            plugins: { legend: { display: false } }
+                            plugins: { legend: { display: false }, tooltip: chartTooltip }
                         }} />
                     </div>
                 </div>

@@ -29,38 +29,38 @@ function useQuoteBody(n: AppNotification, quoteDay: number | undefined, lang: st
     return text;
 }
 
-const TYPE_META: Record<string, { emoji: string; color: string; bg: string }> = {
+const TYPE_META: Record<string, { emoji: string; bg: string }> = {
     // Scheduler notifications
-    emi_reminder:    { emoji: '💳', color: '#3B82F6', bg: 'bg-blue-50 dark:bg-blue-500/10' },
-    sip_reminder:    { emoji: '📈', color: '#10B981', bg: 'bg-emerald-50 dark:bg-emerald-500/10' },
-    tax_alert:       { emoji: '⚠️', color: '#F59E0B', bg: 'bg-amber-50 dark:bg-amber-500/10' },
-    savings_insight: { emoji: '💡', color: '#8B5CF6', bg: 'bg-violet-50 dark:bg-violet-500/10' },
-    quote_insight:   { emoji: '💡', color: '#F59E0B', bg: 'bg-amber-50 dark:bg-amber-500/10' },
-    new_scheme:      { emoji: '🆕', color: '#6366F1', bg: 'bg-indigo-50 dark:bg-indigo-500/10' },
-    bill_payment:   { emoji: '🧾', color: '#EF4444', bg: 'bg-red-50 dark:bg-red-500/10' },
+    emi_reminder:    { emoji: '💳', bg: 'bg-blue-50 dark:bg-blue-500/10' },
+    sip_reminder:    { emoji: '📈', bg: 'bg-emerald-50 dark:bg-emerald-500/10' },
+    tax_alert:       { emoji: '⚠️', bg: 'bg-amber-50 dark:bg-amber-500/10' },
+    savings_insight: { emoji: '💡', bg: 'bg-violet-50 dark:bg-violet-500/10' },
+    quote_insight:   { emoji: '💡', bg: 'bg-amber-50 dark:bg-amber-500/10' },
+    new_scheme:      { emoji: '🆕', bg: 'bg-indigo-50 dark:bg-indigo-500/10' },
+    bill_payment:   { emoji: '🧾', bg: 'bg-red-50 dark:bg-red-500/10' },
     // Calculator notifications
-    emi_saved:       { emoji: '🏦', color: '#3B82F6', bg: 'bg-blue-50 dark:bg-blue-500/10' },
-    tax_reminder:    { emoji: '📋', color: '#F59E0B', bg: 'bg-amber-50 dark:bg-amber-500/10' },
-    budget_alert_80: { emoji: '⚠️', color: '#F59E0B', bg: 'bg-amber-50 dark:bg-amber-500/10' },
-    budget_exceeded: { emoji: '🚨', color: '#EF4444', bg: 'bg-red-50 dark:bg-red-500/10' },
-    goal_achieved:   { emoji: '🎯', color: '#10B981', bg: 'bg-emerald-50 dark:bg-emerald-500/10' },
-    goal_milestone:  { emoji: '🏆', color: '#10B981', bg: 'bg-emerald-50 dark:bg-emerald-500/10' },
-    sip_due:         { emoji: '📈', color: '#10B981', bg: 'bg-emerald-50 dark:bg-emerald-500/10' },
-    fd_maturity:     { emoji: '🏛️', color: '#3B82F6', bg: 'bg-blue-50 dark:bg-blue-500/10' },
-    od_saved:        { emoji: '💳', color: '#3B82F6', bg: 'bg-blue-50 dark:bg-blue-500/10' },
-    daily_quote:     { emoji: '💡', color: '#8B5CF6', bg: 'bg-violet-50 dark:bg-violet-500/10' },
-    ppf_reminder:    { emoji: '🛡️', color: '#10B981', bg: 'bg-emerald-50 dark:bg-emerald-500/10' },
-    tax_opportunity: { emoji: '💰', color: '#10B981', bg: 'bg-emerald-50 dark:bg-emerald-500/10' },
+    emi_saved:       { emoji: '🏦', bg: 'bg-blue-50 dark:bg-blue-500/10' },
+    tax_reminder:    { emoji: '📋', bg: 'bg-amber-50 dark:bg-amber-500/10' },
+    budget_alert_80: { emoji: '⚠️', bg: 'bg-amber-50 dark:bg-amber-500/10' },
+    budget_exceeded: { emoji: '🚨', bg: 'bg-red-50 dark:bg-red-500/10' },
+    goal_achieved:   { emoji: '🎯', bg: 'bg-emerald-50 dark:bg-emerald-500/10' },
+    goal_milestone:  { emoji: '🏆', bg: 'bg-emerald-50 dark:bg-emerald-500/10' },
+    sip_due:         { emoji: '📈', bg: 'bg-emerald-50 dark:bg-emerald-500/10' },
+    fd_maturity:     { emoji: '🏛️', bg: 'bg-blue-50 dark:bg-blue-500/10' },
+    od_saved:        { emoji: '💳', bg: 'bg-blue-50 dark:bg-blue-500/10' },
+    daily_quote:     { emoji: '💡', bg: 'bg-violet-50 dark:bg-violet-500/10' },
+    ppf_reminder:    { emoji: '🛡️', bg: 'bg-emerald-50 dark:bg-emerald-500/10' },
+    tax_opportunity: { emoji: '💰', bg: 'bg-emerald-50 dark:bg-emerald-500/10' },
     // Scheduler-emitted types that previously fell through to 'general'
-    cc_overdue:      { emoji: '🔴', color: '#EF4444', bg: 'bg-red-50 dark:bg-red-500/10' },
-    cc_due_urgent:   { emoji: '⚠️', color: '#F59E0B', bg: 'bg-amber-50 dark:bg-amber-500/10' },
-    cc_due_soon:     { emoji: '💳', color: '#06B6D4', bg: 'bg-cyan-50 dark:bg-cyan-500/10' },
-    sub_renewal:     { emoji: '🔁', color: '#8B5CF6', bg: 'bg-violet-50 dark:bg-violet-500/10' },
-    loan_payment:    { emoji: '🏦', color: '#3B82F6', bg: 'bg-blue-50 dark:bg-blue-500/10' },
-    loan_overdue:    { emoji: '🔴', color: '#EF4444', bg: 'bg-red-50 dark:bg-red-500/10' },
+    cc_overdue:      { emoji: '🔴', bg: 'bg-red-50 dark:bg-red-500/10' },
+    cc_due_urgent:   { emoji: '⚠️', bg: 'bg-amber-50 dark:bg-amber-500/10' },
+    cc_due_soon:     { emoji: '💳', bg: 'bg-cyan-50 dark:bg-cyan-500/10' },
+    sub_renewal:     { emoji: '🔁', bg: 'bg-violet-50 dark:bg-violet-500/10' },
+    loan_payment:    { emoji: '🏦', bg: 'bg-blue-50 dark:bg-blue-500/10' },
+    loan_overdue:    { emoji: '🔴', bg: 'bg-red-50 dark:bg-red-500/10' },
     // System
-    app_update:      { emoji: '🆕', color: '#6366F1', bg: 'bg-indigo-50 dark:bg-indigo-500/10' },
-    general:         { emoji: '🔔', color: '#6B7280', bg: 'bg-slate-50 dark:bg-card border-border' },
+    app_update:      { emoji: '🆕', bg: 'bg-indigo-50 dark:bg-indigo-500/10' },
+    general:         { emoji: '🔔', bg: 'bg-slate-50 dark:bg-card border-border' },
 };
 
 function timeAgo(iso: string, t: (key: string, opts?: any) => string): string {
@@ -116,7 +116,7 @@ function NotifCard({ n, onRead, onDismiss, onClick, t }: NotifCardProps) {
             }`}
         >
             {isUnread && (
-                <div className="absolute top-3 right-3 w-2 h-2 rounded-full bg-indigo-500" />
+                <div className="absolute top-2 left-2 w-2 h-2 rounded-full bg-indigo-500" />
             )}
             <button className="w-full text-left p-4" onClick={() => { onRead(); onClick(); }}>
                 <div className="flex items-start gap-3">
@@ -124,10 +124,11 @@ function NotifCard({ n, onRead, onDismiss, onClick, t }: NotifCardProps) {
                         <span className="text-xl">{n.icon || meta.emoji}</span>
                     </div>
                     <div className="flex-1 min-w-0 pr-4">
-                        <h4 className={`text-sm font-semibold truncate ${isUnread ? 'text-slate-900 dark:text-foreground' : 'text-slate-600 dark:text-muted-foreground'}`}>
+                        {/* The whole title and message are shown: this screen is the only place to read them. */}
+                        <h4 className={`text-sm font-semibold break-words ${isUnread ? 'text-foreground' : 'text-muted-foreground'}`}>
                             {shown.title}
                         </h4>
-                        <p className="text-muted-foreground text-xs mt-0.5 leading-relaxed line-clamp-2">{quoteBody ?? (n.type === 'quote_insight' ? stripAttribution(shown.body) : shown.body)}</p>
+                        <p className="text-muted-foreground text-xs mt-0.5 leading-relaxed break-words">{quoteBody ?? (n.type === 'quote_insight' ? stripAttribution(shown.body) : shown.body)}</p>
                         <p className="text-[10px] text-muted-foreground mt-1.5">{timeAgo(new Date(n.createdAt).toISOString(), t)}</p>
                     </div>
                 </div>
@@ -163,7 +164,7 @@ export default function Notifications() {
     return (
         <div className="min-h-dvh bg-slate-50 dark:bg-background">
             {/* Header */}
-            <div className="sticky top-0 z-10 bg-slate-50/95 dark:bg-[#0F172A]  px-4 pt-14 pb-3 border-b border-border">
+            <div className="sticky top-0 z-10 bg-slate-50/95 dark:bg-background  px-4 pt-14 pb-3 border-b border-border">
                 <div className="flex items-center gap-3">
                     <button onClick={() => navigate(-1)} className="p-2 rounded-xl bg-white dark:bg-card border border-slate-200 dark:border-border">
                         <ArrowLeft size={18} className="text-muted-foreground" />

@@ -1,6 +1,7 @@
 import { motion, AnimatePresence, useDragControls } from 'framer-motion';
 import { X } from 'lucide-react';
 import { useRef, useEffect, useState } from 'react';
+import { useBackClose } from '../utils/backStack';
 
 interface BottomSheetProps {
     isOpen: boolean;
@@ -15,6 +16,9 @@ export default function BottomSheet({ isOpen, onClose, title, children, footer }
     const dragControls = useDragControls();
     const constraintsRef = useRef(null);
     const [keyboardHeight, setKeyboardHeight] = useState(0);
+
+    // Android Back closes the sheet instead of leaving the screen.
+    useBackClose(isOpen, onClose);
 
     // Track virtual keyboard height using visualViewport API (works on Android Chrome/Capacitor)
     useEffect(() => {
@@ -69,13 +73,13 @@ export default function BottomSheet({ isOpen, onClose, title, children, footer }
                     >
                         {/* Drag handle */}
                         <div className="flex justify-center pt-3 pb-2 cursor-grab flex-shrink-0" onPointerDown={(e) => dragControls.start(e)}>
-                            <div className="w-10 h-1 rounded-full bg-slate-600" />
+                            <div className="w-10 h-1 rounded-full bg-muted-foreground/50" />
                         </div>
 
                         {title && (
-                            <div className="flex items-center justify-between px-5 pb-3 border-b border-border flex-shrink-0">
-                                <h2 className="text-lg font-semibold text-foreground">{title}</h2>
-                                <button onClick={onClose} className="p-1.5 rounded-lg hover:bg-dark-bg transition-colors">
+                            <div className="flex items-center justify-between gap-3 px-5 pb-3 border-b border-border flex-shrink-0">
+                                <h2 className="text-lg font-semibold text-foreground min-w-0 break-words">{title}</h2>
+                                <button type="button" onClick={onClose} className="p-1.5 rounded-lg hover:bg-muted transition-colors shrink-0">
                                     <X size={20} className="text-muted-foreground" />
                                 </button>
                             </div>

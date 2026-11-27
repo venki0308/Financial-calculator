@@ -160,7 +160,7 @@ export default function AgeCalculator() {
 
     return (
         <div className="min-h-dvh bg-white dark:bg-background animate-fade-in">
-            <div className="sticky top-0 z-10 bg-white dark:bg-[#0F172A]  px-4 pt-14 pb-3 border-b border-slate-200 dark:border-border">
+            <div className="sticky top-0 z-10 bg-white dark:bg-background px-4 pt-14 pb-3 border-b border-slate-200 dark:border-border">
                 <div className="flex items-center gap-3">
                     <button onClick={() => navigate(-1)} className="p-2 rounded-xl bg-slate-100 dark:bg-card border border-slate-200 dark:border-border">
                         <ArrowLeft size={18} className="text-slate-600 dark:text-muted-foreground" />
@@ -227,11 +227,11 @@ export default function AgeCalculator() {
                         {fromAgeResult && (
                             <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="space-y-4">
                                 <div className="p-5 rounded-2xl bg-gradient-to-r from-violet-600 to-indigo-600 text-white text-center shadow-lg">
-                                    <p className="text-violet-200 text-xs mb-1">{t('age.birthYear', 'Birth year')}</p>
+                                    <p className="text-violet-100 text-xs mb-1">{t('age.birthYear', 'Birth year')}</p>
                                     <p className="text-4xl font-bold">
                                         {fromAgeResult.kind === 'exact' ? fromAgeResult.year : fromAgeResult.years}
                                     </p>
-                                    <p className="text-violet-200 text-sm mt-2 leading-relaxed">
+                                    <p className="text-violet-100 text-sm mt-2 leading-relaxed">
                                         {fromAgeResult.kind === 'exact'
                                             ? t('age.bornAround', 'Born around {{date}}', { date: fromAgeResult.exact.toLocaleDateString(i18n.language, { day: 'numeric', month: 'long', year: 'numeric' }) })
                                             : t('age.bornBetween', 'Born between {{from}} and {{to}}', {
@@ -292,19 +292,19 @@ export default function AgeCalculator() {
                         {yearsResult && (
                             <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="space-y-4">
                                 <div className="p-5 rounded-2xl bg-gradient-to-r from-violet-600 to-indigo-600 text-white text-center shadow-lg">
-                                    <p className="text-violet-200 text-xs mb-1">
+                                    <p className="text-violet-100 text-xs mb-1">
                                         {yearsResult.loD.toLocaleDateString(i18n.language, { day: 'numeric', month: 'short', year: 'numeric' })} → {yearsResult.hiD.toLocaleDateString(i18n.language, { day: 'numeric', month: 'short', year: 'numeric' })}
                                     </p>
                                     <p className="text-4xl font-bold">
-                                        {yearsResult.years} <span className="text-xl font-medium text-violet-200">{t('age.years')}</span>
+                                        {yearsResult.years} <span className="text-xl font-medium text-violet-100">{t('age.years')}</span>
                                         {yearsResult.extraMonths > 0 && (
-                                            <> {yearsResult.extraMonths}<span className="text-xl font-medium text-violet-200">{t('age.monthsAbbr', 'm')}</span></>
+                                            <> {yearsResult.extraMonths}<span className="text-xl font-medium text-violet-100">{t('age.monthsAbbr', 'm')}</span></>
                                         )}
                                         {yearsResult.extraDays > 0 && (
-                                            <> {yearsResult.extraDays}<span className="text-xl font-medium text-violet-200">{t('age.daysAbbr', 'd')}</span></>
+                                            <> {yearsResult.extraDays}<span className="text-xl font-medium text-violet-100">{t('age.daysAbbr', 'd')}</span></>
                                         )}
                                     </p>
-                                    <p className="text-violet-200 text-sm mt-1">
+                                    <p className="text-violet-100 text-sm mt-1">
                                         {t('age.bornInTurns', 'Born in {{lo}}? You turn {{diff}} in {{hi}}.', { lo: yearsResult.loD.getFullYear(), diff: yearsResult.years, hi: yearsResult.hiD.getFullYear() })}
                                     </p>
                                 </div>
@@ -314,9 +314,9 @@ export default function AgeCalculator() {
                                         { label: t('age.totalWeeks'), value: yearsResult.weeks.toLocaleString('en-IN') },
                                         { label: t('age.totalDays'), value: yearsResult.days.toLocaleString('en-IN') },
                                     ].map(item => (
-                                        <div key={item.label} className="p-4 rounded-2xl bg-white dark:bg-card border border-slate-200 dark:border-border shadow-sm dark:shadow-none text-center">
-                                            <p className="text-lg font-bold text-slate-800 dark:text-foreground">{item.value}</p>
-                                            <p className="text-muted-foreground text-[10px] uppercase font-bold">{item.label}</p>
+                                        <div key={item.label} className="px-2 py-4 min-w-0 rounded-2xl bg-white dark:bg-card border border-slate-200 dark:border-border shadow-sm dark:shadow-none text-center">
+                                            <p className="text-lg font-bold text-slate-800 dark:text-foreground break-words">{item.value}</p>
+                                            <p className="text-muted-foreground text-[10px] uppercase font-bold break-words">{item.label}</p>
                                         </div>
                                     ))}
                                 </div>
@@ -337,9 +337,9 @@ export default function AgeCalculator() {
                     <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="space-y-4">
                         {/* Primary Age */}
                         <div className="p-5 rounded-2xl bg-gradient-to-r from-violet-600 to-indigo-600 text-white text-center shadow-lg">
-                            <p className="text-violet-200 text-xs mb-1">{t('age.yourAge')}</p>
-                            <p className="text-4xl font-bold">{result.age.years} <span className="text-xl font-medium text-violet-200">{t('age.years')}</span></p>
-                            <p className="text-violet-200 text-sm mt-1">{t('age.monthsAndDays', { months: result.age.months, days: result.age.days })}</p>
+                            <p className="text-violet-100 text-xs mb-1">{t('age.yourAge')}</p>
+                            <p className="text-4xl font-bold">{result.age.years} <span className="text-xl font-medium text-violet-100">{t('age.years')}</span></p>
+                            <p className="text-violet-100 text-sm mt-1">{t('age.monthsAndDays', { months: result.age.months, days: result.age.days })}</p>
                         </div>
 
                         {/* Detailed Breakdown */}
@@ -350,10 +350,10 @@ export default function AgeCalculator() {
                                 { label: t('age.totalHours'), value: result.age.totalHours.toLocaleString('en-IN'), icon: <Star size={16} />, color: 'text-amber-500' },
                                 { label: t('age.bornOn'), value: result.dayOfWeek, icon: <Info size={16} />, color: 'text-violet-500' },
                             ].map(item => (
-                                <div key={item.label} className="p-4 rounded-2xl bg-white dark:bg-card border border-slate-200 dark:border-border shadow-sm dark:shadow-none text-center">
+                                <div key={item.label} className="p-4 min-w-0 rounded-2xl bg-white dark:bg-card border border-slate-200 dark:border-border shadow-sm dark:shadow-none text-center">
                                     <div className={`mb-2 ${item.color}`}>{item.icon}</div>
-                                    <p className="text-lg font-bold text-slate-800 dark:text-foreground">{item.value}</p>
-                                    <p className="text-muted-foreground text-[10px] uppercase font-bold">{item.label}</p>
+                                    <p className="text-lg font-bold text-slate-800 dark:text-foreground break-words">{item.value}</p>
+                                    <p className="text-muted-foreground text-[10px] uppercase font-bold break-words">{item.label}</p>
                                 </div>
                             ))}
                         </div>
@@ -368,18 +368,20 @@ export default function AgeCalculator() {
                         </div>
 
                         {/* Fun Facts */}
-                        <div className="grid grid-cols-2 gap-3">
-                            <div className="p-4 rounded-2xl bg-rose-50 dark:bg-rose-500/10 border border-rose-200 dark:border-rose-500/30 text-center">
+                        {/* The long counts (1,36,33,92,000) sit side by side while they fit; at a large font size
+                            each tile takes a full row, so nothing runs out of its card or off the screen. */}
+                        <div className="flex flex-wrap gap-3">
+                            <div className="flex-1 basis-[calc(50%-0.375rem)] p-4 rounded-2xl bg-rose-50 dark:bg-rose-500/10 border border-rose-200 dark:border-rose-500/30 text-center">
                                 <div className="text-rose-500 mb-1 flex justify-center"><Activity size={20} /></div>
                                 <p className="text-lg font-bold text-slate-800 dark:text-foreground">{result.metrics.heartbeats.toLocaleString('en-IN')}</p>
-                                <p className="text-rose-600 dark:text-rose-400 text-[10px] uppercase font-bold mt-1">{t('age.totalHeartbeats')}</p>
+                                <p className="text-rose-600 dark:text-rose-400 text-[10px] uppercase font-bold mt-1 break-words">{t('age.totalHeartbeats')}</p>
                             </div>
-                            <div className="p-4 rounded-2xl bg-sky-50 dark:bg-sky-500/10 border border-sky-200 dark:border-sky-500/30 text-center">
+                            <div className="flex-1 basis-[calc(50%-0.375rem)] p-4 rounded-2xl bg-sky-50 dark:bg-sky-500/10 border border-sky-200 dark:border-sky-500/30 text-center">
                                 <div className="text-sky-500 mb-1 flex justify-center"><Wind size={20} /></div>
                                 <p className="text-lg font-bold text-slate-800 dark:text-foreground">{result.metrics.breaths.toLocaleString('en-IN')}</p>
-                                <p className="text-sky-600 dark:text-sky-400 text-[10px] uppercase font-bold mt-1">{t('age.totalBreaths')}</p>
+                                <p className="text-sky-600 dark:text-sky-400 text-[10px] uppercase font-bold mt-1 break-words">{t('age.totalBreaths')}</p>
                             </div>
-                            <div className="p-4 rounded-2xl bg-indigo-50 dark:bg-indigo-500/10 border border-indigo-200 dark:border-indigo-500/30 text-center col-span-2">
+                            <div className="basis-full p-4 rounded-2xl bg-indigo-50 dark:bg-indigo-500/10 border border-indigo-200 dark:border-indigo-500/30 text-center">
                                 <div className="text-indigo-500 mb-1 flex justify-center"><Moon size={20} /></div>
                                 <p className="text-lg font-bold text-slate-800 dark:text-foreground">{result.metrics.sleepYears.toFixed(1)} <span className="text-sm font-medium">{t('age.years')}</span></p>
                                 <p className="text-indigo-600 dark:text-indigo-400 text-[10px] uppercase font-bold mt-1">{t('age.timeSpentSleeping')}</p>

@@ -189,10 +189,10 @@ function showToast(msg: string, isError = false) {
     t.textContent = msg;
     Object.assign(t.style, {
         position: 'fixed', bottom: '110px', left: '50%', transform: 'translateX(-50%)',
-        background: isError ? (isDark ? '#ef4444' : '#dc2626') : (isDark ? '#10B981' : '#059669'), color: '#ffffff',
+        background: isError ? '#B91C1C' : '#047857', color: '#ffffff', // white passes 4.5:1 on both
+        width: 'max-content', maxWidth: '90vw', overflowWrap: 'anywhere', textAlign: 'center',
         padding: '12px 22px', borderRadius: '12px', fontSize: '14px', fontWeight: '600',
         zIndex: '99999', boxShadow: isDark ? '0 4px 20px rgba(0,0,0,0.5)' : '0 4px 20px rgba(0,0,0,0.1)',
-        whiteSpace: 'nowrap', maxWidth: '90vw', textAlign: 'center',
     });
     document.body.appendChild(t);
     setTimeout(() => t.remove(), 4000);

@@ -942,7 +942,7 @@ export default function PropertyCalculator() {
                                         <div key={oh.label} className="flex items-center gap-3">
                                             <span className="text-muted-foreground text-xs w-24">{oh.label}</span>
                                             <input type="range" min={0} max={25} step={1} value={oh.val} onChange={e => oh.set(Number(e.target.value))}
-                                                className="flex-1 accent-brand-green h-1" />
+                                                className="flex-1 min-w-0 accent-brand-green h-12 -my-[1.375rem]" />
                                             <span className="text-brand-green font-bold text-xs w-8 text-right">{oh.val}%</span>
                                         </div>
                                     ))}
@@ -1401,12 +1401,12 @@ function StampDutySection({
                 <h3 className="text-foreground font-semibold text-sm flex items-center gap-2">
                     <FileText size={15} className="text-yellow-400" /> {t('property.stampDutyCalculator')}
                 </h3>
-                <span className="text-[10px] text-yellow-400/70 bg-yellow-400/10 rounded px-1.5 py-0.5">{t('property.ratesEditable')}</span>
+                <span className="text-[10px] text-yellow-400 bg-yellow-400/10 rounded px-1.5 py-0.5">{t('property.ratesEditable')}</span>
             </div>
 
             {/* Disclaimer note */}
             <div className="p-2.5 bg-amber-100/40 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-400/20 rounded-lg">
-                <p className="text-amber-900 dark:text-amber-300/80 text-[10px] leading-relaxed font-medium">
+                <p className="text-amber-500 text-[10px] leading-relaxed font-medium">
                     {t('property.stampDutyDisclaimer')}
                 </p>
             </div>
@@ -1449,7 +1449,7 @@ function StampDutySection({
                     <label className="text-[10px] text-muted-foreground mb-1 block">{t('property.stampDutyPercent')}</label>
                     <div className="relative">
                         <input type="number" value={sdStampPct} onChange={e => setSdStampPct(e.target.value)}
-                            className="w-full bg-dark-bg border border-yellow-400/30 rounded-xl py-3 pr-6 pl-3 text-foreground text-sm focus:outline-none focus:border-yellow-400" />
+                            className="w-full bg-dark-bg border border-border rounded-xl py-3 pr-6 pl-3 text-foreground text-sm focus:outline-none focus:border-yellow-400" />
                         <span className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground text-xs">%</span>
                     </div>
                 </div>
@@ -1457,7 +1457,7 @@ function StampDutySection({
                     <label className="text-[10px] text-muted-foreground mb-1 block">{t('property.regChargesPercent')}</label>
                     <div className="relative">
                         <input type="number" value={sdRegPct} onChange={e => setSdRegPct(e.target.value)}
-                            className="w-full bg-dark-bg border border-yellow-400/30 rounded-xl py-3 pr-6 pl-3 text-foreground text-sm focus:outline-none focus:border-yellow-400" />
+                            className="w-full bg-dark-bg border border-border rounded-xl py-3 pr-6 pl-3 text-foreground text-sm focus:outline-none focus:border-yellow-400" />
                         <span className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground text-xs">%</span>
                     </div>
                 </div>
@@ -1465,7 +1465,7 @@ function StampDutySection({
                     <label className="text-[10px] text-muted-foreground mb-1 block">{t('property.transferDutyPercent')}</label>
                     <div className="relative">
                         <input type="number" value={sdTransferPct} onChange={e => setSdTransferPct(e.target.value)}
-                            className="w-full bg-dark-bg border border-yellow-400/30 rounded-xl py-3 pr-6 pl-3 text-foreground text-sm focus:outline-none focus:border-yellow-400" />
+                            className="w-full bg-dark-bg border border-border rounded-xl py-3 pr-6 pl-3 text-foreground text-sm focus:outline-none focus:border-yellow-400" />
                         <span className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground text-xs">%</span>
                     </div>
                 </div>

@@ -5,6 +5,7 @@ import { ArrowLeft, ChevronDown, ChevronUp, FileText, ChevronLeft, ChevronRight,
 import { motion, AnimatePresence } from 'framer-motion';
 import { formatINR } from '../utils/calculations';
 import { exportToPDF, exportToExcel, type ExportConfig, dateTag } from '../utils/exportReport';
+import { lightColors } from '../theme/colors';
 import { useCalculatorStore } from '../store/useCalculatorStore';
 import { useLiveStatusStore } from '../store/useLiveStatusStore';
 import NumberInput from '../components/NumberInput';
@@ -159,8 +160,8 @@ export default function STPCalculator() {
             chart: {
                 type: 'pie' as const,
                 segments: [
-                    { label: 'Source Residual', value: Math.max(0, result.finalSourceBalance), color: '#3B82F6' },
-                    { label: 'Target Accumulated', value: result.finalTargetValue, color: '#10B981' },
+                    { label: 'Source Residual', value: Math.max(0, result.finalSourceBalance), color: lightColors.chartPrincipal },
+                    { label: 'Target Accumulated', value: result.finalTargetValue, color: lightColors.chartReturns },
                 ],
             },
             projectionTitle: 'Monthly Transfer Schedule',
@@ -447,7 +448,7 @@ export default function STPCalculator() {
                                 <p className="text-[11px] font-black text-amber-600 dark:text-amber-400">
                                     {t('stp.exhaustedHeadline', 'Source fund exhausted in month {{month}}', { month: result.exhaustionMonth })}
                                 </p>
-                                <p className="text-[10px] text-amber-600/80 dark:text-amber-400/80 leading-snug mt-0.5">
+                                <p className="text-[10px] text-amber-600 dark:text-amber-400 leading-snug mt-0.5">
                                     {t('stp.exhaustedHelp', 'Reduce transfer amount or shorten the STP duration to preserve source fund.')}
                                 </p>
                             </div>
@@ -456,25 +457,26 @@ export default function STPCalculator() {
 
                     <div className="grid grid-cols-2 gap-3 mb-3">
                         <div className="p-3.5 rounded-2xl bg-brand-green/10 border border-brand-green/20">
-                            <p className="text-brand-green/80 text-[10px] uppercase font-bold mb-0.5">{t('stp.targetValue', 'Target Fund Value')}</p>
+                            <p className="text-brand-green text-[10px] uppercase font-bold mb-0.5">{t('stp.targetValue', 'Target Fund Value')}</p>
                             <p className="text-brand-green font-black text-sm">{fmtINR(result.finalTargetValue)}</p>
                         </div>
                         <div className="p-3.5 rounded-2xl bg-brand-blue/10 border border-brand-blue/20">
-                            <p className="text-brand-blue/80 text-[10px] uppercase font-bold mb-0.5">{t('stp.sourceRemaining', 'Source Remaining')}</p>
+                            <p className="text-brand-blue text-[10px] uppercase font-bold mb-0.5">{t('stp.sourceRemaining', 'Source Remaining')}</p>
                             <p className="text-brand-blue font-black text-sm">{fmtINR(result.finalSourceBalance)}</p>
                         </div>
                     </div>
 
-                    <div className="grid grid-cols-3 gap-2">
-                        <div className="p-2.5 rounded-xl bg-background border border-border/50 text-center">
+                    {/* Three across; a tile that cannot hold its text (large text) moves to the next row. */}
+                    <div className="flex flex-wrap gap-2">
+                        <div className="flex-1 basis-[30%] p-2.5 rounded-xl bg-background border border-border/50 text-center">
                             <p className="text-muted-foreground text-[9px] uppercase font-bold mb-0.5">{t('stp.totalTransferred', 'Transferred')}</p>
                             <p className="text-foreground font-black text-[11px]">{fmtINR(result.totalTransferred)}</p>
                         </div>
-                        <div className="p-2.5 rounded-xl bg-background border border-border/50 text-center">
+                        <div className="flex-1 basis-[30%] p-2.5 rounded-xl bg-background border border-border/50 text-center">
                             <p className="text-muted-foreground text-[9px] uppercase font-bold mb-0.5">{t('stp.totalUnitsLabel', 'Units')}</p>
                             <p className="text-foreground font-black text-[11px]">{result.totalUnits}</p>
                         </div>
-                        <div className="p-2.5 rounded-xl bg-background border border-border/50 text-center">
+                        <div className="flex-1 basis-[30%] p-2.5 rounded-xl bg-background border border-border/50 text-center">
                             <p className="text-muted-foreground text-[9px] uppercase font-bold mb-0.5">{t('stp.avgNAV', 'Avg NAV')}</p>
                             <p className="text-foreground font-black text-[11px]">₹{result.averagePurchasePrice}</p>
                         </div>
@@ -490,11 +492,11 @@ export default function STPCalculator() {
 
                     <div className="grid grid-cols-2 gap-3 mb-3">
                         <div className={`p-3.5 rounded-2xl border text-center ${stpBetter ? 'bg-brand-green/10 border-brand-green/20' : 'bg-background border-border/50'}`}>
-                            <p className={`text-[10px] uppercase font-bold mb-1 ${stpBetter ? 'text-brand-green/80' : 'text-muted-foreground'}`}>{t('stp.stpValue', 'STP Portfolio')}</p>
+                            <p className={`text-[10px] uppercase font-bold mb-1 ${stpBetter ? 'text-brand-green' : 'text-muted-foreground'}`}>{t('stp.stpValue', 'STP Portfolio')}</p>
                             <p className={`font-black text-base ${stpBetter ? 'text-brand-green' : 'text-foreground'}`}>{fmtINR(result.totalPortfolioValue)}</p>
                         </div>
                         <div className={`p-3.5 rounded-2xl border text-center ${!stpBetter ? 'bg-brand-green/10 border-brand-green/20' : 'bg-background border-border/50'}`}>
-                            <p className={`text-[10px] uppercase font-bold mb-1 ${!stpBetter ? 'text-brand-green/80' : 'text-muted-foreground'}`}>{t('stp.lumpsumValue', 'Lumpsum Direct')}</p>
+                            <p className={`text-[10px] uppercase font-bold mb-1 ${!stpBetter ? 'text-brand-green' : 'text-muted-foreground'}`}>{t('stp.lumpsumValue', 'Lumpsum Direct')}</p>
                             <p className={`font-black text-base ${!stpBetter ? 'text-brand-green' : 'text-foreground'}`}>{fmtINR(result.lumpsumDirectComparison)}</p>
                         </div>
                     </div>
@@ -517,9 +519,9 @@ export default function STPCalculator() {
                         {/* SVG Pie */}
                         <div className="relative" style={{ width: 120, height: 120 }}>
                             <svg viewBox="0 0 36 36" className="w-full h-full -rotate-90">
-                                <circle cx="18" cy="18" r="15.9" fill="none" stroke="#3B82F6" strokeWidth="3.8"
+                                <circle cx="18" cy="18" r="15.9" fill="none" style={{ stroke: 'var(--chart-principal)' }} strokeWidth="3.8"
                                     strokeDasharray={`${sourcePercent} ${100 - sourcePercent}`} strokeDashoffset="0" />
-                                <circle cx="18" cy="18" r="15.9" fill="none" stroke="#10B981" strokeWidth="3.8"
+                                <circle cx="18" cy="18" r="15.9" fill="none" style={{ stroke: 'var(--chart-returns)' }} strokeWidth="3.8"
                                     strokeDasharray={`${targetPercent} ${100 - targetPercent}`} strokeDashoffset={`${-sourcePercent}`} />
                             </svg>
                             <div className="absolute inset-0 flex items-center justify-center">
@@ -533,14 +535,14 @@ export default function STPCalculator() {
                         {/* Legend */}
                         <div className="flex-1 space-y-3">
                             <div className="flex items-center gap-2">
-                                <div className="w-3 h-3 rounded-sm bg-blue-500" />
+                                <div className="w-3 h-3 rounded-sm" style={{ backgroundColor: 'var(--chart-principal)' }} />
                                 <div>
                                     <p className="text-[10px] text-muted-foreground font-bold">{t('stp.sourceResidual', 'Source Residual')}</p>
                                     <p className="text-foreground font-black text-xs">{fmtINR(result.finalSourceBalance)} ({sourcePercent}%)</p>
                                 </div>
                             </div>
                             <div className="flex items-center gap-2">
-                                <div className="w-3 h-3 rounded-sm bg-emerald-500" />
+                                <div className="w-3 h-3 rounded-sm" style={{ backgroundColor: 'var(--chart-returns)' }} />
                                 <div>
                                     <p className="text-[10px] text-muted-foreground font-bold">{t('stp.targetAccumulated', 'Target Accumulated')}</p>
                                     <p className="text-foreground font-black text-xs">{fmtINR(result.finalTargetValue)} ({targetPercent}%)</p>
@@ -599,14 +601,14 @@ export default function STPCalculator() {
 
                                     <div className="grid grid-cols-2 gap-3">
                                         <div className="p-3.5 rounded-2xl bg-rose-500/10 border border-rose-500/20 text-center">
-                                            <p className="text-rose-500/80 text-[10px] uppercase font-bold mb-0.5">{t('stp.totalTaxPaid', 'Tax Paid')}</p>
+                                            <p className="text-rose-500 text-[10px] uppercase font-bold mb-0.5">{t('stp.totalTaxPaid', 'Tax Paid')}</p>
                                             <p className="text-rose-500 font-black text-lg">{fmtINR(result.totalTaxPaid)}</p>
-                                            <p className="text-rose-500/60 text-[9px] font-bold">{t('stp.atSlab', '@ {{pct}}% slab', { pct: taxSlabPercent })}</p>
+                                            <p className="text-rose-500 text-[9px] font-bold">{t('stp.atSlab', '@ {{pct}}% slab', { pct: taxSlabPercent })}</p>
                                         </div>
                                         <div className="p-3.5 rounded-2xl bg-amber-500/10 border border-amber-500/20 text-center">
-                                            <p className="text-amber-500/80 text-[10px] uppercase font-bold mb-0.5">{t('stp.totalExitLoad', 'Exit Load')}</p>
+                                            <p className="text-amber-500 text-[10px] uppercase font-bold mb-0.5">{t('stp.totalExitLoad', 'Exit Load')}</p>
                                             <p className="text-amber-500 font-black text-lg">{fmtINR(result.totalExitLoadPaid)}</p>
-                                            <p className="text-amber-500/60 text-[9px] font-bold">{exitLoadPercent > 0 ? t('stp.withinFreePeriod', '@ {{pct}}%', { pct: exitLoadPercent }) : t('stp.noExitLoad', 'None')}</p>
+                                            <p className="text-amber-500 text-[9px] font-bold">{exitLoadPercent > 0 ? t('stp.withinFreePeriod', '@ {{pct}}%', { pct: exitLoadPercent }) : t('stp.noExitLoad', 'None')}</p>
                                         </div>
                                     </div>
 

@@ -1,4 +1,4 @@
-import { useState, useMemo, useCallback } from 'react';
+import { useState, useMemo, useCallback, type CSSProperties } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
@@ -8,6 +8,9 @@ import { useTranslation } from 'react-i18next';
 import { accTypeUI } from '../utils/appUiLabels';
 import { formatDateUI } from '../utils/uiLocale';
 import { useAppColors } from '../theme/useAppColors';
+import { lightColors } from '../theme/colors';
+import DateInput from '../components/DateInput';
+import { readableOn } from './expenses/expenseColors';
 
 import type { BankAccount, AccountType } from '../types/expense';
 import { ACCOUNT_TYPE_LABELS } from '../types/expense';
@@ -17,6 +20,7 @@ import {
 } from '../utils/expenseStorage';
 import { fmtINR } from '../utils/expenseCalculations';
 import { todayStr } from '../utils/dateUtils';
+import { useBackClose } from '../utils/backStack';
 
 // ── account type chips ────────────────────────────────────────
 const ACCOUNT_TYPES: AccountType[] = [
@@ -58,6 +62,7 @@ function BottomSheet({
   open, onClose, children,
 }: { open: boolean; onClose: () => void; children: React.ReactNode }) {
   const c = useAppColors();
+  useBackClose(open, onClose);
   return (
     <AnimatePresence>
       {open && (
@@ -107,6 +112,12 @@ export default function BankAccounts() {
   const [showAdd, setShowAdd] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [updateBalanceId, setUpdateBalanceId] = useState<string | null>(null);
+  // Account waiting for the in-app "delete?" confirmation (null = dialog closed).
+  const [deleteTargetId, setDeleteTargetId] = useState<string | null>(null);
+  useBackClose(!!deleteTargetId, () => setDeleteTargetId(null));
+  // Date fields use the app's own calendar, styled like the other fields of the sheet.
+  const dateFieldVars = { '--ba-field': c.inputBg, '--ba-ink': c.text } as CSSProperties;
+  const dateFieldCls = 'w-full px-4 py-3 rounded-xl border border-border text-sm outline-none bg-[var(--ba-field)] text-[color:var(--ba-ink)]';
 
   // ── form state ──────────────────────────────────────────────
   const [form, setForm] = useState(blankForm());
@@ -239,11 +250,12 @@ export default function BankAccounts() {
         <div
           className={`${cardCls} p-5`}
           style={{
-            background: `linear-gradient(135deg, #8B5CF6, #3B82F6)`,
+            // White text sits on this card in both themes: the deep (light-theme) accent pair.
+            background: `linear-gradient(135deg, ${lightColors.accent}, ${lightColors.info})`,
             borderColor: 'transparent',
           }}
         >
-          <p className="text-white/70 text-xs font-semibold uppercase tracking-wider mb-1">
+          <p className="text-white/90 text-xs font-semibold uppercase tracking-wider mb-1">
             {t('expenses.totalNetWorth')}
           </p>
           <p className="text-white text-2xl font-bold mb-4">
@@ -251,15 +263,15 @@ export default function BankAccounts() {
           </p>
           <div className="flex gap-4">
             <div>
-              <p className="text-white/60 text-[10px] uppercase">{t('expenses.savingsTotal')}</p>
+              <p className="text-white/90 text-[10px] uppercase">{t('expenses.savingsTotal')}</p>
               <p className="text-white text-sm font-bold">{fmtINR(netWorth.savingsTotal)}</p>
             </div>
             <div>
-              <p className="text-white/60 text-[10px] uppercase">{t('expenses.creditUsed')}</p>
+              <p className="text-white/90 text-[10px] uppercase">{t('expenses.creditUsed')}</p>
               <p className="text-red-200 text-sm font-bold">{fmtINR(netWorth.creditUsed)}</p>
             </div>
             <div>
-              <p className="text-white/60 text-[10px] uppercase">{t('expenses.netTotal')}</p>
+              <p className="text-white/90 text-[10px] uppercase">{t('expenses.netTotal')}</p>
               <p className="text-emerald-200 text-sm font-bold">{fmtINR(netWorth.net)}</p>
             </div>
           </div>
@@ -312,7 +324,7 @@ export default function BankAccounts() {
                       <div className="flex items-center gap-1.5 mt-0.5">
                         <span
                           className="text-[10px] font-semibold uppercase px-1.5 py-0.5 rounded"
-                          style={{ backgroundColor: acc.color + '20', color: acc.color }}
+                          style={{ backgroundColor: acc.color + '20', color: readableOn(acc.color, c.card, 4.5, 0.13) }}
                         >
                           {accTypeUI(acc.accountType, typeInfo.label, t)}
                         </span>
@@ -403,13 +415,10 @@ export default function BankAccounts() {
                     <Pencil size={14} />
                   </button>
                   <button
-                    onClick={() => {
-                      if (window.confirm(t('expenses.deleteAccountConfirm', 'Are you sure you want to delete this account?'))) {
-                        handleDelete(acc.id);
-                      }
-                    }}
-                    className="p-2 rounded-xl border text-red-400"
-                    style={{ borderColor: c.border }}
+                    onClick={() => setDeleteTargetId(acc.id)}
+                    aria-label={t('common.delete', 'Delete')}
+                    className="p-2 rounded-xl border"
+                    style={{ borderColor: c.border, color: c.danger }}
                   >
                     <Trash2 size={14} />
                   </button>
@@ -543,13 +552,13 @@ export default function BankAccounts() {
             <label className="text-xs font-semibold uppercase mb-1.5 block" style={{ color: c.textSecondary }}>
               {t('expenses.balanceDate')}
             </label>
-            <input
-              type="date"
-              value={form.balanceDate}
-              onChange={e => setForm(p => ({ ...p, balanceDate: e.target.value }))}
-              className="w-full px-4 py-3 rounded-xl border text-sm outline-none focus:ring-2 focus:ring-purple-500/40 transition-all"
-              style={{ backgroundColor: c.inputBg, borderColor: c.border, color: c.text }}
-            />
+            <div style={dateFieldVars}>
+              <DateInput
+                value={form.balanceDate}
+                onChange={v => setForm(p => ({ ...p, balanceDate: v }))}
+                className={dateFieldCls}
+              />
+            </div>
           </div>
 
           {/* Credit Limit (credit card only) */}
@@ -675,13 +684,13 @@ export default function BankAccounts() {
               <label className="text-xs font-semibold uppercase mb-1.5 block" style={{ color: c.textSecondary }}>
                 {t('expenses.asOfDate')}
               </label>
-              <input
-                type="date"
-                value={newBalanceDate}
-                onChange={e => setNewBalanceDate(e.target.value)}
-                className="w-full px-4 py-3 rounded-xl border text-sm outline-none focus:ring-2 focus:ring-purple-500/40 transition-all"
-                style={{ backgroundColor: c.inputBg, borderColor: c.border, color: c.text }}
-              />
+              <div style={dateFieldVars}>
+                <DateInput
+                  value={newBalanceDate}
+                  onChange={v => setNewBalanceDate(v)}
+                  className={dateFieldCls}
+                />
+              </div>
             </div>
 
             {/* Update Button */}
@@ -695,6 +704,47 @@ export default function BankAccounts() {
           </div>
         )}
       </BottomSheet>
+
+      {/* ═══ DELETE CONFIRMATION (in-app dialog, same pattern as the other trackers) ═══ */}
+      <AnimatePresence>
+        {deleteTargetId && (
+          <motion.div
+            initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+            className="fixed inset-0 z-[10001] flex items-center justify-center p-6"
+            style={{ backgroundColor: c.overlay }}
+            onClick={() => setDeleteTargetId(null)}
+          >
+            <motion.div
+              initial={{ scale: 0.9, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.9, opacity: 0 }}
+              role="alertdialog" aria-modal="true"
+              onClick={e => e.stopPropagation()}
+              className="w-full max-w-xs rounded-2xl p-6 border text-center"
+              style={{ backgroundColor: c.card, borderColor: c.border }}
+            >
+              <Trash2 size={32} className="mx-auto mb-3" style={{ color: c.danger }} />
+              <p className="text-sm font-semibold mb-5" style={{ color: c.text }}>
+                {t('expenses.deleteAccountConfirm', 'Are you sure you want to delete this account?')}
+              </p>
+              <div className="flex gap-3">
+                <button
+                  onClick={() => setDeleteTargetId(null)}
+                  className="flex-1 py-2.5 rounded-xl text-sm font-semibold border"
+                  style={{ backgroundColor: c.inputBg, borderColor: c.border, color: c.text }}
+                >
+                  {t('common.cancel', 'Cancel')}
+                </button>
+                <button
+                  onClick={() => { handleDelete(deleteTargetId); setDeleteTargetId(null); }}
+                  className="flex-1 py-2.5 rounded-xl text-sm font-bold"
+                  style={{ backgroundColor: c.danger, color: c.bg }}
+                >
+                  {t('common.delete', 'Delete')}
+                </button>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }

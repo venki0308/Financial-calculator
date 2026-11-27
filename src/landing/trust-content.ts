@@ -31,6 +31,16 @@ export interface Update { date: string; title: string; items: string[] }
 /** Dated change log (newest first). Only changes that affect what readers see. */
 export const UPDATES: readonly Update[] = [
     {
+        date: '2026-11-28',
+        title: 'Easier to read in dark and light',
+        items: [
+            'Every screen of the app was checked in the dark and the light theme. Text, icons, placeholders and chart labels now meet the WCAG AA contrast level in both, including coloured amounts, buttons and result cards.',
+            'Charts use one pair of colours everywhere: blue for the amount you borrow or invest, amber for interest, green for market returns. The pair stays distinguishable for colour-blind readers.',
+            'Large system text (1.3 times) and long Telugu labels no longer cut off or overlap; the bottom tabs always fit. Buttons and links have a touch area of at least 48 by 48.',
+            'Back now closes an open sheet or calendar first, back arrows return to where you came from, and search finds a tool by its name first.',
+        ],
+    },
+    {
         date: '2026-11-27',
         title: 'Bank names and bank rates removed; loan tracker easier to find',
         items: [

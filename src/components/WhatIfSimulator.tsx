@@ -59,9 +59,9 @@ export default function WhatIfSimulator({ title, sliders, currentInputs, calcula
 
                     return (
                         <div key={slider.key}>
-                            <div className="flex items-center justify-between mb-1.5">
-                                <span className="text-muted-foreground text-xs font-medium">{slider.label}</span>
-                                <div className="flex items-center gap-2">
+                            <div className="flex items-center justify-between gap-2 mb-1.5">
+                                <span className="text-muted-foreground text-xs font-medium min-w-0">{slider.label}</span>
+                                <div className="flex items-center gap-2 shrink-0">
                                     {changed && (
                                         <span className="text-slate-400 dark:text-muted-foreground text-[10px] line-through">{formatFn(currentVal)}</span>
                                     )}
@@ -77,9 +77,12 @@ export default function WhatIfSimulator({ title, sliders, currentInputs, calcula
                                 step={slider.step}
                                 value={adjVal}
                                 onChange={(e) => handleSliderChange(slider.key, Number(e.target.value))}
-                                className="w-full h-1.5 rounded-full appearance-none cursor-pointer"
+                                aria-label={slider.label}
+                                // The track stays 6 px high; the padding (taken back by the negative margin, so nothing
+                                // moves) makes the slider 48 px high to the finger.
+                                className="w-full h-1.5 py-[21px] -my-[21px] box-content bg-clip-content appearance-none cursor-pointer"
                                 style={{
-                                    background: `linear-gradient(to right, #6366F1 ${((adjVal - slider.min) / (slider.max - slider.min)) * 100}%, #475569 ${((adjVal - slider.min) / (slider.max - slider.min)) * 100}%)`,
+                                    backgroundImage: `linear-gradient(to right, var(--primary) ${((adjVal - slider.min) / (slider.max - slider.min)) * 100}%, rgb(var(--muted-foreground-rgb) / 0.45) ${((adjVal - slider.min) / (slider.max - slider.min)) * 100}%)`,
                                 }}
                             />
                             <div className="flex justify-between mt-0.5">
@@ -95,9 +98,9 @@ export default function WhatIfSimulator({ title, sliders, currentInputs, calcula
             {hasChanges && (
                 <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className="p-3 rounded-xl bg-white dark:bg-slate-900/70 border border-slate-200 dark:border-slate-600 shadow-sm dark:shadow-none">
                     <p className="text-slate-500 dark:text-slate-400 text-[9px] uppercase font-bold tracking-wider mb-2">{resultLabel}</p>
-                    <div className="flex items-center gap-2">
-                        <span className="text-slate-400 dark:text-slate-500 text-sm line-through">{resultPrefix}{currentResult >= 1000 ? formatINR(currentResult) : currentResult.toLocaleString('en-IN')}</span>
-                        <ArrowRight size={14} className="text-slate-400 dark:text-slate-500" />
+                    <div className="flex items-center flex-wrap gap-x-2">
+                        <span className="text-muted-foreground text-sm line-through">{resultPrefix}{currentResult >= 1000 ? formatINR(currentResult) : currentResult.toLocaleString('en-IN')}</span>
+                        <ArrowRight size={14} className="text-muted-foreground shrink-0" />
                         <span className="text-slate-900 dark:text-foreground font-bold text-lg">{resultPrefix}{adjustedResult >= 1000 ? formatINR(adjustedResult) : adjustedResult.toLocaleString('en-IN')}</span>
                     </div>
                     <div className="flex items-center gap-1.5 mt-1.5">

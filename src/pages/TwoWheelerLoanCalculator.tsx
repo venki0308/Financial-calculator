@@ -30,6 +30,8 @@ export default function TwoWheelerLoanCalculator() {
     const { t } = useTranslation();
     const navigate = useNavigate();
     const c = useAppColors();
+    // Affordability status (green / yellow / red) as a colour that is readable in this theme.
+    const statusTone = (status: string) => status === 'red' ? c.danger : status === 'yellow' ? c.warning : c.success;
     useTrackCalculator();
     const { addHistory, addSaved, removeSaved, savedCalculations } = useCalculatorStore();
     const { profile: cibilProfile } = useCibil();
@@ -404,7 +406,7 @@ export default function TwoWheelerLoanCalculator() {
 
                 {/* EV Subsidy */}
                 {isEV && (
-                    <div className="p-4 rounded-2xl border shadow-sm space-y-3" style={{ backgroundColor: '#10B98110', borderColor: '#10B98130' }}>
+                    <div className="p-4 rounded-2xl border shadow-sm space-y-3 bg-emerald-500/5 border-emerald-500/20">
                         <div className="flex items-center gap-2"><Zap className="w-4 h-4 text-emerald-500" /><h3 className="text-sm font-bold text-emerald-600 dark:text-emerald-400">{t('tw.evSubsidies')}</h3></div>
                         <NumberInput label={t('tw.batteryKwh')} value={batteryKwh} onChange={setBatteryKwh} min={1} max={10} step={0.5} suffix=" kWh" />
                         <div className="flex justify-between text-xs"><span style={{ color: c.textSecondary }}>{t('tw.pmEdrive')}</span><span className="font-bold text-emerald-500">-{formatINR(centralSubsidy)}</span></div>
@@ -420,7 +422,7 @@ export default function TwoWheelerLoanCalculator() {
                             const daysLeft = Math.ceil((expiry.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
                             if (daysLeft < 0) {
                                 return (
-                                    <div className="flex items-start gap-2 p-2 rounded-lg" style={{ backgroundColor: '#EF444415', border: '1px solid #EF444430' }}>
+                                    <div className="flex items-start gap-2 p-2 rounded-lg bg-red-500/10 border border-red-500/20">
                                         <Info className="w-3 h-3 mt-0.5 text-red-500 flex-shrink-0" />
                                         <p className="text-[10px] text-red-600 dark:text-red-400 leading-snug">
                                             {t('tw.subsidyExpired', 'PM E-DRIVE subsidy ended on {{date}}. The amount above is shown for reference only — confirm latest scheme details with your dealer.', { date: formatDateUI(EV_SUBSIDY.validUntilDate + 'T00:00:00', { day: 'numeric', month: 'long', year: 'numeric' }) })}
@@ -430,7 +432,7 @@ export default function TwoWheelerLoanCalculator() {
                             }
                             if (daysLeft <= 120) {
                                 return (
-                                    <div className="flex items-start gap-2 p-2 rounded-lg" style={{ backgroundColor: '#F59E0B15', border: '1px solid #F59E0B30' }}>
+                                    <div className="flex items-start gap-2 p-2 rounded-lg bg-amber-500/10 border border-amber-500/20">
                                         <Info className="w-3 h-3 mt-0.5 text-amber-500 flex-shrink-0" />
                                         <p className="text-[10px] text-amber-700 dark:text-amber-400 leading-snug">
                                             {t('tw.subsidyExpiringSoon', 'Heads up: PM E-DRIVE expires in {{days}} days ({{date}}). If you plan to buy after that, the subsidy may no longer apply.', { days: daysLeft, date: formatDateUI(EV_SUBSIDY.validUntilDate + 'T00:00:00', { day: 'numeric', month: 'long', year: 'numeric' }) })}
@@ -442,7 +444,7 @@ export default function TwoWheelerLoanCalculator() {
                         })()}
                         {/* Eligibility warning when bike exceeds the PM E-DRIVE ex-factory cap */}
                         {isEV && exShowroom > EV_SUBSIDY.priceCapExFactory && (
-                            <div className="flex items-start gap-2 p-2 rounded-lg" style={{ backgroundColor: '#F59E0B15', border: '1px solid #F59E0B30' }}>
+                            <div className="flex items-start gap-2 p-2 rounded-lg bg-amber-500/10 border border-amber-500/20">
                                 <Info className="w-3 h-3 mt-0.5 text-amber-500 flex-shrink-0" />
                                 <p className="text-[10px] text-amber-700 dark:text-amber-400 leading-snug">
                                     {t('tw.subsidyCapExceeded', 'PM E-DRIVE subsidy is only available on EVs priced at or below ₹{{cap}}L ex-factory. Your bike exceeds this cap, so no central subsidy applies.', { cap: (EV_SUBSIDY.priceCapExFactory / 100000).toFixed(1) })}
@@ -459,7 +461,7 @@ export default function TwoWheelerLoanCalculator() {
                             {selectedState && STATE_EV_BENEFITS[selectedState] && <p className="text-[10px] mt-1 text-emerald-500 font-medium">{evBenefitUI(selectedState, STATE_EV_BENEFITS[selectedState])}</p>}
                         </div>
                         {totalSubsidy > 0 && (
-                            <div className="p-3 rounded-xl text-center" style={{ backgroundColor: '#10B98120' }}>
+                            <div className="p-3 rounded-xl text-center bg-emerald-500/10">
                                 <p className="text-[9px] uppercase font-bold text-emerald-500">{t('tw.effectivePrice')}</p>
                                 <p className="text-lg font-black text-emerald-500">{formatINR(Math.max(0, exShowroom - totalSubsidy))}</p>
                             </div>
@@ -494,7 +496,7 @@ export default function TwoWheelerLoanCalculator() {
                     <h3 className="text-sm font-bold" style={{ color: c.text }}>{t('tw.loanDetails')}</h3>
                     <div>
                         <label className="text-xs font-bold mb-1.5 block" style={{ color: c.textSecondary }}>{t('tw.downPayment')} ({downPaymentPct}%)</label>
-                        <input type="range" min={0} max={50} value={downPaymentPct} onChange={e => setDownPaymentPct(Number(e.target.value))} className="w-full accent-violet-600" />
+                        <input type="range" min={0} max={50} value={downPaymentPct} onChange={e => setDownPaymentPct(Number(e.target.value))} className="w-full h-12 -my-4 accent-violet-600" />
                         <p className="text-[10px] font-medium" style={{ color: c.text }}>{formatINR(downPayment)} ({t('loanUi.pctOfAmount', '{{pct}}% of {{amount}}', { pct: downPaymentPct, amount: formatINR(effectivePrice) })})</p>
                     </div>
                     <NumberInput label={t('tw.rate')} value={rate} onChange={setRate} min={1} max={36} suffix="%" step={0.25} helperText={t('rates.enterLoanRate', "Enter the rate your bank or lender has offered you. You'll find it in your loan offer or sanction letter.")} />
@@ -535,13 +537,14 @@ export default function TwoWheelerLoanCalculator() {
                 {calculated && result && (
                     <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="space-y-4">
                         {/* EMI Result */}
-                        <div className="p-5 rounded-2xl border-2 shadow-sm text-center" style={{ backgroundColor: c.card, borderColor: '#10B981' }}>
+                        <div className="p-5 rounded-2xl border-2 shadow-sm text-center" style={{ backgroundColor: c.card, borderColor: c.success }}>
                             <p className="text-[10px] uppercase font-bold tracking-wider mb-1" style={{ color: c.textSecondary }}>{t('tw.monthlyEmi')}</p>
                             <p className="text-3xl font-black text-emerald-500">{formatINR(emi)}</p>
-                            <div className="grid grid-cols-3 gap-2 mt-4">
-                                <div className="p-2 rounded-xl" style={{ backgroundColor: '#3B82F615' }}><p className="text-[8px] uppercase font-bold text-blue-500">{t('tw.loanAmt')}</p><p className="text-[11px] font-black text-blue-500">{formatINR(loanAmount)}</p></div>
-                                <div className="p-2 rounded-xl" style={{ backgroundColor: '#F59E0B15' }}><p className="text-[8px] uppercase font-bold text-amber-500">{t('tw.totalInt')}</p><p className="text-[11px] font-black text-amber-500">{formatINR(totalInterest)}</p></div>
-                                <div className="p-2 rounded-xl" style={{ backgroundColor: '#10B98115' }}><p className="text-[8px] uppercase font-bold text-emerald-500">{t('tw.totalPayment')}</p><p className="text-[11px] font-black text-emerald-500">{formatINR(totalPayment)}</p></div>
+                            {/* Three in a row while the amounts fit; a tile moves to the next row at large text sizes. */}
+                            <div className="flex flex-wrap gap-2 mt-4">
+                                <div className="flex-1 basis-[30%] p-2 rounded-xl bg-blue-500/10"><p className="text-[8px] uppercase font-bold text-blue-500">{t('tw.loanAmt')}</p><p className="text-[11px] font-black text-blue-500 whitespace-nowrap">{formatINR(loanAmount)}</p></div>
+                                <div className="flex-1 basis-[30%] p-2 rounded-xl bg-amber-500/10"><p className="text-[8px] uppercase font-bold text-amber-500">{t('tw.totalInt')}</p><p className="text-[11px] font-black text-amber-500 whitespace-nowrap">{formatINR(totalInterest)}</p></div>
+                                <div className="flex-1 basis-[30%] p-2 rounded-xl bg-emerald-500/10"><p className="text-[8px] uppercase font-bold text-emerald-500">{t('tw.totalPayment')}</p><p className="text-[11px] font-black text-emerald-500 whitespace-nowrap">{formatINR(totalPayment)}</p></div>
                             </div>
                             {ltv > 90 && <p className="text-[10px] text-amber-500 font-medium mt-2">LTV {ltv.toFixed(0)}% — {t('tw.ltvWarn', 'The loan covers almost the full price. Check how much your lender will finance.')}</p>}
                         </div>
@@ -586,7 +589,7 @@ export default function TwoWheelerLoanCalculator() {
                             <h3 className="text-sm font-bold mb-3" style={{ color: c.text }}>{t('tw.canAfford')}</h3>
                             <NumberInput label={t('tw.monthlyIncome')} value={monthlyIncome} onChange={setMonthlyIncome} min={0} max={500000} prefix="₹" />
                             {affordability && (
-                                <div className="mt-3 p-3 rounded-xl" style={{ backgroundColor: affordability.status === 'red' ? '#EF444415' : affordability.status === 'yellow' ? '#F59E0B15' : '#10B98115' }}>
+                                <div className="mt-3 p-3 rounded-xl" style={{ backgroundColor: `${statusTone(affordability.status)}10` }}>
                                     <p className={`text-xs font-bold ${affordability.status === 'red' ? 'text-red-500' : affordability.status === 'yellow' ? 'text-amber-500' : 'text-emerald-500'}`}>
                                         EMI-to-Income: {affordability.ratio.toFixed(1)}% — {affordability.msg}
                                     </p>
@@ -600,8 +603,8 @@ export default function TwoWheelerLoanCalculator() {
                             <NumberInput label={t('tw.extraEmi')} value={extraEmi} onChange={setExtraEmi} min={0} max={emi * 2} prefix="₹" />
                             {prepayResult && prepayResult.monthsSaved > 0 && (
                                 <div className="grid grid-cols-2 gap-2 mt-3">
-                                    <div className="p-2 rounded-lg text-center" style={{ backgroundColor: '#10B98115' }}><p className="text-[8px] uppercase font-bold text-emerald-500">{t('tw.intSaved')}</p><p className="text-sm font-black text-emerald-500">{formatINR(prepayResult.interestSaved)}</p></div>
-                                    <div className="p-2 rounded-lg text-center" style={{ backgroundColor: '#3B82F615' }}><p className="text-[8px] uppercase font-bold text-blue-500">{t('tw.closesEarly')}</p><p className="text-sm font-black text-blue-500">{prepayResult.monthsSaved} {t('tw.months')}</p></div>
+                                    <div className="p-2 rounded-lg text-center bg-emerald-500/10"><p className="text-[8px] uppercase font-bold text-emerald-500">{t('tw.intSaved')}</p><p className="text-sm font-black text-emerald-500">{formatINR(prepayResult.interestSaved)}</p></div>
+                                    <div className="p-2 rounded-lg text-center bg-blue-500/10"><p className="text-[8px] uppercase font-bold text-blue-500">{t('tw.closesEarly')}</p><p className="text-sm font-black text-blue-500">{prepayResult.monthsSaved} {t('tw.months')}</p></div>
                                 </div>
                             )}
                         </div>
@@ -691,21 +694,21 @@ export default function TwoWheelerLoanCalculator() {
                         {/* ── Enhanced Affordability Engine ── */}
                         {monthlyIncome > 0 && affordability && (
                             <div className="p-4 rounded-2xl border shadow-sm" style={{ backgroundColor: c.card, borderColor: c.border }}>
-                                <div className="flex items-center gap-2 mb-3"><Shield className="w-4 h-4" style={{ color: affordability.status === 'red' ? '#EF4444' : affordability.status === 'yellow' ? '#F59E0B' : '#10B981' }} /><h3 className="text-sm font-bold" style={{ color: c.text }}>Affordability Analysis</h3></div>
+                                <div className="flex items-center gap-2 mb-3"><Shield className="w-4 h-4" style={{ color: statusTone(affordability.status) }} /><h3 className="text-sm font-bold" style={{ color: c.text }}>Affordability Analysis</h3></div>
                                 {/* Visual gauge */}
                                 <div className="w-full h-3 rounded-full overflow-hidden mb-2" style={{ background: c.inputBg }}>
-                                    <div className="h-full rounded-full transition-all" style={{ width: `${Math.min(affordability.ratio, 100)}%`, background: affordability.status === 'red' ? '#EF4444' : affordability.status === 'yellow' ? '#F59E0B' : '#10B981' }} />
+                                    <div className="h-full rounded-full transition-all" style={{ width: `${Math.min(affordability.ratio, 100)}%`, background: statusTone(affordability.status) }} />
                                 </div>
                                 <div className="flex justify-between text-[9px] mb-3" style={{ color: c.textMuted }}>
                                     <span>0%</span><span className="text-emerald-500 font-bold">{t('loanUi.pctSafe', '{{pct}}% safe', { pct: 25 })}</span><span className="text-amber-500 font-bold">40%</span><span>100%</span>
                                 </div>
                                 <div className="grid grid-cols-2 gap-2">
-                                    <div className="p-2 rounded-lg text-center" style={{ background: affordability.status === 'red' ? '#EF444410' : affordability.status === 'yellow' ? '#F59E0B10' : '#10B98110' }}>
-                                        <p className="text-[9px] uppercase font-bold" style={{ color: c.textMuted }}>{t('loanUi.emiToIncome', 'EMI-to-income')}</p>
-                                        <p className="text-lg font-black" style={{ color: affordability.status === 'red' ? '#EF4444' : affordability.status === 'yellow' ? '#F59E0B' : '#10B981' }}>{affordability.ratio.toFixed(1)}%</p>
+                                    <div className="p-2 rounded-lg text-center" style={{ background: `${statusTone(affordability.status)}10` }}>
+                                        <p className="text-[9px] uppercase font-bold" style={{ color: c.textSecondary }}>{t('loanUi.emiToIncome', 'EMI-to-income')}</p>
+                                        <p className="text-lg font-black" style={{ color: statusTone(affordability.status) }}>{affordability.ratio.toFixed(1)}%</p>
                                     </div>
-                                    <div className="p-2 rounded-lg text-center" style={{ background: '#3B82F610' }}>
-                                        <p className="text-[9px] uppercase font-bold" style={{ color: c.textMuted }}>{t('tw.minIncomeNeeded', 'Min Income Needed')}</p>
+                                    <div className="p-2 rounded-lg text-center bg-blue-500/5">
+                                        <p className="text-[9px] uppercase font-bold" style={{ color: c.textSecondary }}>{t('tw.minIncomeNeeded', 'Min Income Needed')}</p>
                                         <p className="text-lg font-black text-blue-500">{formatINR(Math.round(emi / 0.25))}</p>
                                     </div>
                                 </div>
@@ -741,7 +744,7 @@ export default function TwoWheelerLoanCalculator() {
                                             <div key={d.pct} className={`flex items-center justify-between p-2 rounded-lg ${d.interestSaved > 0 ? 'bg-emerald-500/5' : ''}`} style={{ border: `1px solid ${c.border}40` }}>
                                                 <div>
                                                     <p className="text-xs font-bold" style={{ color: c.text }}>{d.pct}% — {formatINR(d.dp)}</p>
-                                                    <p className="text-[9px]" style={{ color: c.textMuted }}>EMI: {formatINR(d.emi)}</p>
+                                                    <p className="text-[9px]" style={{ color: c.textSecondary }}>EMI: {formatINR(d.emi)}</p>
                                                 </div>
                                                 <div className="text-right">
                                                     {d.interestSaved > 0 ? (
@@ -762,21 +765,21 @@ export default function TwoWheelerLoanCalculator() {
                             <div className="p-4 rounded-2xl border shadow-sm" style={{ backgroundColor: c.card, borderColor: c.border }}>
                                 <div className="flex items-center gap-2 mb-3"><Zap className="w-4 h-4 text-emerald-500" /><h3 className="text-sm font-bold" style={{ color: c.text }}>{t('tw.evVsPetrol', 'EV vs Petrol Intelligence')}</h3></div>
                                 <div className="grid grid-cols-3 gap-2 mb-3">
-                                    <div className="p-2 rounded-lg text-center" style={{ background: '#10B98110' }}>
+                                    <div className="p-2 rounded-lg text-center min-w-0 break-words bg-emerald-500/5">
                                         <p className="text-[9px] uppercase font-bold text-emerald-500">{t('tw.costKmEv', 'Cost/KM (EV)')}</p>
                                         <p className="text-sm font-black text-emerald-600">₹{(comparison.evTotal / (yearlyKm * comparison.years) || 0).toFixed(1)}</p>
                                     </div>
-                                    <div className="p-2 rounded-lg text-center" style={{ background: '#EF444410' }}>
+                                    <div className="p-2 rounded-lg text-center min-w-0 break-words bg-red-500/5">
                                         <p className="text-[9px] uppercase font-bold text-red-500">{t('tw.costKmPetrol', 'Cost/KM (Petrol)')}</p>
                                         <p className="text-sm font-black text-red-600">₹{(comparison.petrolTotal / (yearlyKm * comparison.years) || 0).toFixed(1)}</p>
                                     </div>
-                                    <div className="p-2 rounded-lg text-center" style={{ background: comparison.saving > 0 ? '#10B98110' : '#F59E0B10' }}>
-                                        <p className="text-[9px] uppercase font-bold" style={{ color: comparison.saving > 0 ? '#10B981' : '#F59E0B' }}>{t('tw.yrSaving', { yrs: comparison.years.toFixed(0), defaultValue: '{{yrs}}yr Saving' })}</p>
-                                        <p className="text-sm font-black" style={{ color: comparison.saving > 0 ? '#10B981' : '#F59E0B' }}>{formatINR(Math.abs(comparison.saving))}</p>
+                                    <div className={`p-2 rounded-lg text-center min-w-0 break-words ${comparison.saving > 0 ? 'bg-emerald-500/5' : 'bg-amber-500/5'}`}>
+                                        <p className="text-[9px] uppercase font-bold" style={{ color: comparison.saving > 0 ? c.success : c.warning }}>{t('tw.yrSaving', { yrs: comparison.years.toFixed(0), defaultValue: '{{yrs}}yr Saving' })}</p>
+                                        <p className="text-sm font-black" style={{ color: comparison.saving > 0 ? c.success : c.warning }}>{formatINR(Math.abs(comparison.saving))}</p>
                                     </div>
                                 </div>
                                 {comparison.saving > 0 && yearlyKm > 0 && (
-                                    <p className="text-[10px] text-center font-semibold" style={{ color: '#10B981' }}>
+                                    <p className="text-[10px] text-center font-semibold" style={{ color: c.success }}>
                                         {t('tw.evBreakeven', { years: Math.max(1, Math.round((exShowroom * 0.15) / (comparison.saving / comparison.years))), km: yearlyKm.toLocaleString('en-IN'), defaultValue: '💡 EV break-even in ~{{years}} years at {{km}} km/year' })}
                                     </p>
                                 )}
@@ -803,7 +806,7 @@ export default function TwoWheelerLoanCalculator() {
                         </div>
 
                         {/* Advisor Tips */}
-                        <div className="p-4 rounded-2xl" style={{ backgroundColor: '#10B98110', border: '1px solid #10B98125' }}>
+                        <div className="p-4 rounded-2xl bg-emerald-500/5 border border-emerald-500/20">
                             <div className="flex items-center gap-2 mb-3"><Lightbulb className="w-4 h-4 text-emerald-500" /><h3 className="text-sm font-bold text-emerald-600 dark:text-emerald-400">{t('tw.advisorTips')}</h3></div>
                             <div className="space-y-2 text-[11px] leading-relaxed" style={{ color: c.textSecondary }}>
                                 {downPaymentPct < 10 && <p><strong>💰 {t('tw.downPayment')}:</strong> {t('tw.tipDownPaymentDesc')}</p>}

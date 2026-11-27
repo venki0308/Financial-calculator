@@ -27,6 +27,10 @@ npx cap open android          # open in Android Studio
 # Android release build (Windows-only helper; locates JDK + SDK, then gradle)
 ./build-release.bat           # produces app-release.apk and app-release.aab
 
+# Every audit below in one command, for every build: builds app + website, then runs them all,
+# the Chrome ones one at a time (stops leftover headless Chrome after each); exit 1 on any failure
+npm run qa                    # = node scripts/qa-all.mjs  (--no-build, --offline, --only ui,routes)
+
 # Standalone formula/QA audits — pure Node scripts, no test runner
 node scripts/qa-calculators.mjs
 node scripts/qa-expense-tracker.mjs
@@ -38,6 +42,11 @@ node scripts/qa-quotes.mjs            # 366 daily quotes: ids/days, 6 languages,
 node scripts/quotes-review.mjs        # quotes-review.xlsx (git-ignored): every quote before/after vs a git ref, Telugu first, "Changed" column
 node scripts/qa-consent-network.mjs   # analytics events, no switch in Settings, offline queue (needs build:web + Chrome)
 node scripts/qa-notification-times.mjs   # morning quote 07:00 IST + evening expense reminder 20:00 IST in any phone time zone, in the user's language
+node scripts/qa-ui-audit.mjs --ci      # every screen x dark and light: text, icon, placeholder and chart contrast (WCAG AA, measured from rendered colours), native controls, sideways scroll, clipped or overlapping text (also Telugu at 1.3x font), 48 px touch areas; fails on any high or medium finding not in scripts/ui-audit/allow.json (needs build:web + Chrome). Without --ci: full run with screenshots into release-evidence/ui-audit/after, then node scripts/ui-audit/contact-sheet.mjs writes release-evidence/ui-audit/index.html
+node scripts/qa-routes.mjs --ci        # navigation crawl: every route loads and survives a refresh, old addresses redirect, every registered tool is a route and is the first search result for its name, the back arrow of every screen returns to where the user came from, bottom navigation (needs build:web + Chrome). Without --ci: also clicks every navigation element, saved items, settings, external links
+node scripts/ui-audit/hex-report.mjs --max-ui <n>   # hard-coded colours in screens and components; the number may only go down (current budget: `HEX_BUDGET` in scripts/qa-all.mjs)
+node scripts/ui-audit/gen-readable-css.mjs          # regenerate src/theme/readable.generated.css after changing surfaces or tokens
+node scripts/emulator/emu-ui-native.mjs             # Android only: system bars per theme, hardware Back and the exit toast, in-app browser, a real notification tap, 1.3x font (needs adb, a running emulator, the debug APK)
 node scripts/qa-links.mjs             # Play Misleading Claims: "not a government app" notice + official sources (app, 6 languages, website) and every official URL answers 200 (Chrome fallback; --offline skips the network)
 node scripts/qa-landing.mjs           # website: no-JS content, links, route targets, generated pages, sitemap, export banner, iPhone/QR (needs build:web + Chrome)
 node scripts/qa-feature-pages.mjs     # website feature + scheme pages: independent maths (+ scripts/qa-features/*.mjs per group), figures on pages, JSON-LD, links/orphans, shared wording < 10% (needs build:web)
@@ -46,7 +55,7 @@ node scripts/landing/indexnow.mjs --since <YYYY-MM-DD>   # AFTER a production de
 node scripts/landing/round-trip-android.mjs   # old web app data → export (apex + www) → import on an Android emulator (needs adb, a running emulator, a debug APK)
 ```
 
-There is no test framework, ESLint, or Prettier configured. Type-checking via `tsc` (run as part of `npm run build`) is the only automated gate. Correctness for calculator math lives in the hand-written `scripts/qa-*.mjs` audits, which re-implement each formula independently and diff against the production util.
+There is no test framework, ESLint, or Prettier configured. Type-checking via `tsc` (run as part of `npm run build`) gates the build itself; `npm run qa` is the gate before every release (all audits, including the contrast check and the route crawl). Correctness for calculator math lives in the hand-written `scripts/qa-*.mjs` audits, which re-implement each formula independently and diff against the production util.
 
 ## High-level architecture
 
@@ -90,6 +99,17 @@ One shared card, `src/components/TrackerStartCard.tsx`, is the only place a star
 - Analytics: `trackTrackerCardUsed(calculatorId)` (event `tracker_card_used`, `calculator_id` only). Page addresses sent to analytics never include the query string.
 - Under an interest-rate input there is only the neutral helper line (`rates.enterLoanRate` and its siblings); never a rate range, a month or a bank name.
 - Emulator check: `node scripts/emulator/emu-tracker.mjs` (card before/after in Telugu and English, dark and light, save → My Loans → Back, My Loans tap, search, reminder route, every calculator with the card).
+
+### Theme, colours and visibility
+Both themes must pass WCAG AA on every screen: `node scripts/qa-ui-audit.mjs --ci` measures it from the rendered colours and fails the build otherwise. Rules:
+- **Tokens, not hex.** CSS variables in `src/index.css` (each colour defined once as R G B channels, so Tailwind token classes take opacity: `bg-card`, `text-muted-foreground`, `border-border/50`) and the same values in `src/theme/colors.ts` through `useAppColors()` for inline styles and chart.js. The expense tracker has its own palette in `src/theme/expenseTheme.ts` (`onAccent` is the text colour on an accent fill).
+- **One meaning per colour:** `c.success` / `--success-text` (positive amounts, paid, gain), `c.warning`, `c.danger` (errors, negative amounts, overdue), `c.info` (information, official-source links), `c.accent`. Charts: **principal / invested / deposited = `c.chartPrincipal` (blue), interest paid or earned = `c.chartInterest` (amber), market returns = `c.chartReturns` (green)** on every chart, legend, tile, schedule and export legend; further series `c.chart4`…`c.chart6`. The pair is safe for colour-blind users in both themes. A calculator's identity colour comes from `src/data/calculatorList.ts` only.
+- **Palette classes are remapped per theme** by `src/theme/readable.generated.css` (generated: `node scripts/ui-audit/gen-readable-css.mjs`): coloured text classes become a shade that passes on that theme, and fills or gradients under white text are darkened until white passes. Inline hex colours are not covered: use the tokens.
+- Native controls follow the theme (`color-scheme`, `accent-color`); dates use the app's `DateInput`, never `<input type="date">`; confirmations use the app's dialogs, never `window.confirm` / `alert`.
+- Every `button`, link and tab gets an invisible 48 px touch area from the generated sheet; a clickable `div` must be a real `<button>`.
+- Layout must hold at 360 px, at 1.3x system font and in Telugu: the bottom navigation is five equal columns; let text wrap instead of fixing heights.
+- Navigation: back arrows go back (`navigate(-1)`, with a `replace` fallback when the screen was opened directly, as in `LoanDetail.tsx`); never push the parent list as a new screen. Outside links go through `openExternal()`. `node scripts/qa-routes.mjs --ci` checks every route, alias, search result and back arrow.
+- Evidence: `release-evidence/ui-audit/index.html` (git-ignored) is the contact sheet of every screen in both themes, with before/after pairs.
 
 ### State layer: Zustand stores (`src/store/`)
 All persistent user state lives in Zustand stores with the `persist` middleware, each writing to a distinct `localStorage` key:

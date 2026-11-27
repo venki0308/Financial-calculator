@@ -5,6 +5,7 @@ import { ArrowLeft, ChevronDown, ChevronUp, Info, Save, Check, Target, TrendingU
 import { motion, AnimatePresence } from 'framer-motion';
 import { formatINR } from '../utils/calculations';
 import { exportToPDF, exportToExcel, type ExportConfig } from '../utils/exportReport';
+import { lightColors } from '../theme/colors';
 import { useCalculatorStore } from '../store/useCalculatorStore';
 import { useLiveStatusStore } from '../store/useLiveStatusStore';
 import DateInput from '../components/DateInput';
@@ -182,8 +183,8 @@ export default function LumpsumCalculator() {
             chart: {
                 type: 'pie',
                 segments: [
-                    { label: 'Principal Invested', value: principal, color: '#4F46E5' },
-                    { label: 'Wealth Gained', value: result.fv - principal, color: '#10B981' },
+                    { label: 'Principal Invested', value: principal, color: lightColors.chartPrincipal },
+                    { label: 'Wealth Gained', value: result.fv - principal, color: lightColors.chartReturns },
                 ],
             },
             projectionTitle: 'Yearly Growth Schedule',
@@ -280,7 +281,7 @@ export default function LumpsumCalculator() {
                             <p className="text-foreground font-black text-sm">{fmtINR(principal)}</p>
                         </div>
                         <div className="p-3.5 rounded-2xl bg-brand-green/10 border border-brand-green/20">
-                            <p className="text-brand-green/80 text-[10px] uppercase font-bold mb-0.5">{t('lumpsum.wealthGained')}</p>
+                            <p className="text-brand-green text-[10px] uppercase font-bold mb-0.5">{t('lumpsum.wealthGained')}</p>
                             <p className="text-brand-green font-black text-sm">{fmtINR(result.fv - principal)}</p>
                         </div>
                     </div>
@@ -294,8 +295,8 @@ export default function LumpsumCalculator() {
                 <div className={`p-4 rounded-2xl border flex items-start gap-3 ${insight.type === 'warn' ? 'bg-amber-500/10 border-amber-500/30' : insight.type === 'success' ? 'bg-brand-green/10 border-brand-green/30' : 'bg-brand-blue/10 border-brand-blue/30'}`}>
                     <BrainCircuit size={18} className={`shrink-0 mt-0.5 ${insight.type === 'warn' ? 'text-amber-500' : insight.type === 'success' ? 'text-brand-green' : 'text-brand-blue'}`} />
                     <div>
-                        <p className={`text-[10px] font-black uppercase tracking-wider mb-1 ${insight.type === 'warn' ? 'text-amber-600' : insight.type === 'success' ? 'text-brand-green' : 'text-brand-blue'}`}>{t('lumpsum.smartInsight')}</p>
-                        <p className={`text-xs font-medium leading-relaxed ${insight.type === 'warn' ? 'text-amber-700 dark:text-amber-400' : insight.type === 'success' ? 'text-emerald-700 dark:text-emerald-400' : 'text-blue-700 dark:text-blue-300'}`}>{insight.msg}</p>
+                        <p className={`text-[10px] font-black uppercase tracking-wider mb-1 ${insight.type === 'warn' ? 'text-amber-800 dark:text-amber-400' : insight.type === 'success' ? 'text-brand-green' : 'text-brand-blue'}`}>{t('lumpsum.smartInsight')}</p>
+                        <p className={`text-xs font-medium leading-relaxed ${insight.type === 'warn' ? 'text-amber-800 dark:text-amber-400' : insight.type === 'success' ? 'text-emerald-700 dark:text-emerald-400' : 'text-blue-700 dark:text-blue-300'}`}>{insight.msg}</p>
                     </div>
                 </div>
 
@@ -454,7 +455,7 @@ export default function LumpsumCalculator() {
                                         {goalData.achievable ? (
                                             <div className="text-center py-2">
                                                 <p className="text-brand-green tracking-tight font-black text-lg mb-1">{t('lumpsum.goalReached')}</p>
-                                                <p className="text-brand-green/80 text-[11px] font-bold">{t('lumpsum.maturityExceedsTarget', { maturity: fmtINR(result.fv) })}</p>
+                                                <p className="text-brand-green text-[11px] font-bold">{t('lumpsum.maturityExceedsTarget', { maturity: fmtINR(result.fv) })}</p>
                                             </div>
                                         ) : (
                                             <div className="space-y-3">
@@ -500,7 +501,7 @@ export default function LumpsumCalculator() {
                                             <span className="text-xs font-bold text-muted-foreground uppercase tracking-wider">{t('lumpsum.investedAmount')}</span>
                                             <span className="text-sm font-black text-blue-500">{fmtINR(simPrincipal)}</span>
                                         </div>
-                                        <input type="range" min={1000} max={principal * 3} step={5000} value={simPrincipal} onChange={e => setSimPrincipal(Number(e.target.value))} className="w-full h-1.5 bg-muted rounded-lg appearance-none cursor-pointer accent-blue-500" />
+                                        <input type="range" min={1000} max={principal * 3} step={5000} value={simPrincipal} onChange={e => setSimPrincipal(Number(e.target.value))} className="w-full h-12 -my-4 appearance-none cursor-pointer bg-transparent bg-no-repeat bg-center bg-[length:100%_6px] bg-[linear-gradient(var(--border),var(--border))] accent-blue-500" />
                                     </div>
 
                                     <div>
@@ -508,7 +509,7 @@ export default function LumpsumCalculator() {
                                             <span className="text-xs font-bold text-muted-foreground uppercase tracking-wider">{t('lumpsum.expectedReturn')}</span>
                                             <span className="text-sm font-black text-emerald-500">{simRate}%</span>
                                         </div>
-                                        <input type="range" min={1} max={30} step={0.5} value={simRate} onChange={e => setSimRate(Number(e.target.value))} className="w-full h-1.5 bg-muted rounded-lg appearance-none cursor-pointer accent-emerald-500" />
+                                        <input type="range" min={1} max={30} step={0.5} value={simRate} onChange={e => setSimRate(Number(e.target.value))} className="w-full h-12 -my-4 appearance-none cursor-pointer bg-transparent bg-no-repeat bg-center bg-[length:100%_6px] bg-[linear-gradient(var(--border),var(--border))] accent-emerald-500" />
                                     </div>
 
                                     <div>
@@ -516,7 +517,7 @@ export default function LumpsumCalculator() {
                                             <span className="text-xs font-bold text-muted-foreground uppercase tracking-wider">{t('lumpsum.timePeriod')}</span>
                                             <span className="text-sm font-black text-rose-500">{simYears} {t('lumpsum.yrs')}</span>
                                         </div>
-                                        <input type="range" min={1} max={40} step={1} value={simYears} onChange={e => setSimYears(Number(e.target.value))} className="w-full h-1.5 bg-muted rounded-lg appearance-none cursor-pointer accent-rose-500" />
+                                        <input type="range" min={1} max={40} step={1} value={simYears} onChange={e => setSimYears(Number(e.target.value))} className="w-full h-12 -my-4 appearance-none cursor-pointer bg-transparent bg-no-repeat bg-center bg-[length:100%_6px] bg-[linear-gradient(var(--border),var(--border))] accent-rose-500" />
                                     </div>
 
                                     <div className="p-4 rounded-2xl bg-slate-100 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-600 text-center">

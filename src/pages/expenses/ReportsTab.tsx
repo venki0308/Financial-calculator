@@ -1,4 +1,4 @@
-import { useState, useMemo, useEffect } from 'react';
+import { useState, useMemo, useEffect, type CSSProperties } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   Download, ChevronLeft, ChevronRight, TrendingUp, BarChart3, FileText, Calendar,
@@ -9,6 +9,12 @@ import { rangeLabelUI, monthYearUI } from '../../utils/appUiDates';
 import { labelUI, catNameUI } from '../../utils/appUiLabels';
 import { formatDateUI } from '../../utils/uiLocale';
 import { useExpenseTheme, getSavingsRating, formatChange } from '../../theme/expenseTheme';
+import { useAppColors } from '../../theme/useAppColors';
+import DateInput from '../../components/DateInput';
+import { readableOn, fillPair, accentFill } from './expenseColors';
+
+// Identity colour of the Category Report card (text and fills are derived from it per theme).
+const CATEGORY_REPORT_COLOR = '#0891b2';
 import {
   getEntriesForMonth,
   getEntriesForYear,
@@ -82,6 +88,9 @@ export default function ReportsTab() {
   const { t } = useTranslation();
   const theme = useExpenseTheme();
   const isDark = theme.isDark;
+  const c = useAppColors();
+  const catReportText = readableOn(CATEGORY_REPORT_COLOR, theme.bgCard);
+  const catReportFill = accentFill(CATEGORY_REPORT_COLOR, theme.onAccent);
 
   const [generating, setGenerating] = useState<string | null>(null);
   const [reportMonthOffset, setReportMonthOffset] = useState(0);
@@ -727,7 +736,7 @@ export default function ReportsTab() {
   // Helpers
   const getSavingsColor = (rate: number) => {
     if (rate >= 20) return { color: theme.accentIncome, bg: theme.bgIncome };
-    if (rate >= 10) return { color: theme.accentGold, bg: isDark ? 'rgba(251,191,36,0.12)' : '#FFFBEB' };
+    if (rate >= 10) return { color: theme.accentGold, bg: `${theme.accentGold}${isDark ? '1F' : '14'}` };
     return { color: theme.accentExpense, bg: theme.bgExpense };
   };
 
@@ -736,7 +745,9 @@ export default function ReportsTab() {
     'B': '#eab308', 'C': '#f59e0b', 'D': '#ef4444', 'F': '#dc2626',
   };
 
-  const gradeColor = GRADE_COLORS[healthScore.grade] || '#94a3b8';
+  const gradeColor = GRADE_COLORS[healthScore.grade] || theme.textMuted;
+  // The grade colour as text or an icon on the card (and on its own faint tint).
+  const gradeText = readableOn(gradeColor, theme.bgCard, 4.5, 0.1);
 
   // Pie chart data
   const expensePieData = currentSummary.expenseByCategory.slice(0, 8).map(c => ({
@@ -753,14 +764,15 @@ export default function ReportsTab() {
     icon: c.categoryIcon,
   }));
 
-  // Download cards
+  // Download cards: one semantic colour each, as a faint card tint, a border and the accent.
+  const tintOf = (accent: string) => ({ bg: `${accent}${isDark ? '1A' : '12'}`, border: `${accent}${isDark ? '33' : '40'}`, accent });
   const downloadCards = [
     {
       type: 'daily' as const,
       title: t('expenses.dailyReport'),
       subtitle: formatDateUI(new Date(reportDate + 'T00:00:00'), { day: 'numeric', month: 'short', year: 'numeric' }),
       icon: Calendar,
-      tint: { bg: isDark ? 'rgba(59,130,246,0.1)' : '#EFF6FF', border: isDark ? 'rgba(59,130,246,0.2)' : '#BFDBFE', accent: '#3b82f6' },
+      tint: tintOf(c.info),
       onPrev: () => { const d = new Date(reportDate + 'T00:00:00'); d.setDate(d.getDate() - 1); setReportDate(toLocalDateStr(d)); },
       onNext: () => { const d = new Date(reportDate + 'T00:00:00'); d.setDate(d.getDate() + 1); if (d <= new Date()) setReportDate(toLocalDateStr(d)); },
     },
@@ -769,7 +781,7 @@ export default function ReportsTab() {
       title: t('expenses.weeklyReport'),
       subtitle: rangeLabelUI(selectedWeek),
       icon: BarChart3,
-      tint: { bg: isDark ? 'rgba(16,185,129,0.1)' : '#ECFDF5', border: isDark ? 'rgba(16,185,129,0.2)' : '#A7F3D0', accent: '#10b981' },
+      tint: tintOf(c.success),
       onPrev: () => setReportWeekOffset(o => o - 1),
       onNext: () => { if (reportWeekOffset < 0) setReportWeekOffset(o => o + 1); },
     },
@@ -778,7 +790,7 @@ export default function ReportsTab() {
       title: t('expenses.monthlyReport'),
       subtitle: rangeLabelUI(selectedMonth),
       icon: FileText,
-      tint: { bg: isDark ? 'rgba(124,58,237,0.1)' : '#F5F3FF', border: isDark ? 'rgba(124,58,237,0.2)' : '#C4B5FD', accent: '#7c3aed' },
+      tint: tintOf(c.accent),
       onPrev: () => setReportMonthOffset(o => o - 1),
       onNext: () => { if (reportMonthOffset < 0) setReportMonthOffset(o => o + 1); },
     },
@@ -787,7 +799,7 @@ export default function ReportsTab() {
       title: t('expenses.annualReport'),
       subtitle: String(selectedYear.year),
       icon: TrendingUp,
-      tint: { bg: isDark ? 'rgba(217,119,6,0.1)' : '#FFFBEB', border: isDark ? 'rgba(217,119,6,0.2)' : '#FDE68A', accent: '#d97706' },
+      tint: tintOf(c.warning),
       onPrev: () => setReportYearOffset(o => o - 1),
       onNext: () => { if (reportYearOffset < 0) setReportYearOffset(o => o + 1); },
     },
@@ -843,12 +855,12 @@ export default function ReportsTab() {
               />
 
               <div className="flex items-center gap-2 mb-3">
-                <Heart size={16} style={{ color: gradeColor }} />
+                <Heart size={16} style={{ color: gradeText }} />
                 <h3 className="text-sm font-bold" style={{ color: theme.textPrimary }}>
                   {t('expenses.financialHealth')}
                 </h3>
                 <span className="text-[9px] px-2 py-0.5 rounded-full font-bold ml-auto"
-                  style={{ backgroundColor: `${gradeColor}15`, color: gradeColor }}>
+                  style={{ backgroundColor: `${gradeColor}15`, color: gradeText }}>
                   {rangeLabelUI(currentMonth)}
                 </span>
                 {/* Download Health Report button */}
@@ -858,7 +870,7 @@ export default function ReportsTab() {
                   title={t('expenses.downloadHealthReport')}
                   aria-label={t('expenses.downloadHealthReport')}
                   className="w-7 h-7 rounded-lg flex items-center justify-center transition-all active:scale-95 disabled:opacity-50"
-                  style={{ backgroundColor: `${gradeColor}15`, color: gradeColor }}
+                  style={{ backgroundColor: `${gradeColor}15`, color: gradeText }}
                 >
                   {generating === 'health' ? (
                     <motion.div animate={{ rotate: 360 }} transition={{ repeat: Infinity, duration: 1, ease: 'linear' }}>
@@ -884,10 +896,10 @@ export default function ReportsTab() {
               {/* Score Breakdown - 4 pillars */}
               <div className="grid grid-cols-4 gap-2 mt-4">
                 {[
-                  { key: 'savings', score: healthScore.breakdown.savingsScore, max: 25, icon: '💰', label: t('expenses.healthSavings'), color: '#16A34A' },
-                  { key: 'debt', score: healthScore.breakdown.debtScore, max: 25, icon: '🏦', label: t('expenses.healthDebt'), color: '#3b82f6' },
-                  { key: 'invest', score: healthScore.breakdown.investmentScore, max: 25, icon: '📈', label: t('expenses.healthInvest'), color: '#8b5cf6' },
-                  { key: 'budget', score: healthScore.breakdown.budgetScore, max: 25, icon: '🎯', label: t('expenses.healthBudget'), color: '#f59e0b' },
+                  { key: 'savings', score: healthScore.breakdown.savingsScore, max: 25, icon: '💰', label: t('expenses.healthSavings'), color: c.success },
+                  { key: 'debt', score: healthScore.breakdown.debtScore, max: 25, icon: '🏦', label: t('expenses.healthDebt'), color: c.info },
+                  { key: 'invest', score: healthScore.breakdown.investmentScore, max: 25, icon: '📈', label: t('expenses.healthInvest'), color: c.accent },
+                  { key: 'budget', score: healthScore.breakdown.budgetScore, max: 25, icon: '🎯', label: t('expenses.healthBudget'), color: c.warning },
                 ].map(pillar => (
                   <div key={pillar.key} className="flex flex-col items-center gap-1">
                     <span className="text-base">{pillar.icon}</span>
@@ -953,11 +965,11 @@ export default function ReportsTab() {
               <div className="rounded-xl p-4 mb-4 text-center"
                 style={{
                   background: isDark
-                    ? 'linear-gradient(135deg, rgba(16,185,129,0.12), rgba(59,130,246,0.12))'
-                    : 'linear-gradient(135deg, #ecfdf5, #eff6ff)',
-                  border: `1px solid ${isDark ? 'rgba(16,185,129,0.2)' : '#a7f3d0'}`,
+                    ? `linear-gradient(135deg, ${c.success}1F, ${c.info}1F)`
+                    : `linear-gradient(135deg, ${c.success}14, ${c.info}14)`,
+                  border: `1px solid ${c.success}33`,
                 }}>
-                <span className="text-[10px] font-bold block mb-1" style={{ color: theme.textMuted }}>
+                <span className="text-[10px] font-bold block mb-1" style={{ color: readableOn(theme.textMuted, theme.bgCard, 4.6, 0.2) }}>
                   {t('expenses.totalNetWorth')}
                 </span>
                 <motion.span
@@ -968,7 +980,7 @@ export default function ReportsTab() {
                 >
                   {fmtINR(netWorth.netWorth)}
                 </motion.span>
-                <span className="text-[9px] mt-1 block" style={{ color: theme.textMuted }}>
+                <span className="text-[9px] mt-1 block" style={{ color: readableOn(theme.textMuted, theme.bgCard, 4.6, 0.2) }}>
                   {t('expenses.debtToAssetRatio')}: {fmtPct(netWorth.debtToAssetRatio)}
                 </span>
               </div>
@@ -992,7 +1004,7 @@ export default function ReportsTab() {
                         key={i}
                         className="h-full flex items-center justify-center"
                         style={{
-                          backgroundColor: a.color,
+                          backgroundColor: fillPair(a.color).bg,
                           width: netWorth.totalAssets > 0 ? `${(a.value / netWorth.totalAssets) * 100}%` : '0%',
                         }}
                         initial={{ width: 0 }}
@@ -1000,7 +1012,7 @@ export default function ReportsTab() {
                         transition={{ duration: 0.6, delay: i * 0.1 }}
                       >
                         {(a.value / netWorth.totalAssets) * 100 > 15 && (
-                          <span className="text-[8px] font-bold text-white">{((a.value / netWorth.totalAssets) * 100).toFixed(0)}%</span>
+                          <span className="text-[8px] font-bold" style={{ color: fillPair(a.color).fg }}>{((a.value / netWorth.totalAssets) * 100).toFixed(0)}%</span>
                         )}
                       </motion.div>
                     ))}
@@ -1010,7 +1022,7 @@ export default function ReportsTab() {
                     {netWorth.assetBreakdown.map((a, i) => (
                       <div key={i} className="flex items-center justify-between">
                         <div className="flex items-center gap-1.5">
-                          <div className="w-2 h-2 rounded-full" style={{ backgroundColor: a.color }} />
+                          <div className="w-2 h-2 rounded-full" style={{ backgroundColor: fillPair(a.color).bg }} />
                           <span className="text-[10px]" style={{ color: theme.textSecondary }}>{a.icon} {t(a.label)}</span>
                         </div>
                         <span className="text-[10px] font-bold" style={{ color: theme.textPrimary }}>{fmtINRShort(a.value)}</span>
@@ -1043,7 +1055,7 @@ export default function ReportsTab() {
                           key={i}
                           className="h-full flex items-center justify-center"
                           style={{
-                            backgroundColor: l.color,
+                            backgroundColor: fillPair(l.color).bg,
                             width: `${(l.value / netWorth.totalLiabilities) * 100}%`,
                           }}
                           initial={{ width: 0 }}
@@ -1051,7 +1063,7 @@ export default function ReportsTab() {
                           transition={{ duration: 0.6, delay: i * 0.1 }}
                         >
                           {(l.value / netWorth.totalLiabilities) * 100 > 15 && (
-                            <span className="text-[8px] font-bold text-white">{((l.value / netWorth.totalLiabilities) * 100).toFixed(0)}%</span>
+                            <span className="text-[8px] font-bold" style={{ color: fillPair(l.color).fg }}>{((l.value / netWorth.totalLiabilities) * 100).toFixed(0)}%</span>
                           )}
                         </motion.div>
                       ))}
@@ -1062,7 +1074,7 @@ export default function ReportsTab() {
                     {netWorth.liabilityBreakdown.map((l, i) => (
                       <div key={i} className="flex items-center justify-between">
                         <div className="flex items-center gap-1.5">
-                          <div className="w-2 h-2 rounded-full" style={{ backgroundColor: l.color }} />
+                          <div className="w-2 h-2 rounded-full" style={{ backgroundColor: fillPair(l.color).bg }} />
                           <span className="text-[10px]" style={{ color: theme.textSecondary }}>{l.icon} {l.label}</span>
                         </div>
                         <span className="text-[10px] font-bold" style={{ color: theme.textPrimary }}>{fmtINRShort(l.value)}</span>
@@ -1079,13 +1091,13 @@ export default function ReportsTab() {
               {healthScore.metrics.monthlyEmiTotal > 0 && (
                 <div className="mt-3 p-3 rounded-xl flex items-center justify-between"
                   style={{
-                    backgroundColor: isDark ? 'rgba(239,68,68,0.08)' : '#FEF2F2',
-                    border: `1px solid ${isDark ? 'rgba(239,68,68,0.15)' : '#FECACA'}`,
+                    backgroundColor: `${theme.accentExpense}14`,
+                    border: `1px solid ${theme.accentExpense}26`,
                   }}>
                   <span className="text-[10px] font-bold" style={{ color: theme.textSecondary }}>
                     💳 {t('expenses.monthlyEmiTotal')}
                   </span>
-                  <span className="text-xs font-bold" style={{ color: theme.accentExpense }}>
+                  <span className="text-xs font-bold" style={{ color: readableOn(theme.accentExpense, theme.bgCard, 4.5, 0.09) }}>
                     {fmtINR(healthScore.metrics.monthlyEmiTotal)}{t('expenses.perMonth')}
                   </span>
                 </div>
@@ -1171,9 +1183,9 @@ export default function ReportsTab() {
                 <div className="space-y-2.5">
                   {insights.map((insight, idx) => {
                     const colors = {
-                      warning: { bg: isDark ? 'rgba(239,68,68,0.08)' : '#FEF2F2', border: isDark ? 'rgba(239,68,68,0.15)' : '#FECACA', text: '#ef4444' },
-                      positive: { bg: isDark ? 'rgba(16,185,129,0.08)' : '#ECFDF5', border: isDark ? 'rgba(16,185,129,0.15)' : '#A7F3D0', text: '#10b981' },
-                      info: { bg: isDark ? 'rgba(59,130,246,0.08)' : '#EFF6FF', border: isDark ? 'rgba(59,130,246,0.15)' : '#BFDBFE', text: '#3b82f6' },
+                      warning: { bg: `${c.danger}14`, border: `${c.danger}33`, text: c.danger },
+                      positive: { bg: `${c.success}14`, border: `${c.success}33`, text: c.success },
+                      info: { bg: `${c.info}14`, border: `${c.info}33`, text: c.info },
                     }[insight.type];
 
                     return (
@@ -1196,7 +1208,7 @@ export default function ReportsTab() {
                             </span>
                             {insight.value && (
                               <span className="text-[10px] font-bold px-2 py-0.5 rounded-full flex-shrink-0"
-                                style={{ backgroundColor: `${colors.text}15`, color: colors.text }}>
+                                style={{ backgroundColor: `${colors.text}15`, color: readableOn(colors.text, theme.bgCard, 4.5, 0.2) }}>
                                 {insight.value}
                               </span>
                             )}
@@ -1328,12 +1340,12 @@ export default function ReportsTab() {
                           <span className="text-xs font-bold" style={{ color: theme.textPrimary }}>{monthYearUI(Number(m.month.slice(5, 7)), Number(m.month.slice(0, 4)))}</span>
                           {m.hasData && (showNewBadge || change.isNew) ? (
                             <span className="text-[9px] font-bold px-2 py-0.5 rounded-full"
-                              style={{ backgroundColor: isDark ? 'rgba(59,130,246,0.15)' : '#EFF6FF', color: '#3b82f6' }}>
+                              style={{ backgroundColor: `${c.info}${isDark ? '26' : '14'}`, color: readableOn(c.info, theme.bgCardElevated, 4.5, 0.16) }}>
                               {t('expenses.new')}
                             </span>
                           ) : m.hasData && change.display ? (
                             <span className="text-[9px] font-bold px-2 py-0.5 rounded-full"
-                              style={{ backgroundColor: `${change.color}15`, color: change.color }}>
+                              style={{ backgroundColor: `${change.color}15`, color: readableOn(change.color, theme.bgCardElevated, 4.5, 0.09) }}>
                               {change.display}
                             </span>
                           ) : null}
@@ -1441,8 +1453,8 @@ export default function ReportsTab() {
                       <button
                         onClick={() => handleGenerate(card.type)}
                         disabled={generating !== null}
-                        className="w-full py-2 rounded-lg text-[10px] font-bold text-white disabled:opacity-50 transition-all active:scale-95 flex items-center justify-center gap-1"
-                        style={{ backgroundColor: card.tint.accent }}
+                        className="w-full py-2 rounded-lg text-[10px] font-bold disabled:opacity-50 transition-all active:scale-95 flex items-center justify-center gap-1"
+                        style={{ backgroundColor: accentFill(card.tint.accent, theme.onAccent), color: theme.onAccent }}
                       >
                         {isLoading ? (
                           <motion.div animate={{ rotate: 360 }} transition={{ repeat: Infinity, duration: 1, ease: 'linear' }}>
@@ -1468,7 +1480,7 @@ export default function ReportsTab() {
               }}
             >
               <h3 className="text-sm font-bold mb-1 flex items-center gap-2" style={{ color: theme.textPrimary }}>
-                <PieChart size={16} style={{ color: '#0891b2' }} />
+                <PieChart size={16} style={{ color: catReportText }} />
                 {t('expenses.categoryReport', 'Category Report')}
               </h3>
               <p className="text-[11px] mb-4" style={{ color: theme.textSecondary }}>
@@ -1488,8 +1500,8 @@ export default function ReportsTab() {
                     onClick={() => setCatPeriod(p.id)}
                     className="flex-1 py-1.5 rounded-lg text-[10px] font-bold transition-all"
                     style={{
-                      backgroundColor: catPeriod === p.id ? '#0891b2' : 'transparent',
-                      color: catPeriod === p.id ? '#ffffff' : theme.textMuted,
+                      backgroundColor: catPeriod === p.id ? catReportFill : 'transparent',
+                      color: catPeriod === p.id ? theme.onAccent : theme.textMuted,
                     }}
                   >
                     {p.label}
@@ -1502,15 +1514,15 @@ export default function ReportsTab() {
                 style={{ backgroundColor: theme.bgPrimary, border: `1px solid ${theme.borderSubtle}` }}>
                 <button onClick={catNavPrev}
                   className="w-7 h-7 rounded-full flex items-center justify-center"
-                  style={{ backgroundColor: '#0891b215' }}>
-                  <ChevronLeft size={14} style={{ color: '#0891b2' }} />
+                  style={{ backgroundColor: `${CATEGORY_REPORT_COLOR}15` }}>
+                  <ChevronLeft size={14} style={{ color: catReportText }} />
                 </button>
                 <span className="text-xs font-bold" style={{ color: theme.textPrimary }}>{rangeLabelUI({ start: catRange.startDate, end: catRange.endDate, label: catRange.label })}</span>
                 <button onClick={catNavNext}
-                  className="w-7 h-7 rounded-full flex items-center justify-center disabled:opacity-40"
+                  className="w-7 h-7 rounded-full flex items-center justify-center disabled:opacity-50"
                   disabled={catNavNextDisabled}
-                  style={{ backgroundColor: '#0891b215' }}>
-                  <ChevronRight size={14} style={{ color: '#0891b2' }} />
+                  style={{ backgroundColor: `${CATEGORY_REPORT_COLOR}15` }}>
+                  <ChevronRight size={14} style={{ color: catReportText }} />
                 </button>
               </div>
 
@@ -1518,10 +1530,9 @@ export default function ReportsTab() {
               <select
                 value={reportCategoryId}
                 onChange={e => setReportCategoryId(e.target.value)}
-                className="w-full px-3 py-2.5 rounded-xl text-xs font-semibold mb-3 focus:outline-none"
+                className="w-full px-3 py-2.5 min-h-[48px] rounded-xl text-xs font-semibold mb-3 focus:outline-none border-[1.5px] border-border"
                 style={{
                   backgroundColor: theme.bgPrimary,
-                  border: `1.5px solid ${theme.borderSubtle}`,
                   color: reportCategoryId ? theme.textPrimary : theme.textMuted,
                 }}
               >
@@ -1554,8 +1565,8 @@ export default function ReportsTab() {
               <button
                 onClick={handleGenerateCategory}
                 disabled={generating !== null || !reportCategoryId}
-                className="w-full py-2.5 rounded-xl text-xs font-bold text-white disabled:opacity-50 transition-all active:scale-95 flex items-center justify-center gap-1.5"
-                style={{ backgroundColor: '#0891b2' }}
+                className="w-full py-2.5 rounded-xl text-xs font-bold disabled:opacity-50 transition-all active:scale-95 flex items-center justify-center gap-1.5"
+                style={{ backgroundColor: catReportFill, color: theme.onAccent }}
               >
                 {generating === 'category' ? (
                   <motion.div animate={{ rotate: 360 }} transition={{ repeat: Infinity, duration: 1, ease: 'linear' }}>
@@ -1576,8 +1587,8 @@ export default function ReportsTab() {
                 className="w-full mt-2 py-2.5 rounded-xl text-xs font-bold disabled:opacity-50 transition-all active:scale-95 flex items-center justify-center gap-1.5"
                 style={{
                   backgroundColor: theme.bgCard,
-                  color: '#0891b2',
-                  border: '1.5px solid #0891b250',
+                  color: catReportText,
+                  border: `1.5px solid ${CATEGORY_REPORT_COLOR}50`,
                 }}
               >
                 {generating === 'allcats' ? (
@@ -1616,36 +1627,28 @@ export default function ReportsTab() {
                   <label className="text-[10px] font-bold block mb-1.5" style={{ color: theme.textMuted }}>
                     {t('expenses.fromDate')}
                   </label>
-                  <input
-                    type="date"
-                    value={customStart}
-                    max={customEnd}
-                    onChange={e => setCustomStart(e.target.value)}
-                    className="w-full px-3 py-2 rounded-lg text-xs font-semibold focus:outline-none"
-                    style={{
-                      backgroundColor: theme.bgPrimary,
-                      border: `1.5px solid ${theme.borderSubtle}`,
-                      color: theme.textPrimary,
-                    }}
-                  />
+                  <div style={{ '--et-field': theme.bgPrimary, '--et-ink': theme.textPrimary } as CSSProperties}>
+                    <DateInput
+                      value={customStart}
+                      max={customEnd}
+                      onChange={v => { if (v) setCustomStart(v); }}
+                      className="w-full px-3 py-2 rounded-lg text-xs font-semibold focus:outline-none border-[1.5px] border-border bg-[var(--et-field)] text-[color:var(--et-ink)]"
+                    />
+                  </div>
                 </div>
                 <div>
                   <label className="text-[10px] font-bold block mb-1.5" style={{ color: theme.textMuted }}>
                     {t('expenses.toDate')}
                   </label>
-                  <input
-                    type="date"
-                    value={customEnd}
-                    min={customStart}
-                    max={getTodayStr()}
-                    onChange={e => setCustomEnd(e.target.value)}
-                    className="w-full px-3 py-2 rounded-lg text-xs font-semibold focus:outline-none"
-                    style={{
-                      backgroundColor: theme.bgPrimary,
-                      border: `1.5px solid ${theme.borderSubtle}`,
-                      color: theme.textPrimary,
-                    }}
-                  />
+                  <div style={{ '--et-field': theme.bgPrimary, '--et-ink': theme.textPrimary } as CSSProperties}>
+                    <DateInput
+                      value={customEnd}
+                      min={customStart}
+                      max={getTodayStr()}
+                      onChange={v => { if (v) setCustomEnd(v); }}
+                      className="w-full px-3 py-2 rounded-lg text-xs font-semibold focus:outline-none border-[1.5px] border-border bg-[var(--et-field)] text-[color:var(--et-ink)]"
+                    />
+                  </div>
                 </div>
               </div>
 
@@ -1751,8 +1754,8 @@ export default function ReportsTab() {
                 <button
                   onClick={() => handleGenerate('custom')}
                   disabled={generating !== null || customStart > customEnd}
-                  className="flex-[1.6] py-2.5 rounded-xl text-xs font-bold text-white disabled:opacity-50 transition-all active:scale-95 flex items-center justify-center gap-1.5"
-                  style={{ backgroundColor: theme.accentInvestment }}
+                  className="flex-[1.6] py-2.5 rounded-xl text-xs font-bold disabled:opacity-50 transition-all active:scale-95 flex items-center justify-center gap-1.5"
+                  style={{ backgroundColor: theme.accentInvestment, color: theme.onAccent }}
                 >
                   {generating === 'custom' ? (
                     <motion.div animate={{ rotate: 360 }} transition={{ repeat: Infinity, duration: 1, ease: 'linear' }}>

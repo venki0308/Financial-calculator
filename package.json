@@ -8,6 +8,7 @@
     "build": "tsc && vite build",
     "build:landing": "node scripts/landing/gen-feature-index.mjs && vite build -c vite.landing.config.ts && vite build -c vite.landing.config.ts --ssr src/landing/entry-server.tsx && node scripts/landing/prerender.mjs",
     "build:web": "npm run build && npm run build:landing",
+    "qa": "node scripts/qa-all.mjs",
     "preview": "vite preview",
     "postinstall": "node scripts/patch-native-deps.mjs"
   },

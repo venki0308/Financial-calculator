@@ -70,7 +70,7 @@ export function UpdateChecker() {
                     </p>
                     <button
                         onClick={handleUpdate}
-                        className="w-full bg-gradient-to-r from-red-500 to-orange-500 hover:from-red-600 hover:to-orange-600 text-foreground font-bold py-4 rounded-2xl flex items-center justify-center gap-2 transition-all shadow-lg"
+                        className="w-full bg-gradient-to-r from-red-500 to-orange-500 hover:from-red-600 hover:to-orange-600 text-white font-bold py-4 rounded-2xl flex items-center justify-center gap-2 transition-all shadow-lg"
                     >
                         <Download className="w-5 h-5" />
                         {t('update.updateNowFree')}
@@ -90,22 +90,23 @@ export function UpdateChecker() {
                 <div className="bg-gradient-to-r from-violet-600 to-purple-700 text-white rounded-2xl p-4 shadow-2xl">
                     <div className="flex items-start gap-3">
                         <div className="w-9 h-9 bg-white/20 rounded-xl flex items-center justify-center flex-shrink-0">
-                            <Sparkles className="w-5 h-5 text-foreground" />
+                            <Sparkles className="w-5 h-5 text-white" />
                         </div>
                         <div className="flex-1 min-w-0">
-                            <p className="font-semibold text-sm">{updateState.title}</p>
-                            <p className="text-violet-200 text-xs mt-0.5">{updateState.message}</p>
+                            <p className="font-semibold text-sm text-white">{updateState.title}</p>
+                            <p className="text-white text-xs mt-0.5">{updateState.message}</p>
                         </div>
                         <button
                             onClick={() => setDismissed(true)}
-                            className="text-foreground/70 hover:text-foreground flex-shrink-0 p-1"
+                            aria-label={t('storage.close', 'Close')}
+                            className="text-white flex-shrink-0 p-1"
                         >
                             <X className="w-4 h-4" />
                         </button>
                     </div>
                     <button
                         onClick={handleUpdate}
-                        className="mt-3 w-full bg-white/20 hover:bg-white/30 text-foreground font-semibold py-2.5 rounded-xl text-sm transition-colors"
+                        className="mt-3 w-full bg-black/25 hover:bg-black/35 text-white font-semibold py-2.5 rounded-xl text-sm transition-colors"
                     >
                         {t('update.updateNow')}
                     </button>

@@ -8,6 +8,7 @@ import DisclaimerComponent from '../components/DisclaimerComponent';
 
 import { calculateCompoundInterest, formatINR } from '../utils/calculations';
 import { exportToPDF, exportToExcel, ExportConfig } from '../utils/exportReport';
+import { lightColors } from '../theme/colors';
 import CalculatorInfoModal from '../components/CalculatorInfoModal';
 import { useCalculatorStore } from '../store/useCalculatorStore';
 import { useLiveStatusStore } from '../store/useLiveStatusStore';
@@ -162,8 +163,8 @@ export default function CompoundInterestCalculator() {
             chart: {
                 type: 'pie',
                 segments: [
-                    { label: 'Principal Amount', value: principal, color: '#4F46E5' },
-                    { label: 'Interest Earned', value: result.interest, color: '#10B981' },
+                    { label: 'Principal Amount', value: principal, color: lightColors.chartPrincipal },
+                    { label: 'Interest Earned', value: result.interest, color: lightColors.chartInterest },
                 ],
             },
             projectionTitle: 'Year-wise Growth',
@@ -284,23 +285,24 @@ export default function CompoundInterestCalculator() {
                             <p className="text-foreground font-black text-sm">{fmtINR(principal)}</p>
                         </div>
                         <div className="p-3.5 rounded-2xl bg-brand-green/10 border border-brand-green/20 text-center">
-                            <p className="text-brand-green/80 text-[10px] uppercase font-bold mb-1">{t('ci.interestEarned')}</p>
+                            <p className="text-brand-green text-[10px] uppercase font-bold mb-1">{t('ci.interestEarned')}</p>
                             <p className="text-brand-green font-black text-sm">{fmtINR(result.interest)}</p>
                         </div>
                     </div>
 
-                    <div className="w-full h-2.5 rounded-full bg-muted overflow-hidden">
+                    {/* Split bar: principal (blue) and interest (amber), the same pair as every chart. */}
+                    <div className="w-full h-2.5 rounded-full overflow-hidden flex justify-end" style={{ backgroundColor: 'var(--chart-principal)' }}>
                         <motion.div
-                            className="h-full rounded-full"
-                            style={{ background: 'linear-gradient(90deg, #8B5CF6, #10B981)' }}
+                            className="h-full"
+                            style={{ backgroundColor: 'var(--chart-interest)' }}
                             initial={{ width: 0 }}
                             animate={{ width: `${interestPct}%` }}
                             transition={{ duration: 0.5 }}
                         />
                     </div>
-                    <div className="flex justify-between mt-2 font-bold select-none">
-                        <span className="text-muted-foreground text-[9px] uppercase tracking-wider">{t('ci.invested')} • {(100 - interestPct).toFixed(0)}%</span>
-                        <span className="text-brand-green text-[9px] uppercase tracking-wider">{t('ci.returns')} • {interestPct.toFixed(0)}%</span>
+                    <div className="flex flex-wrap justify-between gap-x-3 gap-y-1 mt-2 font-bold select-none">
+                        <span className="text-muted-foreground text-[9px] uppercase tracking-wider"><span className="inline-block w-2 h-2 rounded-full mr-1.5" style={{ backgroundColor: 'var(--chart-principal)' }} />{t('ci.invested')} • {(100 - interestPct).toFixed(0)}%</span>
+                        <span className="text-muted-foreground text-[9px] uppercase tracking-wider"><span className="inline-block w-2 h-2 rounded-full mr-1.5" style={{ backgroundColor: 'var(--chart-interest)' }} />{t('ci.returns')} • {interestPct.toFixed(0)}%</span>
                     </div>
                 </motion.div>
 
@@ -311,8 +313,8 @@ export default function CompoundInterestCalculator() {
                 <div className={`p-4 rounded-2xl border flex items-start gap-3 ${insight.type === 'warn' ? 'bg-amber-500/10 border-amber-500/30' : insight.type === 'success' ? 'bg-brand-green/10 border-brand-green/30' : 'bg-brand-purple/10 border-brand-purple/30'}`}>
                     <BrainCircuit size={18} className={`shrink-0 mt-0.5 ${insight.type === 'warn' ? 'text-amber-500' : insight.type === 'success' ? 'text-brand-green' : 'text-brand-purple'}`} />
                     <div>
-                        <p className={`text-[10px] font-black uppercase tracking-wider mb-1 ${insight.type === 'warn' ? 'text-amber-600' : insight.type === 'success' ? 'text-brand-green' : 'text-brand-purple'}`}>{t('ci.smartInsight')}</p>
-                        <p className={`text-xs font-medium leading-relaxed ${insight.type === 'warn' ? 'text-amber-700 dark:text-amber-400' : insight.type === 'success' ? 'text-emerald-700 dark:text-emerald-400' : 'text-indigo-700 dark:text-indigo-300'}`}>{insight.msg}</p>
+                        <p className={`text-[10px] font-black uppercase tracking-wider mb-1 ${insight.type === 'warn' ? 'text-amber-800 dark:text-amber-400' : insight.type === 'success' ? 'text-brand-green' : 'text-brand-purple'}`}>{t('ci.smartInsight')}</p>
+                        <p className={`text-xs font-medium leading-relaxed ${insight.type === 'warn' ? 'text-amber-800 dark:text-amber-400' : insight.type === 'success' ? 'text-emerald-700 dark:text-emerald-400' : 'text-indigo-700 dark:text-indigo-300'}`}>{insight.msg}</p>
                     </div>
                 </div>
 
@@ -472,7 +474,7 @@ export default function CompoundInterestCalculator() {
                                             <span className="text-xs font-bold text-muted-foreground uppercase tracking-wider">{t('ci.simulatedRate')}</span>
                                             <span className="text-sm font-black text-indigo-500">{simRate}%</span>
                                         </div>
-                                        <input type="range" min={1} max={30} step={0.5} value={simRate} onChange={e => setSimRate(Number(e.target.value))} className="w-full h-1.5 bg-muted rounded-lg appearance-none cursor-pointer accent-indigo-500" />
+                                        <input type="range" min={1} max={30} step={0.5} value={simRate} onChange={e => setSimRate(Number(e.target.value))} className="w-full h-12 -my-4 appearance-none cursor-pointer bg-transparent bg-no-repeat bg-center bg-[length:100%_6px] bg-[linear-gradient(var(--border),var(--border))] accent-indigo-500" />
                                     </div>
 
                                     <div>
@@ -480,7 +482,7 @@ export default function CompoundInterestCalculator() {
                                             <span className="text-xs font-bold text-muted-foreground uppercase tracking-wider">{t('ci.simulatedTenure')}</span>
                                             <span className="text-sm font-black text-rose-500">{simYears} {t('si.yrs', 'yrs')}</span>
                                         </div>
-                                        <input type="range" min={1} max={40} step={1} value={simYears} onChange={e => setSimYears(Number(e.target.value))} className="w-full h-1.5 bg-muted rounded-lg appearance-none cursor-pointer accent-rose-500" />
+                                        <input type="range" min={1} max={40} step={1} value={simYears} onChange={e => setSimYears(Number(e.target.value))} className="w-full h-12 -my-4 appearance-none cursor-pointer bg-transparent bg-no-repeat bg-center bg-[length:100%_6px] bg-[linear-gradient(var(--border),var(--border))] accent-rose-500" />
                                     </div>
 
                                     <div className="p-4 rounded-2xl bg-slate-100 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-600 text-center">

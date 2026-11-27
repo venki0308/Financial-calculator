@@ -8,6 +8,7 @@ import { useLiveDefault, useLiveRates } from '../hooks/useLiveRates';
 import RatesAsOf from '../components/RatesAsOf';
 import { smallSavingsQuarterLabel, recommendationText } from '../utils/saveUiLabels';
 import { exportToPDF, exportToExcel, ExportConfig, getEnglishT } from '../utils/exportReport';
+import { lightColors } from '../theme/colors';
 import { useCalculatorStore } from '../store/useCalculatorStore';
 import TaxInputGroup from '../components/TaxInputGroup';
 import RiskCategoryTags from '../components/RiskCategoryTags';
@@ -153,8 +154,8 @@ export default function NSCCalculator() {
             chart: {
                 type: 'pie',
                 segments: [
-                    { label: te('nsc.principalInvested', 'Principal Invested'), value: investment, color: '#4F46E5' },
-                    { label: te('nsc.interestEarnedChart', 'Interest Earned'), value: result.totalInterest, color: '#10B981' },
+                    { label: te('nsc.principalInvested', 'Principal Invested'), value: investment, color: lightColors.chartPrincipal },
+                    { label: te('nsc.interestEarnedChart', 'Interest Earned'), value: result.totalInterest, color: lightColors.chartInterest },
                 ],
             },
             projectionTitle: te('nsc.yearWiseGrowth', 'Year-Wise Growth'),
@@ -306,16 +307,17 @@ export default function NSCCalculator() {
                 </div>
 
                 <div className="rounded-2xl bg-gradient-to-br from-brand-gold/20 to-amber-500/10 border border-brand-gold/30 p-5">
-                    <p className="text-muted-foreground text-xs font-medium mb-1">{t('nsc.maturityAmount5Years')}</p>
+                    {/* On the tinted card: secondary text for labels and a darker green, so both pass in the light theme. */}
+                    <p className="text-slate-400 text-xs font-medium mb-1">{t('nsc.maturityAmount5Years')}</p>
                     <p className="text-foreground font-bold text-3xl">{fmtINR(result.maturity)}</p>
                     <div className="mt-3 grid grid-cols-2 gap-3">
                         <div>
-                            <p className="text-muted-foreground text-[11px]">{t('nsc.totalInvested')}</p>
+                            <p className="text-slate-400 text-[11px]">{t('nsc.totalInvested')}</p>
                             <p className="text-foreground font-bold text-base">{fmtINR(investment)}</p>
                         </div>
                         <div>
-                            <p className="text-muted-foreground text-[11px]">{t('nsc.interestEarned')}</p>
-                            <p className="text-brand-green font-bold text-base">{fmtINR(result.totalInterest)}</p>
+                            <p className="text-slate-400 text-[11px]">{t('nsc.interestEarned')}</p>
+                            <p className="text-emerald-800 dark:text-emerald-400 font-bold text-base">{fmtINR(result.totalInterest)}</p>
                         </div>
                     </div>
                 </div>

@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useParams, useNavigate, useLocation } from 'react-router-dom';
 import { ArrowLeft, Bookmark, Share2, CheckCircle2, Phone, Building2, Globe, BadgeCheck } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { schemes } from '../data/schemes';
@@ -15,6 +15,9 @@ import { formatDateUI } from '../utils/uiLocale';
 export default function SchemeDetail() {
     const { id } = useParams();
     const navigate = useNavigate();
+    const location = useLocation();
+    // The first screen of a session has the key "default": nothing to go back to, so open the list instead.
+    const goBack = () => { if (location.key !== 'default') navigate(-1); else navigate('/schemes', { replace: true }); };
     const { t } = useTranslation();
     const { bookmarkedSchemes, addBookmark, removeBookmark } = useSchemeStore();
     const rawScheme = schemes.find((s) => s.id === id);
@@ -30,7 +33,24 @@ export default function SchemeDetail() {
         }
     }, [rawScheme]);
 
-    if (!scheme) return <div className="flex items-center justify-center min-h-dvh bg-white dark:bg-background text-slate-900 dark:text-foreground"><p>{t('schemes.schemeNotFound')}</p></div>;
+    // An unknown id (an old link, a removed scheme): the same header with a back arrow as a real scheme,
+    // and a button to the list. `replace`, so Back from the list does not return to this dead end.
+    if (!scheme) return (
+        <div className="min-h-dvh bg-white dark:bg-background animate-fade-in" data-scheme-not-found>
+            <div className="sticky top-0 z-10 bg-white dark:bg-background border-b border-border px-4 pt-14 pb-4">
+                <div className="flex items-center gap-3">
+                    <button onClick={goBack} aria-label={t('common.back')} className="p-2 rounded-xl bg-slate-100 dark:bg-card border border-border"><ArrowLeft size={18} className="text-muted-foreground" /></button>
+                    <h1 className="text-lg font-bold text-foreground min-w-0 break-words">{t('schemes.title')}</h1>
+                </div>
+            </div>
+            <div className="px-4 py-20 flex flex-col items-center text-center gap-5">
+                <p className="text-foreground text-sm font-medium">{t('schemes.schemeNotFound')}</p>
+                <button onClick={() => navigate('/schemes', { replace: true })} className="px-5 py-3 rounded-xl bg-primary text-primary-foreground text-sm font-semibold">
+                    {t('schemes.title')}
+                </button>
+            </div>
+        </div>
+    );
 
     const isBookmarked = bookmarkedSchemes.includes(scheme.id);
 
@@ -52,9 +72,9 @@ export default function SchemeDetail() {
 
     return (
         <div className="min-h-dvh bg-white dark:bg-background pb-36 animate-fade-in">
-            <div className="sticky top-0 z-10 bg-white dark:bg-[#0F172A] border-b border-slate-200 dark:border-border px-4 pt-14 pb-4">
+            <div className="sticky top-0 z-10 bg-white dark:bg-background border-b border-slate-200 dark:border-border px-4 pt-14 pb-4">
                 <div className="flex items-center justify-between mb-3">
-                    <button onClick={() => navigate(-1)} className="p-2 rounded-xl bg-slate-100 dark:bg-card border border-slate-200 dark:border-border"><ArrowLeft size={18} className="text-muted-foreground dark:text-muted-foreground" /></button>
+                    <button onClick={goBack} aria-label={t('common.back')} className="p-2 rounded-xl bg-slate-100 dark:bg-card border border-slate-200 dark:border-border"><ArrowLeft size={18} className="text-muted-foreground dark:text-muted-foreground" /></button>
                     <div className="flex gap-2">
                         <button onClick={() => isBookmarked ? removeBookmark(scheme.id) : addBookmark(scheme.id)} className="p-2 rounded-xl bg-slate-100 dark:bg-card border border-slate-200 dark:border-border">
                             <Bookmark size={18} className={isBookmarked ? 'text-brand-gold fill-brand-gold' : 'text-muted-foreground'} />

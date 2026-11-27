@@ -15,6 +15,8 @@ import { useTranslation } from 'react-i18next';
 import { catNameUI, noteUI, pmLabelUI } from '../../utils/appUiLabels';
 import { formatDateUI } from '../../utils/uiLocale';
 import { useExpenseTheme } from '../../theme/expenseTheme';
+import { useAppColors } from '../../theme/useAppColors';
+import { readableOn } from './expenseColors';
 
 import type { PaymentMethod } from '../../types/expense';
 import {
@@ -31,6 +33,7 @@ import {
 import { fmtINR } from '../../utils/expenseCalculations';
 import { todayStr, parseLocalDate, shiftLocalDate } from '../../utils/dateUtils';
 import DateInput from '../../components/DateInput';
+import { useBackClose } from '../../utils/backStack';
 
 // ── constants ─────────────────────────────────────────────────
 const MAX_AMOUNT = 1000000000; // ₹100 Cr — same cap as AddEntrySheet
@@ -133,6 +136,7 @@ const blankForm = (): FormState => ({
 export default function RecurringTransactions() {
   const { t } = useTranslation();
   const theme = useExpenseTheme();
+  const fieldBorder = useAppColors().border;
   const navigate = useNavigate();
 
   const [rules, setRules] = useState<RecurringRule[]>(() => getAllRules());
@@ -210,6 +214,7 @@ export default function RecurringTransactions() {
     setSheetOpen(false);
     setEditingId(null);
   };
+  useBackClose(sheetOpen, closeSheet);
 
   const handleSave = () => {
     const amount = Math.round((parseFloat(form.amount) || 0) * 100) / 100;
@@ -350,7 +355,7 @@ export default function RecurringTransactions() {
               <p className="text-[10px] font-semibold uppercase" style={{ color: theme.textMuted }}>
                 {t('recurring.autoExpenses', 'Auto expenses')}
               </p>
-              <p className="text-base font-extrabold mt-0.5" style={{ color: theme.accentExpense }}>
+              <p className="text-base font-extrabold mt-0.5 flex flex-wrap items-baseline" style={{ color: theme.accentExpense }}>
                 {fmtINR(Math.round(totals.expense))}<span className="text-[10px] font-semibold">/{t('expenses.mo', 'mo')}</span>
               </p>
             </div>
@@ -358,7 +363,7 @@ export default function RecurringTransactions() {
               <p className="text-[10px] font-semibold uppercase" style={{ color: theme.textMuted }}>
                 {t('recurring.autoIncome', 'Auto income')}
               </p>
-              <p className="text-base font-extrabold mt-0.5" style={{ color: theme.accentIncome }}>
+              <p className="text-base font-extrabold mt-0.5 flex flex-wrap items-baseline" style={{ color: theme.accentIncome }}>
                 {fmtINR(Math.round(totals.income))}<span className="text-[10px] font-semibold">/{t('expenses.mo', 'mo')}</span>
               </p>
             </div>
@@ -410,8 +415,8 @@ export default function RecurringTransactions() {
             <motion.button
               whileTap={{ scale: 0.97 }}
               onClick={() => openAdd()}
-              className="inline-flex items-center gap-2 text-white font-bold px-6 py-3 rounded-2xl shadow-lg"
-              style={{ backgroundColor: theme.accentInvestment }}
+              className="inline-flex items-center gap-2 font-bold px-6 py-3 rounded-2xl shadow-lg"
+              style={{ backgroundColor: theme.accentInvestment, color: theme.onAccent }}
             >
               <Plus size={18} />
               {t('recurring.addRule', 'Add Recurring')}
@@ -499,7 +504,7 @@ export default function RecurringTransactions() {
                       <div
                         onClick={() => handleToggleActive(rule)}
                         className="rounded-full transition-colors flex items-center px-0.5"
-                        style={{ backgroundColor: rule.isActive ? theme.accentInvestment : theme.borderSubtle, width: 42, height: 24 }}
+                        style={{ backgroundColor: rule.isActive ? theme.accentInvestment : fieldBorder, width: 42, height: 24 }}
                         role="switch"
                         aria-checked={rule.isActive}
                       >
@@ -519,7 +524,7 @@ export default function RecurringTransactions() {
                       className="flex items-center gap-1.5 text-[11px] font-bold px-3 py-1.5 rounded-lg"
                       style={
                         confirmDeleteId === rule.id
-                          ? { backgroundColor: theme.accentExpense, color: '#fff' }
+                          ? { backgroundColor: theme.accentExpense, color: theme.onAccent }
                           : { color: theme.accentExpense }
                       }
                     >
@@ -545,8 +550,9 @@ export default function RecurringTransactions() {
             aria-label={t('recurring.addRule', 'Add Recurring')}
             whileTap={{ scale: 0.88 }}
             onClick={() => openAdd()}
-            className="fixed right-5 w-14 h-14 text-white rounded-2xl flex items-center justify-center shadow-xl z-[9000]"
+            className="fixed right-5 w-14 h-14 rounded-2xl flex items-center justify-center shadow-xl z-[9000]"
             style={{
+              color: theme.onAccent,
               backgroundColor: theme.accentInvestment,
               // Clear the bottom nav PLUS the device gesture-bar inset —
               // a fixed 7rem left the FAB clipped behind the nav on phones
@@ -622,7 +628,7 @@ export default function RecurringTransactions() {
                         })}
                         className="py-2.5 rounded-xl text-center text-xs font-bold"
                         style={active
-                          ? { backgroundColor: color, color: '#fff' }
+                          ? { backgroundColor: color, color: theme.onAccent }
                           : { backgroundColor: theme.bgCard, border: `1.5px solid ${theme.borderSubtle}`, color: theme.textMuted }}
                       >
                         {tp === 'income' ? `💰 ${t('expenses.income', 'Income')}` : `💸 ${t('expenses.expense', 'Expense')}`}
@@ -640,7 +646,7 @@ export default function RecurringTransactions() {
                     className="flex items-center gap-2 rounded-xl px-4 py-3.5 border"
                     style={{
                       backgroundColor: theme.bgCard,
-                      borderColor: amountError ? theme.accentExpense : theme.borderSubtle,
+                      borderColor: amountError ? theme.accentExpense : fieldBorder,
                     }}
                   >
                     <span className="font-bold text-base" style={{ color: theme.textMuted }}>₹</span>
@@ -687,7 +693,7 @@ export default function RecurringTransactions() {
                           <span className="text-lg leading-none">{c.icon}</span>
                           <span
                             className="text-[9px] font-semibold text-center leading-tight"
-                            style={{ color: active ? c.color : theme.textMuted }}
+                            style={{ color: active ? readableOn(c.color, theme.bgPrimary, 4.5, 0.14) : theme.textMuted }}
                           >
                             {catNameUI(c, t)}
                           </span>
@@ -712,7 +718,7 @@ export default function RecurringTransactions() {
                           onClick={() => set({ frequency: f.value })}
                           className="py-2.5 rounded-xl text-xs font-bold"
                           style={active
-                            ? { backgroundColor: theme.accentInvestment, color: '#fff' }
+                            ? { backgroundColor: theme.accentInvestment, color: theme.onAccent }
                             : { backgroundColor: theme.bgCard, border: `1.5px solid ${theme.borderSubtle}`, color: theme.textMuted }}
                         >
                           {t(f.labelKey, f.fallback)}
@@ -737,7 +743,7 @@ export default function RecurringTransactions() {
                             onClick={() => set({ monthDay: d })}
                             className="h-9 rounded-lg text-xs font-bold"
                             style={active
-                              ? { backgroundColor: theme.accentInvestment, color: '#fff' }
+                              ? { backgroundColor: theme.accentInvestment, color: theme.onAccent }
                               : { backgroundColor: theme.bgCard, border: `1px solid ${theme.borderSubtle}`, color: theme.textSecondary }}
                           >
                             {d}
@@ -749,7 +755,7 @@ export default function RecurringTransactions() {
                       onClick={() => set({ monthDay: LAST_DAY })}
                       className="w-full py-2.5 rounded-xl text-xs font-bold border mt-1"
                       style={form.monthDay === LAST_DAY
-                        ? { backgroundColor: theme.accentInvestment, color: '#fff', borderColor: theme.accentInvestment }
+                        ? { backgroundColor: theme.accentInvestment, color: theme.onAccent, borderColor: theme.accentInvestment }
                         : { backgroundColor: theme.bgCard, borderColor: theme.borderSubtle, color: theme.textSecondary }}
                     >
                       {t('recurring.lastDay', 'Last day of month')}
@@ -790,7 +796,7 @@ export default function RecurringTransactions() {
                             onClick={() => set({ weekDay: i })}
                             className="h-9 rounded-lg text-[10px] font-bold"
                             style={active
-                              ? { backgroundColor: theme.accentInvestment, color: '#fff' }
+                              ? { backgroundColor: theme.accentInvestment, color: theme.onAccent }
                               : { backgroundColor: theme.bgCard, border: `1px solid ${theme.borderSubtle}`, color: theme.textSecondary }}
                           >
                             {t(`recurring.wd_${i}`, w)}
@@ -833,7 +839,7 @@ export default function RecurringTransactions() {
                           onClick={() => set({ paymentMethod: pm })}
                           className="px-3 py-2 rounded-xl text-[11px] font-bold border"
                           style={active
-                            ? { backgroundColor: theme.accentInvestment, color: '#fff', borderColor: theme.accentInvestment }
+                            ? { backgroundColor: theme.accentInvestment, color: theme.onAccent, borderColor: theme.accentInvestment }
                             : { backgroundColor: theme.bgCard, borderColor: theme.borderSubtle, color: theme.textSecondary }}
                         >
                           {info.icon} {pmLabelUI(pm, info.label, t)}
@@ -854,7 +860,7 @@ export default function RecurringTransactions() {
                     onChange={e => set({ note: e.target.value })}
                     placeholder={t('recurring.notePlaceholder', 'e.g. House rent — Hyderabad')}
                     className="w-full rounded-xl px-4 py-3.5 text-sm font-semibold outline-none border"
-                    style={{ backgroundColor: theme.bgCard, borderColor: theme.borderSubtle, color: theme.textPrimary }}
+                    style={{ backgroundColor: theme.bgCard, borderColor: fieldBorder, color: theme.textPrimary }}
                   />
                 </div>
               </div>
@@ -867,8 +873,8 @@ export default function RecurringTransactions() {
                 <motion.button
                   whileTap={{ scale: 0.98 }}
                   onClick={handleSave}
-                  className="w-full py-4 rounded-xl text-white font-bold text-base shadow-lg"
-                  style={{ backgroundColor: theme.accentInvestment }}
+                  className="w-full py-4 rounded-xl font-bold text-base shadow-lg"
+                  style={{ backgroundColor: theme.accentInvestment, color: theme.onAccent }}
                 >
                   {editingId ? t('expenses.saveChanges', 'Save Changes') : t('recurring.addRule', 'Add Recurring')}
                 </motion.button>

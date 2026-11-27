@@ -7,6 +7,7 @@ import {
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useAppColors } from '../theme/useAppColors';
+import { lightColors } from '../theme/colors';
 import NumberInput from '../components/NumberInput';
 import DisclaimerComponent from '../components/DisclaimerComponent';
 import { exportToPDF, exportToExcel, type ExportConfig, dateTag } from '../utils/exportReport';
@@ -44,6 +45,16 @@ const REBALANCE_MODES: { value: 'full' | 'newInvestment' | 'partial'; labelKey: 
 ];
 
 const cardAnim = { initial: { opacity: 0, y: 12 }, animate: { opacity: 1, y: 0 }, transition: { duration: 0.3 } };
+
+/** The six asset classes take the six chart tokens of a theme (the screen's theme, or the light one for the PDF). */
+const assetColorsOf = (p: typeof lightColors): Record<AssetKey, string> => ({
+  equity: p.chartReturns,
+  debt: p.chartPrincipal,
+  gold: p.chartInterest,
+  realEstate: p.chart4,
+  international: p.chart5,
+  cash: p.chart6,
+});
 
 export default function PRAGCalculator() {
   const { t } = useTranslation();
@@ -115,14 +126,17 @@ export default function PRAGCalculator() {
     totalPortfolio,
   );
 
-  // ---- Health score color ----
+  // ---- Health score color (semantic tokens: readable as text in both themes) ----
   const healthColor = result.portfolioHealthScore >= 80
-    ? '#22c55e'
+    ? c.success
     : result.portfolioHealthScore >= 60
-      ? '#3b82f6'
+      ? c.info
       : result.portfolioHealthScore >= 40
-        ? '#eab308'
-        : '#ef4444';
+        ? c.warning
+        : c.danger;
+
+  // ---- One chart colour per asset class, the same in every list on this screen ----
+  const assetColor = assetColorsOf(c);
 
   // PDF/Excel use English labels — jsPDF Helvetica doesn't support Indian scripts
   const handleExportPDF = async () => {
@@ -148,7 +162,7 @@ export default function PRAGCalculator() {
         segments: ASSET_CLASSES.filter(a => targetAllocation[a.key] > 0).map(a => ({
           label: a.fallbackLabel,
           value: targetAllocation[a.key],
-          color: a.color,
+          color: assetColorsOf(lightColors)[a.key],
         })),
       },
       projectionTitle: '10-Year Growth Projection',
@@ -223,7 +237,7 @@ export default function PRAGCalculator() {
           style={{ backgroundColor: c.card, borderColor: c.border }}
         >
           <div className="flex items-center gap-2 mb-1">
-            <PieChart size={16} style={{ color: '#3b82f6' }} />
+            <PieChart size={16} style={{ color: c.info }} />
             <h2 className="text-sm font-bold uppercase tracking-wider" style={{ color: c.text }}>
               {t('prag.yourProfile', 'Your Profile')}
             </h2>
@@ -237,10 +251,11 @@ export default function PRAGCalculator() {
               </label>
               <span className="text-xs font-bold" style={{ color: c.text }}>{age} {t('prag.years', 'years')}</span>
             </div>
+            {/* 48 px tall for the finger; the negative margin keeps the row where it was */}
             <input
               type="range" min={18} max={70} value={age}
               onChange={e => setAge(Number(e.target.value))}
-              className="w-full accent-blue-500"
+              className="w-full h-12 -my-4"
             />
             <div className="flex justify-between text-[10px]" style={{ color: c.textMuted }}>
               <span>18</span><span>70</span>
@@ -259,12 +274,7 @@ export default function PRAGCalculator() {
                   <button
                     key={opt.value}
                     onClick={() => setRisk(opt.value)}
-                    className="flex flex-col items-center gap-1 py-2.5 px-2 rounded-xl border text-[11px] font-semibold transition-all"
-                    style={{
-                      backgroundColor: active ? '#3b82f620' : c.bg,
-                      borderColor: active ? '#3b82f6' : c.border,
-                      color: active ? '#3b82f6' : c.textSecondary,
-                    }}
+                    className={`flex flex-col items-center gap-1 py-2.5 px-2 rounded-xl border text-[11px] font-semibold transition-all min-w-0 break-words ${active ? 'bg-brand-blue/10 border-brand-blue text-brand-blue' : 'bg-background border-border text-slate-400'}`}
                   >
                     {opt.icon}
                     {t(opt.labelKey, opt.fallback)}
@@ -286,12 +296,7 @@ export default function PRAGCalculator() {
                   <button
                     key={opt.value}
                     onClick={() => setGoal(opt.value)}
-                    className="px-3 py-1.5 rounded-full border text-[11px] font-semibold transition-all"
-                    style={{
-                      backgroundColor: active ? '#22c55e20' : c.bg,
-                      borderColor: active ? '#22c55e' : c.border,
-                      color: active ? '#22c55e' : c.textSecondary,
-                    }}
+                    className={`px-3 py-1.5 rounded-full border text-[11px] font-semibold transition-all ${active ? 'bg-brand-green/10 border-brand-green text-brand-green' : 'bg-background border-border text-slate-400'}`}
                   >
                     {t(opt.labelKey, opt.fallback)}
                   </button>
@@ -311,7 +316,7 @@ export default function PRAGCalculator() {
             <input
               type="range" min={1} max={30} value={horizon}
               onChange={e => setHorizon(Number(e.target.value))}
-              className="w-full accent-blue-500"
+              className="w-full h-12 -my-4"
             />
             <div className="flex justify-between text-[10px]" style={{ color: c.textMuted }}>
               <span>1 {t('prag.yr', 'yr')}</span><span>30 {t('prag.yrs', 'yrs')}</span>
@@ -327,7 +332,7 @@ export default function PRAGCalculator() {
           style={{ backgroundColor: c.card, borderColor: c.border }}
         >
           <div className="flex items-center gap-2 mb-1">
-            <BarChart3 size={16} style={{ color: '#8b5cf6' }} />
+            <BarChart3 size={16} style={{ color: c.accent }} />
             <h2 className="text-sm font-bold uppercase tracking-wider" style={{ color: c.text }}>
               {t('prag.currentPortfolio', 'Current Portfolio')}
             </h2>
@@ -337,7 +342,7 @@ export default function PRAGCalculator() {
             <div key={asset.key} className="flex items-center gap-3">
               <div
                 className="w-8 h-8 rounded-lg flex items-center justify-center text-sm flex-shrink-0"
-                style={{ backgroundColor: asset.color + '20' }}
+                style={{ backgroundColor: assetColor[asset.key] + '20' }}
               >
                 {asset.icon}
               </div>
@@ -377,15 +382,14 @@ export default function PRAGCalculator() {
         >
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
-              <Target size={16} style={{ color: '#22c55e' }} />
+              <Target size={16} style={{ color: c.success }} />
               <h2 className="text-sm font-bold uppercase tracking-wider" style={{ color: c.text }}>
                 {t('prag.targetAllocation', 'Target Allocation')}
               </h2>
             </div>
             <button
               onClick={handleAutoSuggest}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11px] font-bold transition-all"
-              style={{ backgroundColor: '#22c55e20', color: '#22c55e', border: '1px solid #22c55e40' }}
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11px] font-bold transition-all shrink-0 bg-brand-green/10 text-brand-green border border-brand-green/30"
             >
               <Sparkles size={12} />
               {t('prag.autoSuggest', 'Auto-Suggest')}
@@ -398,22 +402,27 @@ export default function PRAGCalculator() {
                 <span className="text-[11px] font-semibold flex items-center gap-1.5" style={{ color: c.textSecondary }}>
                   <span
                     className="w-2.5 h-2.5 rounded-full inline-block"
-                    style={{ backgroundColor: asset.color }}
+                    style={{ backgroundColor: assetColor[asset.key] }}
                   />
                   {t(asset.labelKey, asset.fallbackLabel)}
                 </span>
-                <span className="text-xs font-bold" style={{ color: asset.color }}>
+                {/* The dot carries the asset colour; the figure is plain text so it reads in both themes */}
+                <span className="text-xs font-bold" style={{ color: c.text }}>
                   {targetAllocation[asset.key]}%
                 </span>
               </div>
+              {/* The slider is 48 px tall for the finger (the negative margin keeps the rows close together);
+                  its thin track is painted as a 6 px band across the middle. */}
               <input
                 type="range"
                 min={0} max={100} value={targetAllocation[asset.key]}
                 onChange={e => setTarget(asset.key, Number(e.target.value))}
-                className="w-full h-1.5 rounded-full appearance-none cursor-pointer"
+                aria-label={t(asset.labelKey, asset.fallbackLabel)}
+                className="w-full h-12 -my-4 appearance-none cursor-pointer bg-transparent bg-no-repeat bg-center"
                 style={{
-                  accentColor: asset.color,
-                  background: `linear-gradient(to right, ${asset.color} ${targetAllocation[asset.key]}%, ${c.border} ${targetAllocation[asset.key]}%)`,
+                  accentColor: assetColor[asset.key],
+                  backgroundImage: `linear-gradient(to right, ${assetColor[asset.key]} ${targetAllocation[asset.key]}%, ${c.border} ${targetAllocation[asset.key]}%)`,
+                  backgroundSize: '100% 6px',
                 }}
               />
             </div>
@@ -421,16 +430,12 @@ export default function PRAGCalculator() {
 
           {/* Sum indicator */}
           <div
-            className="flex items-center justify-between p-3 rounded-xl"
-            style={{
-              backgroundColor: targetSum === 100 ? '#22c55e10' : '#ef444410',
-              border: `1px solid ${targetSum === 100 ? '#22c55e40' : '#ef444440'}`,
-            }}
+            className={`flex items-center justify-between gap-2 p-3 rounded-xl border ${targetSum === 100 ? 'bg-brand-green/5 border-brand-green/30 text-brand-green' : 'bg-brand-red/5 border-brand-red/30 text-brand-red'}`}
           >
-            <span className="text-xs font-bold" style={{ color: targetSum === 100 ? '#22c55e' : '#ef4444' }}>
+            <span className="text-xs font-bold">
               {t('prag.totalAllocation', 'Total Allocation')}
             </span>
-            <span className="text-sm font-black" style={{ color: targetSum === 100 ? '#22c55e' : '#ef4444' }}>
+            <span className="text-sm font-black">
               {targetSum}%
               {targetSum !== 100 && (
                 <span className="text-[10px] font-medium ml-1">
@@ -449,7 +454,7 @@ export default function PRAGCalculator() {
           style={{ backgroundColor: c.card, borderColor: c.border }}
         >
           <div className="flex items-center gap-2 mb-1">
-            <BarChart3 size={16} style={{ color: '#06b6d4' }} />
+            <BarChart3 size={16} style={{ color: c.info }} />
             <h2 className="text-sm font-bold uppercase tracking-wider" style={{ color: c.text }}>
               {t('prag.rebalanceMode', 'Rebalance Mode')}
             </h2>
@@ -465,12 +470,7 @@ export default function PRAGCalculator() {
                 <button
                   key={m.value}
                   onClick={() => setRebalanceMode(m.value)}
-                  className="py-2 px-2 rounded-lg text-[10px] font-bold transition-all"
-                  style={{
-                    backgroundColor: active ? c.card : 'transparent',
-                    color: active ? '#3b82f6' : c.textSecondary,
-                    boxShadow: active ? '0 1px 3px rgba(0,0,0,0.1)' : 'none',
-                  }}
+                  className={`py-2 px-2 rounded-lg text-[10px] font-bold transition-all min-w-0 break-words ${active ? 'bg-card text-brand-blue shadow-sm' : 'bg-transparent text-slate-400'}`}
                 >
                   {t(m.labelKey, m.fallback)}
                 </button>
@@ -558,7 +558,7 @@ export default function PRAGCalculator() {
               style={{ backgroundColor: c.card, borderColor: c.border }}
             >
               <div className="flex items-center gap-2 mb-4">
-                <BarChart3 size={16} style={{ color: '#8b5cf6' }} />
+                <BarChart3 size={16} style={{ color: c.accent }} />
                 <h2 className="text-sm font-bold uppercase tracking-wider" style={{ color: c.text }}>
                   {t('prag.rebalancingActions', 'Rebalancing Actions')}
                 </h2>
@@ -578,7 +578,7 @@ export default function PRAGCalculator() {
                 </div>
 
                 {result.rebalancingActions.map(act => {
-                  const actionColor = act.action === 'BUY' ? '#22c55e' : act.action === 'SELL' ? '#ef4444' : c.textMuted;
+                  const actionColor = act.action === 'BUY' ? c.success : act.action === 'SELL' ? c.danger : c.textMuted;
                   return (
                     <div
                       key={act.key}
@@ -588,7 +588,7 @@ export default function PRAGCalculator() {
                       <span className="col-span-1 flex items-center gap-1.5 text-[11px] font-semibold" style={{ color: c.text }}>
                         <span
                           className="w-2 h-2 rounded-full flex-shrink-0"
-                          style={{ backgroundColor: act.color }}
+                          style={{ backgroundColor: assetColor[act.key as AssetKey] ?? act.color }}
                         />
                         <span className="truncate">{t(`prag.${act.key}`, act.asset)}</span>
                       </span>
@@ -616,13 +616,10 @@ export default function PRAGCalculator() {
 
               {/* New investment plan (when mode = newInvestment) */}
               {result.newInvestmentPlan && (
-                <div
-                  className="mt-4 p-4 rounded-xl border"
-                  style={{ backgroundColor: '#3b82f610', borderColor: '#3b82f630' }}
-                >
-                  <div className="flex items-center gap-2 mb-2">
-                    <Info size={14} style={{ color: '#3b82f6' }} />
-                    <span className="text-xs font-bold" style={{ color: '#3b82f6' }}>
+                <div className="mt-4 p-4 rounded-xl border bg-brand-blue/5 border-brand-blue/30">
+                  <div className="flex items-center gap-2 mb-2 text-brand-blue">
+                    <Info size={14} />
+                    <span className="text-xs font-bold">
                       {t('prag.newInvestmentPlan', 'Monthly Investment Plan')}
                     </span>
                   </div>
@@ -635,7 +632,7 @@ export default function PRAGCalculator() {
                     {ASSET_CLASSES.filter(a => (result.newInvestmentPlan?.allocationPerMonth[a.key] || 0) > 0).map(a => (
                       <div key={a.key} className="flex items-center justify-between text-[11px]">
                         <span className="flex items-center gap-1.5" style={{ color: c.textSecondary }}>
-                          <span className="w-2 h-2 rounded-full" style={{ backgroundColor: a.color }} />
+                          <span className="w-2 h-2 rounded-full" style={{ backgroundColor: assetColor[a.key] }} />
                           {t(a.labelKey, a.fallbackLabel)}
                         </span>
                         <span className="font-bold" style={{ color: c.text }}>
@@ -657,7 +654,7 @@ export default function PRAGCalculator() {
               style={{ backgroundColor: c.card, borderColor: c.border }}
             >
               <div className="flex items-center gap-2 mb-4">
-                <TrendingUp size={16} style={{ color: '#22c55e' }} />
+                <TrendingUp size={16} style={{ color: c.success }} />
                 <h2 className="text-sm font-bold uppercase tracking-wider" style={{ color: c.text }}>
                   {t('prag.riskReturnComparison', 'Risk-Return Comparison')}
                 </h2>
@@ -682,7 +679,7 @@ export default function PRAGCalculator() {
                       <p className="text-[10px]" style={{ color: c.textSecondary }}>
                         {t('prag.volatility', 'Volatility')}
                       </p>
-                      <p className="text-sm font-bold" style={{ color: '#eab308' }}>
+                      <p className="text-sm font-bold" style={{ color: c.warning }}>
                         {result.currentVolatility}%
                       </p>
                     </div>
@@ -690,11 +687,8 @@ export default function PRAGCalculator() {
                 </div>
 
                 {/* Target */}
-                <div
-                  className="p-3.5 rounded-xl border"
-                  style={{ borderColor: '#22c55e40', backgroundColor: '#22c55e08' }}
-                >
-                  <p className="text-[10px] font-bold uppercase mb-2" style={{ color: '#22c55e' }}>
+                <div className="p-3.5 rounded-xl border border-brand-green/30 bg-brand-green/5">
+                  <p className="text-[10px] font-bold uppercase mb-2" style={{ color: c.success }}>
                     {t('prag.targetPortfolio', 'Target Portfolio')}
                   </p>
                   <div className="space-y-2">
@@ -702,7 +696,7 @@ export default function PRAGCalculator() {
                       <p className="text-[10px]" style={{ color: c.textSecondary }}>
                         {t('prag.expectedReturn', 'Expected Return')}
                       </p>
-                      <p className="text-lg font-black" style={{ color: '#22c55e' }}>
+                      <p className="text-lg font-black" style={{ color: c.success }}>
                         {result.targetExpectedReturn}%
                       </p>
                     </div>
@@ -710,7 +704,7 @@ export default function PRAGCalculator() {
                       <p className="text-[10px]" style={{ color: c.textSecondary }}>
                         {t('prag.volatility', 'Volatility')}
                       </p>
-                      <p className="text-sm font-bold" style={{ color: '#eab308' }}>
+                      <p className="text-sm font-bold" style={{ color: c.warning }}>
                         {result.targetVolatility}%
                       </p>
                     </div>
@@ -720,15 +714,12 @@ export default function PRAGCalculator() {
 
               {/* Delta row */}
               {result.targetExpectedReturn !== result.currentExpectedReturn && (
-                <div
-                  className="mt-3 p-3 rounded-xl flex items-center justify-between"
-                  style={{ backgroundColor: '#3b82f610', border: '1px solid #3b82f630' }}
-                >
-                  <span className="text-[11px] font-semibold" style={{ color: '#3b82f6' }}>
+                <div className="mt-3 p-3 rounded-xl flex items-center justify-between gap-2 border bg-brand-blue/5 border-brand-blue/30">
+                  <span className="text-[11px] font-semibold text-brand-blue">
                     {t('prag.returnDelta', 'Return improvement')}
                   </span>
                   <span className="text-sm font-black" style={{
-                    color: result.targetExpectedReturn > result.currentExpectedReturn ? '#22c55e' : '#ef4444',
+                    color: result.targetExpectedReturn > result.currentExpectedReturn ? c.success : c.danger,
                   }}>
                     {result.targetExpectedReturn > result.currentExpectedReturn ? '+' : ''}
                     {(result.targetExpectedReturn - result.currentExpectedReturn).toFixed(2)}%
@@ -749,7 +740,7 @@ export default function PRAGCalculator() {
                 className="w-full flex items-center justify-between p-5"
               >
                 <div className="flex items-center gap-2">
-                  <BarChart3 size={16} style={{ color: '#06b6d4' }} />
+                  <BarChart3 size={16} style={{ color: c.info }} />
                   <h2 className="text-sm font-bold uppercase tracking-wider" style={{ color: c.text }}>
                     {t('prag.growthProjection', '10-Year Growth Projection')}
                   </h2>
@@ -794,11 +785,11 @@ export default function PRAGCalculator() {
                               {fmtINR(p.currentValue)}
                             </span>
                             <div className="text-right">
-                              <span className="text-[11px] font-bold" style={{ color: '#22c55e' }}>
+                              <span className="text-[11px] font-bold" style={{ color: c.success }}>
                                 {fmtINR(p.targetValue)}
                               </span>
                               {diff > 0 && (
-                                <span className="block text-[9px]" style={{ color: '#22c55e' }}>
+                                <span className="block text-[9px]" style={{ color: c.success }}>
                                   +{fmtINR(diff)}
                                 </span>
                               )}
@@ -820,7 +811,7 @@ export default function PRAGCalculator() {
                 className="space-y-2"
               >
                 <div className="flex items-center gap-2 mb-1">
-                  <Sparkles size={16} style={{ color: '#eab308' }} />
+                  <Sparkles size={16} style={{ color: c.warning }} />
                   <h2 className="text-sm font-bold uppercase tracking-wider" style={{ color: c.text }}>
                     {t('prag.smartInsights', 'Smart Insights')}
                   </h2>
@@ -828,10 +819,10 @@ export default function PRAGCalculator() {
 
                 {result.smartInsights.map((insight, idx) => {
                   const toneColor = insight.tone === 'success'
-                    ? '#22c55e'
+                    ? c.success
                     : insight.tone === 'warning'
-                      ? '#eab308'
-                      : '#3b82f6';
+                      ? c.warning
+                      : c.info;
                   const ToneIcon = insight.tone === 'success'
                     ? TrendingUp
                     : insight.tone === 'warning'
@@ -867,16 +858,14 @@ export default function PRAGCalculator() {
             >
               <button
                 onClick={handleExportPDF}
-                className="flex items-center justify-center gap-2 py-3 rounded-xl border text-[11px] font-bold transition-all"
-                style={{ backgroundColor: '#ef444410', borderColor: '#ef444430', color: '#ef4444' }}
+                className="flex items-center justify-center gap-2 py-3 rounded-xl border text-[11px] font-bold transition-all bg-brand-red/5 border-brand-red/30 text-brand-red"
               >
                 <Download size={14} />
                 {t('prag.exportPDF', 'Export PDF')}
               </button>
               <button
                 onClick={handleExportExcel}
-                className="flex items-center justify-center gap-2 py-3 rounded-xl border text-[11px] font-bold transition-all"
-                style={{ backgroundColor: '#22c55e10', borderColor: '#22c55e30', color: '#22c55e' }}
+                className="flex items-center justify-center gap-2 py-3 rounded-xl border text-[11px] font-bold transition-all bg-brand-green/5 border-brand-green/30 text-brand-green"
               >
                 <Download size={14} />
                 {t('prag.exportExcel', 'Export Excel')}

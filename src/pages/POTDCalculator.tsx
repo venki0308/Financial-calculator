@@ -7,6 +7,7 @@ import { calculatePOTD, formatINR } from '../utils/calculations';
 import { useLiveDefault, useLiveRates } from '../hooks/useLiveRates';
 import RatesAsOf from '../components/RatesAsOf';
 import { exportToPDF, exportToExcel, getEnglishT, ExportConfig } from '../utils/exportReport';
+import { lightColors } from '../theme/colors';
 import { useCalculatorStore } from '../store/useCalculatorStore';
 import TaxInputGroup from '../components/TaxInputGroup';
 import RiskCategoryTags from '../components/RiskCategoryTags';
@@ -182,8 +183,8 @@ export default function POTDCalculator() {
             chart: {
                 type: 'pie',
                 segments: [
-                    { label: te('potd.principalInvested', 'Principal Invested'), value: investment, color: '#4F46E5' },
-                    { label: te('potd.interestEarned', 'Interest Earned'), value: result.totalInterest, color: '#10B981' },
+                    { label: te('potd.principalInvested', 'Principal Invested'), value: investment, color: lightColors.chartPrincipal },
+                    { label: te('potd.interestEarned', 'Interest Earned'), value: result.totalInterest, color: lightColors.chartInterest },
                 ],
             },
             projectionTitle: te('potd.yearWiseTDGrowth', 'Year-wise TD Growth'),
@@ -302,7 +303,7 @@ export default function POTDCalculator() {
                                     className={`py-2 rounded-xl font-semibold text-sm transition-colors border flex flex-col items-center gap-0.5 ${years === y ? 'bg-brand-blue text-white border-brand-blue' : 'bg-card text-foreground border-border hover:border-brand-blue/50'}`}
                                 >
                                     <span>{y} {t('potd.year')}</span>
-                                    <span className={`text-[10px] font-medium ${years === y ? 'text-blue-100' : 'text-muted-foreground'}`}>{TD_RATES[y]}%</span>
+                                    <span className={`text-[10px] font-medium ${years === y ? 'text-white' : 'text-muted-foreground'}`}>{TD_RATES[y]}%</span>
                                 </button>
                             ))}
                         </div>
@@ -339,23 +340,24 @@ export default function POTDCalculator() {
                 </div>
 
                 <div className="rounded-2xl bg-gradient-to-br from-brand-blue/20 to-blue-500/10 border border-brand-blue/30 p-5">
-                    <p className="text-muted-foreground text-xs font-medium mb-1">{t('potd.maturityAmount')}</p>
+                    {/* On the tinted card: secondary text for labels and a darker green, so both pass in the light theme. */}
+                    <p className="text-slate-400 text-xs font-medium mb-1">{t('potd.maturityAmount')}</p>
                     <p className="text-foreground font-bold text-3xl">{fmtINR(result.maturity)}</p>
-                    <div className="mt-3 grid grid-cols-3 gap-3">
-                        <div>
-                            <p className="text-muted-foreground text-[10px]">{t('potd.invested')}</p>
+                    <div className="mt-3 flex flex-wrap gap-x-3 gap-y-2">
+                        <div className="flex-1 basis-[28%]">
+                            <p className="text-slate-400 text-[10px]">{t('potd.invested')}</p>
                             <p className="text-foreground font-bold text-sm">{fmtINR(investment)}</p>
                         </div>
-                        <div>
-                            <p className="text-muted-foreground text-[10px]">{t('potd.totalInterest')}</p>
-                            <p className="text-brand-green font-bold text-sm">+{fmtINR(result.totalInterest)}</p>
+                        <div className="flex-1 basis-[28%]">
+                            <p className="text-slate-400 text-[10px]">{t('potd.totalInterest')}</p>
+                            <p className="text-emerald-800 dark:text-emerald-400 font-bold text-sm">+{fmtINR(result.totalInterest)}</p>
                         </div>
-                        <div>
-                            <p className="text-muted-foreground text-[10px]">{t('potd.effectiveYield')}</p>
+                        <div className="flex-1 basis-[28%]">
+                            <p className="text-slate-400 text-[10px]">{t('potd.effectiveYield')}</p>
                             <p className="text-brand-blue font-bold text-sm">{result.effectiveYield.toFixed(2)}%</p>
                         </div>
                     </div>
-                    <p className="text-brand-blue/70 text-[10px] font-medium mt-3">{t('potd.compoundedQuarterly')}</p>
+                    <p className="text-brand-blue text-[10px] font-medium mt-3">{t('potd.compoundedQuarterly')}</p>
                 </div>
 
                 <div className="rounded-2xl border border-border bg-card overflow-hidden">

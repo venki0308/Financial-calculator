@@ -3,6 +3,7 @@
 // ═══════════════════════════════════════════════════════════════
 
 import { motion } from 'framer-motion';
+import { useAppColors } from '../../theme/useAppColors';
 
 export interface PieSlice {
   label: string;
@@ -23,6 +24,20 @@ interface Props {
   mutedColor?: string;
 }
 
+/**
+ * The colour of a "12%" label drawn on a slice: white on a dark slice, black on a light one.
+ * One of the two always reaches 4.5:1; white alone fails on green, amber, lime and orange slices.
+ */
+function labelOn(color: string): 'white' | 'black' {
+  const m = /^#?([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(color.trim());
+  if (!m) return 'white';
+  const h = m[1].length === 3 ? m[1].split('').map(ch => ch + ch).join('') : m[1];
+  const lin = (i: number) => { const s = parseInt(h.slice(i, i + 2), 16) / 255; return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4); };
+  const luminance = 0.2126 * lin(0) + 0.7152 * lin(2) + 0.0722 * lin(4);
+  // White has the better ratio below this luminance, black above it.
+  return luminance > 0.179 ? 'black' : 'white';
+}
+
 export default function SVGPieChart({
   data,
   size = 200,
@@ -31,9 +46,12 @@ export default function SVGPieChart({
   showLegend = true,
   centerLabel,
   centerValue,
-  textColor = '#1C1917',
-  mutedColor = '#78716C',
+  textColor: textColorProp,
+  mutedColor: mutedColorProp,
 }: Props) {
+  const c = useAppColors();
+  const textColor = textColorProp ?? c.text;
+  const mutedColor = mutedColorProp ?? c.textSecondary;
   const total = data.reduce((s, d) => s + d.value, 0);
   if (total === 0 || data.length === 0) {
     return (
@@ -127,7 +145,8 @@ export default function SVGPieChart({
               animate={{ opacity: 1, scale: 1 }}
               transition={{ duration: 0.4, delay: i * 0.06 }}
               style={{ transformOrigin: `${cx}px ${cy}px` }}
-              stroke={innerRadius > 0 ? 'rgba(255,255,255,0.3)' : 'rgba(255,255,255,0.5)'}
+              stroke={c.card}
+              strokeOpacity={innerRadius > 0 ? 0.3 : 0.5}
               strokeWidth={1}
             />
           ))}
@@ -143,7 +162,7 @@ export default function SVGPieChart({
                 y={pos.y}
                 textAnchor="middle"
                 dominantBaseline="central"
-                fill="white"
+                fill={labelOn(s.slice.color)}
                 fontSize={9}
                 fontWeight={700}
               >

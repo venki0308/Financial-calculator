@@ -3,6 +3,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { X, Save } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useAppColors } from '../theme/useAppColors';
+import { useBackClose } from '../utils/backStack';
 
 interface Props {
     open: boolean;
@@ -28,6 +29,9 @@ export default function SaveNameDialog({ open, onClose, onConfirm, defaultName =
     const c = useAppColors();
     const [name, setName] = useState(defaultName);
     const inputRef = useRef<HTMLInputElement>(null);
+
+    // Android Back closes the dialog instead of leaving the screen.
+    useBackClose(open, onClose);
 
     // Re-seed the input every time the dialog opens (so a fresh suggestion shows up
     // when the user changes inputs and saves again).

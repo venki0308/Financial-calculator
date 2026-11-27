@@ -6,11 +6,13 @@ import { motion } from 'framer-motion';
 import { useAppColors } from '../theme/useAppColors';
 import NumberInput from '../components/NumberInput';
 import { useCibil } from '../context/CibilContext';
-import { getCibilTier, CIBIL_RANGES } from '../data/cibilData';
+import { getCibilTier, CIBIL_RANGES, cibilTextColor, cibilFillColor } from '../data/cibilData';
 import { getCibilColor, type CibilProfile, clearCibilProfile } from '../utils/cibilProfile';
 import { useTrackCalculator } from '../hooks/useTrackCalculator';
 import { todayStr } from '../utils/dateUtils';
 import { cibilTierLabel } from '../utils/loanUi';
+import { openExternal } from '../utils/openExternal';
+import { useBackClose } from '../utils/backStack';
 
 export default function CibilProfileSetup() {
     const { t } = useTranslation();
@@ -24,6 +26,7 @@ export default function CibilProfileSetup() {
     const [history, setHistory] = useState<CibilProfile['history']>(profile?.history || []);
     const [saved, setSaved] = useState(false);
     const [showExitModal, setShowExitModal] = useState(false);
+    useBackClose(showExitModal, () => setShowExitModal(false));
 
     // Post-save navigation timer — cleared on unmount so we never navigate
     // from a component that's already gone (stale navigation).
@@ -33,13 +36,17 @@ export default function CibilProfileSetup() {
     }, []);
 
     const openCibilWebsite = () => {
-        window.open('https://www.cibil.com', '_blank', 'noopener,noreferrer');
+        // In the app this opens the in-app browser, like the official-source links.
+        void openExternal('https://www.cibil.com');
         setShowExitModal(false);
     };
 
     const effectiveScore = isNTC ? null : score;
     const tier = getCibilTier(effectiveScore || 0);
     const tierColor = getCibilColor(effectiveScore, isNTC);
+    // The tier colour as readable text in this theme, and as a fill that carries white text.
+    const tierText = cibilTextColor(tierColor, c.isDark);
+    const tierFill = cibilFillColor(tierColor);
 
     const handleSave = () => {
         // Append today's score to history — but if the last entry is already
@@ -92,7 +99,7 @@ export default function CibilProfileSetup() {
 
             <div className="px-4 pb-28 pt-4 space-y-4">
                 {/* Why */}
-                <div className="p-4 rounded-2xl" style={{ backgroundColor: '#8B5CF610', border: '1px solid #8B5CF625' }}>
+                <div className="p-4 rounded-2xl bg-violet-500/5 border border-violet-500/20">
                     <p className="text-xs font-bold mb-2" style={{ color: c.text }}>{t('cp.whyTitle')}</p>
                     <div className="space-y-1.5 text-[11px]" style={{ color: c.textSecondary }}>
                         <p>🎯 {t('cp.why1', 'See your score and its band on every loan screen')}</p>
@@ -113,7 +120,7 @@ export default function CibilProfileSetup() {
                     {!isNTC ? (
                         <>
                             <NumberInput label={t('cibil.enterScore')} value={score} onChange={setScore} min={300} max={900} />
-                            <input type="range" min={300} max={900} value={score} onChange={e => setScore(Number(e.target.value))} className="w-full mt-2 accent-violet-600" />
+                            <input type="range" min={300} max={900} value={score} onChange={e => setScore(Number(e.target.value))} className="w-full h-12 -mt-2 -mb-4 accent-violet-600" />
 
                             {/* User-entered disclaimer (legal compliance) */}
                             <p className="mt-2 text-[10px] leading-snug italic" style={{ color: c.textSecondary }}>
@@ -130,9 +137,9 @@ export default function CibilProfileSetup() {
                             {/* Live score feedback */}
                             <div className="mt-3 p-3 rounded-xl" style={{ backgroundColor: `${tierColor}15`, border: `1px solid ${tierColor}30` }}>
                                 <div className="flex items-center gap-3 mb-2">
-                                    <div className="w-12 h-12 rounded-xl flex items-center justify-center text-lg font-black text-white" style={{ backgroundColor: tierColor }}>{score}</div>
+                                    <div className="w-12 h-12 rounded-xl flex items-center justify-center text-lg font-black text-white flex-shrink-0" style={{ backgroundColor: tierFill }}>{score}</div>
                                     <div>
-                                        <p className="text-sm font-bold" style={{ color: tierColor }}>{tier.emoji} {cibilTierLabel(tier)}</p>
+                                        <p className="text-sm font-bold" style={{ color: tierText }}>{tier.emoji} {cibilTierLabel(tier)}</p>
                                         <p className="text-[10px]" style={{ color: c.textSecondary }}>{t(tier.description)}</p>
                                     </div>
                                 </div>
@@ -152,7 +159,7 @@ export default function CibilProfileSetup() {
                             </div>
                         </>
                     ) : (
-                        <div className="p-3 rounded-xl" style={{ backgroundColor: '#3B82F615', border: '1px solid #3B82F630' }}>
+                        <div className="p-3 rounded-xl bg-blue-500/10 border border-blue-500/20">
                             <p className="text-xs text-blue-600 dark:text-blue-400">{t('cibil.nhExplain')}</p>
                         </div>
                     )}
@@ -173,7 +180,7 @@ export default function CibilProfileSetup() {
 
                 {/* Save */}
                 {saved ? (
-                    <div className="p-4 rounded-2xl text-center" style={{ backgroundColor: '#10B98115', border: '1px solid #10B98130' }}>
+                    <div className="p-4 rounded-2xl text-center bg-emerald-500/10 border border-emerald-500/20">
                         <Check className="w-8 h-8 text-emerald-500 mx-auto mb-2" />
                         <p className="text-sm font-bold text-emerald-500">{t('cp.saved')}</p>
                     </div>

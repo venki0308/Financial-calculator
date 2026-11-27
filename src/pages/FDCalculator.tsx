@@ -25,6 +25,7 @@ import { useCalculatorStore } from '../store/useCalculatorStore';
 import { exportToPDF, exportToExcel, ExportConfig } from '../utils/exportReport';
 import { triggerCalcNotification } from '../services/calcNotifications';
 import { useAppColors } from '../theme/useAppColors';
+import { lightColors } from '../theme/colors';
 import { useHistoryTracker } from '../hooks/useHistoryTracker';
 
 ChartJS.register(ArcElement, Tooltip, Legend, CategoryScale, LinearScale, BarElement, PointElement, LineElement, Title);
@@ -114,16 +115,17 @@ export default function FDCalculator() {
 
     const chartData = {
         labels: [t('fd.invested'), t('fd.interestEarned')],
-        datasets: [{ data: [principal, result.interest], backgroundColor: ['#4F46E5', '#10B981'], borderColor: [c.card, c.card], borderWidth: 2 }]
+        datasets: [{ data: [principal, result.interest], backgroundColor: [c.chartPrincipal, c.chartInterest], borderColor: [c.card, c.card], borderWidth: 2 }]
     };
+    const chartTooltip = { backgroundColor: c.card, titleColor: c.text, bodyColor: c.text, borderColor: c.border, borderWidth: 1 };
 
     const growthBarData = useMemo(() => ({
         labels: yearWise.map(y => `${t('fd.yr')} ${y.year}`),
         datasets: [
-            { label: t('fd.principal'), data: yearWise.map(() => principal), backgroundColor: '#3B82F6' },
-            { label: t('fd.interest'), data: yearWise.map(y => y.interest), backgroundColor: '#10B981' },
+            { label: t('fd.principal'), data: yearWise.map(() => principal), backgroundColor: c.chartPrincipal },
+            { label: t('fd.interest'), data: yearWise.map(y => y.interest), backgroundColor: c.chartInterest },
         ]
-    }), [yearWise, principal]);
+    }), [yearWise, principal, c.chartPrincipal, c.chartInterest]);
 
     const handleSave = () => {
         const calcId = `FD-${Date.now()}`;
@@ -181,8 +183,8 @@ export default function FDCalculator() {
             chart: {
                 type: 'pie',
                 segments: [
-                    { label: 'Principal Invested', value: principal, color: '#4F46E5' },
-                    { label: 'Interest Earned', value: result.interest, color: '#10B981' },
+                    { label: 'Principal Invested', value: principal, color: lightColors.chartPrincipal },
+                    { label: 'Interest Earned', value: result.interest, color: lightColors.chartInterest },
                 ],
             },
             projectionTitle: 'Year-Wise FD Growth',
@@ -313,42 +315,43 @@ export default function FDCalculator() {
 
                 {/* Result Card */}
                 <motion.div layout className="p-5 rounded-2xl bg-gradient-to-br from-purple-600/20 to-indigo-600/20 border border-purple-500/20">
-                    <p className="text-purple-300/60 text-[10px] font-bold uppercase tracking-wider mb-1">{t('fd.maturityAmount')}</p>
+                    <p className="text-purple-700 dark:text-purple-300 text-[10px] font-bold uppercase tracking-wider mb-1">{t('fd.maturityAmount')}</p>
                     <motion.p key={result.amount} initial={{ scale: 0.9, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} className="text-3xl font-black text-foreground mb-4">
                         {formatINR(result.amount)}
                     </motion.p>
 
                     <div className="grid grid-cols-2 gap-3 mb-4">
-                        <div className="p-2.5 rounded-xl bg-slate-100 dark:bg-slate-800/50 text-center">
-                            <p className="text-muted-foreground text-[10px] uppercase font-bold tracking-wider mb-1">{t('fd.invested')}</p>
+                        <div className="p-2.5 rounded-xl bg-white dark:bg-slate-800/50 text-center">
+                            <p className="text-muted-foreground text-[10px] uppercase font-bold tracking-wider mb-1"><span className="inline-block w-2 h-2 rounded-full mr-1.5" style={{ backgroundColor: c.chartPrincipal }} />{t('fd.invested')}</p>
                             <p className="text-foreground font-bold text-sm">{formatINR(principal)}</p>
                         </div>
-                        <div className="p-2.5 rounded-xl bg-slate-100 dark:bg-slate-800/50 text-center">
-                            <p className="text-muted-foreground text-[10px] uppercase font-bold tracking-wider mb-1">{t('fd.interest')}</p>
+                        <div className="p-2.5 rounded-xl bg-white dark:bg-slate-800/50 text-center">
+                            <p className="text-muted-foreground text-[10px] uppercase font-bold tracking-wider mb-1"><span className="inline-block w-2 h-2 rounded-full mr-1.5" style={{ backgroundColor: c.chartInterest }} />{t('fd.interest')}</p>
                             <p className="text-brand-green font-bold text-sm">{formatINR(result.interest)}</p>
                         </div>
                     </div>
 
-                    {/* TDS Info */}
+                    {/* TDS Info: the -800 shades stay readable on the tinted card in the light theme; the dark theme keeps the -400 shades. */}
                     <div className={`p-3 rounded-xl mb-4 ${tdsInfo.isTdsApplicable ? 'bg-amber-500/10 border border-amber-500/20' : 'bg-emerald-500/10 border border-emerald-500/20'}`}>
-                        <p className={`text-[10px] font-bold uppercase tracking-wider mb-1 ${tdsInfo.isTdsApplicable ? 'text-amber-500' : 'text-emerald-500'}`}>
+                        <p className={`text-[10px] font-bold uppercase tracking-wider mb-1 ${tdsInfo.isTdsApplicable ? 'text-amber-800 dark:text-amber-400' : 'text-emerald-800 dark:text-emerald-400'}`}>
                             {t('fd.tdsOnFdInterest')}
                         </p>
                         {tdsInfo.isTdsApplicable ? (
                             <div className="space-y-1">
                                 <p className="text-xs text-foreground">{t('fd.annualInterestExceeds', { amount: formatINR(tdsInfo.annualInterest), threshold: `₹${(tdsInfo.threshold / 1000).toFixed(0)}K` })}</p>
-                                <p className="text-xs text-amber-500 font-bold">{t('fd.tdsAtTenPercent')}: {formatINR(tdsInfo.annualTds)}/{t('fd.yr')} · {t('fd.total')}: {formatINR(tdsInfo.totalTds)}</p>
+                                <p className="text-xs text-amber-800 dark:text-amber-400 font-bold">{t('fd.tdsAtTenPercent')}: {formatINR(tdsInfo.annualTds)}/{t('fd.yr')} · {t('fd.total')}: {formatINR(tdsInfo.totalTds)}</p>
                                 <p className="text-xs text-foreground font-medium">{t('fd.netInterestAfterTds')}: {formatINR(tdsInfo.netInterest)}</p>
                                 <p className="text-[10px] text-muted-foreground mt-1">{t('fd.submitFormToAvoidTds', { form: tdsInfo.form15 })}</p>
                             </div>
                         ) : (
-                            <p className="text-xs text-emerald-500">{t('fd.noTds', { annualInterest: `₹${tdsInfo.annualInterest.toLocaleString('en-IN')}`, threshold: `₹${(tdsInfo.threshold / 1000).toFixed(0)}K` })}</p>
+                            <p className="text-xs text-emerald-800 dark:text-emerald-400">{t('fd.noTds', { annualInterest: `₹${tdsInfo.annualInterest.toLocaleString('en-IN')}`, threshold: `₹${(tdsInfo.threshold / 1000).toFixed(0)}K` })}</p>
                         )}
                     </div>
 
                     {/* Chart */}
-                    <div className="h-44 mb-4 flex justify-center">
-                        <Pie ref={chartRef} data={chartData} options={{ responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } }} />
+                    {/* Chart: on the card colour, so both slices stay clear of the tinted result card */}
+                    <div className="h-48 mb-4 p-2 rounded-xl bg-card flex justify-center">
+                        <Pie ref={chartRef} data={chartData} options={{ responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false }, tooltip: chartTooltip } }} />
                     </div>
 
                     {saved || isAlreadySaved ? (
@@ -423,7 +426,7 @@ export default function FDCalculator() {
                                             y: { stacked: true, grid: { color: c.border }, ticks: { color: c.textMuted, font: { size: 8 }, callback: (v: any) => v >= 100000 ? `${(v / 100000).toFixed(0)}L` : `${(v / 1000).toFixed(0)}K` } },
                                             x: { stacked: true, grid: { display: false }, ticks: { color: c.textMuted, font: { size: 10 } } },
                                         },
-                                        plugins: { legend: { labels: { color: c.textSecondary, font: { size: 10 } } } }
+                                        plugins: { legend: { labels: { color: c.textSecondary, font: { size: 10 } } }, tooltip: chartTooltip }
                                     }} />
                                 </div>
                             </div>

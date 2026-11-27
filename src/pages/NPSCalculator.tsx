@@ -23,6 +23,7 @@ import DateInput from '../components/DateInput';
 import LiveInvestmentTracker from '../components/LiveInvestmentTracker';
 import SaveNameDialog from '../components/SaveNameDialog';
 import { useAppColors } from '../theme/useAppColors';
+import { lightColors } from '../theme/colors';
 import { useHistoryTracker } from '../hooks/useHistoryTracker';
 
 ChartJS.register(ArcElement, Tooltip, Legend, CategoryScale, LinearScale, BarElement, Title, PointElement, LineElement);
@@ -89,18 +90,19 @@ export default function NPSCalculator() {
 
     const pieData = useMemo(() => ({
         labels: [t('nps.totalInvested'), t('nps.wealthGained')],
-        datasets: [{ data: [result.invested, result.wealthGained], backgroundColor: ['#3B82F6', '#10B981'], borderColor: [c.card, c.card], borderWidth: 2 }]
-    }), [result, c.card, t]);
+        datasets: [{ data: [result.invested, result.wealthGained], backgroundColor: [c.chartPrincipal, c.chartReturns], borderColor: [c.card, c.card], borderWidth: 2 }]
+    }), [result, c.card, c.chartPrincipal, c.chartReturns, t]);
+    const chartTooltip = { backgroundColor: c.card, titleColor: c.text, bodyColor: c.text, borderColor: c.border, borderWidth: 1 };
 
     useHistoryTracker('NPS Calculator', { monthly, rate, age, retireAge }, { pension: result.monthlyPension }, result.corpus);
 
     const corpusChart = useMemo(() => ({
         labels: result.timeline.map(row => `${t('nps.age')} ${row.age}`),
         datasets: [
-            { label: t('nps.corpus'), data: result.timeline.map(row => row.corpus), borderColor: '#10B981', backgroundColor: '#10B98130', fill: true, tension: 0.4, pointRadius: 0, borderWidth: 2 },
-            { label: t('nps.invested'), data: result.timeline.map(row => row.cumContrib), borderColor: '#3B82F6', backgroundColor: '#3B82F630', fill: true, tension: 0.4, pointRadius: 0, borderWidth: 2 },
+            { label: t('nps.corpus'), data: result.timeline.map(row => row.corpus), borderColor: c.chartReturns, backgroundColor: `${c.chartReturns}30`, fill: true, tension: 0.4, pointRadius: 0, borderWidth: 2 },
+            { label: t('nps.invested'), data: result.timeline.map(row => row.cumContrib), borderColor: c.chartPrincipal, backgroundColor: `${c.chartPrincipal}30`, fill: true, tension: 0.4, pointRadius: 0, borderWidth: 2 },
         ]
-    }), [result.timeline, t]);
+    }), [result.timeline, c.chartPrincipal, c.chartReturns, t]);
 
     const suggestedName = `NPS — ${formatINR(monthly)}/mo × ${result.years}Y`;
 
@@ -166,8 +168,8 @@ export default function NPSCalculator() {
             chart: {
                 type: 'pie',
                 segments: [
-                    { label: 'Total Invested', value: result.invested, color: '#4F46E5' },
-                    { label: 'Wealth Gained', value: result.wealthGained, color: '#10B981' },
+                    { label: 'Total Invested', value: result.invested, color: lightColors.chartPrincipal },
+                    { label: 'Wealth Gained', value: result.wealthGained, color: lightColors.chartReturns },
                 ],
             },
             projectionTitle: 'Yearly Growth Schedule',
@@ -264,7 +266,7 @@ export default function NPSCalculator() {
                                     step={5}
                                     value={Math.min(equityPct, equityCap)}
                                     onChange={e => setEquityPct(Number(e.target.value))}
-                                    className="w-full"
+                                    className="w-full h-12 -my-4"
                                 />
                                 <div className="flex items-center justify-between mt-1">
                                     <span className="text-xs font-semibold text-foreground">{Math.min(equityPct, equityCap)}% {t('nps.equity', 'Equity')}</span>
@@ -285,13 +287,14 @@ export default function NPSCalculator() {
 
                 {/* Result Card */}
                 <motion.div initial={{ opacity: 0, y: 15 }} animate={{ opacity: 1, y: 0 }} className="p-5 rounded-2xl bg-gradient-to-br from-blue-600/20 to-indigo-600/20 border border-blue-500/20">
-                    <p className="text-blue-300/60 text-[10px] font-bold uppercase tracking-wider mb-1">{t('nps.totalCorpusAtRetirement')}</p>
+                    {/* On the tinted card: secondary text for labels and the darker shades, so all pass in the light theme. */}
+                    <p className="text-blue-700 dark:text-blue-300 text-[10px] font-bold uppercase tracking-wider mb-1">{t('nps.totalCorpusAtRetirement')}</p>
                     <p className="text-3xl font-black text-foreground mb-4">{formatINR(result.corpus)}</p>
                     <div className="grid grid-cols-2 gap-3">
-                        <div><p className="text-muted-foreground text-[10px] uppercase font-bold">{t('nps.totalInvested')}</p><p className="text-foreground font-bold text-sm">{formatINR(result.invested)}</p></div>
-                        <div><p className="text-muted-foreground text-[10px] uppercase font-bold">{t('nps.wealthGained')}</p><p className="text-brand-green font-bold text-sm">{formatINR(result.wealthGained)}</p></div>
-                        <div><p className="text-muted-foreground text-[10px] uppercase font-bold">{t('nps.lumpsumAt60')}</p><p className="text-blue-400 font-bold text-sm">{formatINR(result.lumpsum)}</p></div>
-                        <div><p className="text-muted-foreground text-[10px] uppercase font-bold">{t('nps.monthlyPension')}</p><p className="text-amber-400 font-bold text-sm">{formatINR(result.monthlyPension)}</p></div>
+                        <div><p className="text-slate-400 text-[10px] uppercase font-bold">{t('nps.totalInvested')}</p><p className="text-foreground font-bold text-sm">{formatINR(result.invested)}</p></div>
+                        <div><p className="text-slate-400 text-[10px] uppercase font-bold">{t('nps.wealthGained')}</p><p className="text-emerald-800 dark:text-emerald-400 font-bold text-sm">{formatINR(result.wealthGained)}</p></div>
+                        <div><p className="text-slate-400 text-[10px] uppercase font-bold">{t('nps.lumpsumAt60')}</p><p className="text-blue-700 dark:text-blue-400 font-bold text-sm">{formatINR(result.lumpsum)}</p></div>
+                        <div><p className="text-slate-400 text-[10px] uppercase font-bold">{t('nps.monthlyPension')}</p><p className="text-amber-800 dark:text-amber-400 font-bold text-sm">{formatINR(result.monthlyPension)}</p></div>
                     </div>
                     {!saved && (
                         <div className="mt-4 p-4 rounded-2xl border border-border bg-card">
@@ -373,7 +376,7 @@ export default function NPSCalculator() {
                 {/* Pie Chart */}
                 <div className="p-4 rounded-2xl bg-card border border-border">
                     <h3 className="text-foreground font-bold text-sm mb-3">{t('nps.investmentVsReturns')}</h3>
-                    <div className="w-48 h-48 mx-auto"><Pie data={pieData} options={{ responsive: true, maintainAspectRatio: true, plugins: { legend: { labels: { color: c.textSecondary, font: { size: 11 } } } } }} /></div>
+                    <div className="w-48 h-48 mx-auto"><Pie data={pieData} options={{ responsive: true, maintainAspectRatio: true, plugins: { legend: { labels: { color: c.textSecondary, font: { size: 11 } } }, tooltip: chartTooltip } }} /></div>
                 </div>
 
                 {/* Corpus Growth Line Chart */}
@@ -386,7 +389,7 @@ export default function NPSCalculator() {
                                 y: { grid: { color: c.border }, ticks: { color: c.textMuted, font: { size: 8 }, callback: (v: any) => v >= 10000000 ? `${(v / 10000000).toFixed(1)}Cr` : v >= 100000 ? `${(v / 100000).toFixed(0)}L` : `${(v / 1000).toFixed(0)}K` } },
                                 x: { grid: { display: false }, ticks: { color: c.textMuted, font: { size: 8 }, maxTicksLimit: 8 } },
                             },
-                            plugins: { legend: { labels: { color: c.textSecondary, font: { size: 10 } } } }
+                            plugins: { legend: { labels: { color: c.textSecondary, font: { size: 10 } } }, tooltip: chartTooltip }
                         }} />
                     </div>
                 </div>

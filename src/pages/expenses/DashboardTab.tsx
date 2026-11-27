@@ -19,6 +19,7 @@ import BottomSheet from '../../components/BottomSheet';
 // legacy insight / health-score engines that still expect BudgetEntry.
 import { getBudgetForMonth, getEntriesForMonth } from '../../utils/expenseStorage';
 import type { Entry } from '../../types/expense';
+import { DEFAULT_EXPENSE_CATEGORIES } from '../../types/expense';
 
 ChartJS.register(ArcElement, Tooltip, Legend);
 
@@ -42,6 +43,18 @@ const COLORS = [
     '#8b5cf6', '#06b6d4', '#10b981', '#f59e0b', '#ef4444',
     '#3b82f6', '#ec4899', '#84cc16', '#f97316',
 ];
+
+// A slice takes its category's colour from the one category list (types/expense.ts), the
+// same list the Reports pie uses; the palette above is only the fallback for unknown ids.
+const DASHBOARD_TO_STORAGE_CAT: Record<string, string> = {
+    food: 'food_dining', groceries: 'groceries', transportation: 'transport', shopping: 'shopping',
+    healthcare: 'health', education: 'education', entertainment: 'entertainment',
+    personalCare: 'personal_care', others: 'other_expense',
+};
+function categoryColor(id: string, index: number): string {
+    const storageId = DASHBOARD_TO_STORAGE_CAT[id] ?? id;
+    return DEFAULT_EXPENSE_CATEGORIES.find((c) => c.id === storageId)?.color ?? COLORS[index % COLORS.length];
+}
 
 // ── Category ID bridge ───────────────────────────────────────────
 // expenseStorage uses DEFAULT_EXPENSE_CATEGORIES with ids like 'food_dining',
@@ -274,7 +287,7 @@ export default function DashboardTab({ onAddExpense, onViewAll, onViewSubs }: { 
         labels: categoryTotals.map((c) => `${c.icon} ${c.name}`),
         datasets: [{
             data: categoryTotals.map((c) => c.total),
-            backgroundColor: COLORS,
+            backgroundColor: categoryTotals.map((c, i) => categoryColor(c.id, i)),
             borderWidth: categoryTotals.map((c) => selectedPieCategory === c.id ? 4 : 0),
             borderColor: '#7C3AED',
             hoverOffset: 6,
@@ -631,7 +644,7 @@ export default function DashboardTab({ onAddExpense, onViewAll, onViewSubs }: { 
                                         onClick={() => setSelectedPieCategory(prev => prev === cat.id ? null : cat.id)}
                                         className={`flex items-center gap-2 p-1.5 rounded-lg cursor-pointer transition-all ${isSelected ? 'bg-brand-purple/10 ring-1 ring-brand-purple scale-105' : 'hover:bg-slate-50 dark:hover:bg-white/5 opacity-80 hover:opacity-100'}`}
                                     >
-                                        <div className={`w-2.5 h-2.5 rounded-full flex-shrink-0 ${isSelected ? 'animate-pulse' : ''}`} style={{ backgroundColor: COLORS[i % COLORS.length] }} />
+                                        <div className={`w-2.5 h-2.5 rounded-full flex-shrink-0 ${isSelected ? 'animate-pulse' : ''}`} style={{ backgroundColor: categoryColor(cat.id, i) }} />
                                         <span className="text-[10px] text-muted-foreground dark:text-muted-foreground truncate">{cat.icon} {getCategoryDisplayName(cat.id)}</span>
                                         <span className={`text-[10px] font-bold ml-auto ${isSelected ? 'text-brand-purple' : 'text-slate-700 dark:text-foreground'}`}>₹{cat.total.toLocaleString('en-IN')}</span>
                                     </div>

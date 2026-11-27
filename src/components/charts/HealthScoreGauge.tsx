@@ -4,6 +4,7 @@
 
 import { motion } from 'framer-motion';
 import type { FinancialHealthScore } from '../../utils/expenseCalculations';
+import { useAppColors } from '../../theme/useAppColors';
 
 interface Props {
   score: FinancialHealthScore;
@@ -13,23 +14,28 @@ interface Props {
   bgColor?: string;
 }
 
-const GRADE_COLORS: Record<string, string> = {
-  'A+': '#16A34A',
-  'A': '#22c55e',
-  'B+': '#84cc16',
-  'B': '#eab308',
-  'C': '#f59e0b',
-  'D': '#ef4444',
-  'F': '#dc2626',
+// One colour per grade for the arc, the score and the "Grade B" chip, as a palette class: the theme
+// sheet gives it a shade that can be read on that theme (bright yellow or lime cannot be read on a
+// white card). The arc is drawn in the same colour (currentColor); the chip is a tint of it.
+const GRADE_TEXT: Record<string, { text: string; chip: string }> = {
+  'A+': { text: 'text-green-600', chip: 'bg-green-500/10' },
+  'A': { text: 'text-green-500', chip: 'bg-green-500/10' },
+  'B+': { text: 'text-lime-500', chip: 'bg-lime-500/10' },
+  'B': { text: 'text-yellow-500', chip: 'bg-yellow-500/10' },
+  'C': { text: 'text-amber-500', chip: 'bg-amber-500/10' },
+  'D': { text: 'text-red-500', chip: 'bg-red-500/10' },
+  'F': { text: 'text-red-600', chip: 'bg-red-500/10' },
 };
 
 export default function HealthScoreGauge({
   score,
   size = 180,
-  textColor = '#1C1917',
-  mutedColor = '#78716C',
-  bgColor = 'rgba(0,0,0,0.06)',
+  mutedColor,
+  bgColor,
 }: Props) {
+  const c = useAppColors();
+  const muted = mutedColor ?? c.textMuted;
+  const track = bgColor ?? c.border;
   const cx = size / 2;
   const cy = size / 2 + 10;
   const radius = size / 2 - 16;
@@ -40,7 +46,7 @@ export default function HealthScoreGauge({
   const endAngle = 30;
   const totalSweep = endAngle - startAngle; // 240°
   const scoreAngle = startAngle + (score.overall / 100) * totalSweep;
-  const gradeColor = GRADE_COLORS[score.grade] || '#94a3b8';
+  const gradeText = GRADE_TEXT[score.grade] || { text: 'text-muted-foreground', chip: 'bg-muted' };
 
   const polarToCartesian = (angle: number) => {
     const rad = (angle * Math.PI) / 180;
@@ -67,7 +73,7 @@ export default function HealthScoreGauge({
         <path
           d={describeArc(startAngle, endAngle)}
           fill="none"
-          stroke={bgColor}
+          stroke={track}
           strokeWidth={strokeWidth}
           strokeLinecap="round"
         />
@@ -75,7 +81,8 @@ export default function HealthScoreGauge({
         <motion.path
           d={describeArc(startAngle, endAngle)}
           fill="none"
-          stroke={gradeColor}
+          className={gradeText.text}
+          stroke="currentColor"
           strokeWidth={strokeWidth}
           strokeLinecap="round"
           strokeDasharray={`${arcLength}`}
@@ -94,7 +101,7 @@ export default function HealthScoreGauge({
           };
           return (
             <line key={tick} x1={outer.x} y1={outer.y} x2={inner.x} y2={inner.y}
-              stroke={mutedColor} strokeWidth={1.5} opacity={0.3} />
+              stroke={muted} strokeWidth={1.5} opacity={0.3} />
           );
         })}
       </svg>
@@ -102,18 +109,16 @@ export default function HealthScoreGauge({
       {/* Center content */}
       <div className="absolute inset-0 flex flex-col items-center justify-center" style={{ paddingTop: 12 }}>
         <motion.span
-          className="text-3xl font-black leading-none"
-          style={{ color: gradeColor }}
+          className={`text-3xl font-black leading-none ${gradeText.text}`}
           initial={{ scale: 0.5, opacity: 0 }}
           animate={{ scale: 1, opacity: 1 }}
           transition={{ duration: 0.5, delay: 0.3 }}
         >
           {score.overall}
         </motion.span>
-        <span className="text-[10px] font-bold mt-0.5" style={{ color: mutedColor }}>/ 100</span>
+        <span className="text-[10px] font-bold mt-0.5" style={{ color: muted }}>/ 100</span>
         <motion.span
-          className="text-xs font-black mt-1 px-3 py-0.5 rounded-full"
-          style={{ backgroundColor: `${gradeColor}18`, color: gradeColor }}
+          className={`text-xs font-black mt-1 px-3 py-0.5 rounded-full ${gradeText.chip} ${gradeText.text}`}
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           transition={{ delay: 0.6 }}

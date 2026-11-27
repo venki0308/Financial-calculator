@@ -44,7 +44,7 @@ export default function Schemes() {
             <div className="relative mb-4">
                 <Search size={18} className="absolute left-4 top-1/2 -translate-y-1/2 text-muted-foreground" />
                 <input type="text" placeholder={t('schemes.search')} value={search} onChange={(e) => setSearch(e.target.value)}
-                    className="w-full pl-11 pr-4 py-3 rounded-2xl bg-white dark:bg-card border border-slate-200 dark:border-border text-slate-900 dark:text-foreground placeholder-slate-400 dark:placeholder-slate-500 text-sm focus:outline-none focus:border-brand-green/50" />
+                    className="w-full pl-11 pr-4 py-3 rounded-2xl bg-card border border-border text-foreground text-sm focus:outline-none focus:border-brand-green/50" />
             </div>
 
             {/* Category chips */}
@@ -71,7 +71,7 @@ export default function Schemes() {
                 <p className="text-[10px] font-bold text-amber-700 dark:text-amber-400 mb-0.5">
                     📅 {t('schemes.quarterlyNoteTitle', 'Rates revised every quarter')}
                 </p>
-                <p className="text-[10px] text-amber-700/80 dark:text-amber-400/80 leading-snug">
+                <p className="text-[10px] text-amber-700 dark:text-amber-400 leading-snug">
                     {t('schemes.quarterlyNoteBody', { quarter: smallSavingsQuarterLabel(), defaultValue: 'PPF, SSY, NSC, KVP, POMIS, SCSS rates are notified by the Govt of India each quarter (Mar / Jun / Sep / Dec). Current rates are for {{quarter}}. Verify the current rate at indiapost.gov.in or rbi.org.in before investing.' })}
                 </p>
             </div>
@@ -82,23 +82,24 @@ export default function Schemes() {
                     const isBookmarked = bookmarkedSchemes.includes(scheme.id);
                     return (
                         <div key={scheme.id}
-                            className="p-4 rounded-2xl bg-white dark:bg-card border border-slate-200 dark:border-border active:scale-[0.98] transition-transform">
-                            <div className="flex items-start justify-between mb-2">
-                                <div className="flex gap-1.5 flex-wrap">
+                            className="p-4 rounded-2xl bg-card border border-border active:scale-[0.98] transition-transform">
+                            <div className="flex items-start justify-between gap-2 mb-2">
+                                <div className="flex gap-1.5 flex-wrap min-w-0">
                                     <span className="px-2 py-0.5 rounded-md text-[10px] font-medium bg-brand-blue/15 text-brand-blue">{t('schemes.centralGovt')}</span>
                                     {scheme.popular && <span className="px-2 py-0.5 rounded-md text-[10px] font-medium bg-brand-green/15 text-brand-green">{t('schemes.popular')}</span>}
-                                    {scheme.mergedInto && <span className="px-2 py-0.5 rounded-md text-[10px] font-medium bg-amber-500/15 text-amber-600">{t('schemes.mergedTag', 'Merged')}</span>}
+                                    {scheme.mergedInto && <span className="px-2 py-0.5 rounded-md text-[10px] font-medium bg-amber-500/15 text-amber-800 dark:text-amber-400">{t('schemes.mergedTag', 'Merged')}</span>}
                                 </div>
-                                <button onClick={(e) => { e.stopPropagation(); isBookmarked ? removeBookmark(scheme.id) : addBookmark(scheme.id); }}>
+                                <button className="flex-shrink-0" onClick={(e) => { e.stopPropagation(); isBookmarked ? removeBookmark(scheme.id) : addBookmark(scheme.id); }}>
                                     <Bookmark size={16} className={isBookmarked ? 'text-brand-gold fill-brand-gold' : 'text-muted-foreground'} />
                                 </button>
                             </div>
                             <button onClick={() => navigate(`/scheme/${scheme.id}`)} className="w-full text-left">
-                                <h3 className="text-slate-900 dark:text-foreground font-semibold text-sm">{scheme.name}</h3>
-                                <p className="text-muted-foreground text-xs mt-1 line-clamp-2">{scheme.description}</p>
-                                <div className="flex items-center justify-between mt-3">
-                                    <span className="text-brand-green text-xs font-medium">{scheme.interestRate || scheme.benefitAmount || ''}</span>
-                                    <ChevronRight size={16} className="text-muted-foreground" />
+                                <h3 className="text-foreground font-semibold text-sm break-words">{scheme.name}</h3>
+                                {/* The whole description is shown: a two-line cut ended mid-sentence in Telugu and at large text. */}
+                                <p className="text-muted-foreground text-xs mt-1 line-clamp-2 break-words">{scheme.description}</p>
+                                <div className="flex items-center justify-between gap-2 mt-3">
+                                    <span className="text-brand-green text-xs font-medium min-w-0 break-words">{scheme.interestRate || scheme.benefitAmount || ''}</span>
+                                    <ChevronRight size={16} className="text-muted-foreground flex-shrink-0" />
                                 </div>
                             </button>
                         </div>

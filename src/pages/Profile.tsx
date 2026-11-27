@@ -12,7 +12,8 @@ import { getAllLoans } from '../utils/loanStorage';
 import { useLiveStatusStore } from '../store/useLiveStatusStore';
 import { useCibil } from '../context/CibilContext';
 import { useAppColors } from '../theme/useAppColors';
-import { getCibilTier } from '../data/cibilData';
+import { getCibilTier, cibilTextColor, cibilFillColor } from '../data/cibilData';
+import { accentInk } from '../data/calculatorList';
 
 const languages: Record<string, string> = {
     en: 'English', hi: 'हिंदी', te: 'తెలుగు', ta: 'தமிழ்', kn: 'ಕನ್ನಡ', ml: 'മലയാളം'
@@ -128,9 +129,10 @@ export default function Profile() {
             {/* CIBIL Profile */}
             {cibil.hasProfile && cibil.profile && cibilTierData ? (
                 <button onClick={() => navigate('/cibil-profile')} className="w-full p-4 rounded-2xl border flex items-center gap-3 mb-4" style={{ backgroundColor: `${cibil.color}08`, borderColor: `${cibil.color}30` }}>
-                    <div className="w-12 h-12 rounded-xl flex items-center justify-center text-base font-black text-white" style={{ backgroundColor: cibil.color }}>{cibil.profile.isNTC ? 'NH' : cibil.profile.score}</div>
-                    <div className="flex-1 text-left">
-                        <p className="text-sm font-bold" style={{ color: cibil.color }}>{cibilTierData.emoji} {cibilTierData.label}</p>
+                    {/* The tier colour stays the card's tint and border; the score tile and the label use shades of it that can be read */}
+                    <div className="w-12 h-12 rounded-xl flex items-center justify-center flex-shrink-0 text-base font-black text-white" style={{ backgroundColor: cibilFillColor(cibil.color) }}>{cibil.profile.isNTC ? 'NH' : cibil.profile.score}</div>
+                    <div className="flex-1 min-w-0 text-left">
+                        <p className="text-sm font-bold" style={{ color: cibilTextColor(cibil.color, cibilColors.isDark) }}>{cibilTierData.emoji} {cibilTierData.label}</p>
                         <p className="text-[9px]" style={{ color: cibilColors.textSecondary }}>{t('cp.lastUpdated')}: {formatDateUI(cibil.profile.lastUpdated, { day: 'numeric', month: 'short', year: 'numeric' })}</p>
                     </div>
                     <ChevronRight size={16} style={{ color: cibilColors.textSecondary }} />
@@ -189,10 +191,10 @@ export default function Profile() {
                             onClick={() => navigate(path)}
                             className="w-full flex items-center gap-4 p-4 rounded-2xl bg-card border border-border"
                         >
-                            <div className="w-10 h-10 rounded-xl flex items-center justify-center" style={{ backgroundColor: `${color}15` }}>
-                                <Icon size={20} style={{ color }} />
+                            <div className="w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0" style={{ backgroundColor: `${color}15` }}>
+                                <Icon size={20} style={{ color: accentInk(color, cibilColors.isDark) }} />
                             </div>
-                            <span className="text-foreground font-medium text-sm flex-1 text-left">{label}</span>
+                            <span className="text-foreground font-medium text-sm flex-1 min-w-0 text-left break-words">{label}</span>
                             {badge > 0 && <span className="px-2 py-0.5 rounded-full bg-brand-green/15 text-brand-green text-xs font-medium">{badge}</span>}
                             <ChevronRight size={16} className="text-muted-foreground" />
                         </motion.button>

@@ -7,6 +7,7 @@ import {
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useAppColors } from '../../theme/useAppColors';
+import { readableOn, fillPair } from './expenseColors';
 import { formatINR } from '../../utils/calculations';
 import { getAllCreditCards } from '../../utils/creditCardStorage';
 import { getCibilProfile } from '../../utils/cibilProfile';
@@ -44,12 +45,12 @@ function sortCards(cards: CCCard[], key: SortKey): CCCard[] {
 }
 
 // ── Alert icon mapping ───────────────────────────────────────
-function alertColor(type: CCInsight['type']): string {
+function alertColor(type: CCInsight['type'], c: ReturnType<typeof useAppColors>): string {
   switch (type) {
-    case 'danger': return '#ef4444';
-    case 'savings': return '#3b82f6';
-    case 'reward': return '#eab308';
-    case 'health': return '#22c55e';
+    case 'danger': return c.danger;
+    case 'savings': return c.info;
+    case 'reward': return c.warning;
+    case 'health': return c.success;
   }
 }
 
@@ -79,9 +80,9 @@ export default function CreditCards() {
 
   // ── Utilization color helper ─────────────────────────────
   const utilColor = (pct: number) => {
-    if (pct < 30) return '#22c55e';
-    if (pct < 60) return '#eab308';
-    return '#ef4444';
+    if (pct < 30) return c.success;
+    if (pct < 60) return c.warning;
+    return c.danger;
   };
 
   return (
@@ -96,7 +97,7 @@ export default function CreditCards() {
           </h1>
           <span
             className="ml-auto text-xs font-medium px-2 py-0.5 rounded-full"
-            style={{ background: c.border, color: c.textSecondary }}
+            style={{ background: c.border, color: c.text }}
           >
             {cards.length} {t('cc.cards', 'cards')}
           </span>
@@ -129,7 +130,7 @@ export default function CreditCards() {
                 {t('cc.totalOutstanding', 'Total Outstanding')}
               </span>
             </div>
-            <p className="text-sm font-bold" style={{ color: totalOutstanding > 0 ? '#ef4444' : c.text }}>
+            <p className="text-sm font-bold" style={{ color: totalOutstanding > 0 ? c.danger : c.text }}>
               {formatINR(totalOutstanding)}
             </p>
           </motion.div>
@@ -161,7 +162,7 @@ export default function CreditCards() {
                 {t('cc.dueThisWeek', 'Due This Week')}
               </span>
             </div>
-            <p className="text-sm font-bold" style={{ color: cardsDueThisWeek > 0 ? '#eab308' : c.text }}>
+            <p className="text-sm font-bold" style={{ color: cardsDueThisWeek > 0 ? c.warning : c.text }}>
               {cardsDueThisWeek}
             </p>
           </motion.div>
@@ -172,14 +173,15 @@ export default function CreditCards() {
           const cibil = getCibilProfile();
           if (!cibil?.score || cards.length === 0) return null;
           const target = overallUtil > 30;
+          const tone = target ? c.danger : c.success;
           return (
             <motion.div
               initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.22 }}
               className="rounded-xl p-3 mb-4 flex items-center justify-between"
-              style={{ background: target ? '#ef444410' : '#22c55e10', border: `1px solid ${target ? '#ef444430' : '#22c55e30'}` }}
+              style={{ background: `${tone}10`, border: `1px solid ${tone}30` }}
             >
               <div className="flex items-center gap-2">
-                <span className="text-sm font-black" style={{ color: target ? '#ef4444' : '#22c55e' }}>CIBIL: {cibil.score}</span>
+                <span className="text-sm font-black" style={{ color: readableOn(tone, c.bg, 4.5, 0.07) }}>CIBIL: {cibil.score}</span>
                 <span className="text-[10px]" style={{ color: c.textSecondary }}>
                   {target
                     ? t('cc.cibilWarning', 'Utilization {{util}}% — keep below 30% for better score', { util: overallUtil })
@@ -201,14 +203,14 @@ export default function CreditCards() {
             style={{ background: c.card, border: `1px solid ${c.border}` }}
           >
             <div className="flex items-center gap-1.5">
-              <Bell size={14} style={{ color: '#eab308' }} />
+              <Bell size={14} style={{ color: c.warning }} />
               <span className="text-xs font-semibold" style={{ color: c.text }}>
                 {t('cc.alerts', 'Alerts')}
               </span>
             </div>
             {priorityAlerts.map((alert) => (
               <div key={alert.key} className="flex items-start gap-2">
-                <AlertTriangle size={12} className="mt-0.5 shrink-0" style={{ color: alertColor(alert.type) }} />
+                <AlertTriangle size={12} className="mt-0.5 shrink-0" style={{ color: alertColor(alert.type, c) }} />
                 <span className="text-[11px] leading-tight" style={{ color: c.textSecondary }}>
                   {alert.text}
                 </span>
@@ -230,8 +232,8 @@ export default function CreditCards() {
                 onClick={() => setSortKey(opt.key)}
                 className="px-2.5 py-1 rounded-full text-[10px] font-medium whitespace-nowrap transition-colors"
                 style={{
-                  background: sortKey === opt.key ? '#3b82f6' : c.border,
-                  color: sortKey === opt.key ? '#fff' : c.textSecondary,
+                  background: sortKey === opt.key ? c.info : c.border,
+                  color: sortKey === opt.key ? c.bg : c.text,
                 }}
               >
                 {t(opt.labelKey, opt.fallback)}
@@ -252,8 +254,8 @@ export default function CreditCards() {
             </p>
             <button
               onClick={() => navigate('/expenses/credit-cards/add')}
-              className="px-4 py-2 rounded-lg text-sm font-medium text-white"
-              style={{ background: '#3b82f6' }}
+              className="px-4 py-2 rounded-lg text-sm font-medium"
+              style={{ background: c.info, color: c.bg }}
             >
               {t('cc.addFirst', 'Add Your First Card')}
             </button>
@@ -273,6 +275,9 @@ export default function CreditCards() {
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ delay: 0.05 * idx }}
                   onClick={() => navigate(`/expenses/credit-cards/${card.id}`)}
+                  onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); navigate(`/expenses/credit-cards/${card.id}`); } }}
+                  role="button"
+                  tabIndex={0}
                   className="rounded-xl p-3 cursor-pointer active:scale-[0.98] transition-transform"
                   style={{ background: c.card, border: `1px solid ${c.border}` }}
                 >
@@ -281,9 +286,9 @@ export default function CreditCards() {
                     <div className="flex items-center gap-2 min-w-0">
                       <div
                         className="w-8 h-5 rounded flex items-center justify-center shrink-0"
-                        style={{ background: card.cardColor }}
+                        style={{ background: fillPair(card.cardColor).bg }}
                       >
-                        <span className="text-[8px] text-white font-bold">
+                        <span className="text-[8px] font-bold" style={{ color: fillPair(card.cardColor).fg }}>
                           {card.last4Digits || '••••'}
                         </span>
                       </div>
@@ -306,7 +311,7 @@ export default function CreditCards() {
                         {formatINR(card.currentBalance)}
                         <span style={{ color: c.textMuted }}> / {formatINR(card.creditLimit)}</span>
                       </span>
-                      <span className="text-[10px] font-bold" style={{ color: barColor }}>
+                      <span className="text-[10px] font-bold" style={{ color: readableOn(barColor, c.card) }}>
                         {util}%
                       </span>
                     </div>
@@ -322,7 +327,7 @@ export default function CreditCards() {
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-1">
                       <span className="text-[10px]">{urgency.emoji}</span>
-                      <span className="text-[10px] font-medium" style={{ color: urgency.color }}>
+                      <span className="text-[10px] font-medium" style={{ color: readableOn(urgency.color, c.card) }}>
                         {daysLeft === 0
                           ? t('cc.dueToday', 'Due Today')
                           : daysLeft === 1
@@ -351,10 +356,10 @@ export default function CreditCards() {
         initial={{ scale: 0 }} animate={{ scale: 1 }} transition={{ delay: 0.3, type: 'spring' }}
         onClick={() => navigate('/expenses/credit-cards/add')}
         className="fixed right-4 bottom-36 w-14 h-14 rounded-full flex items-center justify-center shadow-lg z-[10000]"
-        style={{ background: '#3b82f6' }}
+        style={{ background: c.info }}
         whileTap={{ scale: 0.9 }}
       >
-        <Plus size={24} color="#fff" />
+        <Plus size={24} color={c.bg} />
       </motion.button>
     </div>
   );

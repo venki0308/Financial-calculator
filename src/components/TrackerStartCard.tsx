@@ -105,13 +105,13 @@ export default function TrackerStartCard({
                 </div>
             </div>
 
-            <div className="flex items-center justify-between mb-1.5">
-                <span className="text-[10px] font-bold uppercase text-slate-500 dark:text-muted-foreground">
+            <div className="flex items-center justify-between gap-2 mb-1.5">
+                <span className="text-[10px] font-bold uppercase text-slate-500 dark:text-muted-foreground min-w-0">
                     {dateLabel ?? (loan ? t('tracker.loanDateLabel', 'Loan start date') : t('tracker.investDateLabel', 'Start date'))}
                 </span>
                 {date && (
                     <button type="button" onClick={() => onDateChange('')} data-tracker-clear
-                        className="text-[10px] font-semibold text-indigo-600 dark:text-indigo-300 underline underline-offset-2">
+                        className="text-[10px] font-semibold text-indigo-600 dark:text-indigo-300 underline underline-offset-2 shrink-0">
                         {t('tracker.clearDate', 'Clear date')}
                     </button>
                 )}
@@ -121,7 +121,7 @@ export default function TrackerStartCard({
             {text && (
                 <div role="status" data-tracker-message className="mt-3 p-3 rounded-xl flex items-start gap-2 bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/30">
                     <AlertCircle size={14} className="shrink-0 mt-0.5 text-amber-600 dark:text-amber-400" />
-                    <p className="text-[11px] leading-snug text-amber-800 dark:text-amber-200">{text}</p>
+                    <p className="text-[11px] leading-snug text-[color:var(--warning-text)]">{text}</p>
                 </div>
             )}
 
@@ -143,13 +143,13 @@ export default function TrackerStartCard({
                         <div className={`mt-3 grid gap-2 ${onSave && detailsId ? 'grid-cols-2' : 'grid-cols-1'}`}>
                             {onSave && (
                                 <button type="button" onClick={onSave} data-tracker-save
-                                    className="min-h-[44px] px-3 py-2 rounded-xl text-xs font-bold leading-tight text-white bg-gradient-to-r from-violet-600 to-indigo-600">
+                                    className="min-h-[48px] px-3 py-2 rounded-xl text-xs font-bold leading-tight text-white bg-gradient-to-r from-violet-600 to-indigo-600">
                                     {saveLabel ?? t('tracker.save', 'Save to My Loans')}
                                 </button>
                             )}
                             {detailsId && (
                                 <button type="button" onClick={details} data-tracker-details
-                                    className="min-h-[44px] px-3 py-2 rounded-xl text-xs font-bold leading-tight border border-indigo-300 dark:border-indigo-500/40 text-indigo-700 dark:text-indigo-200 bg-white dark:bg-card">
+                                    className="min-h-[48px] px-3 py-2 rounded-xl text-xs font-bold leading-tight border border-indigo-300 dark:border-indigo-500/40 text-indigo-700 dark:text-indigo-200 bg-white dark:bg-card">
                                     {t('tracker.details', 'See full details')}
                                 </button>
                             )}

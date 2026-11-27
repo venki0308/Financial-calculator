@@ -12,24 +12,24 @@ import { useTranslation } from 'react-i18next';
 import { catNameUI, noteUI } from '../utils/appUiLabels';
 import { fullDateUI } from '../utils/appUiDates';
 import { useExpenseTheme } from '../theme/expenseTheme';
+import { useAppColors } from '../theme/useAppColors';
+import { useBackClose } from '../utils/backStack';
 import type { Entry, EntryType } from '../types/expense';
 import { getAllEntries, getAllCategories } from '../utils/expenseStorage';
 import {
   fmtINR, getTodayStr, getMonthRange, getYearRange, formatFullDate,
 } from '../utils/expenseCalculations';
 
-// Neutral blue for transfers — matches WeeklyTab's entryTypeColor
-const TRANSFER_COLOR = '#0284c7';
-
 const MAX_RENDERED_ROWS = 200;
 
 type TypeFilter = 'all' | EntryType;
 type RangeFilter = 'month' | 'threeMonths' | 'year' | 'all';
 
-function entryColor(type: EntryType, et: ReturnType<typeof useExpenseTheme>): string {
+/** `transfer` is the app's "information" blue: readable as text and as a chip fill in both themes. */
+function entryColor(type: EntryType, et: ReturnType<typeof useExpenseTheme>, transfer: string): string {
   if (type === 'income') return et.accentIncome;
   if (type === 'investment') return et.accentInvestment;
-  if (type === 'transfer') return TRANSFER_COLOR;
+  if (type === 'transfer') return transfer;
   return et.accentExpense;
 }
 
@@ -50,6 +50,13 @@ interface Props {
 export default function TransactionSearch({ refreshKey = 0, onEditEntry, onClose }: Props) {
   const { t } = useTranslation();
   const et = useExpenseTheme();
+  const c = useAppColors();
+  const transferColor = c.info;
+  // A field edge that can be seen on the white header card (the expense theme's own edge is too faint).
+  const fieldBorder = `1.5px solid ${c.border}`;
+
+  // Android Back closes the search instead of leaving the Expenses screen.
+  useBackClose(true, onClose);
 
   const [query, setQuery] = useState('');
   const [typeFilter, setTypeFilter] = useState<TypeFilter>('all');
@@ -178,7 +185,7 @@ export default function TransactionSearch({ refreshKey = 0, onEditEntry, onClose
         {/* Text search */}
         <div
           className="flex items-center gap-2 px-3 py-2.5 rounded-xl mb-3"
-          style={{ backgroundColor: et.bgPrimary, border: `1.5px solid ${et.borderSubtle}` }}
+          style={{ backgroundColor: et.bgPrimary, border: fieldBorder }}
         >
           <Search size={16} style={{ color: et.textMuted, flexShrink: 0 }} />
           <input
@@ -201,7 +208,7 @@ export default function TransactionSearch({ refreshKey = 0, onEditEntry, onClose
         <div className="flex gap-1.5 flex-wrap mb-2">
           {typeChips.map(chip => {
             const active = typeFilter === chip.id;
-            const color = chip.id === 'all' ? et.accentPrimary : entryColor(chip.id, et);
+            const color = chip.id === 'all' ? et.accentPrimary : entryColor(chip.id, et, transferColor);
             return (
               <button
                 key={chip.id}
@@ -210,7 +217,7 @@ export default function TransactionSearch({ refreshKey = 0, onEditEntry, onClose
                 style={{
                   borderRadius: 999,
                   ...(active
-                    ? { backgroundColor: color, color: '#fff' }
+                    ? { backgroundColor: color, color: et.onAccent }
                     : { backgroundColor: 'transparent', border: `1.5px solid ${et.borderSubtle}`, color: et.textMuted }),
                 }}
               >
@@ -252,7 +259,7 @@ export default function TransactionSearch({ refreshKey = 0, onEditEntry, onClose
             onChange={e => { if (!e.target.value.startsWith('-')) setMinAmount(e.target.value); }}
             placeholder={t('expenses.searchMinAmount', 'Min ₹')}
             className="flex-1 px-3 py-2 rounded-xl text-xs focus:outline-none"
-            style={{ backgroundColor: et.bgPrimary, border: `1.5px solid ${et.borderSubtle}`, color: et.textPrimary }}
+            style={{ backgroundColor: et.bgPrimary, border: fieldBorder, color: et.textPrimary }}
           />
           <input
             type="number"
@@ -262,7 +269,7 @@ export default function TransactionSearch({ refreshKey = 0, onEditEntry, onClose
             onChange={e => { if (!e.target.value.startsWith('-')) setMaxAmount(e.target.value); }}
             placeholder={t('expenses.searchMaxAmount', 'Max ₹')}
             className="flex-1 px-3 py-2 rounded-xl text-xs focus:outline-none"
-            style={{ backgroundColor: et.bgPrimary, border: `1.5px solid ${et.borderSubtle}`, color: et.textPrimary }}
+            style={{ backgroundColor: et.bgPrimary, border: fieldBorder, color: et.textPrimary }}
           />
         </div>
       </div>
@@ -303,7 +310,7 @@ export default function TransactionSearch({ refreshKey = 0, onEditEntry, onClose
                   {group.entries.map(entry => {
                     const isTransfer = entry.type === 'transfer';
                     const cat = catById.get(entry.category);
-                    const color = entryColor(entry.type, et);
+                    const color = entryColor(entry.type, et, transferColor);
                     return (
                       <motion.div
                         key={entry.id}
@@ -317,7 +324,7 @@ export default function TransactionSearch({ refreshKey = 0, onEditEntry, onClose
                         <div
                           className="w-10 h-10 rounded-xl flex items-center justify-center text-lg flex-shrink-0"
                           style={{
-                            backgroundColor: (isTransfer ? TRANSFER_COLOR : (cat?.color ?? '#94a3b8')) + '20',
+                            backgroundColor: (isTransfer ? transferColor : (cat?.color ?? c.chart6)) + '20',
                           }}
                         >
                           {isTransfer ? '🔄' : (cat?.icon ?? '📦')}

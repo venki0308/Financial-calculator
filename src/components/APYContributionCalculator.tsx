@@ -85,7 +85,9 @@ export default function APYContributionCalculator() {
                     step={1}
                     value={age}
                     onChange={e => setAge(Number(e.target.value))}
-                    className="w-full"
+                    aria-label={t('schemes.apyEntryAge', 'Your age now')}
+                    // 48 px high to the finger; the negative margin keeps the layout as it was.
+                    className="w-full h-12 -my-4"
                 />
                 <div className="flex justify-between text-[9px] text-muted-foreground mt-0.5">
                     <span>18</span>

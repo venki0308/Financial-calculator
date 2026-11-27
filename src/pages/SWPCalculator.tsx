@@ -6,6 +6,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { formatINR } from '../utils/calculations';
 import { formatDateUI } from '../utils/uiLocale';
 import { exportToPDF, exportToExcel, type ExportConfig } from '../utils/exportReport';
+import { lightColors } from '../theme/colors';
 import { useCalculatorStore } from '../store/useCalculatorStore';
 import { useLiveStatusStore } from '../store/useLiveStatusStore';
 import DateInput from '../components/DateInput';
@@ -241,8 +242,8 @@ export default function SWPCalculator() {
             chart: {
                 type: 'pie',
                 segments: [
-                    { label: 'Total Withdrawn', value: result.totalWithdrawn, color: '#EF4444' },
-                    { label: 'Remaining Corpus', value: Math.max(0, result.finalBalance), color: '#10B981' },
+                    { label: 'Total Withdrawn', value: result.totalWithdrawn, color: lightColors.chartReturns },
+                    { label: 'Remaining Corpus', value: Math.max(0, result.finalBalance), color: lightColors.chartPrincipal },
                 ],
             },
             projectionTitle: 'Annual Withdrawal Schedule',
@@ -365,7 +366,7 @@ export default function SWPCalculator() {
                                 <p className="text-[11px] font-black text-red-500">
                                     {t('swp.depletionHeadline', '⚠ Corpus runs out in Year {{year}}', { year: result.depletionYear })}
                                 </p>
-                                <p className="text-[10px] text-red-500/80 leading-snug mt-0.5">
+                                <p className="text-[10px] text-red-500 leading-snug mt-0.5">
                                     {t('swp.depletionHelp', 'Reduce monthly withdrawal, lengthen the corpus by raising the rate, or shorten the plan to keep the corpus alive.')}
                                 </p>
                             </div>
@@ -374,7 +375,7 @@ export default function SWPCalculator() {
 
                     <div className="grid grid-cols-2 gap-3">
                         <div className="p-3.5 rounded-2xl bg-brand-green/10 border border-brand-green/20">
-                            <p className="text-brand-green/80 text-[10px] uppercase font-bold mb-0.5">{t('swp.totalWithdrawn')}</p>
+                            <p className="text-brand-green text-[10px] uppercase font-bold mb-0.5">{t('swp.totalWithdrawn')}</p>
                             <p className="text-brand-green font-black text-sm">{fmtINR(result.totalWithdrawn)}</p>
                         </div>
                         <div className="p-3.5 rounded-2xl bg-background border border-border/50">
@@ -388,8 +389,8 @@ export default function SWPCalculator() {
                 <div className={`p-4 rounded-2xl border flex items-start gap-3 ${insight.type === 'warn' ? 'bg-amber-500/10 border-amber-500/30' : insight.type === 'success' ? 'bg-brand-green/10 border-brand-green/30' : 'bg-brand-blue/10 border-brand-blue/30'}`}>
                     <BrainCircuit size={18} className={`shrink-0 mt-0.5 ${insight.type === 'warn' ? 'text-amber-500' : insight.type === 'success' ? 'text-brand-green' : 'text-brand-blue'}`} />
                     <div>
-                        <p className={`text-[10px] font-black uppercase tracking-wider mb-1 ${insight.type === 'warn' ? 'text-amber-600' : insight.type === 'success' ? 'text-brand-green' : 'text-brand-blue'}`}>{t('swp.smartInsight')}</p>
-                        <p className={`text-xs font-medium leading-relaxed ${insight.type === 'warn' ? 'text-amber-700 dark:text-amber-400' : insight.type === 'success' ? 'text-emerald-700 dark:text-emerald-400' : 'text-blue-700 dark:text-blue-300'}`}>{insight.msg}</p>
+                        <p className={`text-[10px] font-black uppercase tracking-wider mb-1 ${insight.type === 'warn' ? 'text-amber-800 dark:text-amber-400' : insight.type === 'success' ? 'text-brand-green' : 'text-brand-blue'}`}>{t('swp.smartInsight')}</p>
+                        <p className={`text-xs font-medium leading-relaxed ${insight.type === 'warn' ? 'text-amber-800 dark:text-amber-400' : insight.type === 'success' ? 'text-emerald-700 dark:text-emerald-400' : 'text-blue-700 dark:text-blue-300'}`}>{insight.msg}</p>
                     </div>
                 </div>
 
@@ -562,7 +563,7 @@ export default function SWPCalculator() {
                                             <span className="text-xs font-bold text-muted-foreground uppercase tracking-wider">{t('swp.withdrawal')}</span>
                                             <span className="text-sm font-black text-rose-500">{fmtINR(simWithdrawal)}{t('swp.perMonth')}</span>
                                         </div>
-                                        <input type="range" min={1000} max={principal * 0.05} step={1000} value={simWithdrawal} onChange={e => setSimWithdrawal(Number(e.target.value))} className="w-full h-1.5 bg-muted rounded-lg appearance-none cursor-pointer accent-rose-500" />
+                                        <input type="range" min={1000} max={principal * 0.05} step={1000} value={simWithdrawal} onChange={e => setSimWithdrawal(Number(e.target.value))} className="w-full h-12 -my-4 appearance-none cursor-pointer bg-transparent bg-no-repeat bg-center bg-[length:100%_6px] bg-[linear-gradient(var(--border),var(--border))] accent-rose-500" />
                                     </div>
 
                                     <div>
@@ -570,7 +571,7 @@ export default function SWPCalculator() {
                                             <span className="text-xs font-bold text-muted-foreground uppercase tracking-wider">{t('swp.expectedReturn')}</span>
                                             <span className="text-sm font-black text-emerald-500">{simRate}%</span>
                                         </div>
-                                        <input type="range" min={1} max={30} step={0.5} value={simRate} onChange={e => setSimRate(Number(e.target.value))} className="w-full h-1.5 bg-muted rounded-lg appearance-none cursor-pointer accent-emerald-500" />
+                                        <input type="range" min={1} max={30} step={0.5} value={simRate} onChange={e => setSimRate(Number(e.target.value))} className="w-full h-12 -my-4 appearance-none cursor-pointer bg-transparent bg-no-repeat bg-center bg-[length:100%_6px] bg-[linear-gradient(var(--border),var(--border))] accent-emerald-500" />
                                     </div>
 
                                     <div>
@@ -578,7 +579,7 @@ export default function SWPCalculator() {
                                             <span className="text-xs font-bold text-muted-foreground uppercase tracking-wider">{t('swp.duration')}</span>
                                             <span className="text-sm font-black text-blue-500">{simYears} {t('swp.yrs')}</span>
                                         </div>
-                                        <input type="range" min={1} max={40} step={1} value={simYears} onChange={e => setSimYears(Number(e.target.value))} className="w-full h-1.5 bg-muted rounded-lg appearance-none cursor-pointer accent-blue-500" />
+                                        <input type="range" min={1} max={40} step={1} value={simYears} onChange={e => setSimYears(Number(e.target.value))} className="w-full h-12 -my-4 appearance-none cursor-pointer bg-transparent bg-no-repeat bg-center bg-[length:100%_6px] bg-[linear-gradient(var(--border),var(--border))] accent-blue-500" />
                                     </div>
 
                                     <div className={`p-4 rounded-2xl border text-center ${simResult.depMonth ? 'bg-red-50 dark:bg-red-500/15 border-red-200 dark:border-red-500/40' : 'bg-emerald-50 dark:bg-brand-green/15 border-emerald-200 dark:border-brand-green/30'}`}>

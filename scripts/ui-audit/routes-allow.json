@@ -1,0 +1,22 @@
+[
+  {
+    "id": "refresh: /privacy-policy opened directly (or refreshed) in dev mode on the web is the app screen",
+    "reason": "By design: these five addresses are the public website's legal pages (static HTML with the same legal text as the app screen, compared by qa-landing 5c). They are served to everyone, with or without the dev cookie, so the public pages never depend on a cookie. A refresh in dev mode shows that page, not a blank screen; inside the app the screen is reached from Settings."
+  },
+  {
+    "id": "refresh: /data-privacy opened directly (or refreshed) in dev mode on the web is the app screen",
+    "reason": "By design: these five addresses are the public website's legal pages (static HTML with the same legal text as the app screen, compared by qa-landing 5c). They are served to everyone, with or without the dev cookie, so the public pages never depend on a cookie. A refresh in dev mode shows that page, not a blank screen; inside the app the screen is reached from Settings."
+  },
+  {
+    "id": "refresh: /terms-of-service opened directly (or refreshed) in dev mode on the web is the app screen",
+    "reason": "By design: these five addresses are the public website's legal pages (static HTML with the same legal text as the app screen, compared by qa-landing 5c). They are served to everyone, with or without the dev cookie, so the public pages never depend on a cookie. A refresh in dev mode shows that page, not a blank screen; inside the app the screen is reached from Settings."
+  },
+  {
+    "id": "refresh: /data-safety opened directly (or refreshed) in dev mode on the web is the app screen",
+    "reason": "By design: these five addresses are the public website's legal pages (static HTML with the same legal text as the app screen, compared by qa-landing 5c). They are served to everyone, with or without the dev cookie, so the public pages never depend on a cookie. A refresh in dev mode shows that page, not a blank screen; inside the app the screen is reached from Settings."
+  },
+  {
+    "id": "refresh: /about opened directly (or refreshed) in dev mode on the web is the app screen",
+    "reason": "By design: these five addresses are the public website's legal pages (static HTML with the same legal text as the app screen, compared by qa-landing 5c). They are served to everyone, with or without the dev cookie, so the public pages never depend on a cookie. A refresh in dev mode shows that page, not a blank screen; inside the app the screen is reached from Settings."
+  }
+]

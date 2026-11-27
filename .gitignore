@@ -82,3 +82,6 @@ marketing-assets/
 
 # Website pre-render output (scripts/landing/prerender.mjs)
 .landing-ssr/
+
+# Audit reports and screenshots (scripts/qa-routes.mjs, scripts/ui-audit/)
+release-evidence/

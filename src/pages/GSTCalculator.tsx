@@ -182,19 +182,19 @@ export default function GSTCalculator() {
         if (mode === 'standard' && stdResult) {
             return {
                 labels: [t('gst.chartBaseAmount'), t('gst.chartGSTAmount')],
-                datasets: [{ data: [stdResult.base, stdResult.gst], backgroundColor: ['#4F46E5', '#10B981'], borderColor: [c.card, c.card], borderWidth: 2 }]
+                datasets: [{ data: [stdResult.base, stdResult.gst], backgroundColor: [c.chart4, c.chartReturns], borderColor: [c.card, c.card], borderWidth: 2 }]
             };
         }
         if (mode === 'reverse' && reverseResult) {
             return {
                 labels: [t('gst.chartBaseAmount'), t('gst.chartGSTAmount')],
-                datasets: [{ data: [reverseResult.base, reverseResult.gst], backgroundColor: ['#4F46E5', '#10B981'], borderColor: [c.card, c.card], borderWidth: 2 }]
+                datasets: [{ data: [reverseResult.base, reverseResult.gst], backgroundColor: [c.chart4, c.chartReturns], borderColor: [c.card, c.card], borderWidth: 2 }]
             };
         }
         if (mode === 'invoice') {
             return {
                 labels: [t('gst.chartTaxableAmount'), t('gst.chartTotalGST')],
-                datasets: [{ data: [invoiceTotals.amount, invoiceTotals.gst], backgroundColor: ['#4F46E5', '#10B981'], borderColor: [c.card, c.card], borderWidth: 2 }]
+                datasets: [{ data: [invoiceTotals.amount, invoiceTotals.gst], backgroundColor: [c.chart4, c.chartReturns], borderColor: [c.card, c.card], borderWidth: 2 }]
             };
         }
         if (mode === 'itc' && itcResult) {
@@ -202,14 +202,14 @@ export default function GSTCalculator() {
                 labels: [t('gst.chartInputTax'), t('gst.chartOutputTax'), t('gst.chartNetPayable')],
                 datasets: [{
                     data: [itcResult.itc, itcResult.liability, itcResult.netPayable],
-                    backgroundColor: ['#3B82F6', '#EF4444', '#F59E0B'],
+                    backgroundColor: [c.chartPrincipal, c.chart5, c.chartInterest],
                     borderColor: [c.card, c.card, c.card],
                     borderWidth: 2,
                 }],
             };
         }
         return null;
-    }, [mode, stdResult, reverseResult, invoiceTotals, itcResult, c.card, t]);
+    }, [mode, stdResult, reverseResult, invoiceTotals, itcResult, c.card, c.chart4, c.chartReturns, c.chartPrincipal, c.chart5, c.chartInterest, t]);
 
     useHistoryTracker('GST Calculator', { stdAmount, stdRate }, { gst: stdResult?.gst ?? 0 }, stdResult?.total ?? 0);
 
@@ -496,7 +496,7 @@ export default function GSTCalculator() {
                                 <label className="text-xs text-muted-foreground mb-2 block">{t('gst.gstRate')}</label>
                                 <div className="flex flex-wrap gap-2">
                                     {gstRates.map(r => (
-                                        <button key={r} onClick={() => setStdRate(r)} className={`px-3 py-2.5 rounded-xl text-xs font-bold transition-all border ${stdRate === r ? 'bg-brand-purple border-brand-purple text-foreground' : 'bg-dark-bg border-border text-muted-foreground'}`}>{r}%</button>
+                                        <button key={r} onClick={() => setStdRate(r)} className={`px-3 py-2.5 rounded-xl text-xs font-bold transition-all border ${stdRate === r ? 'bg-brand-purple border-brand-purple text-white' : 'bg-dark-bg border-border text-muted-foreground'}`}>{r}%</button>
                                     ))}
                                 </div>
                             </div>
@@ -518,7 +518,7 @@ export default function GSTCalculator() {
                                 <label className="text-xs text-muted-foreground mb-2 block">{t('gst.gstRate')}</label>
                                 <div className="flex flex-wrap gap-2">
                                     {gstRates.map(r => (
-                                        <button key={r} onClick={() => setStdRate(r)} className={`px-3 py-2.5 rounded-xl text-xs font-bold transition-all border ${stdRate === r ? 'bg-brand-purple border-brand-purple text-foreground' : 'bg-dark-bg border-border text-muted-foreground'}`}>{r}%</button>
+                                        <button key={r} onClick={() => setStdRate(r)} className={`px-3 py-2.5 rounded-xl text-xs font-bold transition-all border ${stdRate === r ? 'bg-brand-purple border-brand-purple text-white' : 'bg-dark-bg border-border text-muted-foreground'}`}>{r}%</button>
                                     ))}
                                 </div>
                             </div>
@@ -561,7 +561,7 @@ export default function GSTCalculator() {
                                 <label className="text-xs text-muted-foreground mb-2 block">{t('gst.gstRateOnSale')}</label>
                                 <div className="flex flex-wrap gap-2">
                                     {gstRates.filter(r => r > 0).map(r => (
-                                        <button key={r} onClick={() => setProfitGstRate(r)} className={`px-3 py-2.5 rounded-xl text-xs font-bold transition-all border ${profitGstRate === r ? 'bg-brand-purple border-brand-purple text-foreground' : 'bg-dark-bg border-border text-muted-foreground'}`}>{r}%</button>
+                                        <button key={r} onClick={() => setProfitGstRate(r)} className={`px-3 py-2.5 rounded-xl text-xs font-bold transition-all border ${profitGstRate === r ? 'bg-brand-purple border-brand-purple text-white' : 'bg-dark-bg border-border text-muted-foreground'}`}>{r}%</button>
                                     ))}
                                 </div>
                             </div>
@@ -618,18 +618,19 @@ export default function GSTCalculator() {
 
                                 {chartData && (
                                     <div className="h-44 mb-5 flex justify-center">
-                                        <Pie ref={chartRef} data={chartData} options={{ responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } }} />
+                                        <Pie ref={chartRef} data={chartData} options={{ responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false }, tooltip: { backgroundColor: c.card, titleColor: c.text, bodyColor: c.text, borderColor: c.border, borderWidth: 1 } } }} />
                                     </div>
                                 )}
 
+                                {/* The dots are the pie's own colours, so the rows work as its legend. */}
                                 <div className="space-y-2">
-                                    <Row label={t('gst.inputTaxPurchases')} value={itcResult.itc} color="text-blue-400" dot="bg-blue-400" />
-                                    <Row label={t('gst.outputTaxSales')} value={itcResult.liability} color="text-red-400" dot="bg-red-400" />
+                                    <Row label={t('gst.inputTaxPurchases')} value={itcResult.itc} color="text-blue-400" dotColor={c.chartPrincipal} />
+                                    <Row label={t('gst.outputTaxSales')} value={itcResult.liability} color="text-red-400" dotColor={c.chart5} />
                                     <div className="pt-2 border-t border-border/40">
                                         {itcResult.refund > 0 ? (
                                             <Row label={t('gst.refundClaimable')} value={itcResult.refund} color="text-brand-green" dot="bg-brand-green" isBold />
                                         ) : (
-                                            <Row label={t('gst.netGSTPayable')} value={itcResult.netPayable} color="text-amber-400" dot="bg-amber-400" isBold />
+                                            <Row label={t('gst.netGSTPayable')} value={itcResult.netPayable} color="text-amber-400" dotColor={c.chartInterest} isBold />
                                         )}
                                     </div>
                                 </div>
@@ -801,21 +802,23 @@ function ResultCard({ result, rate, isIGST, chartData, chartRef, showBreakdown, 
     showBreakdown: boolean; setShowBreakdown: (v: boolean) => void;
 }) {
     const { t } = useTranslation();
+    const c = useAppColors();
     return (
         <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="bg-card border border-border rounded-2xl p-5 mb-5 shadow-xl shadow-black/20">
             <div className="text-center mb-5">
                 <p className="text-muted-foreground text-xs mb-1">{t('gst.finalAmount')}</p>
-                <p className="text-3xl font-bold text-foreground">{formatINR(result.total)}</p>
+                <p className="text-3xl font-bold text-foreground break-words">{formatINR(result.total)}</p>
             </div>
 
             {chartData && (
                 <div className="h-44 mb-5 flex justify-center">
-                    <Pie ref={chartRef} data={chartData} options={{ responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false }, tooltip: { enabled: true } } }} />
+                    <Pie ref={chartRef} data={chartData} options={{ responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false }, tooltip: { enabled: true, backgroundColor: c.card, titleColor: c.text, bodyColor: c.text, borderColor: c.border, borderWidth: 1 } } }} />
                 </div>
             )}
 
+            {/* The base and total-GST dots are the pie's own two colours, so the rows work as its legend. */}
             <div className="space-y-2 mb-4">
-                <Row label={t('gst.baseAmount')} value={result.base} color="text-muted-foreground" />
+                <Row label={t('gst.baseAmount')} value={result.base} color="text-muted-foreground" dotColor={c.chart4} />
                 {isIGST ? (
                     <Row label={`${t('gst.igst')} (${rate}%)`} value={result.igst} color="text-brand-purple" dot="bg-brand-purple" />
                 ) : (
@@ -825,7 +828,7 @@ function ResultCard({ result, rate, isIGST, chartData, chartRef, showBreakdown, 
                     </>
                 )}
                 <div className="pt-2 border-t border-border/40">
-                    <Row label={t('gst.totalGST')} value={result.gst} color="text-brand-green" dot="bg-brand-green" isBold />
+                    <Row label={t('gst.totalGST')} value={result.gst} color="text-brand-green" dotColor={c.chartReturns} isBold />
                 </div>
             </div>
 
@@ -857,14 +860,14 @@ function ResultCard({ result, rate, isIGST, chartData, chartRef, showBreakdown, 
     );
 }
 
-function Row({ label, value, color, dot, isBold }: { label: string; value: number; color?: string; dot?: string; isBold?: boolean }) {
+function Row({ label, value, color, dot, dotColor, isBold }: { label: string; value: number; color?: string; dot?: string; dotColor?: string; isBold?: boolean }) {
     return (
-        <div className="flex justify-between items-center py-1">
-            <div className="flex items-center gap-2">
-                {dot && <div className={`w-2 h-2 rounded-full ${dot}`} />}
-                <span className="text-muted-foreground text-[11px] font-medium">{label}</span>
+        <div className="flex justify-between items-center gap-3 py-1">
+            <div className="flex items-center gap-2 min-w-0">
+                {(dot || dotColor) && <div className={`w-2 h-2 rounded-full shrink-0 ${dot || ''}`} style={dotColor ? { backgroundColor: dotColor } : undefined} />}
+                <span className="text-muted-foreground text-[11px] font-medium break-words min-w-0">{label}</span>
             </div>
-            <span className={`text-sm ${isBold ? 'font-bold' : 'font-semibold'} ${color || 'text-foreground'}`}>{formatINR(value)}</span>
+            <span className={`text-sm shrink-0 ${isBold ? 'font-bold' : 'font-semibold'} ${color || 'text-foreground'}`}>{formatINR(value)}</span>
         </div>
     );
 }

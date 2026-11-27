@@ -18,6 +18,9 @@ import { getUtilization, getUtilizationBarColor, getDaysUntilDue } from '../util
 import { parseLocalDate } from '../utils/dateUtils';
 import { formatDateUI } from '../utils/uiLocale';
 import { calculatorRouteForSaved } from '../utils/trackerSave';
+import { useBackClose } from '../utils/backStack';
+// Any identity colour as readable text in a theme, or as a fill that carries white text (same hue, lightness moved).
+import { cibilTextColor as readableText, cibilFillColor as readableFill } from '../data/cibilData';
 
 const TYPE_META: Record<string, { icon: string; color: string; labelKey: string }> = {
     'Loan EMI': { icon: '🏠', color: '#8B5CF6', labelKey: 'myLoans.typeLabelLoanEmi' },
@@ -547,6 +550,7 @@ export default function MyLoans() {
     const c = useAppColors();
     const { savedProfiles, removeProfile } = useLiveStatusStore();
     const [menuProfile, setMenuProfile] = useState<SavedLiveProfile | null>(null);
+    useBackClose(!!menuProfile, () => setMenuProfile(null));
     // Tick used to refresh the merged storedLoans list when this screen mounts
     // (useLiveStatusStore is reactive, but loanStorage is plain localStorage)
     const [storageTick, setStorageTick] = useState(0);
@@ -634,7 +638,9 @@ export default function MyLoans() {
     };
 
     const renderCard = (p: SavedLiveProfile, i: number) => {
-        const meta = TYPE_META[p.calculatorType] || { icon: '📊', color: '#64748B', labelKey: '' };
+        const meta = TYPE_META[p.calculatorType] || { icon: '📊', color: c.textSecondary, labelKey: '' };
+        // meta.color is the tracker's identity (icon tile, tint, progress bar); text and the button use shades that pass.
+        const metaText = readableText(meta.color, c.isDark);
         const metrics = computeMetrics(p, t);
         const selected = p.id === selectedId;
 
@@ -654,8 +660,8 @@ export default function MyLoans() {
                     <div className="w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0 text-lg" style={{ backgroundColor: `${meta.color}15` }}>
                         {meta.icon}
                     </div>
-                    <div className="flex-1 min-w-0">
-                        <h3 className="font-bold text-sm truncate" style={{ color: c.text }}>{p.name}</h3>
+                    <div className="flex-1 min-w-[45%]">
+                        <h3 className="font-bold text-sm break-words" style={{ color: c.text }}>{p.name}</h3>
                         <div className="flex items-center gap-2 flex-wrap mt-0.5">
                             <p className="text-[10px]" style={{ color: c.textSecondary }}>{meta.labelKey ? t(meta.labelKey) : p.calculatorType}</p>
                             {(() => {
@@ -670,7 +676,7 @@ export default function MyLoans() {
                         </div>
                     </div>
                     {metrics && (
-                        <span className="text-[9px] px-2 py-0.5 rounded-full font-bold" style={{ backgroundColor: `${meta.color}15`, color: meta.color }}>
+                        <span className="text-[9px] px-2 py-0.5 rounded-full font-bold text-center" style={{ backgroundColor: `${meta.color}15`, color: metaText }}>
                             {metrics.statusText}
                         </span>
                     )}
@@ -688,9 +694,9 @@ export default function MyLoans() {
                                 { label: metrics.label2, value: metrics.value2 },
                                 { label: metrics.label3, value: metrics.value3 },
                             ].map((m, j) => (
-                                <div key={j} className="p-2 rounded-lg text-center" style={{ backgroundColor: c.bg }}>
+                                <div key={j} className="p-2 rounded-lg text-center min-w-0" style={{ backgroundColor: c.bg }}>
                                     <p className="text-[8px] uppercase font-bold" style={{ color: c.textSecondary }}>{m.label}</p>
-                                    <p className="text-[11px] font-black" style={{ color: j === 0 ? c.text : meta.color }}>{m.value}</p>
+                                    <p className="text-[11px] font-black break-words" style={{ color: j === 0 ? c.text : metaText }}>{m.value}</p>
                                 </div>
                             ))}
                         </div>
@@ -710,7 +716,7 @@ export default function MyLoans() {
                     <div className="flex items-center gap-2">
                         <button onClick={(e) => { e.stopPropagation(); navigate(`/my-loans/${p.id}`); }}
                             className="flex items-center gap-1 px-3 py-1.5 rounded-lg text-[10px] font-bold text-white"
-                            style={{ backgroundColor: meta.color }}
+                            style={{ backgroundColor: readableFill(meta.color) }}
                         >
                             {t('myLoans.viewDetails')} <ChevronRight size={12} />
                         </button>
@@ -799,7 +805,7 @@ export default function MyLoans() {
                                 </div>
                                 <div className="p-3 rounded-xl border" style={{ backgroundColor: c.card, borderColor: c.border }}>
                                     <p className="text-[9px] uppercase font-bold" style={{ color: c.textMuted }}>{t('cc.utilization', 'Utilization')}</p>
-                                    <p className="text-sm font-black" style={{ color: getUtilizationBarColor(getUtilization(ccTotal, ccLimit)) }}>
+                                    <p className="text-sm font-black" style={{ color: getUtilization(ccTotal, ccLimit) < 30 ? c.success : getUtilization(ccTotal, ccLimit) < 60 ? c.warning : c.danger }}>
                                         {getUtilization(ccTotal, ccLimit)}%
                                     </p>
                                 </div>
@@ -811,16 +817,18 @@ export default function MyLoans() {
                                     const daysDue = getDaysUntilDue(cc.dueDate);
                                     return (
                                         <motion.div key={cc.id} initial={{ opacity: 0 }} animate={{ opacity: 1 }}
+                                            role="button" tabIndex={0}
+                                            onKeyDown={(e) => { if (e.key === 'Enter') navigate(`/expenses/credit-cards/${cc.id}`); }}
                                             onClick={() => navigate(`/expenses/credit-cards/${cc.id}`)}
                                             className="p-3.5 rounded-xl border cursor-pointer"
                                             style={{ backgroundColor: c.card, borderColor: c.border }}>
                                             <div className="flex items-center justify-between mb-1.5">
                                                 <div className="flex items-center gap-2">
-                                                    <div className="w-3 h-3 rounded-full" style={{ backgroundColor: cc.cardColor || '#3b82f6' }} />
+                                                    <div className="w-3 h-3 rounded-full" style={{ backgroundColor: cc.cardColor || c.info }} />
                                                     <span className="text-xs font-bold" style={{ color: c.text }}>{cc.cardName}</span>
                                                     <span className="text-[10px]" style={{ color: c.textMuted }}>{cc.bankName}</span>
                                                 </div>
-                                                <span className="text-[10px] font-bold" style={{ color: daysDue <= 3 ? '#ef4444' : daysDue <= 7 ? '#eab308' : '#22c55e' }}>
+                                                <span className="text-[10px] font-bold" style={{ color: daysDue <= 3 ? c.danger : daysDue <= 7 ? c.warning : c.success }}>
                                                     {daysDue <= 0 ? t('cc.dueToday', 'Due today') : `${daysDue}d`}
                                                 </span>
                                             </div>

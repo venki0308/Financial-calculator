@@ -232,7 +232,7 @@ export default function HRACalculator() {
                             <button
                                 key={mode}
                                 onClick={() => setViewMode(mode)}
-                                className={`flex-1 py-1.5 text-[10px] uppercase tracking-wider font-bold rounded-lg transition-all ${viewMode === mode ? 'bg-primary/10 text-primary' : 'text-muted-foreground hover:text-foreground'}`}
+                                className={`flex-1 py-1.5 text-[10px] uppercase tracking-wider font-bold rounded-lg transition-all ${viewMode === mode ? 'bg-primary/15 text-foreground' : 'text-muted-foreground hover:text-foreground'}`}
                             >
                                 {mode === 'monthly' ? t('hra.monthly') : t('hra.annual')}
                             </button>
@@ -316,13 +316,14 @@ export default function HRACalculator() {
                             {fmtINR(actualResult.exempt * mult)}
                         </p>
                         
-                        <div className="grid grid-cols-2 gap-4">
-                            <div className="space-y-1 bg-background/50 p-3 rounded-xl border border-border/50">
-                                <p className="text-muted-foreground text-[10px] uppercase font-bold truncate">{t('hra.taxableHRA')}</p>
+                        {/* Two tiles side by side while both amounts fit; one under the other at a large font size. */}
+                        <div className="flex flex-wrap gap-3">
+                            <div className="flex-1 basis-[calc(50%-0.375rem)] space-y-1 bg-background/50 p-3 rounded-xl border border-border/50">
+                                <p className="text-muted-foreground text-[10px] uppercase font-bold break-words">{t('hra.taxableHRA')}</p>
                                 <p className="text-red-500 font-bold text-lg">{fmtINR(actualResult.taxable * mult)}</p>
                             </div>
-                            <div className="space-y-1 bg-background/50 p-3 rounded-xl border border-border/50">
-                                <p className="text-muted-foreground text-[10px] uppercase font-bold truncate">{t('hra.totalReceived')}</p>
+                            <div className="flex-1 basis-[calc(50%-0.375rem)] space-y-1 bg-background/50 p-3 rounded-xl border border-border/50">
+                                <p className="text-muted-foreground text-[10px] uppercase font-bold break-words">{t('hra.totalReceived')}</p>
                                 <p className="text-foreground font-bold text-lg">{fmtINR(actualResult.annualHRA * mult)}</p>
                             </div>
                         </div>
@@ -371,9 +372,9 @@ export default function HRACalculator() {
                         <div className="flex justify-between items-center p-3 rounded-xl bg-gradient-to-r from-amber-500/10 to-orange-500/10 border border-amber-500/20">
                             <div>
                                 <p className="text-amber-500 text-[10px] font-bold uppercase tracking-wider mb-0.5">{t('hra.estimatedTaxSaved')}</p>
-                                <p className="text-amber-600 font-black text-xl">{fmtINR(actualTaxSaved * mult)} <span className="text-amber-600/60 text-[10px] font-semibold">/{viewMode==='annual'?t('hra.year'):t('hra.mo')}</span></p>
+                                <p className="text-amber-600 font-black text-xl">{fmtINR(actualTaxSaved * mult)} <span className="text-foreground/70 text-[10px] font-semibold">/{viewMode==='annual'?t('hra.year'):t('hra.mo')}</span></p>
                             </div>
-                            <SparklesIcon className="text-amber-500/50 w-10 h-10" />
+                            <SparklesIcon className="text-amber-500 w-10 h-10 shrink-0" />
                         </div>
                     </div>
                 )}
@@ -417,7 +418,7 @@ export default function HRACalculator() {
                                                 <span className="text-xs font-bold text-foreground">{t('hra.basicSalary')}</span>
                                                 <span className="text-xs font-mono text-primary font-bold">₹{simBasic.toLocaleString('en-IN')}/{t('hra.mo')}</span>
                                             </div>
-                                            <input type="range" min={basic * 0.5} max={basic * 2} step={1000} value={simBasic} onChange={e => setSimBasic(Number(e.target.value))} className="w-full h-1.5 bg-muted rounded-lg appearance-none cursor-pointer accent-primary" />
+                                            <input type="range" min={basic * 0.5} max={basic * 2} step={1000} value={simBasic} onChange={e => setSimBasic(Number(e.target.value))} className="w-full h-12 -my-[1.3125rem] cursor-pointer accent-primary" />
                                         </div>
 
                                         <div>
@@ -425,7 +426,7 @@ export default function HRACalculator() {
                                                 <span className="text-xs font-bold text-foreground">{t('hra.rentPaid')}</span>
                                                 <span className="text-xs font-mono text-emerald-500 font-bold">₹{simRent.toLocaleString('en-IN')}/{t('hra.mo')}</span>
                                             </div>
-                                            <input type="range" min={rent * 0.5} max={rent * 2} step={500} value={simRent} onChange={e => setSimRent(Number(e.target.value))} className="w-full h-1.5 bg-muted rounded-lg appearance-none cursor-pointer accent-emerald-500" />
+                                            <input type="range" min={rent * 0.5} max={rent * 2} step={500} value={simRent} onChange={e => setSimRent(Number(e.target.value))} className="w-full h-12 -my-[1.3125rem] cursor-pointer accent-emerald-500" />
                                         </div>
 
                                         {/* Sim Output Box */}

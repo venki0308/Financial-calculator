@@ -18,6 +18,7 @@ import RatesAsOf from '../components/RatesAsOf';
 import { smallSavingsQuarterLabel } from '../utils/saveUiLabels';
 import { useCalculatorStore } from '../store/useCalculatorStore';
 import { exportToPDF, exportToExcel, ExportConfig } from '../utils/exportReport';
+import { lightColors } from '../theme/colors';
 import ShareableCard from '../components/ShareableCard';
 import CalculatorInfoModal from '../components/CalculatorInfoModal';
 import { useTrackCalculator } from '../hooks/useTrackCalculator';
@@ -165,8 +166,8 @@ export default function AdvancedPPFCalculator() {
             chart: {
                 type: 'pie',
                 segments: [
-                    { label: 'Total Invested', value: totalInvested, color: '#4F46E5' },
-                    { label: 'Interest Earned', value: totalInterest, color: '#10B981' },
+                    { label: 'Total Invested', value: totalInvested, color: lightColors.chartPrincipal },
+                    { label: 'Interest Earned', value: totalInterest, color: lightColors.chartInterest },
                 ],
             },
             projectionTitle: 'Yearly Growth',
@@ -238,7 +239,7 @@ export default function AdvancedPPFCalculator() {
 
     return (
         <div className="min-h-dvh bg-white dark:bg-background animate-fade-in">
-            <div className="sticky top-0 z-10 bg-white dark:bg-[#0F172A]  px-4 pt-14 pb-3">
+            <div className="sticky top-0 z-10 bg-white dark:bg-background  px-4 pt-14 pb-3">
                 <div className="flex items-center justify-between">
                     <div className="flex items-center gap-3">
                         <button onClick={() => navigate(-1)} className="p-2 rounded-xl bg-slate-100 dark:bg-card border border-slate-200 dark:border-border">
@@ -326,7 +327,7 @@ export default function AdvancedPPFCalculator() {
                     <div className="text-center mb-4">
                         <p className="text-muted-foreground text-sm mb-1">{t('ppf.maturityValue')}</p>
                         <motion.p key={maturityValue} initial={{ scale: 0.9, opacity: 0 }} animate={{ scale: 1, opacity: 1 }}
-                            className="text-3xl font-bold bg-gradient-to-r from-emerald-600 to-teal-500 dark:from-emerald-400 dark:to-teal-300 bg-clip-text text-transparent">
+                            className="text-3xl font-bold bg-gradient-to-r from-emerald-700 to-teal-700 dark:from-emerald-400 dark:to-teal-300 bg-clip-text text-transparent">
                             {formatINR(maturityValue)}
                         </motion.p>
                         {maturityValue >= 100000 && <p className="text-muted-foreground text-[10px] mt-1">({amountInWords(maturityValue)})</p>}

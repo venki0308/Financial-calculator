@@ -21,7 +21,8 @@ import { useTranslation } from 'react-i18next';
 import { catNameUI, noteUI, labelUI } from '../../utils/appUiLabels';
 import { rangeLabelUI, shortRangeUI, fullDateUI } from '../../utils/appUiDates';
 import { formatDateUI } from '../../utils/uiLocale';
-import { useExpenseTheme, getSavingsRating, getBudgetStatus, formatChange, TYPE_COLORS } from '../../theme/expenseTheme';
+import { useExpenseTheme, expenseTheme, getSavingsRating, getBudgetStatus, formatChange, TYPE_COLORS } from '../../theme/expenseTheme';
+import { readableOn } from './expenseColors';
 import { getEntriesForDateRange, getBudgetForMonth, getCategoryById, deleteEntriesInRange } from '../../utils/expenseStorage';
 import {
   calculateSummary,
@@ -47,6 +48,7 @@ import { ALL_DEFAULT_CATEGORIES } from '../../types/expense';
 import { getCustomCategories } from '../../utils/expenseStorage';
 import type { PeriodSummary, CategoryTotal, WeeklySummary } from '../../utils/expenseCalculations';
 import { todayStr } from '../../utils/dateUtils';
+import { useBackClose } from '../../utils/backStack';
 
 // ─── Types ───────────────────────────────────────────────────
 
@@ -54,43 +56,31 @@ import { todayStr } from '../../utils/dateUtils';
 type TFn = (key: string, options?: any) => string;
 type SubTab = 'expenses' | 'income' | 'investments';
 
-const SUB_TAB_CONFIG: { id: SubTab; labelKey: string; icon: React.ReactNode; accentLight: string; accentDark: string; bgLight: string; bgDark: string }[] = [
+// Colours of the sub-tabs come from the expense theme (accent + its tinted background).
+const SUB_TAB_CONFIG: { id: SubTab; labelKey: string; icon: React.ReactNode }[] = [
   {
     id: 'expenses',
     labelKey: 'expenses.expenses',
     icon: <ArrowUpCircle size={14} />,
-    accentLight: '#DC2626',
-    accentDark: '#f87171',
-    bgLight: '#FFF5F5',
-    bgDark: '#450a0a',
   },
   {
     id: 'income',
     labelKey: 'expenses.income',
     icon: <ArrowDownCircle size={14} />,
-    accentLight: '#16A34A',
-    accentDark: '#4ade80',
-    bgLight: '#F0FDF4',
-    bgDark: '#052e16',
   },
   {
     id: 'investments',
     labelKey: 'expenses.investments',
     icon: <Landmark size={14} />,
-    accentLight: '#7C3AED',
-    accentDark: '#a78bfa',
-    bgLight: '#F5F3FF',
-    bgDark: '#1e1b4b',
   },
 ];
 
 // ─── Helpers ─────────────────────────────────────────────────
 
+// The four budget levels (on track, watch out, almost reached, over) and their
+// colours are the theme's: one list for the status chip and the bars.
 function getBarColor(pct: number): string {
-  if (pct > 100) return '#DC2626';
-  if (pct >= 90) return '#EA580C';
-  if (pct >= 70) return '#D97706';
-  return '#16A34A';
+  return getBudgetStatus(pct).color;
 }
 
 function isCurrentWeek(startDate: string, endDate: string): boolean {
@@ -119,6 +109,7 @@ export default function MonthlyTab({ refreshKey = 0, onEditEntry }: MonthlyTabPr
   const [activeSubTab, setActiveSubTab] = useState<SubTab>('expenses');
   const [budgetExpanded, setBudgetExpanded] = useState(false);
   const [showClearAll, setShowClearAll] = useState(false);
+  useBackClose(showClearAll, () => setShowClearAll(false));
   const [localRefresh, setLocalRefresh] = useState(0);
 
   // ── Derived data ──
@@ -219,7 +210,7 @@ export default function MonthlyTab({ refreshKey = 0, onEditEntry }: MonthlyTabPr
     return {
       name: catNameUI(cat, t) || categoryId,
       icon: cat?.icon ?? '\uD83D\uDCE6',
-      color: cat?.color ?? '#94a3b8',
+      color: cat?.color ?? theme.textMuted,
     };
   };
 
@@ -317,6 +308,16 @@ export default function MonthlyTab({ refreshKey = 0, onEditEntry }: MonthlyTabPr
   const accentIncome = theme.accentIncome;
   const accentExpense = theme.accentExpense;
   const accentInvestment = theme.accentInvestment;
+  const subTabColors: Record<SubTab, { accent: string; bg: string }> = {
+    expenses: { accent: theme.accentExpense, bg: theme.bgExpense },
+    income: { accent: theme.accentIncome, bg: theme.bgIncome },
+    investments: { accent: theme.accentInvestment, bg: theme.bgInvestment },
+  };
+  // The cash-flow card is a gradient with faint panels on it. Small text on it is
+  // measured against the least favourable stop, with room for the panel tints.
+  const heroSurface = isDark ? expenseTheme.light.accentPrimary : theme.bgPrimary;
+  const heroMuted = readableOn(textMuted, heroSurface, 5.2);
+  const onHero = (color: string, tint = 0) => readableOn(color, heroSurface, 5.2, tint);
 
   return (
     <div className="space-y-5 pb-8">
@@ -346,8 +347,8 @@ export default function MonthlyTab({ refreshKey = 0, onEditEntry }: MonthlyTabPr
           className="flex items-center gap-2 px-5 py-2.5 rounded-2xl"
           style={{
             background: isDark
-              ? 'linear-gradient(135deg, #1B3A2D 0%, #1e293b 100%)'
-              : 'linear-gradient(135deg, #F7F4EF 0%, #FEFCF8 100%)',
+              ? `linear-gradient(135deg, ${expenseTheme.light.accentPrimary} 0%, ${bgCard} 100%)`
+              : `linear-gradient(135deg, ${theme.bgPrimary} 0%, ${bgCardElevated} 100%)`,
             border: `1px solid ${borderSubtle}`,
             boxShadow: shadowSoft,
           }}
@@ -360,8 +361,8 @@ export default function MonthlyTab({ refreshKey = 0, onEditEntry }: MonthlyTabPr
             <span
               className="text-[9px] font-bold uppercase tracking-widest px-2 py-0.5 rounded-full"
               style={{
-                backgroundColor: isDark ? 'rgba(74,222,128,0.15)' : 'rgba(22,163,74,0.1)',
-                color: accentIncome,
+                backgroundColor: `${accentIncome}${isDark ? '26' : '1A'}`,
+                color: onHero(accentIncome, 0.15),
               }}
             >
               {t('expenses.thisMonth')}
@@ -373,7 +374,7 @@ export default function MonthlyTab({ refreshKey = 0, onEditEntry }: MonthlyTabPr
           whileTap={{ scale: 0.9 }}
           onClick={() => setMonthOffset(o => o + 1)}
           disabled={isCurrentMonth}
-          className="p-2.5 rounded-2xl backdrop-blur-sm transition-colors disabled:opacity-30"
+          className="p-2.5 rounded-2xl backdrop-blur-sm transition-colors disabled:opacity-50"
           style={{
             backgroundColor: bgCard,
             border: `1px solid ${borderSubtle}`,
@@ -387,7 +388,7 @@ export default function MonthlyTab({ refreshKey = 0, onEditEntry }: MonthlyTabPr
       {/* Clear All button */}
       {entries.length > 0 && (
         <div className="flex justify-end">
-          <button onClick={() => setShowClearAll(true)} className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[10px] font-semibold" style={{ color: theme.accentExpense, backgroundColor: theme.accentExpense + '15' }}>
+          <button onClick={() => setShowClearAll(true)} className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[10px] font-semibold" style={{ color: readableOn(theme.accentExpense, theme.bgPrimary, 4.5, 0.09), backgroundColor: theme.accentExpense + '15' }}>
             <Trash2 size={11} /> {t('expenses.clearAllEntries', 'Clear All')}
           </button>
         </div>
@@ -401,8 +402,8 @@ export default function MonthlyTab({ refreshKey = 0, onEditEntry }: MonthlyTabPr
               <p className="font-bold text-base mb-2" style={{ color: textPrimary }}>{t('expenses.clearAllTitle', 'Clear All Entries?')}</p>
               <p className="text-sm mb-5" style={{ color: textSecondary }}>{t('expenses.clearAllMonthMsg', 'All entries for this month will be deleted. This cannot be undone.')}</p>
               <div className="flex gap-3">
-                <button onClick={() => setShowClearAll(false)} className="flex-1 py-2.5 rounded-xl text-sm font-medium" style={{ backgroundColor: borderSubtle, color: textSecondary }}>{t('common.cancel', 'Cancel')}</button>
-                <button onClick={handleClearAllMonth} className="flex-1 py-2.5 rounded-xl text-sm font-bold text-white" style={{ backgroundColor: theme.accentExpense }}>{t('expenses.clearAll', 'Clear All')}</button>
+                <button onClick={() => setShowClearAll(false)} className="flex-1 py-2.5 rounded-xl text-sm font-medium" style={{ backgroundColor: borderSubtle, color: textPrimary }}>{t('common.cancel', 'Cancel')}</button>
+                <button onClick={handleClearAllMonth} className="flex-1 py-2.5 rounded-xl text-sm font-bold" style={{ backgroundColor: theme.accentExpense, color: theme.onAccent }}>{t('expenses.clearAll', 'Clear All')}</button>
               </div>
             </motion.div>
           </motion.div>
@@ -419,8 +420,8 @@ export default function MonthlyTab({ refreshKey = 0, onEditEntry }: MonthlyTabPr
         className="rounded-3xl p-5 relative overflow-hidden"
         style={{
           background: isDark
-            ? 'linear-gradient(145deg, #1B3A2D 0%, #0F1923 50%, #1e1b4b 100%)'
-            : 'linear-gradient(145deg, #F7F4EF 0%, #FEFCF8 50%, #F5F3FF 100%)',
+            ? `linear-gradient(145deg, ${expenseTheme.light.accentPrimary} 0%, ${theme.bgPrimary} 50%, ${theme.bgInvestment} 100%)`
+            : `linear-gradient(145deg, ${theme.bgPrimary} 0%, ${bgCardElevated} 50%, ${theme.bgInvestment} 100%)`,
           border: `1px solid ${borderSubtle}`,
           boxShadow: shadowCard,
         }}
@@ -428,11 +429,11 @@ export default function MonthlyTab({ refreshKey = 0, onEditEntry }: MonthlyTabPr
         {/* Decorative orbs */}
         <div
           className="absolute -top-10 -right-10 w-40 h-40 rounded-full opacity-[0.07]"
-          style={{ background: 'radial-gradient(circle, #D97706, transparent)' }}
+          style={{ background: `radial-gradient(circle, ${accentGold}, transparent)` }}
         />
         <div
           className="absolute -bottom-8 -left-8 w-32 h-32 rounded-full opacity-[0.05]"
-          style={{ background: 'radial-gradient(circle, #16A34A, transparent)' }}
+          style={{ background: `radial-gradient(circle, ${accentIncome}, transparent)` }}
         />
 
         {/* Header */}
@@ -441,8 +442,8 @@ export default function MonthlyTab({ refreshKey = 0, onEditEntry }: MonthlyTabPr
             className="w-8 h-8 rounded-xl flex items-center justify-center"
             style={{
               background: isDark
-                ? 'linear-gradient(135deg, rgba(217,119,6,0.3), rgba(217,119,6,0.1))'
-                : 'linear-gradient(135deg, rgba(217,119,6,0.15), rgba(217,119,6,0.05))',
+                ? `linear-gradient(135deg, ${accentGold}4D, ${accentGold}1A)`
+                : `linear-gradient(135deg, ${accentGold}26, ${accentGold}0D)`,
             }}
           >
             <Wallet size={16} style={{ color: accentGold }} />
@@ -457,7 +458,7 @@ export default function MonthlyTab({ refreshKey = 0, onEditEntry }: MonthlyTabPr
           <div className="flex items-center gap-2.5">
             <div
               className="w-7 h-7 rounded-lg flex items-center justify-center"
-              style={{ backgroundColor: isDark ? 'rgba(74,222,128,0.1)' : 'rgba(22,163,74,0.08)' }}
+              style={{ backgroundColor: `${accentIncome}${isDark ? '1A' : '14'}` }}
             >
               <ArrowDownCircle size={14} style={{ color: accentIncome }} />
             </div>
@@ -473,8 +474,8 @@ export default function MonthlyTab({ refreshKey = 0, onEditEntry }: MonthlyTabPr
               <span
                 className="text-[10px] font-bold px-1.5 py-0.5 rounded-md"
                 style={{
-                  backgroundColor: isDark ? 'rgba(74,222,128,0.1)' : 'rgba(22,163,74,0.08)',
-                  color: summary.totalIncome >= prevSummary.totalIncome ? accentIncome : accentExpense,
+                  backgroundColor: `${accentIncome}${isDark ? '1A' : '14'}`,
+                  color: onHero(summary.totalIncome >= prevSummary.totalIncome ? accentIncome : accentExpense, 0.12),
                 }}
               >
                 {incomeChange.display}
@@ -489,7 +490,7 @@ export default function MonthlyTab({ refreshKey = 0, onEditEntry }: MonthlyTabPr
             <div className="flex items-center gap-2.5">
               <div
                 className="w-7 h-7 rounded-lg flex items-center justify-center"
-                style={{ backgroundColor: isDark ? 'rgba(248,113,113,0.1)' : 'rgba(220,38,38,0.08)' }}
+                style={{ backgroundColor: `${accentExpense}${isDark ? '1A' : '14'}` }}
               >
                 <ArrowUpCircle size={14} style={{ color: accentExpense }} />
               </div>
@@ -505,8 +506,8 @@ export default function MonthlyTab({ refreshKey = 0, onEditEntry }: MonthlyTabPr
                 <span
                   className="text-[10px] font-bold px-1.5 py-0.5 rounded-md"
                   style={{
-                    backgroundColor: isDark ? 'rgba(248,113,113,0.1)' : 'rgba(220,38,38,0.08)',
-                    color: expenseChange.color,
+                    backgroundColor: `${accentExpense}${isDark ? '1A' : '14'}`,
+                    color: onHero(expenseChange.color, 0.12),
                   }}
                 >
                   {expenseChange.display}
@@ -515,7 +516,7 @@ export default function MonthlyTab({ refreshKey = 0, onEditEntry }: MonthlyTabPr
             </div>
           </div>
           {monthSubsBilled > 0 && (
-            <p className="text-[10px] mt-1 ml-9" style={{ color: textMuted }}>
+            <p className="text-[10px] mt-1 ml-9" style={{ color: heroMuted }}>
               {fmtINR(summary.totalExpenses)} {t('expenses.logged', 'logged')}
               {' + '}
               {fmtINR(monthSubsBilled)} {t('expenses.recurringSubsLabel', 'recurring subscriptions')}
@@ -531,7 +532,7 @@ export default function MonthlyTab({ refreshKey = 0, onEditEntry }: MonthlyTabPr
             <div className="flex items-center gap-2.5">
               <div
                 className="w-7 h-7 rounded-lg flex items-center justify-center"
-                style={{ backgroundColor: isDark ? 'rgba(167,139,250,0.1)' : 'rgba(124,58,237,0.08)' }}
+                style={{ backgroundColor: `${accentInvestment}${isDark ? '1A' : '14'}` }}
               >
                 <Landmark size={14} style={{ color: accentInvestment }} />
               </div>
@@ -562,8 +563,8 @@ export default function MonthlyTab({ refreshKey = 0, onEditEntry }: MonthlyTabPr
               className="w-7 h-7 rounded-lg flex items-center justify-center"
               style={{
                 backgroundColor: isPositiveSavings
-                  ? (isDark ? 'rgba(74,222,128,0.12)' : 'rgba(22,163,74,0.08)')
-                  : (isDark ? 'rgba(248,113,113,0.12)' : 'rgba(220,38,38,0.08)'),
+                  ? `${accentIncome}${isDark ? '1F' : '14'}`
+                  : `${accentExpense}${isDark ? '1F' : '14'}`,
               }}
             >
               <PiggyBank size={14} style={{ color: isPositiveSavings ? accentIncome : accentExpense }} />
@@ -584,13 +585,13 @@ export default function MonthlyTab({ refreshKey = 0, onEditEntry }: MonthlyTabPr
         <div className="rounded-2xl p-3" style={{ backgroundColor: isDark ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.02)' }}>
           <div className="flex items-center justify-between mb-2">
             <div className="flex items-center gap-1.5">
-              <Target size={12} style={{ color: textMuted }} />
+              <Target size={12} style={{ color: heroMuted }} />
               <span className="text-[11px] font-semibold" style={{ color: textSecondary }}>
                 {t('expenses.savingsRate')}
               </span>
             </div>
             <div className="flex items-center gap-2">
-              <span className="text-xs font-bold" style={{ color: savingsRating.color }}>
+              <span className="text-xs font-bold" style={{ color: onHero(savingsRating.color) }}>
                 {fmtPct(savingsRate)}
               </span>
               <span
@@ -599,7 +600,7 @@ export default function MonthlyTab({ refreshKey = 0, onEditEntry }: MonthlyTabPr
                   backgroundColor: isDark
                     ? `${savingsRating.color}20`
                     : `${savingsRating.color}15`,
-                  color: savingsRating.color,
+                  color: onHero(savingsRating.color, 0.14),
                 }}
               >
                 {savingsRating.emoji} {t(savingsRating.labelKey)}
@@ -608,7 +609,7 @@ export default function MonthlyTab({ refreshKey = 0, onEditEntry }: MonthlyTabPr
           </div>
 
           {/* Progress bar */}
-          <div className="relative w-full h-2.5 rounded-full overflow-hidden" style={{ backgroundColor: isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.06)' }}>
+          <div className="relative w-full h-2.5 rounded-full overflow-hidden" style={{ backgroundColor: borderSubtle }}>
             <motion.div
               initial={{ width: 0 }}
               animate={{ width: `${Math.min(Math.max(savingsRate, 0), 100)}%` }}
@@ -625,8 +626,8 @@ export default function MonthlyTab({ refreshKey = 0, onEditEntry }: MonthlyTabPr
             />
           </div>
           <div className="flex justify-between mt-1">
-            <span className="text-[9px]" style={{ color: textMuted }}>0%</span>
-            <span className="text-[9px] font-semibold" style={{ color: textMuted, marginLeft: 'calc(20% - 20px)' }}>
+            <span className="text-[9px]" style={{ color: heroMuted }}>0%</span>
+            <span className="text-[9px] font-semibold" style={{ color: heroMuted, marginLeft: 'calc(20% - 20px)' }}>
               {t('expenses.target')} 20%
             </span>
             <span className="text-[9px] flex-1" />
@@ -651,13 +652,13 @@ export default function MonthlyTab({ refreshKey = 0, onEditEntry }: MonthlyTabPr
           const todayIso = (() => { const n = new Date(); return `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, '0')}-${String(n.getDate()).padStart(2, '0')}`; })();
           const peak = days.reduce((a, b) => (b.amt > a.amt ? b : a), days[0]);
           return (
-            <div className="rounded-2xl p-4 border" style={{ backgroundColor: isDark ? 'rgba(255,255,255,0.03)' : '#fff', borderColor: isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.06)' }}>
-              <p className="text-[11px] font-bold uppercase tracking-wider mb-3" style={{ color: textMuted }}>
+            <div className="rounded-2xl p-4 border" style={{ backgroundColor: isDark ? 'rgba(255,255,255,0.03)' : bgCard, borderColor: borderSubtle }}>
+              <p className="text-[11px] font-bold uppercase tracking-wider mb-3" style={{ color: heroMuted }}>
                 {t('expenses.spendCalendar', 'Spending calendar')}
               </p>
               <div className="grid grid-cols-7 gap-1 mb-1">
                 {['S', 'M', 'T', 'W', 'T', 'F', 'S'].map((w, i) => (
-                  <span key={i} className="text-center text-[9px] font-bold" style={{ color: textMuted }}>{w}</span>
+                  <span key={i} className="text-center text-[9px] font-bold" style={{ color: heroMuted }}>{w}</span>
                 ))}
               </div>
               <div className="grid grid-cols-7 gap-1">
@@ -677,10 +678,12 @@ export default function MonthlyTab({ refreshKey = 0, onEditEntry }: MonthlyTabPr
                       try { sessionStorage.setItem('fincalix_daily_jump_date', d.date); } catch { /* private mode */ }
                       window.dispatchEvent(new CustomEvent('fincalix:switch-expense-tab', { detail: 'daily' }));
                     }}
-                    className={`aspect-square rounded-lg flex items-center justify-center text-[10px] font-semibold transition-transform ${isFuture ? 'opacity-35 cursor-default' : 'active:scale-90'} ${d.date === todayIso ? 'ring-2 ring-brand-purple' : ''}`}
+                    className={`aspect-square rounded-lg flex items-center justify-center text-[10px] font-semibold transition-transform ${isFuture ? 'opacity-50 cursor-default' : 'active:scale-90'} ${d.date === todayIso ? 'ring-2 ring-brand-purple' : ''}`}
                     style={{
                       backgroundColor: d.amt > 0 ? `rgba(239,68,68,${0.12 + 0.55 * (d.amt / max)})` : (isDark ? 'rgba(255,255,255,0.04)' : 'rgba(0,0,0,0.03)'),
-                      color: d.amt / max > 0.55 ? '#fff' : undefined,
+                      // The heat is a red tint over the panel: the theme's main text colour
+                      // stays readable on every step of it, in both themes.
+                      color: textPrimary,
                     }}
                     title={isFuture ? undefined : `${d.date}: ₹${Math.round(d.amt).toLocaleString('en-IN')}`}>
                     {d.day}
@@ -689,7 +692,7 @@ export default function MonthlyTab({ refreshKey = 0, onEditEntry }: MonthlyTabPr
                 })}
               </div>
               {peak && peak.amt > 0 && (
-                <p className="text-[10px] mt-2.5 leading-relaxed" style={{ color: textMuted }}>
+                <p className="text-[10px] mt-2.5 leading-relaxed" style={{ color: heroMuted }}>
                   {t('expenses.spendCalendarPeak', 'Heaviest day: {{date}} — ₹{{amt}}', {
                     date: formatDateUI(new Date(peak.date + 'T00:00:00'), { day: 'numeric', month: 'short' }),
                     amt: Math.round(peak.amt).toLocaleString('en-IN'),
@@ -708,12 +711,12 @@ export default function MonthlyTab({ refreshKey = 0, onEditEntry }: MonthlyTabPr
           <div
             className="flex items-center gap-2 mt-3 px-3 py-2 rounded-xl"
             style={{
-              backgroundColor: isDark ? 'rgba(167,139,250,0.08)' : 'rgba(124,58,237,0.05)',
-              border: `1px solid ${isDark ? 'rgba(167,139,250,0.15)' : 'rgba(124,58,237,0.1)'}`,
+              backgroundColor: `${accentInvestment}${isDark ? '14' : '0D'}`,
+              border: `1px solid ${accentInvestment}${isDark ? '26' : '1A'}`,
             }}
           >
             <Info size={12} style={{ color: accentInvestment }} />
-            <span className="text-[11px] font-medium" style={{ color: isDark ? '#c4b5fd' : '#6d28d9' }}>
+            <span className="text-[11px] font-medium" style={{ color: onHero(accentInvestment, 0.1) }}>
               {summary.totalIncome > 0
                 ? t('expenses.investedAmount', {
                     amount: fmtINR(summary.totalInvestments),
@@ -776,7 +779,7 @@ export default function MonthlyTab({ refreshKey = 0, onEditEntry }: MonthlyTabPr
       >
         {SUB_TAB_CONFIG.map(tab => {
           const isActive = activeSubTab === tab.id;
-          const accent = isDark ? tab.accentDark : tab.accentLight;
+          const { accent, bg: tabBg } = subTabColors[tab.id];
           return (
             <motion.button
               key={tab.id}
@@ -786,9 +789,7 @@ export default function MonthlyTab({ refreshKey = 0, onEditEntry }: MonthlyTabPr
               style={
                 isActive
                   ? {
-                      background: isDark
-                        ? `linear-gradient(135deg, ${tab.bgDark}, ${tab.bgDark}cc)`
-                        : `linear-gradient(135deg, ${tab.bgLight}, ${tab.bgLight}cc)`,
+                      background: `linear-gradient(135deg, ${tabBg}, ${tabBg}cc)`,
                       color: accent,
                       border: `1px solid ${accent}30`,
                       boxShadow: `0 2px 8px ${accent}20`,
@@ -912,8 +913,8 @@ function BudgetVsActualCard({
             className="w-8 h-8 rounded-xl flex items-center justify-center"
             style={{
               background: isDark
-                ? 'linear-gradient(135deg, rgba(217,119,6,0.2), rgba(217,119,6,0.05))'
-                : 'linear-gradient(135deg, rgba(217,119,6,0.12), rgba(217,119,6,0.03))',
+                ? `linear-gradient(135deg, ${theme.accentGold}33, ${theme.accentGold}0D)`
+                : `linear-gradient(135deg, ${theme.accentGold}1F, ${theme.accentGold}08)`,
             }}
           >
             <BarChart3 size={16} style={{ color: theme.accentGold }} />
@@ -926,7 +927,7 @@ function BudgetVsActualCard({
           className="text-[10px] font-bold px-2.5 py-1 rounded-full"
           style={{
             backgroundColor: isDark ? `${status.color}20` : status.bgColor,
-            color: status.color,
+            color: isDark ? readableOn(status.color, theme.bgCard, 4.5, 0.14) : readableOn(status.color, status.bgColor),
           }}
         >
           {t(status.labelKey)}
@@ -962,7 +963,7 @@ function BudgetVsActualCard({
       </div>
 
       {/* Overall progress bar */}
-      <div className="relative w-full h-3 rounded-full overflow-hidden mb-2" style={{ backgroundColor: isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.06)' }}>
+      <div className="relative w-full h-3 rounded-full overflow-hidden mb-2" style={{ backgroundColor: theme.borderSubtle }}>
         <motion.div
           initial={{ width: 0 }}
           animate={{ width: `${Math.min(overallPct, 100)}%` }}
@@ -979,10 +980,8 @@ function BudgetVsActualCard({
         <span
           className="text-[11px] font-bold px-3 py-1 rounded-full"
           style={{
-            backgroundColor: isDark
-              ? (isUnder ? 'rgba(74,222,128,0.1)' : 'rgba(248,113,113,0.1)')
-              : (isUnder ? 'rgba(22,163,74,0.08)' : 'rgba(220,38,38,0.08)'),
-            color: isUnder ? theme.accentIncome : theme.accentExpense,
+            backgroundColor: `${isUnder ? theme.accentIncome : theme.accentExpense}${isDark ? '1A' : '14'}`,
+            color: readableOn(isUnder ? theme.accentIncome : theme.accentExpense, theme.bgCard, 4.5, 0.12),
           }}
         >
           {isUnder
@@ -1023,13 +1022,13 @@ function BudgetVsActualCard({
                           {catNameUI(cat, t) || item.categoryId}
                         </span>
                       </div>
-                      <span className="text-[10px] font-bold" style={{ color: barColor }}>
+                      <span className="text-[10px] font-bold" style={{ color: readableOn(barColor, theme.bgCard) }}>
                         {fmtINR(item.spent)} / {fmtINR(item.budgeted)}
                       </span>
                     </div>
                     <div
                       className="w-full h-2 rounded-full overflow-hidden"
-                      style={{ backgroundColor: isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.06)' }}
+                      style={{ backgroundColor: theme.borderSubtle }}
                     >
                       <motion.div
                         initial={{ width: 0 }}
@@ -1083,8 +1082,8 @@ function WeeklyBreakdownCard({ weeks, maxExpense, theme, isDark, t }: WeeklyBrea
           className="w-8 h-8 rounded-xl flex items-center justify-center"
           style={{
             background: isDark
-              ? 'linear-gradient(135deg, rgba(251,191,36,0.2), rgba(251,191,36,0.05))'
-              : 'linear-gradient(135deg, rgba(217,119,6,0.12), rgba(217,119,6,0.03))',
+              ? `linear-gradient(135deg, ${theme.accentGold}33, ${theme.accentGold}0D)`
+              : `linear-gradient(135deg, ${theme.accentGold}1F, ${theme.accentGold}08)`,
           }}
         >
           <Flame size={16} style={{ color: theme.accentGold }} />
@@ -1108,10 +1107,10 @@ function WeeklyBreakdownCard({ weeks, maxExpense, theme, isDark, t }: WeeklyBrea
               className="rounded-2xl p-3 transition-all"
               style={{
                 backgroundColor: isCurrent
-                  ? (isDark ? 'rgba(251,191,36,0.08)' : 'rgba(217,119,6,0.05)')
+                  ? `${theme.accentGold}${isDark ? '14' : '0D'}`
                   : (isDark ? 'rgba(255,255,255,0.02)' : 'rgba(0,0,0,0.01)'),
                 border: isCurrent
-                  ? `1px solid ${isDark ? 'rgba(251,191,36,0.2)' : 'rgba(217,119,6,0.15)'}`
+                  ? `1px solid ${theme.accentGold}${isDark ? '33' : '26'}`
                   : `1px solid transparent`,
               }}
             >
@@ -1128,7 +1127,7 @@ function WeeklyBreakdownCard({ weeks, maxExpense, theme, isDark, t }: WeeklyBrea
                       />
                     )}
                   </div>
-                  <p className="text-[9px]" style={{ color: theme.textMuted }}>{shortRangeUI(week.startDate, week.endDate, week.label)}</p>
+                  <p className="text-[9px]" style={{ color: theme.textSecondary }}>{shortRangeUI(week.startDate, week.endDate, week.label)}</p>
                 </div>
                 <div className="flex-1 h-5 rounded-full overflow-hidden relative" style={{ backgroundColor: isDark ? 'rgba(255,255,255,0.04)' : 'rgba(0,0,0,0.04)' }}>
                   <motion.div
@@ -1252,15 +1251,15 @@ function CategoryBreakdown({
                 </div>
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center justify-between mb-1">
-                    <span className="text-xs font-semibold truncate" style={{ color: theme.textPrimary }}>
+                    <span className="text-xs font-semibold min-w-0 break-words leading-tight" style={{ color: theme.textPrimary }}>
                       {labelUI(cat.categoryName, t)}
                     </span>
-                    <div className="flex items-center gap-2 ml-2">
+                    <div className="flex items-center gap-2 ml-2 flex-shrink-0">
                       <span
                         className="text-[9px] font-bold px-1.5 py-0.5 rounded-md"
                         style={{
                           backgroundColor: `${cat.categoryColor}15`,
-                          color: cat.categoryColor,
+                          color: readableOn(cat.categoryColor, theme.bgCard, 4.5, 0.09),
                         }}
                       >
                         {fmtPct(cat.percentage)}
@@ -1272,7 +1271,7 @@ function CategoryBreakdown({
                   </div>
                   <div
                     className="w-full h-1.5 rounded-full overflow-hidden"
-                    style={{ backgroundColor: isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.06)' }}
+                    style={{ backgroundColor: theme.borderSubtle }}
                   >
                     <motion.div
                       initial={{ width: 0 }}
@@ -1343,14 +1342,14 @@ function CategoryBreakdown({
                     {catInfo.icon}
                   </div>
                   <div className="flex-1 min-w-0">
-                    <p className="text-xs font-semibold truncate" style={{ color: theme.textPrimary }}>
+                    <p className="text-xs font-semibold break-words leading-tight" style={{ color: theme.textPrimary }}>
                       {noteUI(entry.description, t) || catInfo.name}
                     </p>
                     <p className="text-[10px]" style={{ color: theme.textMuted }}>
                       {fullDateUI(entry.date)}
                     </p>
                   </div>
-                  <span className="text-xs font-bold" style={{ color: accentColor }}>
+                  <span className="text-xs font-bold flex-shrink-0" style={{ color: accentColor }}>
                     {type === 'income' ? '+' : '-'}{fmtINR(entry.amount)}
                   </span>
                 </motion.div>
@@ -1368,8 +1367,8 @@ function CategoryBreakdown({
           transition={{ duration: 0.3, delay: 0.2 }}
           className="rounded-2xl p-4"
           style={{
-            backgroundColor: isDark ? 'rgba(167,139,250,0.06)' : 'rgba(124,58,237,0.04)',
-            border: `1px solid ${isDark ? 'rgba(167,139,250,0.15)' : 'rgba(124,58,237,0.1)'}`,
+            backgroundColor: `${theme.accentInvestment}${isDark ? '0F' : '0A'}`,
+            border: `1px solid ${theme.accentInvestment}${isDark ? '26' : '1A'}`,
           }}
         >
           <div className="flex items-start gap-2.5">

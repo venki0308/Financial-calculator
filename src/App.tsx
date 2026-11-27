@@ -10,6 +10,7 @@ import { useScrollToTop } from './hooks/useScrollToTop';
 import { useTrackCalculator } from './hooks/useTrackCalculator';
 import { AnalyticsService } from './services/analyticsService';
 import { setupErrorHandling } from './utils/errorHandler';
+import { runBackHandler } from './utils/backStack';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { CibilProvider } from './context/CibilContext';
 import { FeatureFlagService } from './services/featureFlags.service';
@@ -420,6 +421,8 @@ function AppContent() {
         if (!Capacitor.isNativePlatform()) return;
 
         const backHandler = CapApp.addListener('backButton', () => {
+            // An open sheet, dialog or calendar closes first; Back leaves the screen only when none is open.
+            if (runBackHandler()) return;
             if (pathRef.current === '/') {
                 const now = Date.now();
                 if (lastBackPress.current && now - lastBackPress.current < BACK_EXIT_MS) {

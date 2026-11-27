@@ -5,6 +5,7 @@ import { ArrowLeft, ChevronDown, ChevronUp, Save, Check, ShieldAlert, FileText, 
 import { motion, AnimatePresence } from 'framer-motion';
 import { formatINR } from '../utils/calculations';
 import { exportToPDF, exportToExcel, getEnglishT, ExportConfig } from '../utils/exportReport';
+import { lightColors } from '../theme/colors';
 import { useCalculatorStore } from '../store/useCalculatorStore';
 import { useLiveStatusStore } from '../store/useLiveStatusStore';
 import DateInput from '../components/DateInput';
@@ -241,9 +242,9 @@ export default function EPFCalculator() {
             chart: {
                 type: 'pie',
                 segments: [
-                    { label: te('epf.employeeContributions', 'Employee Contributions'), value: result.totalEmp, color: '#4F46E5' },
-                    { label: te('epf.employerContributions', 'Employer Contributions'), value: result.totalEmployer, color: '#F59E0B' },
-                    { label: te('epf.interestEarned', 'Interest Earned'), value: result.totalInterest, color: '#10B981' },
+                    { label: te('epf.employeeContributions', 'Employee Contributions'), value: result.totalEmp, color: lightColors.chartPrincipal },
+                    { label: te('epf.employerContributions', 'Employer Contributions'), value: result.totalEmployer, color: lightColors.chart4 },
+                    { label: te('epf.interestEarned', 'Interest Earned'), value: result.totalInterest, color: lightColors.chartInterest },
                 ],
             },
             projectionTitle: te('epf.yearlyGrowthSchedule', 'Yearly Growth Schedule'),
@@ -396,16 +397,17 @@ export default function EPFCalculator() {
                         {fmtINR(result.corpus)}
                     </p>
                     
-                    <div className="grid grid-cols-3 gap-2 mb-4">
-                        <div className="p-2.5 rounded-xl bg-background border border-border/50">
+                    {/* Three across; a tile that cannot hold its amount (large text) moves to the next row. */}
+                    <div className="flex flex-wrap gap-2 mb-4">
+                        <div className="flex-1 basis-[30%] p-2.5 rounded-xl bg-background border border-border/50">
                             <p className="text-muted-foreground text-[9px] uppercase font-bold mb-0.5">{t('epf.yourShare')}</p>
                             <p className="text-foreground font-black text-xs">{fmtINR(result.totalEmp)}</p>
                         </div>
-                        <div className="p-2.5 rounded-xl bg-brand-gold/5 border border-brand-gold/20">
-                            <p className="text-brand-gold/80 text-[9px] uppercase font-bold mb-0.5">{t('epf.employerEPF')}</p>
+                        <div className="flex-1 basis-[30%] p-2.5 rounded-xl bg-brand-gold/5 border border-brand-gold/20">
+                            <p className="text-brand-gold text-[9px] uppercase font-bold mb-0.5">{t('epf.employerEPF')}</p>
                             <p className="text-brand-gold font-black text-xs">{fmtINR(result.totalEmployer)}</p>
                         </div>
-                        <div className="p-2.5 rounded-xl bg-brand-green/10 border border-brand-green/20">
+                        <div className="flex-1 basis-[30%] p-2.5 rounded-xl bg-brand-green/10 border border-brand-green/20">
                             <p className="text-brand-green text-[9px] uppercase font-bold mb-0.5">{t('epf.interestGained')}</p>
                             <p className="text-brand-green font-black text-xs">+{fmtINR(result.totalInterest)}</p>
                         </div>
@@ -416,8 +418,8 @@ export default function EPFCalculator() {
                 <div className={`p-4 rounded-2xl border flex items-start gap-3 ${insight.type === 'warn' ? 'bg-amber-500/10 border-amber-500/30' : insight.type === 'success' ? 'bg-brand-green/10 border-brand-green/30' : 'bg-brand-gold/10 border-brand-gold/30'}`}>
                     <BrainCircuit size={18} className={`shrink-0 mt-0.5 ${insight.type === 'warn' ? 'text-amber-500' : insight.type === 'success' ? 'text-brand-green' : 'text-brand-gold'}`} />
                     <div>
-                        <p className={`text-[10px] font-black uppercase tracking-wider mb-1 ${insight.type === 'warn' ? 'text-amber-600' : insight.type === 'success' ? 'text-brand-green' : 'text-brand-gold'}`}>{t('epf.smartInsight')}</p>
-                        <p className={`text-xs font-medium leading-relaxed ${insight.type === 'warn' ? 'text-amber-700 dark:text-amber-400' : insight.type === 'success' ? 'text-emerald-700 dark:text-emerald-400' : 'text-yellow-700 dark:text-yellow-400'}`}>{insight.msg}</p>
+                        <p className={`text-[10px] font-black uppercase tracking-wider mb-1 ${insight.type === 'warn' ? 'text-amber-800 dark:text-amber-400' : insight.type === 'success' ? 'text-brand-green' : 'text-brand-gold'}`}>{t('epf.smartInsight')}</p>
+                        <p className={`text-xs font-medium leading-relaxed ${insight.type === 'warn' ? 'text-amber-800 dark:text-amber-400' : insight.type === 'success' ? 'text-emerald-700 dark:text-emerald-400' : 'text-yellow-700 dark:text-yellow-400'}`}>{insight.msg}</p>
                     </div>
                 </div>
 
@@ -537,8 +539,8 @@ export default function EPFCalculator() {
                                     
                                     {/* Retirement Readiness */}
                                     <div className="p-4 rounded-2xl bg-brand-purple/5 border border-brand-purple/10">
-                                         <p className="text-brand-purple/80 text-[10px] uppercase font-bold tracking-wider mb-2">{t('epf.retirementReadiness')}</p>
-                                         <p className="text-xs text-brand-purple/90 font-medium mb-3">{t('epf.retirementReadinessDesc')}</p>
+                                         <p className="text-brand-purple text-[10px] uppercase font-bold tracking-wider mb-2">{t('epf.retirementReadiness')}</p>
+                                         <p className="text-xs text-brand-purple font-medium mb-3">{t('epf.retirementReadinessDesc')}</p>
                                          <div className="flex justify-between items-center bg-background rounded-xl p-3 border border-border/50">
                                              <div>
                                                  <p className="text-[10px] text-muted-foreground uppercase font-bold">{t('epf.targetNeeded')}</p>

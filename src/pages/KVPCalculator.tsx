@@ -9,6 +9,7 @@ import { useLiveDefault, useLiveRates } from '../hooks/useLiveRates';
 import RatesAsOf from '../components/RatesAsOf';
 import { smallSavingsQuarterLabel, recommendationText } from '../utils/saveUiLabels';
 import { exportToPDF, exportToExcel, ExportConfig } from '../utils/exportReport';
+import { lightColors } from '../theme/colors';
 import { useCalculatorStore } from '../store/useCalculatorStore';
 import TaxInputGroup from '../components/TaxInputGroup';
 import RiskCategoryTags from '../components/RiskCategoryTags';
@@ -174,8 +175,8 @@ export default function KVPCalculator() {
             chart: {
                 type: 'pie',
                 segments: [
-                    { label: 'Principal Invested', value: investment, color: '#4F46E5' },
-                    { label: 'Interest Earned', value: result.totalInterest, color: '#10B981' },
+                    { label: 'Principal Invested', value: investment, color: lightColors.chartPrincipal },
+                    { label: 'Interest Earned', value: result.totalInterest, color: lightColors.chartInterest },
                 ],
             },
             projectionTitle: 'Yearly Growth',
@@ -325,15 +326,16 @@ export default function KVPCalculator() {
                 </div>
 
                 <div className="rounded-2xl bg-gradient-to-br from-brand-green/20 to-emerald-500/10 border border-brand-green/30 p-5">
-                    <p className="text-muted-foreground text-xs font-medium mb-1">{t('kvp.maturityAmountDoubled')}</p>
+                    {/* On the tinted card: secondary text for labels, so they pass in the light theme. */}
+                    <p className="text-slate-400 text-xs font-medium mb-1">{t('kvp.maturityAmountDoubled')}</p>
                     <p className="text-foreground font-bold text-3xl">{fmtINR(result.maturity)}</p>
                     <div className="mt-3 grid grid-cols-2 gap-3">
                         <div>
-                            <p className="text-muted-foreground text-[11px]">{t('kvp.investment')}</p>
+                            <p className="text-slate-400 text-[11px]">{t('kvp.investment')}</p>
                             <p className="text-foreground font-bold text-base">{fmtINR(investment)}</p>
                         </div>
                         <div>
-                            <p className="text-muted-foreground text-[11px]">{t('kvp.doublesIn')}</p>
+                            <p className="text-slate-400 text-[11px]">{t('kvp.doublesIn')}</p>
                             <p className="text-brand-blue font-bold text-base">{doublingYears}y {doublingMonthsRem}m</p>
                         </div>
                     </div>
@@ -415,7 +417,7 @@ export default function KVPCalculator() {
                                                 <p className="text-foreground font-bold text-sm">{result.cagr.toFixed(2)}%</p>
                                             </div>
                                             <div className="bg-brand-green/10 border border-brand-green/20 rounded-xl p-3">
-                                                <p className="text-brand-green/80 text-[10px] mb-1 font-semibold">{t('kvp.postTaxCAGR')}</p>
+                                                <p className="text-brand-green text-[10px] mb-1 font-semibold">{t('kvp.postTaxCAGR')}</p>
                                                 <p className="text-brand-green font-bold text-sm">{result.postTaxCAGR.toFixed(2)}%</p>
                                             </div>
                                         </div>

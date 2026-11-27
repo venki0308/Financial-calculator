@@ -342,8 +342,8 @@ export default function ScientificCalculator() {
         <div className="max-w-md mx-auto px-4 pt-14 pb-4 animate-fade-in bg-background h-[100dvh] flex flex-col">
             {/* Header / Mode Tab Bar */}
             <div className="flex items-center gap-2 mb-4 shrink-0">
-                <button onClick={() => navigate(-1)} className="p-2 -ml-2 text-slate-600 dark:text-slate-400 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
-                    <ArrowLeft size={20} />
+                <button onClick={() => navigate(-1)} className="p-2 rounded-xl bg-card border border-border">
+                    <ArrowLeft size={18} className="text-muted-foreground" />
                 </button>
                 <div className="flex flex-1 gap-1 bg-muted border border-border rounded-xl p-1 shadow-inner">
                     {(['normal', 'scientific', 'programming'] as CalcMode[]).map(m => (
@@ -443,23 +443,24 @@ export default function ScientificCalculator() {
                         )}
                         <div className="flex gap-3 absolute top-4 right-5 items-center">
                             {calcMode === 'scientific' && (
-                                <span className="text-[10px] font-bold px-1.5 py-0.5 bg-background/50 rounded text-muted-foreground border border-border shadow-sm">{isDeg ? 'DEG' : 'RAD'}</span>
+                                <span className="text-[10px] font-bold px-1.5 py-0.5 bg-background/50 rounded text-foreground/70 border border-border shadow-sm">{isDeg ? 'DEG' : 'RAD'}</span>
                             )}
                             <button onClick={() => setShowHistory(p => !p)} className="text-muted-foreground hover:text-brand-purple transition-colors p-1.5 bg-background/50 rounded-full border border-border shadow-sm">
                                 <Clock size={14} />
                             </button>
                         </div>
-                        <div ref={displayRef} className="w-full text-right text-muted-foreground text-sm min-h-[24px] overflow-x-auto whitespace-nowrap scrollbar-hide mb-2 mt-6 font-medium tracking-wide">
+                        <div ref={displayRef} className="w-full text-right text-foreground/70 text-sm min-h-[24px] overflow-x-auto whitespace-nowrap scrollbar-hide mb-2 mt-6 font-medium tracking-wide">
                             {expression || '0'}
                         </div>
+                        {/* The padding with the same negative margin keeps the tall digits inside this scroll box (they were cut off at the bottom). */}
                         <div
-                            className="w-full text-right text-foreground text-5xl font-black overflow-x-auto whitespace-nowrap scrollbar-hide cursor-pointer tracking-tight"
+                            className="w-full text-right text-foreground text-5xl font-black overflow-x-auto whitespace-nowrap scrollbar-hide cursor-pointer tracking-tight py-2.5 -my-2.5"
                             onClick={() => result && copyText(result, 'result')}
                         >
                             {result
                                 ? (result === 'Error' ? t('loanUi.calcError', 'Error') : ((asFraction && toFraction(parseFloat(result))) || result))
                                 : livePreview
-                                    ? <span className="text-muted-foreground/50">{livePreview}</span>
+                                    ? <span className="text-muted-foreground">{livePreview}</span>
                                     : ''}
                             {result && (
                                 <span className="ml-2 text-brand-purple/80 align-middle">

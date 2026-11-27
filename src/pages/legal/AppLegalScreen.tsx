@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { ArrowLeft } from 'lucide-react';
 import { useAppColors } from '../../theme/useAppColors';
+import { openExternal } from '../../utils/openExternal';
 import { LANG_OPTIONS, LangSelector, LegalText, type Lang, type LegalDoc } from './LegalLayout';
 
 /**
@@ -23,9 +24,17 @@ export default function AppLegalScreen({ doc }: { doc: LegalDoc }) {
 
     // The text links to /privacy-policy and /data-privacy with plain <a href> (the website has no
     // router); inside the app follow them with the router instead of reloading the app.
+    // Outside pages (india.gov.in, incometax.gov.in, rbi.org.in, fincalix.com) are plain target=_blank
+    // links in the text; inside the app they go through openExternal(), like the official-source links,
+    // so on Android they open in the in-app browser and Back returns here.
     const followInAppLinks = (e: MouseEvent) => {
         const a = (e.target as HTMLElement).closest('a');
         const href = a?.getAttribute('href') || '';
+        if (a && /^https?:\/\//i.test(href)) {
+            e.preventDefault();
+            void openExternal(href);
+            return;
+        }
         if (a && href.startsWith('/') && !a.target) {
             e.preventDefault();
             navigate(href);

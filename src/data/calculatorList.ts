@@ -1,4 +1,6 @@
 import { Calculator, FileText, Clock, Percent, PiggyBank, Landmark, Wallet, TrendingUp, LayoutGrid, RefreshCcw, ArrowUpRight, DollarSign, Target, GraduationCap, Heart, BarChart3, Minus, Building2, Car, Bike, Receipt, Sparkles, History, Briefcase, Mail, CreditCard, GitCompare, Calendar, Globe, Shield, Gem, Home } from 'lucide-react';
+import { calcNameKey } from '../utils/appUiCalcName';
+import { darkColors, lightColors } from '../theme/colors';
 
 export interface CalcItem { 
     nameKey: string; 
@@ -93,3 +95,79 @@ export const appTools: CalcItem[] = [
     { nameKey: 'biz.title', descKey: 'biz.subtitle', icon: Briefcase, color: '#F97316', path: '/business-tracker', category: 'planning', keywords: ['business', 'shop', 'income', 'expense', 'daily'] },
     { nameKey: 'myLoans.title', descKey: 'myLoans.subtitle', icon: Landmark, color: '#3B82F6', path: '/my-loans', category: 'loans', keywords: ['loan tracker', 'my loan', 'my loans', 'outstanding', 'balance', 'loan balance', 'emis paid', 'loan', 'tracker', 'emi', 'foreclosure', 'part payment', 'prepayment'] },
 ];
+
+// ── One source for a tool's accent colour, icon and route ───────────────────
+// Home, the Calculators list, Saved and History all read the entries above; none keeps its own copy.
+
+/** The registry entry of a route (calculators first, then the app's own tools). */
+export function calcByPath(path: string): CalcItem | undefined {
+    return allCalcs.find((c) => c.path === path) ?? appTools.find((c) => c.path === path);
+}
+
+/** Saved names whose calculator is now part of another screen, by translated-name key. */
+const SAVED_KEY_ROUTES: Record<string, string> = {
+    'calculators.advancedSip.name': '/calculator/sip',
+    'calculators.stepUpSip.name': '/calculator/sip',
+    'calculators.goalSip.name': '/calculator/sip',
+    'calculators.goalPlanner.name': '/goal-planner',
+};
+/** Saved names that are a mode of a screen, not a calculator name. */
+const SAVED_TYPE_ROUTES: Record<string, string> = {
+    'villa construction': '/calculator/property',
+    'land value': '/calculator/property',
+    'flat price': '/calculator/property',
+    'live loan status': '/my-loans',
+};
+
+/**
+ * The tool that saved a calculation (`Calculation.calculatorType`, e.g. 'FD Calculator', 'swp',
+ * 'GST Calculator (reverse)'), or undefined when the saved name is not a known English name.
+ */
+export function calcForSavedType(calculatorType: string | undefined | null): CalcItem | undefined {
+    if (!calculatorType) return undefined;
+    const plain = calculatorType.replace(/\s*\([^)]*\)\s*$/, '');
+    const key = calcNameKey(plain);
+    const route = (key && SAVED_KEY_ROUTES[key]) || SAVED_TYPE_ROUTES[plain.toLowerCase().trim()];
+    if (route) return calcByPath(route);
+    if (!key) return undefined;
+    return allCalcs.find((c) => c.nameKey === key) ?? appTools.find((c) => c.nameKey === key);
+}
+
+const channels = (hex: string): [number, number, number] | null => {
+    const h = hex.trim().replace('#', '');
+    const full = h.length === 3 ? h.split('').map((x) => x + x).join('') : h;
+    if (!/^[0-9a-f]{6}$/i.test(full)) return null;
+    return [0, 2, 4].map((i) => parseInt(full.slice(i, i + 2), 16)) as [number, number, number];
+};
+const luminance = (rgb: number[]): number => {
+    const [r, g, b] = rgb.map((v) => { const s = v / 255; return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4; });
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+};
+const contrast = (a: number[], b: number[]): number => {
+    const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+    return (hi + 0.05) / (lo + 0.05);
+};
+const mix = (a: number[], b: number[], k: number): number[] => a.map((v, i) => Math.round(v + (b[i] - v) * k));
+const inkCache = new Map<string, string>();
+
+/**
+ * The shade of an accent colour to draw icons and text in: the same hue, darkened (light theme) or
+ * lightened (dark theme) until it has `min` contrast on that theme's surface and on the accent's own
+ * tint (`${color}15`, `${color}20`). The accent itself stays the colour of the tile.
+ * `tint` is the strongest tint (0 to 1) the ink sits on.
+ */
+export function accentInk(color: string, isDark: boolean, min = 4.5, tint = 0.125): string {
+    const id = `${color}|${isDark}|${min}|${tint}`;
+    const hit = inkCache.get(id);
+    if (hit) return hit;
+    const rgb = channels(color);
+    const base = channels(isDark ? darkColors.card : lightColors.bg);
+    if (!rgb || !base) return color;
+    const surface = mix(base, rgb, tint);
+    const end = isDark ? [255, 255, 255] : [0, 0, 0];
+    let ink: number[] = rgb;
+    for (let k = 0; k <= 1 && contrast(ink, surface) < min; k += 0.04) ink = mix(rgb, end, k);
+    const out = '#' + ink.map((v) => v.toString(16).padStart(2, '0')).join('');
+    inkCache.set(id, out);
+    return out;
+}

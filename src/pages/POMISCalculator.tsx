@@ -294,7 +294,7 @@ export default function POMISCalculator() {
                     <div>
                         <div className="flex justify-between items-center mb-1">
                             <label className="text-muted-foreground text-xs font-medium">{t('pomis.totalInvestment')}</label>
-                            <p className="text-brand-blue/80 text-[10px] font-medium">{t('pomis.max')}: {isJoint ? '₹15L' : '₹9L'}</p>
+                            <p className="text-brand-blue text-[10px] font-medium">{t('pomis.max')}: {isJoint ? '₹15L' : '₹9L'}</p>
                         </div>
                         <div className="relative">
                             <span className="absolute left-4 top-1/2 -translate-y-1/2 text-muted-foreground font-medium">₹</span>
@@ -343,16 +343,17 @@ export default function POMISCalculator() {
                 </div>
 
                 <div className="rounded-2xl bg-gradient-to-br from-brand-blue/20 to-blue-500/10 border border-brand-blue/30 p-5">
-                    <p className="text-muted-foreground text-xs font-medium mb-1">{t('pomis.grossMonthlyIncome')}</p>
+                    {/* On the tinted card: secondary text for labels and a darker green, so both pass in the light theme. */}
+                    <p className="text-slate-400 text-xs font-medium mb-1">{t('pomis.grossMonthlyIncome')}</p>
                     <p className="text-foreground font-bold text-3xl">{fmtINR(result.monthlyIncome)}</p>
                     <div className="mt-3 grid grid-cols-2 gap-3">
                         <div>
-                            <p className="text-muted-foreground text-[11px]">{t('pomis.investedAmount')}</p>
+                            <p className="text-slate-400 text-[11px]">{t('pomis.investedAmount')}</p>
                             <p className="text-foreground font-bold text-base">{fmtINR(result.clampedInvestment)}</p>
                         </div>
                         <div>
-                            <p className="text-muted-foreground text-[11px]">{t('pomis.totalEarnings5y')}</p>
-                            <p className="text-brand-green font-bold text-base">{fmtINR(result.totalInterest)}</p>
+                            <p className="text-slate-400 text-[11px]">{t('pomis.totalEarnings5y')}</p>
+                            <p className="text-emerald-800 dark:text-emerald-400 font-bold text-base">{fmtINR(result.totalInterest)}</p>
                         </div>
                     </div>
                 </div>

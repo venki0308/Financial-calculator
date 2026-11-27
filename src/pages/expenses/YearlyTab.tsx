@@ -4,7 +4,8 @@ import { ChevronLeft, ChevronRight, TrendingUp, BarChart3, Calendar, Trash2 } fr
 import { useTranslation } from 'react-i18next';
 import { monthShortUI } from '../../utils/appUiDates';
 import { catNameUI, labelUI } from '../../utils/appUiLabels';
-import { useExpenseTheme, getSavingsRating, TYPE_COLORS, formatChange } from '../../theme/expenseTheme';
+import { useExpenseTheme, expenseTheme, getSavingsRating, TYPE_COLORS, formatChange } from '../../theme/expenseTheme';
+import { readableOn } from './expenseColors';
 import type { Entry } from '../../types/expense';
 import { getEntriesForMonth, getEntriesForYear, getEntriesForDateRange, getCategoryById, deleteEntriesInRange } from '../../utils/expenseStorage';
 import {
@@ -26,6 +27,7 @@ import {
 // Subscription store bridge — BUG 5.1 fix: per-month expenses must
 // include actually-billed sub amounts.
 import { useBudgetTrackerStore } from '../../store/useBudgetTrackerStore';
+import { useBackClose } from '../../utils/backStack';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type TFn = (key: string, options?: any) => string;
@@ -46,6 +48,7 @@ export default function YearlyTab({ refreshKey = 0 }: YearlyTabProps) {
 
   const [yearOffset, setYearOffset] = useState(0);
   const [showClearAll, setShowClearAll] = useState(false);
+  useBackClose(showClearAll, () => setShowClearAll(false));
   const [localRefresh, setLocalRefresh] = useState(0);
 
   const yearRange = useMemo(() => getYearRange(yearOffset), [yearOffset]);
@@ -198,7 +201,7 @@ export default function YearlyTab({ refreshKey = 0 }: YearlyTabProps) {
           categoryId: SUBS_ID,
           categoryName: def?.name ?? 'Subscriptions',
           categoryIcon: def?.icon ?? '📱',
-          categoryColor: def?.color ?? '#8b5cf6',
+          categoryColor: def?.color ?? theme.accentInvestment,
           amount: annualSubsBilled,
           percentage: 0, // recomputed below
           count: 0,
@@ -254,7 +257,7 @@ export default function YearlyTab({ refreshKey = 0 }: YearlyTabProps) {
       {/* Clear All button */}
       {yearEntries.length > 0 && (
         <div className="flex justify-end">
-          <button onClick={() => setShowClearAll(true)} className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[10px] font-semibold" style={{ color: theme.accentExpense, backgroundColor: theme.accentExpense + '15' }}>
+          <button onClick={() => setShowClearAll(true)} className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[10px] font-semibold" style={{ color: readableOn(theme.accentExpense, theme.bgPrimary, 4.5, 0.09), backgroundColor: theme.accentExpense + '15' }}>
             <Trash2 size={11} /> {t('expenses.clearAllEntries', 'Clear All')}
           </button>
         </div>
@@ -268,8 +271,8 @@ export default function YearlyTab({ refreshKey = 0 }: YearlyTabProps) {
               <p className="font-bold text-base mb-2" style={{ color: theme.textPrimary }}>{t('expenses.clearAllTitle', 'Clear All Entries?')}</p>
               <p className="text-sm mb-5" style={{ color: theme.textSecondary }}>{t('expenses.clearAllYearMsg', 'All entries for this year will be deleted. This cannot be undone.')}</p>
               <div className="flex gap-3">
-                <button onClick={() => setShowClearAll(false)} className="flex-1 py-2.5 rounded-xl text-sm font-medium" style={{ backgroundColor: theme.borderSubtle, color: theme.textSecondary }}>{t('common.cancel', 'Cancel')}</button>
-                <button onClick={handleClearAllYear} className="flex-1 py-2.5 rounded-xl text-sm font-bold text-white" style={{ backgroundColor: theme.accentExpense }}>{t('expenses.clearAll', 'Clear All')}</button>
+                <button onClick={() => setShowClearAll(false)} className="flex-1 py-2.5 rounded-xl text-sm font-medium" style={{ backgroundColor: theme.borderSubtle, color: theme.textPrimary }}>{t('common.cancel', 'Cancel')}</button>
+                <button onClick={handleClearAllYear} className="flex-1 py-2.5 rounded-xl text-sm font-bold" style={{ backgroundColor: theme.accentExpense, color: theme.onAccent }}>{t('expenses.clearAll', 'Clear All')}</button>
               </div>
             </motion.div>
           </motion.div>
@@ -364,7 +367,7 @@ function YearNavigator({ year, isCurrentYear, onPrev, onNext, theme, t }: YearNa
         whileTap={{ scale: 0.9 }}
         onClick={onNext}
         disabled={isCurrentYear}
-        className="w-10 h-10 rounded-xl flex items-center justify-center disabled:opacity-30"
+        className="w-10 h-10 rounded-xl flex items-center justify-center disabled:opacity-50"
         style={{ backgroundColor: theme.bgCardElevated, border: `1px solid ${theme.borderSubtle}` }}
       >
         <ChevronRight size={18} style={{ color: theme.textSecondary }} />
@@ -384,6 +387,9 @@ interface AnnualSummaryCardProps {
 function AnnualSummaryCard({ summary, theme, t }: AnnualSummaryCardProps) {
   const rating = getSavingsRating(summary.savingsRate);
   const isDark = theme.isDark;
+  // The card is a gradient: text set in the rating colour is measured against its
+  // least favourable stop (the lightest in dark, the tinted end in light).
+  const ratingSurface = isDark ? expenseTheme.light.accentPrimary : theme.bgInvestment;
 
   const items = [
     {
@@ -424,8 +430,8 @@ function AnnualSummaryCard({ summary, theme, t }: AnnualSummaryCardProps) {
       className="rounded-2xl p-4 relative overflow-hidden"
       style={{
         background: isDark
-          ? 'linear-gradient(145deg, #1B3A2D 0%, #0F1923 60%, #1e1b4b 100%)'
-          : 'linear-gradient(145deg, #F0FDF4 0%, #FEFCF8 50%, #F5F3FF 100%)',
+          ? `linear-gradient(145deg, ${expenseTheme.light.accentPrimary} 0%, ${theme.bgPrimary} 60%, ${theme.bgInvestment} 100%)`
+          : `linear-gradient(145deg, ${theme.bgIncome} 0%, ${theme.bgCardElevated} 50%, ${theme.bgInvestment} 100%)`,
         boxShadow: theme.shadowCard,
         border: `1px solid ${theme.borderSubtle}`,
       }}
@@ -481,7 +487,7 @@ function AnnualSummaryCard({ summary, theme, t }: AnnualSummaryCardProps) {
             <span className="text-[11px] font-bold block" style={{ color: theme.textPrimary }}>
               {t('expenses.annualSavingsRate')}
             </span>
-            <span className="text-[9px] font-semibold" style={{ color: rating.color }}>
+            <span className="text-[9px] font-semibold" style={{ color: readableOn(rating.color, ratingSurface, 5.2) }}>
               {t(rating.labelKey)}
             </span>
           </div>
@@ -490,7 +496,7 @@ function AnnualSummaryCard({ summary, theme, t }: AnnualSummaryCardProps) {
           className="text-sm font-extrabold px-3 py-1 rounded-full"
           style={{
             backgroundColor: `${rating.color}20`,
-            color: rating.color,
+            color: readableOn(rating.color, ratingSurface, 5.2, 0.14),
           }}
         >
           {fmtPct(summary.savingsRate)}
@@ -726,7 +732,7 @@ function TopSpendingCategories({ categories, totalExpenses, theme, t }: TopSpend
               <div className="flex-1 min-w-0">
                 <div className="flex items-center justify-between mb-1">
                   <span
-                    className="text-xs font-semibold truncate"
+                    className="text-xs font-semibold min-w-0 break-words leading-tight"
                     style={{ color: theme.textPrimary }}
                   >
                     {displayName}

@@ -59,7 +59,8 @@ export default function Layout() {
             </main>
 
             <nav data-bottom-nav className="fixed bottom-0 left-0 right-0 mx-auto w-full max-w-[428px] bg-white dark:bg-[#0F172A] border-t border-slate-200 dark:border-[#1E293B] z-[9999] safe-area-bottom">
-                <div className="flex items-center justify-around h-20 px-2 pb-1">
+                {/* Five equal columns, so a long label or a large system font can never push a tab off the screen. */}
+                <div className="grid grid-cols-5 items-center h-20 px-1 pb-1">
                     {tabs.map(({ to, icon: Icon, label }) => {
                         const homeSubPages = ['/', '/app', '/financial-advisor', '/goal-planner', '/compare', '/world-clock', '/notifications', '/insurance-compare', '/budget-tracker'];
                         const calcSubPages = ['/two-wheeler-loan', '/gold-loan', '/cibil-score', '/cibil-profile'];
@@ -70,14 +71,14 @@ export default function Layout() {
                 (to === '/schemes' && location.pathname.startsWith('/scheme/')) ||
                 (to === '/profile' && (location.pathname === '/settings' || location.pathname === '/about'));
                         return (
-                            <NavLink key={to} to={to} className="flex flex-col items-center gap-1 py-1 px-3">
+                            <NavLink key={to} to={to} className="flex flex-col items-center justify-center gap-1 py-1 px-0.5 min-w-0 min-h-[48px]">
                                 <motion.div
                                     whileTap={{ scale: 0.85 }}
                                     className={`p-2 rounded-xl transition-colors duration-200 ${isActive ? 'bg-indigo-50 dark:bg-indigo-500/10' : ''}`}
                                 >
-                                    <Icon size={24} className={isActive ? 'text-indigo-600 dark:text-[#4F46E5]' : 'text-slate-500 dark:text-[#94A3B8]'} strokeWidth={isActive ? 2.5 : 2} />
+                                    <Icon size={24} className={isActive ? 'text-indigo-600 dark:text-indigo-400' : 'text-slate-500 dark:text-[#94A3B8]'} strokeWidth={isActive ? 2.5 : 2} />
                                 </motion.div>
-                                <span className={`text-[10px] font-semibold ${isActive ? 'text-indigo-600 dark:text-[#4F46E5]' : 'text-slate-500 dark:text-[#94A3B8]'}`}>{label}</span>
+                                <span className={`max-w-full truncate text-[10px] font-semibold ${isActive ? 'text-indigo-600 dark:text-indigo-400' : 'text-slate-500 dark:text-[#94A3B8]'}`}>{label}</span>
                             </NavLink>
                         );
                     })}

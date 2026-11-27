@@ -1,6 +1,6 @@
 import { useState, useEffect, lazy, Suspense, useMemo, useCallback } from 'react';
 import { createPortal } from 'react-dom';
-import { useNavigate, useLocation } from 'react-router-dom';
+import { useNavigate, useLocation, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { formatDateUI } from '../utils/uiLocale';
 import { ArrowLeft, CalendarDays, Calendar, BarChart3, TrendingUp, FileText, Target, Plus, Search } from 'lucide-react';
@@ -75,20 +75,31 @@ export default function ExpenseTracker() {
   const navigate = useNavigate();
   const location = useLocation();
   const theme = useExpenseTheme();
-  const [activeTab, setActiveTab] = useState<TabId>('budget');
+  // The selected tab lives in the address (?tab=creditCards), written with
+  // `replace` so a tab switch adds no history entry. Back from a card's
+  // detail screen and a refresh therefore return to the same tab.
+  const [searchParams, setSearchParams] = useSearchParams();
+  const tabParam = searchParams.get('tab');
+  const activeTab: TabId = tabParam && (ALL_TAB_IDS as readonly string[]).includes(tabParam)
+    ? (tabParam as TabId)
+    : 'budget';
+  const setActiveTab = useCallback((tab: TabId) => {
+    setSearchParams((prev) => {
+      const next = new URLSearchParams(prev);
+      if (tab === 'budget') next.delete('tab'); else next.set('tab', tab);
+      return next;
+    }, { replace: true });
+  }, [setSearchParams]);
 
-  // Read Router state to switch tab (e.g. after CreditCardAdd save)
+  // Read Router state to switch tab (e.g. after CreditCardAdd save). The
+  // replace navigation in setActiveTab carries no state, so the request is
+  // consumed once and the router keeps its own navigation key.
   useEffect(() => {
     const state = location.state as { switchTab?: string } | null;
     if (state?.switchTab && (ALL_TAB_IDS as readonly string[]).includes(state.switchTab)) {
       setActiveTab(state.switchTab as TabId);
-      // Clear only the React Router state slot, preserving its navigation
-      // key. A raw `replaceState({}, '')` wipes router's internal key and
-      // breaks scroll restoration / back navigation on some paths.
-      const current = window.history.state ?? {};
-      window.history.replaceState({ ...current, usr: null }, '');
     }
-  }, [location.state]);
+  }, [location.state, setActiveTab]);
   const [showAddSheet, setShowAddSheet] = useState(false);
   // Transaction search overlay (opened from the header search icon)
   const [showSearch, setShowSearch] = useState(false);
@@ -140,7 +151,7 @@ export default function ExpenseTracker() {
     };
     window.addEventListener('fincalix:switch-expense-tab', handler);
     return () => window.removeEventListener('fincalix:switch-expense-tab', handler);
-  }, []);
+  }, [setActiveTab]);
 
   // Period subtitle that changes per tab
   const periodSubtitle = useMemo(() => {
@@ -257,7 +268,7 @@ export default function ExpenseTracker() {
                       style={{
                         fontSize: '10px',
                         fontWeight: isActive ? 700 : 500,
-                        color: isActive ? '#FFFFFF' : theme.textMuted,
+                        color: isActive ? theme.onAccent : theme.textMuted,
                       }}
                     >
                       {t(`expenses.${tab.id}`)}
@@ -317,7 +328,7 @@ export default function ExpenseTracker() {
             boxShadow: '0 6px 24px rgba(0,0,0,0.18)',
           }}
         >
-          <Plus size={26} color="#fff" />
+          <Plus size={26} color={theme.onAccent} />
         </motion.button>
       )}
 

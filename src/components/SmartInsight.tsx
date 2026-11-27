@@ -23,12 +23,14 @@ const iconMap = {
     best: Star,
 };
 
+// A tint of the colour as the card, the colour itself as the icon. Palette classes: the theme sheet
+// gives each icon a shade that can be seen on that theme, on the tint as well.
 const colorMap = {
-    tip: { bg: '#F59E0B15', border: '#F59E0B30', text: '#F59E0B' },
-    warning: { bg: '#EF444415', border: '#EF444430', text: '#EF4444' },
-    positive: { bg: '#10B98115', border: '#10B98130', text: '#10B981' },
-    info: { bg: '#3B82F615', border: '#3B82F630', text: '#3B82F6' },
-    best: { bg: '#8B5CF615', border: '#8B5CF630', text: '#8B5CF6' },
+    tip: { card: 'bg-amber-500/10 border-amber-500/20', icon: 'text-amber-500' },
+    warning: { card: 'bg-red-500/10 border-red-500/20', icon: 'text-red-500' },
+    positive: { card: 'bg-emerald-500/10 border-emerald-500/20', icon: 'text-emerald-500' },
+    info: { card: 'bg-blue-500/10 border-blue-500/20', icon: 'text-blue-500' },
+    best: { card: 'bg-violet-500/10 border-violet-500/20', icon: 'text-violet-500' },
 };
 
 function getInsights(type: string, inputs: Record<string, number>, results: Record<string, number>, t: (key: string, opts?: Record<string, unknown>) => string): Insight[] {
@@ -337,11 +339,10 @@ export default function SmartInsight({ calculatorType, inputs, results }: SmartI
                         initial={{ opacity: 0, y: 8 }}
                         animate={{ opacity: 1, y: 0 }}
                         transition={{ delay: i * 0.1 }}
-                        className="flex items-start gap-3 p-3.5 rounded-xl border"
-                        style={{ backgroundColor: colors.bg, borderColor: colors.border }}
+                        className={`flex items-start gap-3 p-3.5 rounded-xl border ${colors.card}`}
                     >
-                        <Icon size={16} style={{ color: colors.text }} className="mt-0.5 flex-shrink-0" />
-                        <p className="text-xs font-medium text-foreground/80 leading-relaxed">{insight.text}</p>
+                        <Icon size={16} className={`mt-0.5 flex-shrink-0 ${colors.icon}`} />
+                        <p className="text-xs font-medium text-foreground/80 leading-relaxed min-w-0 break-words">{insight.text}</p>
                     </motion.div>
                 );
             })}

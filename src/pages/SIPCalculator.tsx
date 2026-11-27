@@ -30,6 +30,7 @@ import { exportToPDF, exportToExcel, dateTag, type ExportConfig } from '../utils
 import CalculatorInfoModal from '../components/CalculatorInfoModal';
 import SmartInsight from '../components/SmartInsight';
 import { useAppColors } from '../theme/useAppColors';
+import { lightColors } from '../theme/colors';
 import ShareableCard from '../components/ShareableCard';
 import WhatIfSimulator from '../components/WhatIfSimulator';
 import { nativeShare } from '../utils/nativeShare';
@@ -162,11 +163,12 @@ export default function SIPCalculator() {
         labels: activeTab === 'goal' ? [t('sip.totalInvestment'), t('sip.estReturns')] : [t('sip.investedAmount'), t('sip.estReturns')],
         datasets: [{
             data: [displayValues.invested, displayValues.returns],
-            backgroundColor: ['#4F46E5', '#10B981'],
+            backgroundColor: [c.chartPrincipal, c.chartReturns],
             borderColor: [c.card, c.card],
             borderWidth: 2,
         }]
     };
+    const chartTooltip = { backgroundColor: c.card, titleColor: c.text, bodyColor: c.text, borderColor: c.border, borderWidth: 1 };
 
     // Year-wise growth bar chart (for basic & step-up)
     const growthData = useMemo(() => {
@@ -191,8 +193,8 @@ export default function SIPCalculator() {
     const barChartData = growthData ? {
         labels: growthData.map(d => `${t('sip.yr')} ${d.year}`),
         datasets: [
-            { label: t('sip.invested'), data: growthData.map(d => d.invested), backgroundColor: '#3B82F6' },
-            { label: t('sip.returns'), data: growthData.map(d => d.returns), backgroundColor: '#10B981' },
+            { label: t('sip.invested'), data: growthData.map(d => d.invested), backgroundColor: c.chartPrincipal },
+            { label: t('sip.returns'), data: growthData.map(d => d.returns), backgroundColor: c.chartReturns },
         ]
     } : null;
 
@@ -274,8 +276,8 @@ export default function SIPCalculator() {
             chart: activeTab !== 'goal' ? {
                 type: 'pie',
                 segments: [
-                    { label: 'Amount Invested', value: displayValues.invested, color: '#4F46E5' },
-                    { label: 'Est. Returns', value: displayValues.returns, color: '#10B981' },
+                    { label: 'Amount Invested', value: displayValues.invested, color: lightColors.chartPrincipal },
+                    { label: 'Est. Returns', value: displayValues.returns, color: lightColors.chartReturns },
                 ],
             } : undefined,
             projectionTitle: 'Yearly Growth Schedule',
@@ -454,18 +456,18 @@ export default function SIPCalculator() {
                             options={{
                                 responsive: true,
                                 maintainAspectRatio: false,
-                                plugins: { legend: { display: false }, tooltip: { enabled: true } }
+                                plugins: { legend: { display: false }, tooltip: { enabled: true, ...chartTooltip } }
                             }}
                         />
                     </div>
 
                     <div className="grid grid-cols-2 gap-3 mb-6">
                         <div className="p-3 rounded-xl bg-slate-100 dark:bg-slate-800/30 text-center">
-                            <p className="text-muted-foreground text-[10px] uppercase font-bold tracking-wider mb-1">{t('sip.invested')}</p>
+                            <p className="text-muted-foreground text-[10px] uppercase font-bold tracking-wider mb-1"><span className="inline-block w-2 h-2 rounded-full mr-1.5" style={{ backgroundColor: c.chartPrincipal }} />{t('sip.invested')}</p>
                             <p className="text-foreground font-bold text-sm">{formatINR(displayValues.invested)}</p>
                         </div>
                         <div className="p-3 rounded-xl bg-slate-100 dark:bg-slate-800/30 text-center">
-                            <p className="text-muted-foreground text-[10px] uppercase font-bold tracking-wider mb-1">{t('sip.returns')}</p>
+                            <p className="text-muted-foreground text-[10px] uppercase font-bold tracking-wider mb-1"><span className="inline-block w-2 h-2 rounded-full mr-1.5" style={{ backgroundColor: c.chartReturns }} />{t('sip.returns')}</p>
                             <p className="text-brand-green font-bold text-sm">{formatINR(displayValues.returns)}</p>
                         </div>
                     </div>
@@ -522,13 +524,13 @@ export default function SIPCalculator() {
                                         y: { stacked: true, grid: { color: c.border }, ticks: { color: c.textMuted, font: { size: 10 }, callback: (v: any) => v >= 100000 ? `${(v / 100000).toFixed(0)}L` : `${(v / 1000).toFixed(0)}K` } },
                                         x: { stacked: true, grid: { display: false }, ticks: { color: c.textMuted, font: { size: 9 } } }
                                     },
-                                    plugins: { legend: { display: false } }
+                                    plugins: { legend: { display: false }, tooltip: chartTooltip }
                                 }}
                             />
                         </div>
-                        <div className="flex gap-4 mt-3 justify-center">
-                            <span className="flex items-center gap-1.5 text-xs text-muted-foreground"><span className="w-2.5 h-2.5 bg-[#3B82F6] rounded-full" /> {t('sip.invested')}</span>
-                            <span className="flex items-center gap-1.5 text-xs text-muted-foreground"><span className="w-2.5 h-2.5 bg-brand-green rounded-full" /> {t('sip.returns')}</span>
+                        <div className="flex flex-wrap gap-x-4 gap-y-1 mt-3 justify-center">
+                            <span className="flex items-center gap-1.5 text-xs text-muted-foreground"><span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: c.chartPrincipal }} /> {t('sip.invested')}</span>
+                            <span className="flex items-center gap-1.5 text-xs text-muted-foreground"><span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: c.chartReturns }} /> {t('sip.returns')}</span>
                         </div>
                     </div>
                 )}
@@ -567,9 +569,10 @@ export default function SIPCalculator() {
                         <p className="text-[10px] text-muted-foreground mb-3 leading-relaxed">
                             {t('sip.costOfDelayDesc', 'Same {{monthly}}/month SIP, same end date — started late. The corpus you give up never comes back:', { monthly: formatINR(monthly) })}
                         </p>
-                        <div className={`grid gap-2 ${costOfDelay.length === 3 ? 'grid-cols-3' : costOfDelay.length === 2 ? 'grid-cols-2' : 'grid-cols-1'}`}>
+                        {/* Up to three across; a card that cannot hold its amount (large text) moves to the next row. */}
+                        <div className="flex flex-wrap gap-2">
                             {costOfDelay.map(d => (
-                                <div key={d.delayYears} className="p-3 rounded-xl bg-card border border-border/60 text-center">
+                                <div key={d.delayYears} className="flex-1 basis-[30%] p-3 rounded-xl bg-card border border-border/60 text-center">
                                     <p className="text-[10px] text-muted-foreground font-bold uppercase tracking-wider mb-1">
                                         {t('sip.costOfDelayStart', 'Start {{n}}y late', { n: d.delayYears })}
                                     </p>

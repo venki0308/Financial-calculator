@@ -20,7 +20,7 @@ export function LegalText({ title, updated, children }: { title: string; updated
     const c = useAppColors();
     return (
         <>
-            <p style={{ color: '#C9A84C', fontSize: '11px', fontWeight: 600, letterSpacing: '1.2px', textTransform: 'uppercase', marginBottom: '10px' }}>
+            <p style={{ color: c.warning, fontSize: '11px', fontWeight: 600, letterSpacing: '1.2px', textTransform: 'uppercase', marginBottom: '10px' }}>
                 {updated}
             </p>
             <h1 style={{ fontSize: 'clamp(1.7rem, 5vw, 2.6rem)', fontWeight: 700, letterSpacing: '-0.8px', lineHeight: 1.1, marginBottom: '40px', color: c.text }}>
@@ -88,7 +88,7 @@ export function LangSelector({ lang, onChange }: { lang: Lang; onChange: (l: Lan
                                 display: 'block', width: '100%', padding: '10px 16px',
                                 textAlign: 'left',
                                 background: l.code === lang ? 'rgba(201,168,76,0.12)' : 'transparent',
-                                color: l.code === lang ? '#C9A84C' : c.textSecondary,
+                                color: l.code === lang ? c.warning : c.textSecondary,
                                 fontSize: '13px', cursor: 'pointer',
                                 fontFamily: 'Poppins, sans-serif', border: 'none',
                                 transition: 'background 0.15s',
@@ -182,7 +182,7 @@ export default function LegalLayout({
                 >
                     <a href="/" style={{ display: 'flex', alignItems: 'center', gap: '10px', textDecoration: 'none', flexShrink: 0 }}>
                         <img src="/icons/fincalix-logo.png" alt="FinCalix" style={{ width: '30px', height: '30px', borderRadius: '8px' }} />
-                        <span style={{ color: '#C9A84C', fontSize: '18px', fontWeight: 700, letterSpacing: '-0.3px' }}>FinCalix</span>
+                        <span style={{ color: c.warning, fontSize: '18px', fontWeight: 700, letterSpacing: '-0.3px' }}>FinCalix</span>
                     </a>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
                         {langBar}

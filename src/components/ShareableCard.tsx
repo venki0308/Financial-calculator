@@ -49,7 +49,10 @@ export default function ShareableCard({ title, highlight, subtitle, details, gra
 
     return (
         <div className="space-y-3">
-            {/* Card Preview */}
+            {/* Card Preview. The card is the same in both themes: white text on the gradient, whose
+                stops the theme sheet darkens until white passes 4.5:1 (it looks for the text-white
+                class inside a gradient). The small lines are told apart by size and weight, not by
+                a fainter white, which would fall below 4.5:1. */}
             <div ref={cardRef} className={`p-5 rounded-2xl bg-gradient-to-br ${gradient} relative overflow-hidden`}>
                 {/* Decorative circles */}
                 <div className="absolute -top-8 -right-8 w-24 h-24 rounded-full bg-white/5" />
@@ -58,18 +61,18 @@ export default function ShareableCard({ title, highlight, subtitle, details, gra
                 <div className="relative z-10">
                     <div className="flex items-center gap-2 mb-3">
                         <img src="/icons/fincalix-logo.jpg" alt="FinCalix" className="w-6 h-6 rounded-lg" />
-                        <span className="text-foreground/60 text-[10px] font-bold uppercase tracking-wider">FinCalix</span>
+                        <span className="text-white text-[10px] font-bold uppercase tracking-wider">FinCalix</span>
                     </div>
 
-                    <p className="text-foreground/70 text-xs font-medium mb-1">{title}</p>
-                    <p className="text-2xl font-black text-foreground mb-1">{highlight}</p>
-                    {subtitle && <p className="text-foreground/50 text-[10px] mb-3">{subtitle}</p>}
+                    <p className="text-white text-xs font-medium mb-1 break-words">{title}</p>
+                    <p className="text-2xl font-black text-white mb-1 break-words">{highlight}</p>
+                    {subtitle && <p className="text-white text-[10px] mb-3 break-words">{subtitle}</p>}
 
                     <div className="grid grid-cols-2 gap-2 mt-3">
                         {details.map((d, i) => (
-                            <div key={i}>
-                                <p className="text-foreground/40 text-[9px] uppercase font-bold">{d.label}</p>
-                                <p className="text-foreground text-xs font-bold">{d.value}</p>
+                            <div key={i} className="min-w-0">
+                                <p className="text-white text-[9px] uppercase font-bold break-words">{d.label}</p>
+                                <p className="text-white text-xs font-bold break-words">{d.value}</p>
                             </div>
                         ))}
                     </div>

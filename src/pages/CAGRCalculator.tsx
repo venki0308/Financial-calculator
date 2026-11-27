@@ -5,6 +5,7 @@ import { ArrowLeft, ChevronDown, ChevronUp, Save, Check, ShieldAlert, FileText, 
 import { motion, AnimatePresence } from 'framer-motion';
 import { formatINR } from '../utils/calculations';
 import { exportToPDF, exportToExcel, type ExportConfig } from '../utils/exportReport';
+import { lightColors } from '../theme/colors';
 import { useCalculatorStore } from '../store/useCalculatorStore';
 import { useLiveStatusStore } from '../store/useLiveStatusStore';
 import DateInput from '../components/DateInput';
@@ -177,8 +178,8 @@ export default function CAGRCalculator() {
             chart: {
                 type: 'pie',
                 segments: [
-                    { label: 'Initial Investment', value: initial, color: '#4F46E5' },
-                    { label: 'Total Profit', value: final - initial, color: '#10B981' },
+                    { label: 'Initial Investment', value: initial, color: lightColors.chartPrincipal },
+                    { label: 'Total Profit', value: final - initial, color: lightColors.chartReturns },
                 ],
             },
             projectionTitle: 'Yearly Value Progression',
@@ -283,7 +284,7 @@ export default function CAGRCalculator() {
                             <p className="text-foreground font-black text-sm">+{fmtINR(result.validFinal - result.validInitial)}</p>
                         </div>
                         <div className="p-3.5 rounded-2xl bg-brand-purple/10 border border-brand-purple/20">
-                            <p className="text-brand-purple/80 text-[10px] uppercase font-bold mb-0.5">{t('cagr.absoluteReturn')}</p>
+                            <p className="text-brand-purple text-[10px] uppercase font-bold mb-0.5">{t('cagr.absoluteReturn')}</p>
                             <p className="text-brand-purple font-black text-sm">{result.absReturn.toFixed(1)}%</p>
                         </div>
                     </div>
@@ -293,8 +294,8 @@ export default function CAGRCalculator() {
                 <div className={`p-4 rounded-2xl border flex items-start gap-3 ${insight.type === 'warn' ? 'bg-amber-500/10 border-amber-500/30' : insight.type === 'success' ? 'bg-brand-green/10 border-brand-green/30' : 'bg-brand-purple/10 border-brand-purple/30'}`}>
                     <BrainCircuit size={18} className={`shrink-0 mt-0.5 ${insight.type === 'warn' ? 'text-amber-500' : insight.type === 'success' ? 'text-brand-green' : 'text-brand-purple'}`} />
                     <div>
-                        <p className={`text-[10px] font-black uppercase tracking-wider mb-1 ${insight.type === 'warn' ? 'text-amber-600' : insight.type === 'success' ? 'text-brand-green' : 'text-brand-purple'}`}>{t('cagr.smartInsight')}</p>
-                        <p className={`text-xs font-medium leading-relaxed ${insight.type === 'warn' ? 'text-amber-700 dark:text-amber-400' : insight.type === 'success' ? 'text-emerald-700 dark:text-emerald-400' : 'text-purple-700 dark:text-purple-300'}`}>{insight.msg}</p>
+                        <p className={`text-[10px] font-black uppercase tracking-wider mb-1 ${insight.type === 'warn' ? 'text-amber-800 dark:text-amber-400' : insight.type === 'success' ? 'text-brand-green' : 'text-brand-purple'}`}>{t('cagr.smartInsight')}</p>
+                        <p className={`text-xs font-medium leading-relaxed ${insight.type === 'warn' ? 'text-amber-800 dark:text-amber-400' : insight.type === 'success' ? 'text-emerald-700 dark:text-emerald-400' : 'text-purple-700 dark:text-purple-300'}`}>{insight.msg}</p>
                     </div>
                 </div>
 
@@ -449,7 +450,7 @@ export default function CAGRCalculator() {
                                         {goalData.achievable ? (
                                             <div className="text-center py-2">
                                                 <p className="text-brand-green tracking-tight font-black text-lg mb-1">{t('cagr.goalAchieved')}</p>
-                                                <p className="text-brand-green/80 text-[11px] font-bold">{t('cagr.finalValueExceedsTarget', { value: fmtINR(result.validFinal) })}</p>
+                                                <p className="text-brand-green text-[11px] font-bold">{t('cagr.finalValueExceedsTarget', { value: fmtINR(result.validFinal) })}</p>
                                             </div>
                                         ) : (
                                             <div className="space-y-3">

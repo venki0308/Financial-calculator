@@ -298,7 +298,7 @@ export default function CreditCardPayoffCalculator() {
             </div>
             <input type="range" min={totalMinimum} max={maxBudget} step={500} value={effectiveBudget}
               onChange={e => setBudget(Number(e.target.value))}
-              className="w-full accent-blue-600 h-2" />
+              className="w-full accent-blue-600 h-12 -my-5" />
             <div className="flex justify-between text-[9px] text-gray-400">
               <span>{t('loanUi.minAmount', 'Min: {{amount}}', { amount: fmt(totalMinimum) })}</span>
               <span>{t('loanUi.maxAmount', 'Max: {{amount}}', { amount: fmt(maxBudget) })}</span>
@@ -312,7 +312,7 @@ export default function CreditCardPayoffCalculator() {
                 </div>
                 <div className="text-center">
                   <p className="text-[9px] text-gray-400 uppercase">{t('ccPayoff.interest', 'Interest')}</p>
-                  <p className="text-xs font-black text-red-500">{fmt(current.totalInterest)}</p>
+                  <p className="text-xs font-black text-amber-600 dark:text-amber-400">{fmt(current.totalInterest)}</p>
                 </div>
                 <div className="text-center">
                   <p className="text-[9px] text-gray-400 uppercase">{t('ccPayoff.youSave', 'You Save')}</p>
@@ -351,21 +351,23 @@ export default function CreditCardPayoffCalculator() {
         {hasCards && (
           <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }}
             className="rounded-2xl bg-gradient-to-br from-blue-600 to-indigo-700 p-5 text-white shadow-lg">
-            <p className="text-[10px] uppercase tracking-widest opacity-80 mb-1">{t('ccPayoff.debtFreedomDate', 'Debt Freedom Date')}</p>
+            <p className="text-[10px] uppercase tracking-widest mb-1">{t('ccPayoff.debtFreedomDate', 'Debt Freedom Date')}</p>
             <p className="text-3xl font-black mb-1">{payoffDate(current.totalMonths)}</p>
-            <p className="text-xs opacity-80 mb-4">{current.totalMonths} {t('common.months', 'months')} · {fmt(effectiveBudget)}{t('expenses.perMonth', '/mo')}</p>
-            <div className="grid grid-cols-3 gap-2">
-              <div className="bg-white/15 rounded-xl p-2.5 text-center">
-                <p className="text-[9px] uppercase opacity-70">{t('ccPayoff.totalDebt', 'Total Debt')}</p>
-                <p className="font-black text-sm">{fmt(totalBalance)}</p>
+            <p className="text-xs mb-4">{current.totalMonths} {t('common.months', 'months')} · {fmt(effectiveBudget)}{t('expenses.perMonth', '/mo')}</p>
+            {/* Three in a row while the amounts fit; a tile moves to the next row at large text sizes.
+                The tiles are darker than the card so white text stays readable on them. */}
+            <div className="flex flex-wrap gap-2">
+              <div className="flex-1 basis-[30%] bg-black/15 rounded-xl p-2.5 text-center">
+                <p className="text-[9px] uppercase">{t('ccPayoff.totalDebt', 'Total Debt')}</p>
+                <p className="font-black text-sm whitespace-nowrap">{fmt(totalBalance)}</p>
               </div>
-              <div className="bg-white/15 rounded-xl p-2.5 text-center">
-                <p className="text-[9px] uppercase opacity-70">{t('ccPayoff.interestCost', 'Interest Cost')}</p>
-                <p className="font-black text-sm text-red-300">{fmt(current.totalInterest)}</p>
+              <div className="flex-1 basis-[30%] bg-black/15 rounded-xl p-2.5 text-center">
+                <p className="text-[9px] uppercase">{t('ccPayoff.interestCost', 'Interest Cost')}</p>
+                <p className="font-black text-sm whitespace-nowrap">{fmt(current.totalInterest)}</p>
               </div>
-              <div className="bg-white/15 rounded-xl p-2.5 text-center">
-                <p className="text-[9px] uppercase opacity-70">{t('ccPayoff.totalPaid', 'Total Paid')}</p>
-                <p className="font-black text-sm">{fmt(current.totalPaid)}</p>
+              <div className="flex-1 basis-[30%] bg-black/15 rounded-xl p-2.5 text-center">
+                <p className="text-[9px] uppercase">{t('ccPayoff.totalPaid', 'Total Paid')}</p>
+                <p className="font-black text-sm whitespace-nowrap">{fmt(current.totalPaid)}</p>
               </div>
             </div>
           </motion.div>
@@ -402,10 +404,8 @@ export default function CreditCardPayoffCalculator() {
               <span className={`ml-auto text-xs font-black ${overallUtil > 75 ? 'text-red-600' : overallUtil > 30 ? 'text-amber-600' : 'text-green-600'}`}>{overallUtil}%</span>
             </div>
             <div className="w-full h-3 rounded-full bg-gray-100 dark:bg-gray-700 overflow-hidden mb-2">
-              <div className="h-full rounded-full transition-all" style={{
-                width: `${Math.min(overallUtil, 100)}%`,
-                background: overallUtil > 75 ? '#EF4444' : overallUtil > 30 ? '#F59E0B' : '#22C55E',
-              }} />
+              <div className={`h-full rounded-full transition-all ${overallUtil > 75 ? 'bg-red-500' : overallUtil > 30 ? 'bg-amber-500' : 'bg-green-500'}`}
+                style={{ width: `${Math.min(overallUtil, 100)}%` }} />
             </div>
             <div className="flex justify-between text-[9px] text-gray-400 mb-2">
               <span>0%</span><span className="text-green-500 font-bold">{t('ccPayoff.safe30', '30% Safe')}</span><span className="text-amber-500 font-bold">75%</span><span>100%</span>
@@ -447,16 +447,17 @@ export default function CreditCardPayoffCalculator() {
               <AlertTriangle size={18} className="text-red-600" />
               <h3 className="text-sm font-bold text-red-700 dark:text-red-400">{t('ccPayoff.trap', 'Minimum Payment Trap')}</h3>
             </div>
-            <div className="grid grid-cols-2 gap-3">
-              <div className="text-center p-3 rounded-xl bg-white dark:bg-gray-900/60 border border-red-200 dark:border-red-800">
+            {/* Side by side while the amounts fit; one under the other at large text sizes. */}
+            <div className="flex flex-wrap gap-3">
+              <div className="flex-1 basis-[45%] text-center p-3 rounded-xl bg-white dark:bg-gray-900/60 border border-red-200 dark:border-red-800">
                 <p className="text-[9px] text-red-500 uppercase font-bold mb-1">{t('ccPayoff.minOnly', '⚠️ Minimum Only')}</p>
-                <p className="text-2xl font-black text-red-600">{fmt(minimumOnly.totalInterest)}</p>
+                <p className="text-2xl font-black text-red-600 whitespace-nowrap">{fmt(minimumOnly.totalInterest)}</p>
                 <p className="text-[11px] text-gray-500 font-semibold">{minimumOnly.totalMonths} {t('common.months', 'months')}</p>
                 <p className="text-[9px] text-gray-400 mt-1">{t('loanUi.payoffOn', 'Payoff: {{date}}', { date: payoffDate(minimumOnly.totalMonths) })}</p>
               </div>
-              <div className="text-center p-3 rounded-xl bg-white dark:bg-gray-900/60 border border-green-200 dark:border-green-800">
+              <div className="flex-1 basis-[45%] text-center p-3 rounded-xl bg-white dark:bg-gray-900/60 border border-green-200 dark:border-green-800">
                 <p className="text-[9px] text-green-500 uppercase font-bold mb-1">{t('ccPayoff.yourPlan', '✅ Your Plan')}</p>
-                <p className="text-2xl font-black text-green-600">{fmt(current.totalInterest)}</p>
+                <p className="text-2xl font-black text-green-600 whitespace-nowrap">{fmt(current.totalInterest)}</p>
                 <p className="text-[11px] text-gray-500 font-semibold">{current.totalMonths} {t('common.months', 'months')}</p>
                 <p className="text-[9px] text-gray-400 mt-1">{t('loanUi.payoffOn', 'Payoff: {{date}}', { date: payoffDate(current.totalMonths) })}</p>
               </div>
@@ -528,14 +529,14 @@ export default function CreditCardPayoffCalculator() {
                 const card = activeInputs.find(c => c.id === p.id);
                 return (
                   <div key={p.id} className="px-3 py-3 flex items-center gap-3">
-                    <span className="w-7 h-7 rounded-full bg-blue-100 dark:bg-blue-900/40 text-blue-600 text-xs font-bold flex items-center justify-center flex-shrink-0">{i + 1}</span>
+                    <span className="w-7 h-7 rounded-full bg-blue-100 dark:bg-blue-900/40 text-blue-700 dark:text-blue-300 text-xs font-bold flex items-center justify-center flex-shrink-0">{i + 1}</span>
                     <div className="flex-1 min-w-0">
                       <p className="text-sm font-semibold truncate">{p.name}</p>
                       <p className="text-[10px] text-gray-500">{fmt(card?.balance || 0)} · {card?.apr}% APR</p>
                     </div>
                     <div className="text-right flex-shrink-0">
                       <p className="text-xs font-bold">{payoffDate(p.month)}</p>
-                      <p className="text-[10px] text-red-500">{t('loanUi.interestAmount', 'Interest: {{amount}}', { amount: fmt(p.interest) })}</p>
+                      <p className="text-[10px] text-amber-600 dark:text-amber-400">{t('loanUi.interestAmount', 'Interest: {{amount}}', { amount: fmt(p.interest) })}</p>
                     </div>
                   </div>
                 );
@@ -570,7 +571,7 @@ export default function CreditCardPayoffCalculator() {
                           <tr key={r.month} className={`border-t border-gray-100 dark:border-gray-800 ${isClearedRow ? 'bg-green-50 dark:bg-green-900/20' : ''}`}>
                             <td className="p-1.5 font-medium">M{r.month}</td>
                             <td className="p-1.5 text-right">{fmt(r.totalPaid)}</td>
-                            <td className="p-1.5 text-right text-red-500">{fmt(r.totalInterest)}</td>
+                            <td className="p-1.5 text-right text-amber-600 dark:text-amber-400">{fmt(r.totalInterest)}</td>
                             <td className="p-1.5 text-right">{fmt(r.totalBalance)}</td>
                             <td className="p-1.5 text-green-600 font-semibold truncate max-w-[80px]">
                               {r.cardCleared ? activeInputs.find(c => c.id === r.cardCleared)?.name || '' : ''}
@@ -584,10 +585,10 @@ export default function CreditCardPayoffCalculator() {
                 {totalPages > 1 && (
                   <div className="flex items-center justify-between px-3 py-2 bg-gray-50 dark:bg-gray-800/40 text-xs text-gray-500">
                     <button onClick={() => setPage(p => Math.max(0, p - 1))} disabled={page === 0}
-                      className="p-1 rounded hover:bg-gray-200 dark:hover:bg-gray-700 disabled:opacity-30"><ChevronLeft size={14} /></button>
+                      className="p-1 rounded hover:bg-gray-200 dark:hover:bg-gray-700 disabled:opacity-50"><ChevronLeft size={14} /></button>
                     <span>{page + 1} / {totalPages}</span>
                     <button onClick={() => setPage(p => Math.min(totalPages - 1, p + 1))} disabled={page >= totalPages - 1}
-                      className="p-1 rounded hover:bg-gray-200 dark:hover:bg-gray-700 disabled:opacity-30"><ChevronRight size={14} /></button>
+                      className="p-1 rounded hover:bg-gray-200 dark:hover:bg-gray-700 disabled:opacity-50"><ChevronRight size={14} /></button>
                   </div>
                 )}
               </>

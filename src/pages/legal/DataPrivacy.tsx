@@ -44,8 +44,8 @@ function Body({ lang, badge }: { lang: Lang; badge?: ReactNode }) {
     const t = T[lang];
     const x = legalText(lang).dataPrivacy;
 
-    const goldColor = colors.isDark ? '#C9A84C' : '#A68A3D';
-    const emeraldColor = colors.isDark ? '#10B981' : '#059669';
+    const goldColor = colors.warning;
+    const emeraldColor = colors.success;
 
     return (
         <>
@@ -67,31 +67,31 @@ function Body({ lang, badge }: { lang: Lang; badge?: ReactNode }) {
                 <p style={{ color: colors.textSecondary, fontSize: '15px', lineHeight: 1.65, maxWidth: '600px', margin: '0 auto' }}>{t.heroSub}</p>
             </div>
 
-            <Section icon="👁️" color="#8B5CF6" title={t.s.collect}>
+            <Section icon="👁️" color={colors.accent} title={t.s.collect}>
                 <p style={{ marginBottom: '10px' }}>{x.collect.p1}</p>
                 <p>{x.collect.p2}</p>
             </Section>
 
-            <Section icon="📱" color="#3B82F6" title={t.s.storage}>
+            <Section icon="📱" color={colors.info} title={t.s.storage}>
                 <p style={{ marginBottom: '10px' }}>{x.storage.p1}</p>
                 <p style={{ marginBottom: '10px' }}>{x.storage.p2}</p>
                 <p>{x.storage.p3}</p>
             </Section>
 
-            <Section icon="💾" color="#14B8A6" title={t.s.backup}>
+            <Section icon="💾" color={colors.chartReturns} title={t.s.backup}>
                 <p style={{ marginBottom: '10px' }}>{x.backup.p1.before}<strong style={{ color: colors.text }}>{x.backup.p1.strong}</strong>{x.backup.p1.after}</p>
                 <p style={{ marginBottom: '10px' }}>{x.backup.p2}</p>
                 <p>{x.backup.p3}</p>
             </Section>
 
-            <Section icon="📊" color="#EC4899" title={t.s.analytics}>
+            <Section icon="📊" color={colors.chart5} title={t.s.analytics}>
                 <p style={{ marginBottom: '10px' }}>{x.analytics.p1}</p>
                 <p style={{ marginBottom: '10px' }}><strong style={{ color: colors.text }}>{x.analytics.p2}</strong></p>
                 <p style={{ marginBottom: '10px' }}>{x.analytics.p3}</p>
                 <p>{x.analytics.p4}</p>
             </Section>
 
-            <Section icon="✅" color="#10B981" title={t.s.promises}>
+            <Section icon="✅" color={colors.success} title={t.s.promises}>
                 {x.promises.map(item => (
                     <div key={item} style={{ display: 'flex', alignItems: 'flex-start', gap: '10px', padding: '10px 0', borderBottom: `1px solid ${colors.border}` }}>
                         <span style={{ color: emeraldColor, fontSize: '16px', flexShrink: 0 }}>✅</span>
@@ -100,7 +100,7 @@ function Body({ lang, badge }: { lang: Lang; badge?: ReactNode }) {
                 ))}
             </Section>
 
-            <Section icon="📋" color="#C9A84C" title={t.s.safety}>
+            <Section icon="📋" color={colors.warning} title={t.s.safety}>
                 <div style={{ background: colors.card, border: `1px solid ${colors.border}`, borderRadius: '14px', overflow: 'hidden' }}>
                     {x.safety.map((row, i) => (
                         <div key={row.label} style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px', padding: '14px 18px', borderBottom: i < x.safety.length - 1 ? `1px solid ${colors.border}` : 'none' }}>
@@ -111,7 +111,7 @@ function Body({ lang, badge }: { lang: Lang; badge?: ReactNode }) {
                 </div>
             </Section>
 
-            <Section icon="✉️" color="#3B82F6" title={t.s.contact}>
+            <Section icon="✉️" color={colors.info} title={t.s.contact}>
                 <a href={`mailto:${x.email}`} style={{ display: 'inline-block', background: colors.card, border: `1px solid ${colors.border}`, borderRadius: '12px', padding: '14px 20px', color: goldColor, fontWeight: 600, textDecoration: 'none', fontSize: '14px' }}>
                     📧 {x.email}
                 </a>

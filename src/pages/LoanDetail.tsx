@@ -557,43 +557,43 @@ export default function LoanDetail() {
         try {
             if (mt('sip', 'sip calculator')) {
                 const s = calculateSipStatus({ monthlySip: d.monthlySip || d.monthlyAmount || 0, annualReturn: d.annualReturn || 12, startDate: d.startDate });
-                return { cards: [{ label: tl('Invested'), value: formatINR(s.totalInvested), color: '#3B82F6' }, { label: tl('Value Today'), value: formatINR(s.currentValue), color: '#10B981' }, { label: tl('Gain'), value: formatINR(s.wealthGained), color: '#F59E0B' }], rows: [[tl('Months Invested'), String(s.monthsInvested)], [tl('Return %'), `${s.returnPercent.toFixed(2)}%`], [tl('Running Since'), `${s.sipRunningYears}${t('liveStatus.yShort', 'Y')} ${s.sipRunningMonths}${t('liveStatus.mShort', 'M')}`], [tl('Monthly SIP'), formatINR(d.monthlySip || d.monthlyAmount || 0)], [tl('Expected Return'), `${d.annualReturn || 12}% p.a.`]], progress: Math.min(100, s.monthsInvested * 0.8), statusText: `${s.sipRunningYears}${t('liveStatus.yShort', 'Y')} ${s.sipRunningMonths}${t('liveStatus.mShort', 'M')}`, headline: formatINR(s.currentValue), headlineLabel: tl('Current Value') };
+                return { cards: [{ label: tl('Invested'), value: formatINR(s.totalInvested), color: c.info }, { label: tl('Value Today'), value: formatINR(s.currentValue), color: c.success }, { label: tl('Gain'), value: formatINR(s.wealthGained), color: c.warning }], rows: [[tl('Months Invested'), String(s.monthsInvested)], [tl('Return %'), `${s.returnPercent.toFixed(2)}%`], [tl('Running Since'), `${s.sipRunningYears}${t('liveStatus.yShort', 'Y')} ${s.sipRunningMonths}${t('liveStatus.mShort', 'M')}`], [tl('Monthly SIP'), formatINR(d.monthlySip || d.monthlyAmount || 0)], [tl('Expected Return'), `${d.annualReturn || 12}% p.a.`]], progress: Math.min(100, s.monthsInvested * 0.8), statusText: `${s.sipRunningYears}${t('liveStatus.yShort', 'Y')} ${s.sipRunningMonths}${t('liveStatus.mShort', 'M')}`, headline: formatINR(s.currentValue), headlineLabel: tl('Current Value') };
             }
             if (mt('fd', 'fd calculator', 'potd', 'post office td')) {
                 const s = calculateFdStatus({ principal: d.principal, annualRate: d.annualRate, tenureMonths: d.tenureMonths, startDate: d.startDate, compoundingFreq: d.compoundingFreq || 4, payout: mt('potd', 'post office td') ? 'yearly' : 'cumulative' });
-                return { cards: [{ label: tl('Deposited'), value: formatINR(d.principal), color: '#3B82F6' }, { label: tl('Value Today'), value: formatINR(s.valueToday), color: '#10B981' }, { label: tl('Interest'), value: formatINR(s.interestEarnedToday), color: '#F59E0B' }], rows: [[tl('Days Invested'), String(s.daysInvested)], [tl('Daily Earning'), formatINR(s.dailyEarning)], [tl('Maturity Date'), fmtDateUI(s.maturityDate)], [tl('Maturity Value'), formatINR(s.maturityValue)], [tl('Days Remaining'), String(s.daysRemaining)], [tl('Interest Rate'), `${d.annualRate}% p.a.`]], progress: s.percentComplete, statusText: t('loanUi.pctComplete', '{{pct}}% complete', { pct: s.percentComplete.toFixed(1) }), headline: formatINR(s.valueToday), headlineLabel: tl('Value Today') };
+                return { cards: [{ label: tl('Deposited'), value: formatINR(d.principal), color: c.info }, { label: tl('Value Today'), value: formatINR(s.valueToday), color: c.success }, { label: tl('Interest'), value: formatINR(s.interestEarnedToday), color: c.warning }], rows: [[tl('Days Invested'), String(s.daysInvested)], [tl('Daily Earning'), formatINR(s.dailyEarning)], [tl('Maturity Date'), fmtDateUI(s.maturityDate)], [tl('Maturity Value'), formatINR(s.maturityValue)], [tl('Days Remaining'), String(s.daysRemaining)], [tl('Interest Rate'), `${d.annualRate}% p.a.`]], progress: s.percentComplete, statusText: t('loanUi.pctComplete', '{{pct}}% complete', { pct: s.percentComplete.toFixed(1) }), headline: formatINR(s.valueToday), headlineLabel: tl('Value Today') };
             }
             if (mt('rd')) {
                 const s = calculateRdStatus({ monthlyDeposit: d.monthlyDeposit || 0, annualRate: d.annualRate || 5.8, tenureMonths: d.tenureMonths || 60, startDate: d.startDate });
-                return { cards: [{ label: tl('Deposited'), value: formatINR(s.totalDeposited), color: '#3B82F6' }, { label: tl('Value Today'), value: formatINR(s.currentValue), color: '#10B981' }, { label: tl('Interest'), value: formatINR(s.interestEarned), color: '#F59E0B' }], rows: [[tl('Monthly Deposit'), formatINR(d.monthlyDeposit || 0)], [tl('Interest Rate'), `${d.annualRate || 5.8}% p.a.`], [tl('Tenure'), `${d.tenureMonths || 60} ${t('common.months', 'months')}`], [tl('Completion'), `${s.percentComplete.toFixed(1)}%`]], progress: s.percentComplete, statusText: t('loanUi.pctComplete', '{{pct}}% complete', { pct: s.percentComplete.toFixed(1) }), headline: formatINR(s.currentValue), headlineLabel: tl('Current Value') };
+                return { cards: [{ label: tl('Deposited'), value: formatINR(s.totalDeposited), color: c.info }, { label: tl('Value Today'), value: formatINR(s.currentValue), color: c.success }, { label: tl('Interest'), value: formatINR(s.interestEarned), color: c.warning }], rows: [[tl('Monthly Deposit'), formatINR(d.monthlyDeposit || 0)], [tl('Interest Rate'), `${d.annualRate || 5.8}% p.a.`], [tl('Tenure'), `${d.tenureMonths || 60} ${t('common.months', 'months')}`], [tl('Completion'), `${s.percentComplete.toFixed(1)}%`]], progress: s.percentComplete, statusText: t('loanUi.pctComplete', '{{pct}}% complete', { pct: s.percentComplete.toFixed(1) }), headline: formatINR(s.currentValue), headlineLabel: tl('Current Value') };
             }
             if (mt('ppf', 'ppf calculator')) {
                 const s = calculatePpfStatus({ yearlyDeposit: d.yearlyDeposit || 0, rate: d.rate || d.annualRate || 7.1, openingDate: d.openingDate || d.startDate });
-                return { cards: [{ label: tl('Deposited'), value: formatINR(s.totalDeposited), color: '#3B82F6' }, { label: tl('Balance'), value: formatINR(s.balanceToday), color: '#10B981' }, { label: tl('Interest'), value: formatINR(s.interestEarned), color: '#F59E0B' }], rows: [[tl('Year'), t('loanUi.xOfY', '{{x}} of {{y}}', { x: s.currentYear, y: 15 })], [tl('Yearly Deposit'), formatINR(d.yearlyDeposit || 0)], [tl('Rate'), `${d.rate || d.annualRate || 7.1}% p.a.`], [tl('Maturity Date'), fmtDateUI(s.maturityDate)], [tl('Maturity Value'), formatINR(s.maturityValue || 0)], [tl('Loan Eligible'), s.loanEligible ? t('loanUi.yesUpTo', 'Yes, up to {{amount}}', { amount: formatINR(s.loanAmount) }) : t('loanUi.ppfLoanNo', 'No (available in years 3 to 6)')], [tl('Withdrawal Eligible'), s.withdrawalEligible ? t('loanUi.yesUpTo', 'Yes, up to {{amount}}', { amount: formatINR(s.withdrawalAmount) }) : t('loanUi.ppfWithdrawNo', 'No (available after year 7)')]], progress: Math.min(100, (s.yearsCompleted / 15) * 100), statusText: t('loanUi.yearNofM', 'Year {{n}}/{{total}}', { n: s.currentYear, total: 15 }), headline: formatINR(s.balanceToday), headlineLabel: tl('Current Balance') };
+                return { cards: [{ label: tl('Deposited'), value: formatINR(s.totalDeposited), color: c.info }, { label: tl('Balance'), value: formatINR(s.balanceToday), color: c.success }, { label: tl('Interest'), value: formatINR(s.interestEarned), color: c.warning }], rows: [[tl('Year'), t('loanUi.xOfY', '{{x}} of {{y}}', { x: s.currentYear, y: 15 })], [tl('Yearly Deposit'), formatINR(d.yearlyDeposit || 0)], [tl('Rate'), `${d.rate || d.annualRate || 7.1}% p.a.`], [tl('Maturity Date'), fmtDateUI(s.maturityDate)], [tl('Maturity Value'), formatINR(s.maturityValue || 0)], [tl('Loan Eligible'), s.loanEligible ? t('loanUi.yesUpTo', 'Yes, up to {{amount}}', { amount: formatINR(s.loanAmount) }) : t('loanUi.ppfLoanNo', 'No (available in years 3 to 6)')], [tl('Withdrawal Eligible'), s.withdrawalEligible ? t('loanUi.yesUpTo', 'Yes, up to {{amount}}', { amount: formatINR(s.withdrawalAmount) }) : t('loanUi.ppfWithdrawNo', 'No (available after year 7)')]], progress: Math.min(100, (s.yearsCompleted / 15) * 100), statusText: t('loanUi.yearNofM', 'Year {{n}}/{{total}}', { n: s.currentYear, total: 15 }), headline: formatINR(s.balanceToday), headlineLabel: tl('Current Balance') };
             }
             if (mt('ssy', 'ssy calculator')) {
                 const s = calculateSsyStatus({ yearlyDeposit: d.yearlyDeposit || 0, rate: d.rate || d.annualRate || 8.2, openingDate: d.openingDate || d.startDate, girlDob: d.girlDob || d.openingDate || d.startDate });
-                return { cards: [{ label: tl('Deposited'), value: formatINR(s.totalDeposited), color: '#3B82F6' }, { label: tl('Balance'), value: formatINR(Math.round(s.balanceToday)), color: '#10B981' }, { label: tl('Interest'), value: formatINR(Math.round(s.interestEarned)), color: '#EC4899' }], rows: [[tl('Girl\'s Age'), `${s.girlAge} ${t('common.years', 'years')}`], [tl('Account Age'), t('loanUi.xOfYYears', '{{x}} of {{y}} years', { x: s.accountAge, y: 21 })], [tl('Deposit Phase'), s.depositPhaseActive ? t('loanUi.activeYrsLeft', 'Active ({{n}} yrs left)', { n: s.depositYearsRemaining }) : t('loanUi.depositsDone', 'Deposits done, interest still compounding')], [tl('Yearly Deposit'), formatINR(d.yearlyDeposit || 0)], [tl('Rate'), `${d.rate || d.annualRate || 8.2}% p.a.`], [tl('Maturity Value'), formatINR(Math.round(s.maturityValue))], [tl('Maturity Date'), fmtDateUI(s.maturityDate)], [tl('Days to Maturity'), String(s.daysToMaturity)], [tl('Withdrawal'), s.withdrawalEligible ? t('loanUi.eligibleUpTo', 'Eligible, up to {{amount}}', { amount: formatINR(s.withdrawalAmount) }) : t('loanUi.afterGirl18', 'After the girl turns 18')]], progress: Math.min(100, (s.accountAge / 21) * 100), statusText: t('loanUi.yearNofM', 'Year {{n}}/{{total}}', { n: s.accountAge, total: 21 }), headline: formatINR(Math.round(s.balanceToday)), headlineLabel: tl('Current Balance') };
+                return { cards: [{ label: tl('Deposited'), value: formatINR(s.totalDeposited), color: c.info }, { label: tl('Balance'), value: formatINR(Math.round(s.balanceToday)), color: c.success }, { label: tl('Interest'), value: formatINR(Math.round(s.interestEarned)), color: c.warning }], rows: [[tl('Girl\'s Age'), `${s.girlAge} ${t('common.years', 'years')}`], [tl('Account Age'), t('loanUi.xOfYYears', '{{x}} of {{y}} years', { x: s.accountAge, y: 21 })], [tl('Deposit Phase'), s.depositPhaseActive ? t('loanUi.activeYrsLeft', 'Active ({{n}} yrs left)', { n: s.depositYearsRemaining }) : t('loanUi.depositsDone', 'Deposits done, interest still compounding')], [tl('Yearly Deposit'), formatINR(d.yearlyDeposit || 0)], [tl('Rate'), `${d.rate || d.annualRate || 8.2}% p.a.`], [tl('Maturity Value'), formatINR(Math.round(s.maturityValue))], [tl('Maturity Date'), fmtDateUI(s.maturityDate)], [tl('Days to Maturity'), String(s.daysToMaturity)], [tl('Withdrawal'), s.withdrawalEligible ? t('loanUi.eligibleUpTo', 'Eligible, up to {{amount}}', { amount: formatINR(s.withdrawalAmount) }) : t('loanUi.afterGirl18', 'After the girl turns 18')]], progress: Math.min(100, (s.accountAge / 21) * 100), statusText: t('loanUi.yearNofM', 'Year {{n}}/{{total}}', { n: s.accountAge, total: 21 }), headline: formatINR(Math.round(s.balanceToday)), headlineLabel: tl('Current Balance') };
             }
             if (mt('nsc', 'nsc calculator')) {
                 const s = calculateNscStatus({ principal: d.principal || 0, rate: d.rate || d.annualRate || 7.7, purchaseDate: d.purchaseDate || d.startDate });
-                return { cards: [{ label: tl('Invested'), value: formatINR(d.principal), color: '#3B82F6' }, { label: tl('Value Today'), value: formatINR(Math.round(s.valueToday)), color: '#10B981' }, { label: tl('Interest'), value: formatINR(Math.round(s.interestEarned)), color: '#F59E0B' }], rows: [[tl('Years Completed'), t('loanUi.xOfY', '{{x}} of {{y}}', { x: s.yearsCompleted.toFixed(1), y: 5 })], [tl('Rate'), `${d.rate || d.annualRate || 7.7}% p.a.`], [tl('Maturity Value'), formatINR(Math.round(s.maturityValue))], [tl('Maturity Date'), fmtDateUI(s.maturityDate)], [tl('Days Remaining'), String(s.daysToMaturity)], [tl('Sec 80C Eligible'), t('loanUi.yesReinvested', 'Yes, interest is reinvested')]], progress: Math.min(100, (s.yearsCompleted / 5) * 100), statusText: t('loanUi.pctOf5yr', '{{pct}}% of 5 yrs', { pct: (Math.min(1, s.yearsCompleted / 5) * 100).toFixed(0) }), headline: formatINR(Math.round(s.valueToday)), headlineLabel: tl('Value Today') };
+                return { cards: [{ label: tl('Invested'), value: formatINR(d.principal), color: c.info }, { label: tl('Value Today'), value: formatINR(Math.round(s.valueToday)), color: c.success }, { label: tl('Interest'), value: formatINR(Math.round(s.interestEarned)), color: c.warning }], rows: [[tl('Years Completed'), t('loanUi.xOfY', '{{x}} of {{y}}', { x: s.yearsCompleted.toFixed(1), y: 5 })], [tl('Rate'), `${d.rate || d.annualRate || 7.7}% p.a.`], [tl('Maturity Value'), formatINR(Math.round(s.maturityValue))], [tl('Maturity Date'), fmtDateUI(s.maturityDate)], [tl('Days Remaining'), String(s.daysToMaturity)], [tl('Sec 80C Eligible'), t('loanUi.yesReinvested', 'Yes, interest is reinvested')]], progress: Math.min(100, (s.yearsCompleted / 5) * 100), statusText: t('loanUi.pctOf5yr', '{{pct}}% of 5 yrs', { pct: (Math.min(1, s.yearsCompleted / 5) * 100).toFixed(0) }), headline: formatINR(Math.round(s.valueToday)), headlineLabel: tl('Value Today') };
             }
             if (mt('kvp', 'kvp calculator')) {
                 const s = calculateKvpStatus({ principal: d.principal || 0, rate: d.rate || d.annualRate || 7.5, purchaseDate: d.purchaseDate || d.startDate });
-                return { cards: [{ label: tl('Invested'), value: formatINR(d.principal), color: '#3B82F6' }, { label: tl('Value Today'), value: formatINR(Math.round(s.valueToday)), color: '#10B981' }, { label: tl('Gain'), value: formatINR(Math.round(s.gainSoFar)), color: '#F59E0B' }], rows: [[tl('Progress to 2x'), `${s.progressToDoubling.toFixed(1)}%`], [tl('Rate'), `${d.rate || d.annualRate || 7.5}% p.a.`], [tl('Doubling Date'), fmtDateUI(s.doublingDate)], [tl('Days to Doubling'), String(s.daysToDoubling)], [tl('Maturity Amount'), formatINR(d.principal * 2)], [tl('Premature'), s.prematureEligible ? t('loanUi.eligibleNow', 'Eligible now') : t('loanUi.afterDate', 'After {{date}}', { date: fmtDateUI(s.prematureEligibleDate) })]], progress: s.progressToDoubling, statusText: t('loanUi.pctTo2x', '{{pct}}% to 2x', { pct: s.progressToDoubling.toFixed(0) }), headline: formatINR(Math.round(s.valueToday)), headlineLabel: tl('Value Today') };
+                return { cards: [{ label: tl('Invested'), value: formatINR(d.principal), color: c.info }, { label: tl('Value Today'), value: formatINR(Math.round(s.valueToday)), color: c.success }, { label: tl('Gain'), value: formatINR(Math.round(s.gainSoFar)), color: c.warning }], rows: [[tl('Progress to 2x'), `${s.progressToDoubling.toFixed(1)}%`], [tl('Rate'), `${d.rate || d.annualRate || 7.5}% p.a.`], [tl('Doubling Date'), fmtDateUI(s.doublingDate)], [tl('Days to Doubling'), String(s.daysToDoubling)], [tl('Maturity Amount'), formatINR(d.principal * 2)], [tl('Premature'), s.prematureEligible ? t('loanUi.eligibleNow', 'Eligible now') : t('loanUi.afterDate', 'After {{date}}', { date: fmtDateUI(s.prematureEligibleDate) })]], progress: s.progressToDoubling, statusText: t('loanUi.pctTo2x', '{{pct}}% to 2x', { pct: s.progressToDoubling.toFixed(0) }), headline: formatINR(Math.round(s.valueToday)), headlineLabel: tl('Value Today') };
             }
             if (mt('pomis', 'post office mis')) {
                 const s = calculatePomisStatus({ principal: d.principal || 0, rate: d.rate || d.annualRate || 7.4, startDate: d.startDate });
-                return { cards: [{ label: tl('Invested'), value: formatINR(d.principal), color: '#3B82F6' }, { label: tl('Monthly Income'), value: formatINR(s.monthlyIncome), color: '#10B981' }, { label: tl('Total Earned'), value: formatINR(s.totalIncomeReceived), color: '#F59E0B' }], rows: [[tl('Payouts Received'), t('loanUi.xOfY', '{{x}} of {{y}}', { x: s.monthsCompleted, y: 60 })], [tl('Rate'), `${d.rate || d.annualRate || 7.4}% p.a.`], [tl('Total 5yr Income'), formatINR(s.monthlyIncome * 60)], [tl('Remaining Payouts'), `${60 - s.monthsCompleted}`], [tl('Maturity Date'), fmtDateUI(s.maturityDate)]], progress: Math.min(100, (s.monthsCompleted / 60) * 100), statusText: t('loanUi.payoutsOf', '{{n}}/{{total}} payouts', { n: s.monthsCompleted, total: 60 }), headline: formatINR(s.monthlyIncome), headlineLabel: tl('Monthly Income') };
+                return { cards: [{ label: tl('Invested'), value: formatINR(d.principal), color: c.info }, { label: tl('Monthly Income'), value: formatINR(s.monthlyIncome), color: c.success }, { label: tl('Total Earned'), value: formatINR(s.totalIncomeReceived), color: c.warning }], rows: [[tl('Payouts Received'), t('loanUi.xOfY', '{{x}} of {{y}}', { x: s.monthsCompleted, y: 60 })], [tl('Rate'), `${d.rate || d.annualRate || 7.4}% p.a.`], [tl('Total 5yr Income'), formatINR(s.monthlyIncome * 60)], [tl('Remaining Payouts'), `${60 - s.monthsCompleted}`], [tl('Maturity Date'), fmtDateUI(s.maturityDate)]], progress: Math.min(100, (s.monthsCompleted / 60) * 100), statusText: t('loanUi.payoutsOf', '{{n}}/{{total}} payouts', { n: s.monthsCompleted, total: 60 }), headline: formatINR(s.monthlyIncome), headlineLabel: tl('Monthly Income') };
             }
             if (mt('scss', 'scss calculator')) {
                 const s = calculateScssStatus({ principal: d.principal || 0, rate: d.rate || d.annualRate || 8.2, startDate: d.startDate, tenure: d.tenure || 5 });
-                return { cards: [{ label: tl('Invested'), value: formatINR(d.principal), color: '#3B82F6' }, { label: tl('Quarterly'), value: formatINR(s.quarterlyIncome), color: '#10B981' }, { label: tl('Total Earned'), value: formatINR(s.totalIncomeReceived), color: '#F59E0B' }], rows: [[tl('Quarters Completed'), t('loanUi.xOfY', '{{x}} of {{y}}', { x: s.quartersCompleted, y: 20 })], [tl('Rate'), `${d.rate || d.annualRate || 8.2}% p.a.`], [tl('Annual Income'), formatINR(s.quarterlyIncome * 4)], [tl('Total 5yr Income'), formatINR(s.quarterlyIncome * 20)], [tl('Maturity Date'), fmtDateUI(s.maturityDate)]], progress: Math.min(100, (s.quartersCompleted / 20) * 100), statusText: t('loanUi.quartersOf', '{{n}}/{{total}} quarters', { n: s.quartersCompleted, total: 20 }), headline: formatINR(s.quarterlyIncome), headlineLabel: tl('Quarterly Income') };
+                return { cards: [{ label: tl('Invested'), value: formatINR(d.principal), color: c.info }, { label: tl('Quarterly'), value: formatINR(s.quarterlyIncome), color: c.success }, { label: tl('Total Earned'), value: formatINR(s.totalIncomeReceived), color: c.warning }], rows: [[tl('Quarters Completed'), t('loanUi.xOfY', '{{x}} of {{y}}', { x: s.quartersCompleted, y: 20 })], [tl('Rate'), `${d.rate || d.annualRate || 8.2}% p.a.`], [tl('Annual Income'), formatINR(s.quarterlyIncome * 4)], [tl('Total 5yr Income'), formatINR(s.quarterlyIncome * 20)], [tl('Maturity Date'), fmtDateUI(s.maturityDate)]], progress: Math.min(100, (s.quartersCompleted / 20) * 100), statusText: t('loanUi.quartersOf', '{{n}}/{{total}} quarters', { n: s.quartersCompleted, total: 20 }), headline: formatINR(s.quarterlyIncome), headlineLabel: tl('Quarterly Income') };
             }
             if (mt('goal planner', 'goal')) {
                 const s = calculateSipStatus({ monthlySip: d.monthlySip || d.monthlyAmount || 0, annualReturn: d.annualReturn || 12, startDate: d.startDate, targetAmount: d.targetAmount });
-                return { cards: [{ label: tl('Invested'), value: formatINR(s.totalInvested), color: '#3B82F6' }, { label: tl('Value'), value: formatINR(s.currentValue), color: '#10B981' }, { label: tl('Goal'), value: `${s.progressToGoal.toFixed(0)}%`, color: '#8B5CF6' }], rows: [[tl('Wealth Gained'), formatINR(s.wealthGained)], [tl('Target Amount'), d.targetAmount ? formatINR(d.targetAmount) : '—'], [tl('Goal Progress'), `${s.progressToGoal.toFixed(1)}%`]], progress: s.progressToGoal, statusText: `${s.progressToGoal.toFixed(0)}% to goal`, headline: formatINR(s.currentValue), headlineLabel: tl('Current Value') };
+                return { cards: [{ label: tl('Invested'), value: formatINR(s.totalInvested), color: c.info }, { label: tl('Value'), value: formatINR(s.currentValue), color: c.success }, { label: tl('Goal'), value: `${s.progressToGoal.toFixed(0)}%`, color: c.accent }], rows: [[tl('Wealth Gained'), formatINR(s.wealthGained)], [tl('Target Amount'), d.targetAmount ? formatINR(d.targetAmount) : '—'], [tl('Goal Progress'), `${s.progressToGoal.toFixed(1)}%`]], progress: s.progressToGoal, statusText: `${s.progressToGoal.toFixed(0)}% to goal`, headline: formatINR(s.currentValue), headlineLabel: tl('Current Value') };
             }
 
             // ── LIVE SNAPSHOT TRACKERS ──
@@ -623,9 +623,9 @@ export default function LoanDetail() {
                 const maturityAtEnd = principal * Math.pow(1 + (rate / 100) / freq, freq * totalYears);
                 return {
                     cards: [
-                        { label: tl('Principal'), value: formatINR(principal), color: '#3B82F6' },
-                        { label: tl('Value Today'), value: formatINR(valueToday), color: '#10B981' },
-                        { label: tl('Interest'), value: formatINR(interest), color: '#F59E0B' },
+                        { label: tl('Principal'), value: formatINR(principal), color: c.info },
+                        { label: tl('Value Today'), value: formatINR(valueToday), color: c.success },
+                        { label: tl('Interest'), value: formatINR(interest), color: c.warning },
                     ],
                     rows: [
                         [tl('Years Elapsed'), t('loanUi.xOfY', '{{x}} of {{y}}', { x: elapsed.toFixed(1), y: totalYears })],
@@ -660,9 +660,9 @@ export default function LoanDetail() {
                 const totalAtEnd = principal + (principal * rate * totalMonths) / (12 * 100);
                 return {
                     cards: [
-                        { label: tl('Principal'), value: formatINR(principal), color: '#3B82F6' },
-                        { label: tl('Interest'), value: formatINR(interestSoFar), color: '#F59E0B' },
-                        { label: tl('Value Today'), value: formatINR(valueToday), color: '#10B981' },
+                        { label: tl('Principal'), value: formatINR(principal), color: c.info },
+                        { label: tl('Interest'), value: formatINR(interestSoFar), color: c.warning },
+                        { label: tl('Value Today'), value: formatINR(valueToday), color: c.success },
                     ],
                     rows: [
                         [tl('Months Elapsed'), t('loanUi.xOfY', '{{x}} of {{y}}', { x: elapsedMonths, y: totalMonths })],
@@ -697,9 +697,9 @@ export default function LoanDetail() {
                 const maturityAtEnd = principal * Math.pow(1 + rate / 100, totalYears);
                 return {
                     cards: [
-                        { label: tl('Invested'), value: formatINR(principal), color: '#3B82F6' },
-                        { label: tl('Value Today'), value: formatINR(valueToday), color: '#10B981' },
-                        { label: tl('Gain'), value: formatINR(gain), color: '#F59E0B' },
+                        { label: tl('Invested'), value: formatINR(principal), color: c.info },
+                        { label: tl('Value Today'), value: formatINR(valueToday), color: c.success },
+                        { label: tl('Gain'), value: formatINR(gain), color: c.warning },
                     ],
                     rows: [
                         [tl('Years Elapsed'), t('loanUi.xOfY', '{{x}} of {{y}}', { x: elapsed.toFixed(1), y: totalYears })],
@@ -745,9 +745,9 @@ export default function LoanDetail() {
                 }
                 return {
                     cards: [
-                        { label: tl('Corpus'), value: formatINR(corpus), color: '#3B82F6' },
-                        { label: tl('Balance Today'), value: formatINR(balanceToday), color: '#10B981' },
-                        { label: tl('Withdrawn'), value: formatINR(withdrawnSoFar), color: '#F59E0B' },
+                        { label: tl('Corpus'), value: formatINR(corpus), color: c.info },
+                        { label: tl('Balance Today'), value: formatINR(balanceToday), color: c.success },
+                        { label: tl('Withdrawn'), value: formatINR(withdrawnSoFar), color: c.warning },
                     ],
                     rows: [
                         [tl('Years Elapsed'), t('loanUi.xOfY', '{{x}} of {{y}}', { x: elapsedY.toFixed(1), y: totalYears })],
@@ -789,12 +789,12 @@ export default function LoanDetail() {
                 const progress = totalMonths > 0 ? Math.min(100, (elapsedMonths / totalMonths) * 100) : 100;
                 return {
                     cards: [
-                        { label: tl('Invested'), value: formatINR(initial), color: '#3B82F6' },
-                        { label: tl('Transferred'), value: formatINR(Math.round(transferred)), color: '#8B5CF6' },
-                        { label: tl('Source Fund'), value: formatINR(Math.round(srcBal)), color: '#F59E0B' },
-                        { label: tl('Target Fund'), value: formatINR(Math.round(tgtVal)), color: '#10B981' },
-                        { label: tl('Gain'), value: formatINR(Math.round(gain)), color: '#06B6D4' },
-                        { label: tl('Months Remaining'), value: String(monthsRemaining), color: '#6366F1' },
+                        { label: tl('Invested'), value: formatINR(initial), color: c.info },
+                        { label: tl('Transferred'), value: formatINR(Math.round(transferred)), color: c.accent },
+                        { label: tl('Source Fund'), value: formatINR(Math.round(srcBal)), color: c.warning },
+                        { label: tl('Target Fund'), value: formatINR(Math.round(tgtVal)), color: c.success },
+                        { label: tl('Gain'), value: formatINR(Math.round(gain)), color: c.success },
+                        { label: tl('Months Remaining'), value: String(monthsRemaining), color: c.textSecondary },
                     ],
                     rows: [
                         [tl('Months Elapsed'), t('loanUi.xOfY', '{{x}} of {{y}}', { x: elapsedMonths, y: totalMonths })],
@@ -816,9 +816,9 @@ export default function LoanDetail() {
                 const years = d.years || 0;
                 return {
                     cards: [
-                        { label: tl('Initial'), value: formatINR(initial), color: '#3B82F6' },
-                        { label: tl('Final'), value: formatINR(final), color: '#10B981' },
-                        { label: tl('CAGR'), value: `${cagr.toFixed(2)}%`, color: '#F59E0B' },
+                        { label: tl('Initial'), value: formatINR(initial), color: c.info },
+                        { label: tl('Final'), value: formatINR(final), color: c.success },
+                        { label: tl('CAGR'), value: `${cagr.toFixed(2)}%`, color: c.warning },
                     ],
                     rows: [
                         [tl('Period'), `${years} ${t('common.years', 'years')}`],
@@ -863,9 +863,9 @@ export default function LoanDetail() {
                 const interestEarned = corpusToday - investedSoFar;
                 return {
                     cards: [
-                        { label: tl('Invested'), value: formatINR(investedSoFar), color: '#3B82F6' },
-                        { label: tl('Corpus Today'), value: formatINR(corpusToday), color: '#10B981' },
-                        { label: tl('Interest'), value: formatINR(interestEarned), color: '#F59E0B' },
+                        { label: tl('Invested'), value: formatINR(investedSoFar), color: c.info },
+                        { label: tl('Corpus Today'), value: formatINR(corpusToday), color: c.success },
+                        { label: tl('Interest'), value: formatINR(interestEarned), color: c.warning },
                     ],
                     rows: [
                         [tl('Years Elapsed'), t('loanUi.xOfY', '{{x}} of {{y}}', { x: elapsedY.toFixed(1), y: totalYears })],
@@ -908,9 +908,9 @@ export default function LoanDetail() {
                 }
                 return {
                     cards: [
-                        { label: tl('Invested'), value: formatINR(investedSoFar), color: '#3B82F6' },
-                        { label: tl('Corpus Today'), value: formatINR(corpusToday), color: '#10B981' },
-                        { label: tl('Pension'), value: formatINR(d.monthlyPension || 0), color: '#F59E0B' },
+                        { label: tl('Invested'), value: formatINR(investedSoFar), color: c.info },
+                        { label: tl('Corpus Today'), value: formatINR(corpusToday), color: c.success },
+                        { label: tl('Pension'), value: formatINR(d.monthlyPension || 0), color: c.warning },
                     ],
                     rows: [
                         [tl('Years Elapsed'), t('loanUi.xOfY', '{{x}} of {{y}}', { x: elapsedY.toFixed(1), y: totalYears })],
@@ -931,9 +931,9 @@ export default function LoanDetail() {
                 const yearsOfService = d.yearsOfService || 0;
                 return {
                     cards: [
-                        { label: tl('Last Salary'), value: formatINR(lastSalary), color: '#3B82F6' },
-                        { label: tl('Gratuity'), value: formatINR(gratuity), color: '#10B981' },
-                        { label: tl('Net Payout'), value: formatINR(d.netGratuity || gratuity), color: '#F59E0B' },
+                        { label: tl('Last Salary'), value: formatINR(lastSalary), color: c.info },
+                        { label: tl('Gratuity'), value: formatINR(gratuity), color: c.success },
+                        { label: tl('Net Payout'), value: formatINR(d.netGratuity || gratuity), color: c.warning },
                     ],
                     rows: [
                         [tl('Service Period'), `${yearsOfService} ${t('prag.years', 'years')}`],
@@ -953,9 +953,9 @@ export default function LoanDetail() {
                 const premiumB = d.premiumB || 0;
                 return {
                     cards: [
-                        { label: tl('Cover'), value: formatINR(sumInsured), color: '#10B981' },
-                        { label: tl('Premium (min)'), value: formatINR(premiumA), color: '#3B82F6' },
-                        { label: tl('Premium (max)'), value: formatINR(premiumB), color: '#F59E0B' },
+                        { label: tl('Cover'), value: formatINR(sumInsured), color: c.success },
+                        { label: tl('Premium (min)'), value: formatINR(premiumA), color: c.info },
+                        { label: tl('Premium (max)'), value: formatINR(premiumB), color: c.warning },
                     ],
                     rows: [
                         [tl('Type'), d.tab === 'life' ? t('liveStatus.lifeInsurance', 'Life Insurance') : t('liveStatus.healthInsurance', 'Health Insurance')],
@@ -973,9 +973,9 @@ export default function LoanDetail() {
                 const totalCost = d.totalCost || d.propertyValue || 0;
                 return {
                     cards: [
-                        { label: tl('Total Cost'), value: formatINR(totalCost), color: '#F97316' },
-                        { label: tl('Type'), value: d.mode || '—', color: '#3B82F6' },
-                        { label: tl('Area'), value: d.area ? `${d.area} ${tl('sqft')}` : '—', color: '#10B981' },
+                        { label: tl('Total Cost'), value: formatINR(totalCost), color: c.warning },
+                        { label: tl('Type'), value: d.mode || '—', color: c.info },
+                        { label: tl('Area'), value: d.area ? `${d.area} ${tl('sqft')}` : '—', color: c.success },
                     ],
                     rows: [
                         [tl('Property Type'), d.mode || '—'],
@@ -995,9 +995,9 @@ export default function LoanDetail() {
                 const isLife = d.tab === 'life';
                 return {
                     cards: [
-                        { label: isLife ? tl('Cover') : tl('Sum Insured'), value: formatINR(sumInsured), color: '#10B981' },
-                        { label: tl('Premium (min)'), value: formatINR(premiumMin), color: '#3B82F6' },
-                        { label: tl('Premium (max)'), value: formatINR(premiumMax), color: '#F59E0B' },
+                        { label: isLife ? tl('Cover') : tl('Sum Insured'), value: formatINR(sumInsured), color: c.success },
+                        { label: tl('Premium (min)'), value: formatINR(premiumMin), color: c.info },
+                        { label: tl('Premium (max)'), value: formatINR(premiumMax), color: c.warning },
                     ],
                     rows: [
                         [tl('Type'), isLife ? t('liveStatus.termLife', 'Term Life Insurance') : t('liveStatus.healthInsurance', 'Health Insurance')],
@@ -1016,9 +1016,9 @@ export default function LoanDetail() {
                 const totalPayable = d.totalPayable ?? (utilized + totalInterest);
                 return {
                     cards: [
-                        { label: t('liveStatus.utilized', 'Utilized'), value: formatINR(utilized), color: '#EF4444' },
-                        { label: tl('Interest'), value: formatINR(totalInterest), color: '#F59E0B' },
-                        { label: tl('Total Payable'), value: formatINR(totalPayable), color: '#10B981' },
+                        { label: t('liveStatus.utilized', 'Utilized'), value: formatINR(utilized), color: c.danger },
+                        { label: tl('Interest'), value: formatINR(totalInterest), color: c.warning },
+                        { label: tl('Total Payable'), value: formatINR(totalPayable), color: c.success },
                     ],
                     rows: [
                         [tl('Days Utilized'), String(d.days || 0)],
@@ -1034,7 +1034,7 @@ export default function LoanDetail() {
         } catch { /* skip */ }
         return empty;
     };
-    const investmentMetrics = useMemo(() => buildInvestmentMetrics(t as unknown as Translate, tl, fmtDateUI), [profile, d, typeLC, isLoan, t]); // eslint-disable-line react-hooks/exhaustive-deps
+    const investmentMetrics = useMemo(() => buildInvestmentMetrics(t as unknown as Translate, tl, fmtDateUI), [profile, d, typeLC, isLoan, t, c.isDark]); // eslint-disable-line react-hooks/exhaustive-deps
 
     // Inject a "Start Date" row at the top of the rows array if a start date
     // exists in the saved profile data — works across every calculator type.
@@ -1160,7 +1160,7 @@ export default function LoanDetail() {
 
                     {/* Close Today */}
                     {!status.loanNotStarted && !status.loanFullyPaid && (
-                        <div className="p-5 rounded-2xl border-2 shadow-sm" style={{ backgroundColor: c.card, borderColor: '#10B981' }}>
+                        <div className="p-5 rounded-2xl border-2 shadow-sm" style={{ backgroundColor: c.card, borderColor: c.success }}>
                             <div className="flex items-center gap-2 mb-3">
                                 <IndianRupee className="w-5 h-5 text-emerald-500" />
                                 <h3 className="text-sm font-bold" style={{ color: c.text }}>{t('liveStatus.closeThisLoanToday')}</h3>
@@ -1176,7 +1176,7 @@ export default function LoanDetail() {
                     )}
 
                     {status.loanFullyPaid && (
-                        <div className="p-5 rounded-2xl border-2" style={{ backgroundColor: '#10B98115', borderColor: '#10B98140' }}>
+                        <div className="p-5 rounded-2xl border-2 bg-emerald-500/10 border-emerald-500/25">
                             <div className="flex items-center gap-2"><CheckCircle2 className="w-5 h-5 text-emerald-500" /><h3 className="font-bold text-sm text-emerald-600 dark:text-emerald-400">{t('liveStatus.loanFullyPaid')}</h3></div>
                         </div>
                     )}
@@ -1186,14 +1186,14 @@ export default function LoanDetail() {
                         <div className="p-4 rounded-2xl border shadow-sm" style={{ backgroundColor: c.card, borderColor: c.border }}>
                             <div className="flex items-center gap-2 mb-3"><Calendar className="w-4 h-4 text-blue-500" /><h3 className="text-sm font-bold" style={{ color: c.text }}>{t('myLoans.emiStatus')}</h3></div>
                             <div className="grid grid-cols-3 gap-2 mb-3">
-                                <div className="p-3 rounded-xl text-center" style={{ backgroundColor: '#10B98115' }}><p className="text-[9px] uppercase font-bold text-emerald-500">{t('liveStatus.emisPaidLabel')}</p><p className="text-lg font-black text-emerald-500">{status.emisPaid}</p></div>
-                                <div className="p-3 rounded-xl text-center" style={{ backgroundColor: '#F59E0B15' }}><p className="text-[9px] uppercase font-bold text-amber-500">{t('myLoans.emisLeft')}</p><p className="text-lg font-black text-amber-500">{status.emisRemaining}</p></div>
-                                <div className="p-3 rounded-xl text-center" style={{ backgroundColor: '#3B82F615' }}><p className="text-[9px] uppercase font-bold text-blue-500">{t('myLoans.nextEmiDue')}</p><p className="text-[11px] font-black text-blue-500">{fmtDateUI(status.nextEmiDate)}</p></div>
+                                <div className="p-3 rounded-xl text-center min-w-0 break-words bg-emerald-500/10"><p className="text-[9px] uppercase font-bold text-emerald-500">{t('liveStatus.emisPaidLabel')}</p><p className="text-lg font-black text-emerald-500">{status.emisPaid}</p></div>
+                                <div className="p-3 rounded-xl text-center min-w-0 break-words bg-amber-500/10"><p className="text-[9px] uppercase font-bold text-amber-500">{t('myLoans.emisLeft')}</p><p className="text-lg font-black text-amber-500">{status.emisRemaining}</p></div>
+                                <div className="p-3 rounded-xl text-center min-w-0 break-words bg-blue-500/10"><p className="text-[9px] uppercase font-bold text-blue-500">{t('myLoans.nextEmiDue')}</p><p className="text-[11px] font-black text-blue-500">{fmtDateUI(status.nextEmiDate)}</p></div>
                             </div>
                             <div className="space-y-1.5">
                                 <div className="flex justify-between text-xs"><span style={{ color: c.textSecondary }}>{t('liveStatus.interestToBank')}</span><span className="font-medium text-amber-500">{formatINR(status.nextEmiInterest)} ({interestPct.toFixed(1)}%)</span></div>
                                 <div className="w-full h-2 rounded-full overflow-hidden" style={{ backgroundColor: c.bg }}><div className="h-full bg-amber-500 rounded-full" style={{ width: `${interestPct}%` }} /></div>
-                                <div className="flex justify-between text-xs"><span style={{ color: c.textSecondary }}>{t('liveStatus.principalToEquity')}</span><span className="font-medium text-emerald-500">{formatINR(status.nextEmiPrincipal)} ({principalPct.toFixed(1)}%)</span></div>
+                                <div className="flex justify-between text-xs"><span style={{ color: c.textSecondary }}>{t('liveStatus.principalToEquity')}</span><span className="font-medium text-blue-500">{formatINR(status.nextEmiPrincipal)} ({principalPct.toFixed(1)}%)</span></div>
                             </div>
                         </div>
                     )}
@@ -1237,7 +1237,7 @@ export default function LoanDetail() {
                         <div className="p-4 rounded-2xl border shadow-sm" style={{ backgroundColor: c.card, borderColor: c.border }}>
                             <div className="flex items-center gap-2 mb-3"><BarChart3 className="w-4 h-4 text-violet-500" /><h3 className="text-sm font-bold" style={{ color: c.text }}>{t('myLoans.loanProgress')}</h3></div>
                             <div className="w-full h-3 rounded-full overflow-hidden mb-1" style={{ backgroundColor: c.bg }}><div className="h-full bg-gradient-to-r from-emerald-500 to-teal-500 rounded-full" style={{ width: `${Math.min(principalRepaidPct, 100)}%` }} /></div>
-                            <p className="text-[9px] font-bold text-right mb-3" style={{ color: '#10B981' }}>{principalRepaidPct.toFixed(1)}% {t('myLoans.principalRepaid')}</p>
+                            <p className="text-[9px] font-bold text-right mb-3" style={{ color: c.success }}>{principalRepaidPct.toFixed(1)}% {t('myLoans.principalRepaid')}</p>
                             <div className="grid grid-cols-3 gap-2 text-center text-[10px]">
                                 <div><p className="font-bold" style={{ color: c.textSecondary }}>{t('myLoans.repaid')}</p><p className="font-black text-emerald-500">{formatINR(d.loanAmount - status.principalOutstanding)}</p></div>
                                 <div><p className="font-bold" style={{ color: c.textSecondary }}>{t('myLoans.stillOwe')}</p><p className="font-black text-red-500">{formatINR(status.principalOutstanding)}</p></div>
@@ -1264,12 +1264,12 @@ export default function LoanDetail() {
                                             <thead><tr style={{ color: c.textSecondary, borderBottom: `1px solid ${c.border}` }}><th className="py-2 text-left font-bold">#</th><th className="py-2 text-left font-bold">{t('myLoans.thDate')}</th><th className="py-2 text-right font-bold">EMI</th><th className="py-2 text-right font-bold">{t('liveStatus.interestLabel')}</th><th className="py-2 text-right font-bold">{t('liveStatus.principalLabel')}</th><th className="py-2 text-right font-bold">{t('myLoans.thBalance')}</th></tr></thead>
                                             <tbody>
                                                 {visibleSchedule.map(row => (
-                                                    <tr key={row.month} className={row.isNext ? 'bg-blue-500/10' : row.isPaid ? '' : 'opacity-40'} style={{ borderBottom: `1px solid ${c.border}40`, color: c.text }}>
+                                                    <tr key={row.month} className={row.isNext ? 'bg-blue-500/10' : row.isPaid ? '' : 'opacity-60'} style={{ borderBottom: `1px solid ${c.border}40`, color: c.text }}>
                                                         <td className="py-1.5 font-medium">{row.isNext ? <span className="text-blue-500 font-bold">{t('common.next', 'Next')}</span> : row.month}</td>
                                                         <td className="py-1.5" style={{ color: c.textSecondary }}>{fmtDateUI(row.date)}</td>
                                                         <td className="py-1.5 text-right font-medium">{formatINR(row.emi)}</td>
                                                         <td className="py-1.5 text-right text-amber-500">{formatINR(row.interest)}</td>
-                                                        <td className="py-1.5 text-right text-emerald-500">{formatINR(row.principal)}</td>
+                                                        <td className="py-1.5 text-right text-blue-500">{formatINR(row.principal)}</td>
                                                         <td className="py-1.5 text-right font-medium">{formatINR(row.balance)}</td>
                                                     </tr>
                                                 ))}
@@ -1315,10 +1315,10 @@ export default function LoanDetail() {
                             <div className="flex items-center gap-2 mb-3"><Lightbulb className="w-4 h-4 text-emerald-500" /><h3 className="text-sm font-bold" style={{ color: c.text }}>{t('myLoans.whatIfPrepay')}</h3></div>
                             <NumberInput label={t('myLoans.prepayAmount')} value={prepayAmount} onChange={setPrepayAmount} min={0} max={status.principalOutstanding} prefix="₹" />
                             {prepayResult && (
-                                <div className="mt-3 grid grid-cols-3 gap-2">
-                                    <div className="p-2 rounded-lg text-center" style={{ backgroundColor: '#10B98115' }}><p className="text-[8px] uppercase font-bold text-emerald-500">{t('liveStatus.interestSaved')}</p><p className="text-[11px] font-black text-emerald-500">{formatINR(prepayResult.interestSaved)}</p></div>
-                                    <div className="p-2 rounded-lg text-center" style={{ backgroundColor: '#3B82F615' }}><p className="text-[8px] uppercase font-bold text-blue-500">{t('myLoans.tenureReduced')}</p><p className="text-[11px] font-black text-blue-500">{fmtYM(prepayResult.monthsReduced, t)}</p></div>
-                                    <div className="p-2 rounded-lg text-center" style={{ backgroundColor: '#8B5CF615' }}><p className="text-[8px] uppercase font-bold text-violet-500">{t('myLoans.newClosure')}</p><p className="text-[11px] font-black text-violet-500">{prepayResult.newClosureDate}</p></div>
+                                <div className="mt-3 flex flex-wrap gap-2">
+                                    <div className="flex-1 basis-[30%] p-2 rounded-lg text-center bg-emerald-500/10"><p className="text-[8px] uppercase font-bold text-emerald-500">{t('liveStatus.interestSaved')}</p><p className="text-[11px] font-black text-emerald-500 whitespace-nowrap">{formatINR(prepayResult.interestSaved)}</p></div>
+                                    <div className="flex-1 basis-[30%] p-2 rounded-lg text-center bg-blue-500/10"><p className="text-[8px] uppercase font-bold text-blue-500">{t('myLoans.tenureReduced')}</p><p className="text-[11px] font-black text-blue-500 whitespace-nowrap">{fmtYM(prepayResult.monthsReduced, t)}</p></div>
+                                    <div className="flex-1 basis-[30%] p-2 rounded-lg text-center bg-violet-500/10"><p className="text-[8px] uppercase font-bold text-violet-500">{t('myLoans.newClosure')}</p><p className="text-[11px] font-black text-violet-500 whitespace-nowrap">{prepayResult.newClosureDate}</p></div>
                                 </div>
                             )}
                         </div>
@@ -1400,7 +1400,7 @@ export default function LoanDetail() {
                 </div>
 
                 {/* Hero Headline Card */}
-                <div className="p-5 rounded-2xl border-2 shadow-sm" style={{ backgroundColor: c.card, borderColor: '#10B981' }}>
+                <div className="p-5 rounded-2xl border-2 shadow-sm" style={{ backgroundColor: c.card, borderColor: c.success }}>
                     <div className="flex items-center gap-2 mb-3">
                         <IndianRupee className="w-5 h-5 text-emerald-500" />
                         <h3 className="text-sm font-bold" style={{ color: c.text }}>{investmentMetrics.headlineLabel}</h3>
@@ -1416,11 +1416,12 @@ export default function LoanDetail() {
                             <Wallet className="w-4 h-4 text-blue-500" />
                             <h3 className="text-sm font-bold" style={{ color: c.text }}>{tl('Investment Status')}</h3>
                         </div>
-                        <div className="grid grid-cols-3 gap-2">
+                        {/* Three in a row while the amounts fit; a card moves to the next row at large text sizes. */}
+                        <div className="flex flex-wrap gap-2">
                             {investmentMetrics.cards.map((card, i) => (
-                                <div key={i} className="p-3 rounded-xl text-center" style={{ backgroundColor: `${card.color}15` }}>
+                                <div key={i} className="flex-1 basis-[30%] p-3 rounded-xl text-center" style={{ backgroundColor: `${card.color}10` }}>
                                     <p className="text-[9px] uppercase font-bold mb-1" style={{ color: card.color }}>{card.label}</p>
-                                    <p className="text-sm font-black" style={{ color: card.color }}>{card.value}</p>
+                                    <p className="text-sm font-black whitespace-nowrap" style={{ color: card.color }}>{card.value}</p>
                                 </div>
                             ))}
                         </div>
@@ -1432,14 +1433,14 @@ export default function LoanDetail() {
                     <div className="flex items-center gap-2 mb-3">
                         <BarChart3 className="w-4 h-4 text-violet-500" />
                         <h3 className="text-sm font-bold" style={{ color: c.text }}>{tl('Progress')}</h3>
-                        <span className="ml-auto text-xs font-bold px-2 py-0.5 rounded-full" style={{ backgroundColor: '#10B98115', color: '#10B981' }}>{investmentMetrics.statusText}</span>
+                        <span className="ml-auto text-xs font-bold px-2 py-0.5 rounded-full bg-emerald-500/10" style={{ color: c.success }}>{investmentMetrics.statusText}</span>
                     </div>
                     <div className="w-full h-3 rounded-full overflow-hidden mb-1" style={{ backgroundColor: c.bg }}>
                         <div className="h-full bg-gradient-to-r from-emerald-500 to-teal-500 rounded-full transition-all" style={{ width: `${Math.min(investmentMetrics.progress, 100)}%` }} />
                     </div>
                     <div className="flex justify-between mt-1.5">
                         <span className="text-[9px] font-medium" style={{ color: c.textSecondary }}>{t('liveStatus.start', 'Start')}</span>
-                        <span className="text-[9px] font-bold" style={{ color: '#10B981' }}>{Math.min(investmentMetrics.progress, 100).toFixed(1)}% {t('liveStatus.complete', 'complete')}</span>
+                        <span className="text-[9px] font-bold" style={{ color: c.success }}>{Math.min(investmentMetrics.progress, 100).toFixed(1)}% {t('liveStatus.complete', 'complete')}</span>
                         <span className="text-[9px] font-medium" style={{ color: c.textSecondary }}>{tl('Maturity')}</span>
                     </div>
                 </div>

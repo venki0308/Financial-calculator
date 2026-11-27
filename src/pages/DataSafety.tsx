@@ -4,6 +4,7 @@ import { ArrowLeft, Shield, Lock, Eye, CheckCircle, Server, Mail, Smartphone, Ba
 import { motion } from 'framer-motion';
 import { useTranslation } from 'react-i18next';
 import { switchLanguage } from '../i18n';
+import { useSettingsStore } from '../store/useSettingsStore';
 
 const languages = [
     { code: 'en', name: 'English', nativeName: 'English' },
@@ -17,6 +18,22 @@ const languages = [
 export default function DataSafety() {
     const navigate = useNavigate();
     const { t, i18n } = useTranslation();
+
+    // The same steps as Settings (changeLanguage there): the choice is saved for the next launch and in
+    // the settings store, which the notifications read, and on the phone the morning quote and the
+    // evening reminder are rescheduled in the new language. The website shows this screen too: there
+    // is no app shell there, so nothing is scheduled (window.Capacitor is the native bridge).
+    const changeLanguage = async (code: string) => {
+        await switchLanguage(code);
+        safeSetItem('language', code);
+        useSettingsStore.getState().setLanguage(code);
+        const bridge = (window as unknown as { Capacitor?: { isNativePlatform?: () => boolean } }).Capacitor;
+        if (bridge?.isNativePlatform?.()) {
+            void import('../services/NotificationScheduler')
+                .then(m => m.NotificationScheduler.refreshReminders())
+                .catch(() => { /* next launch covers it */ });
+        }
+    };
 
     const promises = [
         t('dataSafety.promise1'),
@@ -50,11 +67,9 @@ export default function DataSafety() {
                     </div>
                     <select
                         value={i18n.language.substring(0, 2)}
-                        onChange={(e) => {
-                            switchLanguage(e.target.value);
-                            safeSetItem('language', e.target.value);
-                        }}
-                        className="bg-card border border-border text-foreground text-xs rounded-lg px-2 py-1.5 outline-none custom-select-arrow"
+                        onChange={(e) => { void changeLanguage(e.target.value); }}
+                        aria-label={t('settings.language')}
+                        className="bg-card border border-border text-foreground text-xs rounded-lg px-3 min-h-[48px] flex-shrink-0 outline-none custom-select-arrow"
                     >
                         {languages.map(l => (
                             <option key={l.code} value={l.code}>{l.nativeName}</option>
@@ -74,7 +89,7 @@ export default function DataSafety() {
                         <Shield size={28} className="text-emerald-400" />
                     </div>
                     <h2 className="text-foreground font-bold text-base mb-1">{t('dataSafety.heroTitle')}</h2>
-                    <p className="text-muted-foreground text-xs">{t('dataSafety.heroDesc')}</p>
+                    <p className="text-foreground/80 text-xs">{t('dataSafety.heroDesc')}</p>
                 </motion.div>
 
                 {/* Section 1 — What We Collect */}
@@ -145,7 +160,7 @@ export default function DataSafety() {
                                 className="flex items-start gap-2.5 p-2.5 rounded-xl bg-emerald-500/8 border border-emerald-500/15"
                             >
                                 <CheckCircle size={16} className="text-emerald-400 flex-shrink-0 mt-0.5" />
-                                <span className="text-emerald-300/90 text-xs font-medium">{p}</span>
+                                <span className="text-emerald-700 dark:text-emerald-300 text-xs font-medium">{p}</span>
                             </motion.div>
                         ))}
                     </div>
@@ -197,7 +212,7 @@ export default function DataSafety() {
                 {/* Footer */}
                 <div className="pt-6 pb-4 border-t border-border text-center space-y-2">
                     <p className="text-muted-foreground text-[11px] font-semibold">{t('dataSafety.footerDesc')}</p>
-                    <p className="text-slate-600 text-[10px]">{t('dataSafety.footerMade')}</p>
+                    <p className="text-muted-foreground text-[10px]">{t('dataSafety.footerMade')}</p>
                 </div>
             </div>
         </div>

@@ -38,7 +38,7 @@ export default function NotFound() {
                 href="/"
                 style={{
                     marginTop: '8px', padding: '12px 28px', borderRadius: '12px',
-                    background: '#C9A84C', color: '#0B1220', fontWeight: 700,
+                    background: c.warning, color: c.bg, fontWeight: 700,
                     fontSize: '14px', textDecoration: 'none',
                 }}
             >

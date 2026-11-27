@@ -15,20 +15,25 @@ import { LocalNotifications } from '@capacitor/local-notifications';
 import { APP_VERSION } from '../config/app';
 import { useAppColors } from '../theme/useAppColors';
 import { exportBackup, importBackup, snapshotBackup } from '../utils/backupRestore';
+import { accentInk } from '../data/calculatorList';
+import { useBackClose } from '../utils/backStack';
 
-// Minimal toast (same pattern as exportReport/PdfActionSheet)
+// Minimal toast (same pattern as exportReport/PdfActionSheet). The colours are the theme's success and
+// danger tokens with the page colour as text (4.5:1 in both themes); a long message (a backup file
+// name) wraps inside the screen instead of running off it.
 function showToast(message: string, isError = false) {
     const old = document.getElementById('fncx-toast');
     if (old) old.remove();
     const t = document.createElement('div');
     t.id = 'fncx-toast';
+    t.setAttribute('role', 'status');
     t.textContent = message;
     Object.assign(t.style, {
         position: 'fixed', bottom: '110px', left: '50%', transform: 'translateX(-50%)',
-        background: isError ? '#ef4444' : '#10B981', color: '#fff',
+        background: isError ? 'var(--danger-text)' : 'var(--success-text)', color: 'var(--background)',
         padding: '12px 22px', borderRadius: '12px', fontSize: '14px', fontWeight: '600',
-        zIndex: '99999', boxShadow: '0 4px 20px rgba(0,0,0,0.3)', whiteSpace: 'nowrap',
-        maxWidth: '90vw', textAlign: 'center',
+        zIndex: '99999', boxShadow: '0 4px 20px rgba(0,0,0,0.3)', whiteSpace: 'normal', overflowWrap: 'anywhere',
+        width: 'max-content', maxWidth: 'calc(100vw - 32px)', boxSizing: 'border-box', textAlign: 'center',
     });
     document.body.appendChild(t);
     setTimeout(() => t.remove(), 4000);
@@ -60,6 +65,10 @@ export default function Settings() {
     const [pendingImportFile, setPendingImportFile] = useState<File | null>(null);
     const importInputRef = useRef<HTMLInputElement>(null);
     const c = useAppColors();
+    useBackClose(showClearConfirm, () => setShowClearConfirm(false));
+    useBackClose(showClearConfirmFinal, () => setShowClearConfirmFinal(false));
+    useBackClose(showExportChoice, () => setShowExportChoice(false));
+    useBackClose(!!pendingImportFile, () => setPendingImportFile(null));
 
     const currentLang = languages.find(l => i18n.language.startsWith(l.code)) || languages[0];
 
@@ -316,7 +325,7 @@ export default function Settings() {
                             // 3. Fallback to Clipboard
                             if (!shared) {
                                 await navigator.clipboard.writeText(shareData.url);
-                                alert(t('settings.linkCopied'));
+                                showToast(t('settings.linkCopied'));
                             }
                         } catch (err) {
                             console.error('Share operation failed:', err);
@@ -383,10 +392,10 @@ export default function Settings() {
                         return (
                             <button key={lang.code} onClick={() => changeLanguage(lang.code)}
                                 style={{
-                                    backgroundColor: isActive ? 'rgba(16, 185, 129, 0.1)' : c.card,
-                                    borderColor: isActive ? '#10B981' : c.border
+                                    backgroundColor: isActive ? undefined : c.card,
+                                    borderColor: isActive ? c.success : c.border
                                 }}
-                                className={`w-full flex items-center justify-between p-4 rounded-xl border-2 transition-colors hover:opacity-80`}>
+                                className={`w-full flex items-center justify-between p-4 rounded-xl border-2 transition-colors hover:opacity-80 ${isActive ? 'bg-brand-green/10' : ''}`}>
                                 <div className="flex flex-col items-start">
                                     <span style={{ color: c.text }} className="font-medium text-sm">{lang.nativeName}</span>
                                     <span style={{ color: c.textSecondary }} className="text-xs">{lang.name}</span>
@@ -538,11 +547,13 @@ export default function Settings() {
 }
 
 function MenuItem({ icon: Icon, label, color, onClick }: { icon: React.ElementType; label: string; color: string; onClick?: () => void }) {
+    const { isDark } = useAppColors();
     return (
         <button onClick={onClick} className="w-full flex items-center gap-4 p-4 rounded-2xl bg-card border border-border">
-            <div className="w-10 h-10 rounded-xl flex items-center justify-center" style={{ backgroundColor: `${color}15` }}><Icon size={20} style={{ color }} /></div>
-            <span className="text-foreground font-medium text-sm flex-1 text-left">{label}</span>
-            <ChevronRight size={16} className="text-muted-foreground" />
+            {/* The tile is a tint of the item's colour; the icon is a shade of it that can be read on that tint */}
+            <div className="w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0" style={{ backgroundColor: `${color}15` }}><Icon size={20} style={{ color: accentInk(color, isDark) }} /></div>
+            <span className="text-foreground font-medium text-sm flex-1 min-w-0 text-left break-words">{label}</span>
+            <ChevronRight size={16} className="text-muted-foreground flex-shrink-0" />
         </button>
     );
 }

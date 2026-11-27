@@ -9,6 +9,7 @@ import { useNavigate } from 'react-router-dom';
 import { useTrackCalculator } from '../hooks/useTrackCalculator';
 import DateInput from '../components/DateInput';
 import { useAppColors } from '../theme/useAppColors';
+import { lightColors } from '../theme/colors';
 import { useCalculatorStore } from '../store/useCalculatorStore';
 import { useLiveStatusStore } from '../store/useLiveStatusStore';
 import SnapshotPreviewCard from '../components/SnapshotPreviewCard';
@@ -293,9 +294,10 @@ export default function OverdraftCalculator() {
       chart: {
         type: 'pie',
         segments: [
-          { label: 'Principal', value: utilizedNum, color: '#3B82F6' },
-          { label: 'Interest', value: totalInterest, color: '#F59E0B' },
-          { label: 'Fees', value: totalFees, color: '#EF4444' },
+          // The report is on white paper: the light-theme principal/interest pair, then the next chart colour.
+          { label: 'Principal', value: utilizedNum, color: lightColors.chartPrincipal },
+          { label: 'Interest', value: totalInterest, color: lightColors.chartInterest },
+          { label: 'Fees', value: totalFees, color: lightColors.chart4 },
         ],
       },
       projectionTitle: 'Daily Interest Schedule',
@@ -485,17 +487,17 @@ export default function OverdraftCalculator() {
           <div className="grid grid-cols-2 gap-2 mb-3 p-1.5 rounded-xl border"
                style={{ backgroundColor: c.bg, borderColor: c.border }}>
             <button onClick={() => setDurationMode('days')}
-              className="py-2 text-xs font-bold rounded-lg transition-all"
+              className={`py-2 text-xs font-bold rounded-lg transition-all ${durationMode === 'days' ? 'shadow-sm' : ''}`}
               style={durationMode === 'days'
-                ? { backgroundColor: c.card, color: c.text, boxShadow: '0 1px 2px rgba(0,0,0,0.1)' }
+                ? { backgroundColor: c.card, color: c.text }
                 : { color: c.textSecondary }
               }>
               {t('od.daysInput')}
             </button>
             <button onClick={() => setDurationMode('dates')}
-              className="py-2 text-xs font-bold rounded-lg transition-all"
+              className={`py-2 text-xs font-bold rounded-lg transition-all ${durationMode === 'dates' ? 'shadow-sm' : ''}`}
               style={durationMode === 'dates'
-                ? { backgroundColor: c.card, color: c.text, boxShadow: '0 1px 2px rgba(0,0,0,0.1)' }
+                ? { backgroundColor: c.card, color: c.text }
                 : { color: c.textSecondary }
               }>
               {t('od.dateRange')}
@@ -645,7 +647,7 @@ export default function OverdraftCalculator() {
               <span className="text-[10px] uppercase font-bold block mb-1" style={{ color: c.textMuted }}>
                 {t('od.monthlyEMI', 'Monthly EMI (Interest Only)')}
               </span>
-              <span className="text-xl font-black" style={{ color: '#3b82f6' }}>{formatINR(Math.round(monthlyInterestEMI))}</span>
+              <span className="text-xl font-black" style={{ color: c.info }}>{formatINR(Math.round(monthlyInterestEMI))}</span>
               <span className="text-[9px] block mt-0.5" style={{ color: c.textMuted }}>
                 {t('od.interestOnlyNote', 'Interest only — no principal reduction')}
               </span>
@@ -749,23 +751,23 @@ export default function OverdraftCalculator() {
                 </div>
                 <div className="flex justify-between items-center text-sm font-medium">
                 <span className="text-indigo-100">{t('od.totalInterest')}</span>
-                <span className="text-amber-300 font-bold">+{formatINR(totalInterest)}</span>
+                <span className="font-bold">+{formatINR(totalInterest)}</span>
                 </div>
                 {totalFees > 0 && (
                     <div className="flex justify-between items-center text-sm font-medium">
                     <span className="text-indigo-100">{t('od.totalFees')}</span>
-                    <span className="text-amber-300 font-bold">+{formatINR(totalFees)}</span>
+                    <span className="font-bold">+{formatINR(totalFees)}</span>
                     </div>
                 )}
             </div>
 
             <div className="mt-5 pt-4 border-t border-indigo-400/30 grid grid-cols-2 gap-4">
                  <div>
-                    <span className="block text-[10px] uppercase font-bold text-indigo-200 mb-1">{t('od.effectiveCost')}</span>
+                    <span className="block text-[10px] uppercase font-bold text-indigo-50 mb-1">{t('od.effectiveCost')}</span>
                     <span className="text-lg font-bold">{effectiveCost.toFixed(2)}% p.a.</span>
                  </div>
                  <div>
-                    <span className="block text-[10px] uppercase font-bold text-indigo-200 mb-1">{t('od.dailyInterestCost')}</span>
+                    <span className="block text-[10px] uppercase font-bold text-indigo-50 mb-1">{t('od.dailyInterestCost')}</span>
                     <span className="text-lg font-bold">₹{(totalInterest/Math.max(1, daysNum)).toFixed(0)}/{t('od.day')}</span>
                  </div>
             </div>
@@ -788,10 +790,10 @@ export default function OverdraftCalculator() {
       <div className="mb-6">
         {saved ? (
             <div className="flex gap-2">
-                <div className="flex-1 py-3 rounded-2xl text-sm font-bold flex items-center justify-center gap-2" style={{ backgroundColor: '#10B98115', color: '#10B981', border: '1px solid #10B98130' }}>
+                <div className="flex-1 py-3 rounded-2xl text-sm font-bold flex items-center justify-center gap-2 bg-emerald-500/10 text-emerald-500 border border-emerald-500/20">
                     <Check size={16} /> {t('common.saved', 'Saved')}
                 </div>
-                <button onClick={handleRemove} className="px-4 py-3 rounded-2xl text-sm font-bold flex items-center justify-center gap-2" style={{ backgroundColor: '#EF444415', color: '#EF4444', border: '1px solid #EF444430' }}>
+                <button onClick={handleRemove} className="px-4 py-3 rounded-2xl text-sm font-bold flex items-center justify-center gap-2 bg-red-500/10 text-red-500 border border-red-500/20">
                     <Trash2 size={16} />
                 </button>
             </div>
@@ -944,22 +946,22 @@ export default function OverdraftCalculator() {
           <div className="bg-blue-50 dark:bg-blue-500/10 border border-blue-200 dark:border-blue-500/30 p-4 rounded-2xl">
               <span className="text-xl mb-2 block">📅</span>
               <strong className="block text-xs text-blue-800 dark:text-blue-300 font-bold mb-1">{t('od.tipDailyTitle')}</strong>
-              <p className="text-[10px] text-blue-600/80 dark:text-blue-200/70">{t('od.tipDailyDesc')}</p>
+              <p className="text-[10px] text-blue-700 dark:text-blue-200">{t('od.tipDailyDesc')}</p>
           </div>
           <div className="bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/30 p-4 rounded-2xl">
               <span className="text-xl mb-2 block">🏦</span>
               <strong className="block text-xs text-emerald-800 dark:text-emerald-300 font-bold mb-1">{t('od.tipDepositTitle')}</strong>
-              <p className="text-[10px] text-emerald-600/80 dark:text-emerald-200/70">{t('od.tipDepositDesc')}</p>
+              <p className="text-[10px] text-emerald-700 dark:text-emerald-200">{t('od.tipDepositDesc')}</p>
           </div>
           <div className="bg-red-50 dark:bg-red-500/10 border border-red-200 dark:border-red-500/30 p-4 rounded-2xl">
               <span className="text-xl mb-2 block">⚠️</span>
               <strong className="block text-xs text-red-800 dark:text-red-300 font-bold mb-1">{t('od.tipBreachTitle')}</strong>
-              <p className="text-[10px] text-red-600/80 dark:text-red-200/70">{t('od.tipBreachDesc', 'Going over the sanctioned limit brings extra penal charges. Keep a buffer for safety.')}</p>
+              <p className="text-[10px] text-red-700 dark:text-red-200">{t('od.tipBreachDesc', 'Going over the sanctioned limit brings extra penal charges. Keep a buffer for safety.')}</p>
           </div>
           <div className="bg-purple-50 dark:bg-purple-500/10 border border-purple-200 dark:border-purple-500/30 p-4 rounded-2xl">
               <span className="text-xl mb-2 block">🤝</span>
               <strong className="block text-xs text-purple-800 dark:text-purple-300 font-bold mb-1">{t('od.tipRenegotiateTitle')}</strong>
-              <p className="text-[10px] text-purple-600/80 dark:text-purple-200/70">{t('od.tipRenegotiateDesc')}</p>
+              <p className="text-[10px] text-purple-700 dark:text-purple-200">{t('od.tipRenegotiateDesc')}</p>
           </div>
       </div>
 

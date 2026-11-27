@@ -5,6 +5,7 @@ import { usePdfStore } from '../store/usePdfStore';
 import { Capacitor } from '@capacitor/core';
 import { Share } from '@capacitor/share';
 import { FileOpener } from '@capacitor-community/file-opener';
+import { useBackClose } from '../utils/backStack';
 
 // Minimal toast fallback
 function showToast(message: string, isError = false) {
@@ -13,12 +14,14 @@ function showToast(message: string, isError = false) {
     const t = document.createElement('div');
     t.id = 'fncx-toast';
     t.textContent = message;
+    t.setAttribute('role', 'status');
+    // Theme tokens: a fill and its own text colour (both themes pass 4.5:1). A long message wraps
+    // inside the screen instead of running off it.
+    t.className = `${isError ? 'bg-destructive text-destructive-foreground' : 'bg-success text-success-foreground'} shadow-2xl`;
     Object.assign(t.style, {
         position: 'fixed', bottom: '110px', left: '50%', transform: 'translateX(-50%)',
-        background: isError ? '#ef4444' : '#10B981', color: '#fff',
         padding: '12px 22px', borderRadius: '12px', fontSize: '14px', fontWeight: '600',
-        zIndex: '99999', boxShadow: '0 4px 20px rgba(0,0,0,0.3)', whiteSpace: 'nowrap',
-        maxWidth: '90vw', textAlign: 'center',
+        zIndex: '99999', width: 'max-content', maxWidth: '90vw', overflowWrap: 'anywhere', textAlign: 'center',
     });
     document.body.appendChild(t);
     setTimeout(() => t.remove(), 4000);
@@ -27,6 +30,9 @@ function showToast(message: string, isError = false) {
 export function PdfActionSheet() {
     const { t } = useTranslation();
     const { isOpen, fileUri, fileName, hideActionSheet } = usePdfStore();
+
+    // Android Back closes the sheet instead of leaving the screen.
+    useBackClose(isOpen, hideActionSheet);
 
     const handleOpen = async () => {
         if (!fileUri) return;
@@ -89,12 +95,12 @@ export function PdfActionSheet() {
                         }}
                     >
                         <div className="p-6" style={{ minHeight: 200 }}>
-                            <div className="flex items-center justify-between mb-6">
-                                <div>
+                            <div className="flex items-start justify-between gap-3 mb-6">
+                                <div className="min-w-0">
                                     <h3 className="text-lg font-bold text-slate-900 dark:text-foreground">{t('common.fileReady')}</h3>
-                                    <p className="text-xs text-muted-foreground mt-0.5 max-w-[200px] truncate">{fileName}</p>
+                                    <p className="text-xs text-muted-foreground mt-0.5 break-all">{fileName}</p>
                                 </div>
-                                <button onClick={hideActionSheet} className="w-8 h-8 rounded-full bg-slate-100 dark:bg-slate-800 text-muted-foreground flex items-center justify-center">
+                                <button type="button" onClick={hideActionSheet} className="w-8 h-8 shrink-0 rounded-full bg-muted text-muted-foreground flex items-center justify-center">
                                     <X size={18} />
                                 </button>
                             </div>

@@ -10,6 +10,8 @@ import { useTranslation } from 'react-i18next';
 import { catNameUI, accTypeUI, cycleUI } from '../../utils/appUiLabels';
 import { rangeLabelUI } from '../../utils/appUiDates';
 import { useExpenseTheme, getBudgetStatus } from '../../theme/expenseTheme';
+import { useAppColors } from '../../theme/useAppColors';
+import { readableOn } from './expenseColors';
 
 import type { Budget, BankAccount, FixedExpense, CategoryLimit, InvestmentTarget } from '../../types/expense';
 import {
@@ -42,6 +44,7 @@ import { getAllCreditCards } from '../../utils/creditCardStorage';
 import { getUtilization, getDaysUntilDue } from '../../utils/creditCardCalculations';
 import { getAllBusinesses } from '../../utils/businessStorage';
 import { getActiveRulesCount } from '../../utils/recurringStorage';
+import { useBackClose } from '../../utils/backStack';
 
 // ── pre-filled fixed expense templates ────────────────────────
 const FIXED_TEMPLATES: { name: string; nameKey: string; icon: string; category: string }[] = [
@@ -76,14 +79,20 @@ const emptyBudget = (monthStr: string): Budget => ({
   updatedAt: new Date().toISOString(),
 });
 
-// ── allocation bar segment colors ─────────────────────────────
-const ALLOC_COLORS = {
-  fixed:       { bg: '#DC2626', labelKey: 'expenses.allocFixed' },
-  variable:    { bg: '#F59E0B', labelKey: 'expenses.allocVariable' },
-  invest:      { bg: '#7C3AED', labelKey: 'expenses.allocInvest' },
-  unallocated: { bg: '#22C55E', labelKey: 'expenses.allocFree' },
-  over:        { bg: '#EF4444', labelKey: 'expenses.allocOver' },
-};
+// ── selected month, kept for the session ──────────────────────
+// Back from Accounts / a card / Recurring and a refresh return to the month the
+// user was looking at. Valid only while "this month" is the month it was saved in.
+const MONTH_OFFSET_KEY = 'fincalix_budget_month_offset';
+function readStoredMonthOffset(): number {
+  try {
+    const raw = sessionStorage.getItem(MONTH_OFFSET_KEY);
+    if (!raw) return 0;
+    const saved = JSON.parse(raw) as { base?: string; offset?: number };
+    if (saved.base !== getMonthRange(0).monthStr) return 0;
+    const n = Number(saved.offset);
+    return Number.isInteger(n) && n <= 0 && n >= -600 ? n : 0;
+  } catch { return 0; }
+}
 
 export default function BudgetTab() {
   const { t } = useTranslation();
@@ -91,7 +100,25 @@ export default function BudgetTab() {
   const navigate = useNavigate();
 
   // ── month navigation ──────────────────────────────────────
-  const [monthOffset, setMonthOffset] = useState(0);
+  // Allocation bar: one hue per segment from the chart tokens, so "fixed" (blue) can
+  // never be mistaken for "over budget" (red) or subscriptions for category limits.
+  const ac = useAppColors();
+  const ALLOC_COLORS = {
+    fixed: { bg: ac.chartPrincipal },
+    variable: { bg: ac.chartInterest },
+    invest: { bg: ac.chart4 },
+    subs: { bg: ac.chart6 },
+    unallocated: { bg: ac.chartReturns },
+    over: { bg: ac.danger },
+  };
+  const fieldBorder = ac.border;
+
+  const [monthOffset, setMonthOffset] = useState(readStoredMonthOffset);
+  useEffect(() => {
+    try {
+      sessionStorage.setItem(MONTH_OFFSET_KEY, JSON.stringify({ base: getMonthRange(0).monthStr, offset: monthOffset }));
+    } catch { /* private mode: the month simply resets */ }
+  }, [monthOffset]);
   // Salary-cycle "month starts on day N" setting (1 = calendar months,
   // the default — every range below is then byte-identical to before).
   // Kept in state so changing it recomputes all ranges immediately.
@@ -447,6 +474,7 @@ export default function BudgetTab() {
 
   // ── clear budget ──────────────────────────────────────────
   const [showClearConfirm, setShowClearConfirm] = useState(false);
+  useBackClose(showClearConfirm, () => setShowClearConfirm(false));
   const [cleared, setCleared] = useState(false);
 
   const handleClearBudget = () => {
@@ -463,7 +491,7 @@ export default function BudgetTab() {
   const catInfo = (catId: string) => {
     const def = DEFAULT_EXPENSE_CATEGORIES.find(c => c.id === catId)
       ?? DEFAULT_INVESTMENT_CATEGORIES.find(c => c.id === catId);
-    return { icon: def?.icon ?? '\u{1F4E6}', name: def ? catNameUI(def, t) : catId, color: def?.color ?? '#94a3b8' };
+    return { icon: def?.icon ?? '\u{1F4E6}', name: def ? catNameUI(def, t) : catId, color: def?.color ?? theme.textMuted };
   };
 
   // ── section expand/collapse animation ─────────────────────
@@ -519,9 +547,11 @@ export default function BudgetTab() {
               className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider"
               style={{
                 backgroundColor: isBudgetSet
-                  ? (theme.isDark ? '#052e16' : '#F0FDF4')
-                  : (theme.isDark ? '#451a03' : '#FFF7ED'),
-                color: isBudgetSet ? '#16A34A' : '#D97706',
+                  ? theme.bgIncome
+                  : `${theme.accentGold}${theme.isDark ? '26' : '14'}`,
+                color: isBudgetSet
+                  ? readableOn(theme.accentIncome, theme.bgIncome)
+                  : readableOn(theme.accentGold, theme.bgCardElevated, 4.5, 0.16),
               }}
             >
               {isBudgetSet ? <BadgeCheck size={12} /> : <AlertCircle size={12} />}
@@ -534,7 +564,7 @@ export default function BudgetTab() {
             onClick={() => monthOffset < 0 && switchMonth(1)}
             disabled={monthOffset >= 0}
             className="w-9 h-9 rounded-xl flex items-center justify-center"
-            style={{ backgroundColor: theme.bgPrimary, color: theme.textSecondary, opacity: monthOffset >= 0 ? 0.3 : 1 }}
+            style={{ backgroundColor: theme.bgPrimary, color: theme.textSecondary, opacity: monthOffset >= 0 ? 0.5 : 1 }}
           >
             <ChevronRight size={18} />
           </motion.button>
@@ -569,10 +599,10 @@ export default function BudgetTab() {
             value={monthStartDay}
             onChange={e => handleMonthStartDayChange(Number(e.target.value))}
             aria-label={t('expenses.monthStartLabel', 'Month starts on day')}
-            className="rounded-xl px-3 py-2 text-sm font-bold outline-none border flex-shrink-0"
+            className="rounded-xl px-3 py-2 min-h-[48px] text-sm font-bold outline-none border flex-shrink-0"
             style={{
               backgroundColor: theme.bgPrimary,
-              borderColor: theme.borderSubtle,
+              borderColor: fieldBorder,
               color: theme.textPrimary,
             }}
           >
@@ -600,16 +630,16 @@ export default function BudgetTab() {
           animate={{ opacity: 1, y: 0 }}
           className="rounded-2xl border p-4 flex items-start gap-3"
           style={{
-            backgroundColor: theme.isDark ? '#451a03' : '#FFF7ED',
-            borderColor: theme.isDark ? '#7c2d12' : '#FED7AA',
+            backgroundColor: `${theme.accentGold}${theme.isDark ? '26' : '14'}`,
+            borderColor: `${theme.accentGold}55`,
           }}
         >
-          <AlertCircle size={18} style={{ color: '#D97706', flexShrink: 0, marginTop: 2 }} />
+          <AlertCircle size={18} style={{ color: theme.accentGold, flexShrink: 0, marginTop: 2 }} />
           <div>
-            <p className="text-xs font-bold mb-0.5" style={{ color: '#D97706' }}>
+            <p className="text-xs font-bold mb-0.5" style={{ color: readableOn(theme.accentGold, theme.bgPrimary, 4.5, 0.16) }}>
               {t('expenses.budgetEmptyTitle', 'Set your monthly income to begin')}
             </p>
-            <p className="text-[11px] leading-relaxed" style={{ color: '#9A3412' }}>
+            <p className="text-[11px] leading-relaxed" style={{ color: readableOn(theme.textSecondary, theme.bgPrimary, 4.5, 0.16) }}>
               {t('expenses.budgetEmptyBody', 'Enter your monthly income below, then add fixed expenses (rent, EMIs, bills) and category limits. Reports and budget vs. actual numbers stay empty until you set income.')}
             </p>
           </div>
@@ -644,11 +674,11 @@ export default function BudgetTab() {
             animate={{
               boxShadow: incomeFocused
                 ? '0 0 0 3px rgba(22, 163, 74, 0.2), 0 4px 16px rgba(22, 163, 74, 0.1)'
-                : '0 0 0 1px ' + theme.borderSubtle,
+                : '0 0 0 1px ' + fieldBorder,
             }}
             transition={{ duration: 0.2 }}
             className="flex items-center gap-3 rounded-xl px-4 py-3.5 border"
-            style={{ backgroundColor: theme.bgPrimary, borderColor: theme.borderSubtle }}
+            style={{ backgroundColor: theme.bgPrimary, borderColor: fieldBorder }}
           >
             <span className="text-xl font-bold" style={{ color: theme.accentIncome }}>{'\u20B9'}</span>
             <input
@@ -707,7 +737,7 @@ export default function BudgetTab() {
                     onChange={e => setNewIncomeLabel(e.target.value)}
                     placeholder={t('expenses.incomeSourceLabel')}
                     className="w-full px-3 py-2.5 rounded-xl text-sm outline-none border"
-                    style={{ backgroundColor: theme.bgPrimary, borderColor: theme.borderSubtle, color: theme.textPrimary }}
+                    style={{ backgroundColor: theme.bgPrimary, borderColor: fieldBorder, color: theme.textPrimary }}
                   />
                   <input
                     type="number"
@@ -722,7 +752,7 @@ export default function BudgetTab() {
                     }}
                     placeholder={t('expenses.amount')}
                     className="w-full px-3 py-2.5 rounded-xl text-sm outline-none border"
-                    style={{ backgroundColor: theme.bgPrimary, borderColor: theme.borderSubtle, color: theme.textPrimary }}
+                    style={{ backgroundColor: theme.bgPrimary, borderColor: fieldBorder, color: theme.textPrimary }}
                   />
                   <div className="flex gap-2">
                     <button
@@ -734,8 +764,8 @@ export default function BudgetTab() {
                     </button>
                     <button
                       onClick={addIncomeSource}
-                      className="flex-1 py-2.5 rounded-xl text-xs font-bold text-white"
-                      style={{ backgroundColor: theme.accentIncome }}
+                      className="flex-1 py-2.5 rounded-xl text-xs font-bold"
+                      style={{ backgroundColor: theme.accentIncome, color: theme.onAccent }}
                     >
                       {t('common.confirm')}
                     </button>
@@ -873,7 +903,7 @@ export default function BudgetTab() {
                       </div>
                       <div className="flex-1 min-w-0">
                         <p
-                          className="text-xs font-semibold truncate"
+                          className="text-xs font-semibold break-words leading-tight"
                           style={{ color: theme.textPrimary }}
                         >
                           {acc.name}
@@ -884,7 +914,7 @@ export default function BudgetTab() {
                         </p>
                       </div>
                       <p
-                        className="text-xs font-bold"
+                        className="text-xs font-bold flex-shrink-0"
                         style={{
                           color: isCreditCard
                             ? theme.accentExpense
@@ -939,7 +969,7 @@ export default function BudgetTab() {
           <div className="flex items-center gap-3">
             <div
               className="w-10 h-10 rounded-xl flex items-center justify-center text-lg flex-shrink-0"
-              style={{ backgroundColor: '#FEF3C7' }}
+              style={{ backgroundColor: `${theme.accentGold}26` }}
             >
               {'\u{1F501}'}
             </div>
@@ -954,7 +984,7 @@ export default function BudgetTab() {
                 {subscriptions.filter(s => s.isActive).length > 0 && (
                   <span
                     className="text-[9px] font-bold px-1.5 py-0.5 rounded-full"
-                    style={{ backgroundColor: '#FEF3C7', color: '#D97706' }}
+                    style={{ backgroundColor: `${theme.accentGold}26`, color: readableOn(theme.accentGold, theme.bgCardElevated, 4.5, 0.16) }}
                   >
                     {subscriptions.filter(s => s.isActive).length}
                   </span>
@@ -965,7 +995,7 @@ export default function BudgetTab() {
                   {t('expenses.subsEmpty', 'Tap to manage recurring subscriptions')}
                 </p>
               ) : (
-                <p className="font-extrabold text-xl mt-0.5" style={{ color: '#D97706' }}>
+                <p className="font-extrabold text-xl mt-0.5" style={{ color: theme.accentGold }}>
                   {fmtINR(subscriptionMonthlyTotal)}<span className="text-xs font-semibold" style={{ color: theme.textMuted }}> /{t('expenses.mo', 'mo')}</span>
                 </p>
               )}
@@ -995,7 +1025,7 @@ export default function BudgetTab() {
           <div className="flex items-center gap-3">
             <div
               className="w-10 h-10 rounded-xl flex items-center justify-center text-lg flex-shrink-0"
-              style={{ backgroundColor: '#E0E7FF' }}
+              style={{ backgroundColor: `${ac.info}22` }}
             >
               {'\u{1F501}'}
             </div>
@@ -1010,7 +1040,7 @@ export default function BudgetTab() {
                 {recurringCount > 0 && (
                   <span
                     className="text-[9px] font-bold px-1.5 py-0.5 rounded-full"
-                    style={{ backgroundColor: '#E0E7FF', color: '#4F46E5' }}
+                    style={{ backgroundColor: `${ac.info}22`, color: readableOn(ac.info, theme.bgCardElevated, 4.5, 0.14) }}
                   >
                     {recurringCount}
                   </span>
@@ -1044,7 +1074,7 @@ export default function BudgetTab() {
           <div className="flex items-center gap-3">
             <div
               className="w-10 h-10 rounded-xl flex items-center justify-center text-lg flex-shrink-0"
-              style={{ backgroundColor: '#EDE9FE' }}
+              style={{ backgroundColor: theme.bgInvestment }}
             >
               {'\u{1F4B3}'}
             </div>
@@ -1059,7 +1089,7 @@ export default function BudgetTab() {
                 {ccTotals.count > 0 && (
                   <span
                     className="text-[9px] font-bold px-1.5 py-0.5 rounded-full"
-                    style={{ backgroundColor: '#EDE9FE', color: '#7C3AED' }}
+                    style={{ backgroundColor: theme.bgInvestment, color: theme.accentInvestment }}
                   >
                     {ccTotals.count}
                   </span>
@@ -1081,17 +1111,17 @@ export default function BudgetTab() {
                     <div className="flex-1 h-1.5 rounded-full overflow-hidden" style={{ backgroundColor: theme.bgPrimary }}>
                       <div className="h-full rounded-full transition-all" style={{
                         width: `${Math.min(ccTotals.utilPct, 100)}%`,
-                        backgroundColor: ccTotals.utilPct > 75 ? '#EF4444' : ccTotals.utilPct > 30 ? '#F59E0B' : '#22C55E',
+                        backgroundColor: ccTotals.utilPct > 75 ? theme.accentExpense : ccTotals.utilPct > 30 ? theme.accentGold : theme.accentIncome,
                       }} />
                     </div>
                     <span className="text-[10px] font-bold" style={{
-                      color: ccTotals.utilPct > 75 ? '#EF4444' : ccTotals.utilPct > 30 ? '#F59E0B' : '#22C55E',
+                      color: ccTotals.utilPct > 75 ? theme.accentExpense : ccTotals.utilPct > 30 ? theme.accentGold : theme.accentIncome,
                     }}>
                       {ccTotals.utilPct.toFixed(0)}%
                     </span>
                   </div>
                   {ccTotals.dueThisWeek > 0 && (
-                    <p className="text-[10px] font-semibold mt-1.5" style={{ color: '#EF4444' }}>
+                    <p className="text-[10px] font-semibold mt-1.5" style={{ color: theme.accentExpense }}>
                       {ccTotals.dueThisWeek} {t('expenses.ccDueSoon', 'card(s) due this week')}
                     </p>
                   )}
@@ -1114,7 +1144,7 @@ export default function BudgetTab() {
           <div className="flex items-center gap-3">
             <div
               className="w-10 h-10 rounded-xl flex items-center justify-center text-lg flex-shrink-0"
-              style={{ backgroundColor: '#D1FAE5' }}
+              style={{ backgroundColor: theme.bgIncome }}
             >
               {'\u{1F3EA}'}
             </div>
@@ -1129,7 +1159,7 @@ export default function BudgetTab() {
                 {businessCount > 0 && (
                   <span
                     className="text-[9px] font-bold px-1.5 py-0.5 rounded-full"
-                    style={{ backgroundColor: '#D1FAE5', color: '#059669' }}
+                    style={{ backgroundColor: theme.bgIncome, color: readableOn(theme.accentIncome, theme.bgIncome) }}
                   >
                     {businessCount}
                   </span>
@@ -1199,7 +1229,7 @@ export default function BudgetTab() {
                 animate={{ width: `${allocPcts.subsPct}%` }}
                 transition={{ duration: 0.6, delay: 0.25, ease: 'easeOut' }}
                 className="h-full"
-                style={{ backgroundColor: '#F59E0B' }}
+                style={{ backgroundColor: ALLOC_COLORS.subs.bg }}
               />
             )}
             {allocPcts.freePct > 0 && !allocPcts.isOver && (
@@ -1220,7 +1250,7 @@ export default function BudgetTab() {
               { color: ALLOC_COLORS.fixed.bg, label: t('expenses.fixedExpenses'), pct: allocPcts.fixedPct },
               { color: ALLOC_COLORS.variable.bg, label: t('expenses.categoryBudgetLimits'), pct: allocPcts.varPct },
               { color: ALLOC_COLORS.invest.bg, label: t('expenses.investments'), pct: allocPcts.invPct },
-              { color: '#F59E0B', label: t('expenses.subscriptions', 'Subscriptions'), pct: allocPcts.subsPct },
+              { color: ALLOC_COLORS.subs.bg, label: t('expenses.subscriptions', 'Subscriptions'), pct: allocPcts.subsPct },
               { color: allocPcts.isOver ? ALLOC_COLORS.over.bg : ALLOC_COLORS.unallocated.bg, label: allocPcts.isOver ? t('expenses.overallocated') : t('expenses.unallocated'), pct: allocPcts.freePct },
             ]
               .filter(item => item.pct > 0)
@@ -1296,7 +1326,7 @@ export default function BudgetTab() {
                         </p>
                         <div
                           className="flex items-center gap-1.5 rounded-xl px-3 py-2 border"
-                          style={{ backgroundColor: theme.bgPrimary, borderColor: theme.borderSubtle }}
+                          style={{ backgroundColor: theme.bgPrimary, borderColor: fieldBorder }}
                         >
                           <span className="text-xs font-bold" style={{ color: theme.textMuted }}>{'\u20B9'}</span>
                           <input
@@ -1346,7 +1376,7 @@ export default function BudgetTab() {
                           onChange={e => setNewFixedName(e.target.value)}
                           placeholder={t('expenses.customLabel')}
                           className="w-full px-3 py-2.5 rounded-xl text-sm outline-none border"
-                          style={{ backgroundColor: theme.bgPrimary, borderColor: theme.borderSubtle, color: theme.textPrimary }}
+                          style={{ backgroundColor: theme.bgPrimary, borderColor: fieldBorder, color: theme.textPrimary }}
                         />
                         <input
                           type="number"
@@ -1361,7 +1391,7 @@ export default function BudgetTab() {
                           }}
                           placeholder={t('expenses.amount')}
                           className="w-full px-3 py-2.5 rounded-xl text-sm outline-none border"
-                          style={{ backgroundColor: theme.bgPrimary, borderColor: theme.borderSubtle, color: theme.textPrimary }}
+                          style={{ backgroundColor: theme.bgPrimary, borderColor: fieldBorder, color: theme.textPrimary }}
                         />
                         <div className="flex gap-2">
                           <button
@@ -1373,8 +1403,8 @@ export default function BudgetTab() {
                           </button>
                           <button
                             onClick={addCustomFixed}
-                            className="flex-1 py-2.5 rounded-xl text-xs font-bold text-white"
-                            style={{ backgroundColor: theme.accentExpense }}
+                            className="flex-1 py-2.5 rounded-xl text-xs font-bold"
+                            style={{ backgroundColor: theme.accentExpense, color: theme.onAccent }}
                           >
                             {t('common.confirm')}
                           </button>
@@ -1413,7 +1443,7 @@ export default function BudgetTab() {
           className="w-full flex items-center justify-between p-4"
         >
           <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-xl flex items-center justify-center" style={{ backgroundColor: '#FFFBEB' }}>
+            <div className="w-8 h-8 rounded-xl flex items-center justify-center" style={{ backgroundColor: `${theme.accentGold}1A` }}>
               <span className="text-base">{'\u{1F3AF}'}</span>
             </div>
             <div>
@@ -1488,7 +1518,7 @@ export default function BudgetTab() {
                         </div>
                         <div
                           className="rounded-xl px-3 py-2 flex items-center min-w-[100px] border"
-                          style={{ backgroundColor: theme.bgPrimary, borderColor: theme.borderSubtle }}
+                          style={{ backgroundColor: theme.bgPrimary, borderColor: fieldBorder }}
                         >
                           <span className="text-xs font-bold" style={{ color: theme.textMuted }}>{'\u20B9'}</span>
                           <input
@@ -1545,7 +1575,7 @@ export default function BudgetTab() {
           <div className="flex items-center gap-2.5">
             <div
               className="w-8 h-8 rounded-xl flex items-center justify-center"
-              style={{ backgroundColor: '#FEF3C7' }}
+              style={{ backgroundColor: `${theme.accentGold}26` }}
             >
               <span className="text-base">{'\u{1F4F1}'}</span>
             </div>
@@ -1558,7 +1588,7 @@ export default function BudgetTab() {
               </p>
             </div>
           </div>
-          <span className="text-sm font-bold" style={{ color: '#F59E0B' }}>
+          <span className="text-sm font-bold" style={{ color: theme.accentGold }}>
             {fmtINR(subscriptionMonthlyTotal)}
           </span>
         </div>
@@ -1592,7 +1622,7 @@ export default function BudgetTab() {
                       >
                         <div
                           className="w-7 h-7 rounded-lg flex items-center justify-center text-xs flex-shrink-0"
-                          style={{ backgroundColor: '#FEF3C7', color: '#D97706' }}
+                          style={{ backgroundColor: `${theme.accentGold}26` }}
                         >
                           {'\u{1F4F1}'}
                         </div>
@@ -1605,7 +1635,7 @@ export default function BudgetTab() {
                             {sub.billingCycle !== 'monthly' && ` \u00B7 \u2248 ${fmtINR(monthly)}/mo`}
                           </p>
                         </div>
-                        <p className="text-xs font-bold" style={{ color: '#F59E0B' }}>
+                        <p className="text-xs font-bold flex-shrink-0" style={{ color: readableOn(theme.accentGold, theme.bgPrimary) }}>
                           {fmtINR(sub.amount)}
                         </p>
                       </div>
@@ -1622,7 +1652,7 @@ export default function BudgetTab() {
                   {t('expenses.monthlyTotal', 'Monthly Total')}
                 </span>
                 <div className="text-right">
-                  <p className="text-sm font-extrabold" style={{ color: '#F59E0B' }}>
+                  <p className="text-sm font-extrabold" style={{ color: theme.accentGold }}>
                     {fmtINR(subscriptionMonthlyTotal)}
                   </p>
                   <p className="text-[9px]" style={{ color: theme.textMuted }}>
@@ -1644,9 +1674,9 @@ export default function BudgetTab() {
             }}
             className="w-full mt-3 py-2 rounded-xl text-[11px] font-bold flex items-center justify-center gap-1.5"
             style={{
-              backgroundColor: '#F59E0B' + '15',
-              color: '#D97706',
-              border: `1px solid ${'#F59E0B'}30`,
+              backgroundColor: theme.accentGold + '15',
+              color: readableOn(theme.accentGold, theme.bgCard, 4.5, 0.09),
+              border: `1px solid ${theme.accentGold}30`,
             }}
           >
             {t('expenses.manageSubscriptions', 'Manage Subscriptions')} {'\u2192'}
@@ -1709,7 +1739,7 @@ export default function BudgetTab() {
                         </p>
                         <div
                           className="flex items-center gap-1.5 rounded-xl px-3 py-2 border"
-                          style={{ backgroundColor: theme.bgPrimary, borderColor: theme.borderSubtle }}
+                          style={{ backgroundColor: theme.bgPrimary, borderColor: fieldBorder }}
                         >
                           <span className="text-xs font-bold" style={{ color: theme.textMuted }}>{'\u20B9'}</span>
                           <input
@@ -1811,7 +1841,10 @@ export default function BudgetTab() {
                               250% as at 50%, just with a different color). */}
                           <span
                             className="text-[10px] font-bold px-2 py-0.5 rounded-full"
-                            style={{ backgroundColor: status.bgColor, color: status.color }}
+                            style={{
+                              backgroundColor: theme.isDark ? `${status.color}20` : status.bgColor,
+                              color: theme.isDark ? readableOn(status.color, theme.bgCard, 4.5, 0.14) : readableOn(status.color, status.bgColor),
+                            }}
                           >
                             {isOver
                                 ? t('expenses.overByPct', '{{pct}}% · Over', { pct: Math.round(cp.pct) })
@@ -1934,7 +1967,7 @@ export default function BudgetTab() {
                     rows.push({
                       label: t('expenses.subscriptions', 'Subscriptions'),
                       value: subscriptionMonthlyTotal,
-                      color: '#F59E0B',
+                      color: theme.accentGold,
                       sign: '\u2212',
                     });
                   }
@@ -2028,8 +2061,9 @@ export default function BudgetTab() {
         <motion.button
           whileTap={{ scale: 0.95 }}
           onClick={handleSave}
-          className="flex-[1.3] py-3.5 rounded-2xl font-bold text-sm flex items-center justify-center gap-2 text-white"
+          className="flex-[1.3] py-3.5 rounded-2xl font-bold text-sm flex items-center justify-center gap-2"
           style={{
+            color: theme.onAccent,
             backgroundColor: saved ? theme.accentIncome : theme.accentInvestment,
             boxShadow: saved
               ? '0 4px 16px rgba(22, 163, 74, 0.3)'
@@ -2096,8 +2130,8 @@ export default function BudgetTab() {
                 </button>
                 <button
                   onClick={handleClearBudget}
-                  className="flex-1 py-2.5 rounded-xl text-xs font-bold text-white"
-                  style={{ backgroundColor: theme.accentExpense }}
+                  className="flex-1 py-2.5 rounded-xl text-xs font-bold"
+                  style={{ backgroundColor: theme.accentExpense, color: theme.onAccent }}
                 >
                   {t('expenses.clearBudgetConfirm', 'Yes, Clear Budget')}
                 </button>

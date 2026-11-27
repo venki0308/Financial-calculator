@@ -454,21 +454,22 @@ export default function GratuityCalculator() {
                             <ShieldAlert size={20} className="text-red-500 mt-1 shrink-0" />
                             <div>
                                 <p className="text-red-500 font-bold">{t('gratuity.notEligible')}</p>
-                                <p className="text-red-400/80 text-xs">{t('gratuity.notEligibleDesc')}</p>
+                                <p className="text-red-500 text-xs">{t('gratuity.notEligibleDesc')}</p>
                             </div>
                         </div>
                     ) : (
                         <>
-                            <p className="text-muted-foreground text-xs font-medium mb-1">{t('gratuity.estimatedGratuity')}</p>
+                            {/* On the tinted card: secondary text for labels and a darker green, so both pass in the light theme. */}
+                            <p className="text-slate-400 text-xs font-medium mb-1">{t('gratuity.estimatedGratuity')}</p>
                             <p className="text-foreground font-bold text-3xl">{fmtINR(result.gratuity)}</p>
                             <div className="mt-3 grid grid-cols-2 gap-3">
                                 <div>
-                                    <p className="text-muted-foreground text-[11px]">{t('gratuity.servicePeriod')}</p>
+                                    <p className="text-slate-400 text-[11px]">{t('gratuity.servicePeriod')}</p>
                                     <p className="text-foreground font-bold text-base">{years} {t('gratuity.years')}</p>
                                 </div>
                                 <div>
-                                    <p className="text-muted-foreground text-[11px]">{t('gratuity.taxExemption')}</p>
-                                    <p className="text-brand-green font-bold text-base">{t('gratuity.upTo25Lakh')}</p>
+                                    <p className="text-slate-400 text-[11px]">{t('gratuity.taxExemption')}</p>
+                                    <p className="text-emerald-800 dark:text-emerald-400 font-bold text-base">{t('gratuity.upTo25Lakh')}</p>
                                 </div>
                             </div>
                         </>

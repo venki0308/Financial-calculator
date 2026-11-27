@@ -5,9 +5,9 @@
 // breakdown, period entry list, Add Entry sheet, PDF/Excel export.
 // ═══════════════════════════════════════════════════════════════
 
-import { useState, useMemo, useCallback, useEffect } from 'react';
+import { useState, useMemo, useCallback, useEffect, type CSSProperties } from 'react';
 import { createPortal } from 'react-dom';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useNavigate, useParams, useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { rangeLabelUI, monthYearUI, fullDateUI } from '../../utils/appUiDates';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -16,6 +16,9 @@ import {
   FileText, Sheet as SheetIcon,
 } from 'lucide-react';
 import { useExpenseTheme } from '../../theme/expenseTheme';
+import DateInput from '../../components/DateInput';
+import { readableOn } from '../expenses/expenseColors';
+import { useBackClose } from '../../utils/backStack';
 import { fmtINR, formatFullDate, getWeekRange, getMonthRange, getYearRange, MONTH_NAMES } from '../../utils/expenseCalculations';
 import { todayStr, shiftLocalDate, parseLocalDate } from '../../utils/dateUtils';
 import { exportToExcel, dateTag, type ExportConfig } from '../../utils/exportReport';
@@ -45,8 +48,15 @@ interface PeriodRange {
 export default function BusinessDetail() {
   const { t } = useTranslation();
   const navigate = useNavigate();
+  const location = useLocation();
   const et = useExpenseTheme();
   const { bizId } = useParams<{ bizId: string }>();
+  // Header arrow: go back in history (to the list the user came from). Opened directly
+  // (no history in this session), fall back to the list without adding an entry.
+  const goBack = () => {
+    if (location.key !== 'default') navigate(-1);
+    else navigate('/business-tracker', { replace: true });
+  };
 
   const [refreshKey, setRefreshKey] = useState(0);
   const refresh = useCallback(() => setRefreshKey(k => k + 1), []);
@@ -55,6 +65,8 @@ export default function BusinessDetail() {
   const [offsets, setOffsets] = useState<Record<Period, number>>({ daily: 0, weekly: 0, monthly: 0, yearly: 0 });
   const [showSheet, setShowSheet] = useState(false);
   const [deleteConfirm, setDeleteConfirm] = useState<string | null>(null);
+  useBackClose(showSheet, () => setShowSheet(false));
+  useBackClose(!!deleteConfirm, () => setDeleteConfirm(null));
 
 
   const business = useMemo(() => {
@@ -260,9 +272,9 @@ export default function BusinessDetail() {
           {t('biz.notFound', 'Business not found')}
         </p>
         <button
-          onClick={() => navigate('/business-tracker')}
-          className="px-5 py-2.5 rounded-xl text-sm font-bold text-white"
-          style={{ backgroundColor: et.accentPrimary }}
+          onClick={() => navigate('/business-tracker', { replace: true })}
+          className="px-5 py-2.5 rounded-xl text-sm font-bold"
+          style={{ backgroundColor: et.accentPrimary, color: et.onAccent }}
         >
           {t('biz.backToList', 'Back to Business Tracker')}
         </button>
@@ -291,7 +303,7 @@ export default function BusinessDetail() {
           {cat?.emoji ?? '📌'}
         </div>
         <div className="flex-1 min-w-0">
-          <p className="text-sm font-bold truncate" style={{ color: et.textPrimary }}>
+          <p className="text-sm font-bold break-words leading-tight" style={{ color: et.textPrimary }}>
             {cat ? t(`biz.cat.${cat.id}`, cat.label) : entry.category}
           </p>
           {entry.note && (
@@ -321,9 +333,10 @@ export default function BusinessDetail() {
         className="sticky top-0 z-10 px-4 pt-14 pb-3"
         style={{ backgroundColor: et.bgPrimary, borderBottom: `1px solid ${et.borderSubtle}` }}
       >
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
           <button
-            onClick={() => navigate('/business-tracker')}
+            onClick={goBack}
+            aria-label={t('common.back', 'Back')}
             className="p-2 rounded-xl"
             style={{ backgroundColor: et.bgCard, border: `1px solid ${et.borderSubtle}` }}
           >
@@ -335,18 +348,19 @@ export default function BusinessDetail() {
           >
             {business.emoji}
           </div>
-          <div className="flex-1 min-w-0">
-            <h1 className="text-base font-bold truncate" style={{ color: et.textPrimary }}>{business.name}</h1>
+          <div className="flex-1 min-w-[120px]">
+            <h1 className="text-base font-bold break-words leading-tight" style={{ color: et.textPrimary }}>{business.name}</h1>
             <p className="text-[10px]" style={{ color: et.textSecondary }}>
               {t(`biz.type.${business.type}`, BUSINESS_TYPE_META[business.type]?.label ?? business.type)}
             </p>
           </div>
-          {/* Export buttons */}
+          {/* Export buttons: one group, which moves to its own row when the name needs the width */}
+          <div className="flex items-center gap-2 ml-auto">
           <motion.button
             whileTap={{ scale: 0.9 }}
             onClick={handleExportPDF}
             className="flex items-center gap-1 px-2.5 py-2 rounded-xl text-[10px] font-bold"
-            style={{ backgroundColor: et.accentExpense + '15', color: et.accentExpense }}
+            style={{ backgroundColor: et.accentExpense + '15', color: readableOn(et.accentExpense, et.bgPrimary, 4.5, 0.09) }}
             aria-label={t('biz.exportPdf', 'Export PDF')}
           >
             <FileText size={14} /> PDF
@@ -355,11 +369,12 @@ export default function BusinessDetail() {
             whileTap={{ scale: 0.9 }}
             onClick={handleExportExcel}
             className="flex items-center gap-1 px-2.5 py-2 rounded-xl text-[10px] font-bold"
-            style={{ backgroundColor: et.accentIncome + '15', color: et.accentIncome }}
+            style={{ backgroundColor: et.accentIncome + '15', color: readableOn(et.accentIncome, et.bgPrimary, 4.5, 0.09) }}
             aria-label={t('biz.exportExcel', 'Export Excel')}
           >
             <SheetIcon size={14} /> XLS
           </motion.button>
+          </div>
         </div>
       </div>
 
@@ -383,7 +398,7 @@ export default function BusinessDetail() {
                 style={{
                   borderRadius: 999,
                   ...(active
-                    ? { backgroundColor: et.accentPrimary, color: '#fff' }
+                    ? { backgroundColor: et.accentPrimary, color: et.onAccent }
                     : { backgroundColor: 'transparent', border: `1.5px solid ${et.borderSubtle}`, color: et.textMuted }),
                 }}
               >
@@ -411,7 +426,7 @@ export default function BusinessDetail() {
             {offset === 0 && (
               <span
                 className="ml-2 text-[9px] font-extrabold px-1.5 py-0.5 rounded-full"
-                style={{ backgroundColor: et.accentIncome + '20', color: et.accentIncome }}
+                style={{ backgroundColor: et.accentIncome + '20', color: readableOn(et.accentIncome, et.bgCard, 4.5, 0.13) }}
               >
                 {t('biz.current', 'Current')}
               </span>
@@ -421,7 +436,7 @@ export default function BusinessDetail() {
             whileTap={{ scale: 0.9 }}
             onClick={() => setOffset(1)}
             disabled={!canGoForward}
-            className="w-10 h-10 rounded-full flex items-center justify-center disabled:opacity-30"
+            className="w-10 h-10 rounded-full flex items-center justify-center disabled:opacity-50"
             style={{ backgroundColor: et.bgPrimary }}
           >
             <ChevronRight size={16} style={{ color: et.textSecondary }} />
@@ -588,7 +603,7 @@ export default function BusinessDetail() {
         }}
         aria-label={t('biz.addEntry', 'Add Entry')}
       >
-        <Plus size={26} color="#fff" />
+        <Plus size={26} color={et.onAccent} />
       </motion.button>
 
       {/* ── ADD ENTRY SHEET ── */}
@@ -633,14 +648,14 @@ export default function BusinessDetail() {
                   <button
                     onClick={() => setDeleteConfirm(null)}
                     className="flex-1 py-2.5 rounded-xl text-sm font-medium"
-                    style={{ backgroundColor: et.borderSubtle, color: et.textSecondary }}
+                    style={{ backgroundColor: et.borderSubtle, color: et.textPrimary }}
                   >
                     {t('common.cancel', 'Cancel')}
                   </button>
                   <button
                     onClick={() => handleDelete(deleteConfirm)}
-                    className="flex-1 py-2.5 rounded-xl text-sm font-bold text-white"
-                    style={{ backgroundColor: et.accentExpense }}
+                    className="flex-1 py-2.5 rounded-xl text-sm font-bold"
+                    style={{ backgroundColor: et.accentExpense, color: et.onAccent }}
                   >
                     {t('common.delete', 'Delete')}
                   </button>
@@ -743,7 +758,7 @@ function AddBizEntrySheet({ businessId, defaultDate, onSave, onClose }: SheetPro
               whileTap={{ scale: 0.85 }}
               onClick={onClose}
               className="p-1.5 rounded-full"
-              style={{ backgroundColor: et.borderSubtle, color: et.textSecondary }}
+              style={{ backgroundColor: et.borderSubtle, color: et.textPrimary }}
             >
               <X size={18} />
             </motion.button>
@@ -767,7 +782,7 @@ function AddBizEntrySheet({ businessId, defaultDate, onSave, onClose }: SheetPro
                   onClick={() => handleTypeChange(tp.id)}
                   className="py-2.5 rounded-xl text-center text-xs font-bold transition-all"
                   style={active
-                    ? { backgroundColor: color, color: '#fff' }
+                    ? { backgroundColor: color, color: et.onAccent }
                     : { backgroundColor: et.bgCard, border: `1.5px solid ${et.borderSubtle}`, color: et.textMuted }
                   }
                 >
@@ -779,7 +794,7 @@ function AddBizEntrySheet({ businessId, defaultDate, onSave, onClose }: SheetPro
           </div>
 
           {/* Amount */}
-          <div className="rounded-2xl p-4" style={{ backgroundColor: et.bgCard, boxShadow: et.shadowSoft }}>
+          <div className="rounded-2xl p-4 border border-border" style={{ backgroundColor: et.bgCard, boxShadow: et.shadowSoft }}>
             <label className="text-[11px] font-semibold block mb-2 text-center" style={{ color: et.textMuted }}>
               {t('biz.amountLabel', 'Amount')}
             </label>
@@ -822,7 +837,7 @@ function AddBizEntrySheet({ businessId, defaultDate, onSave, onClose }: SheetPro
                     style={{
                       borderRadius: 999,
                       ...(active
-                        ? { backgroundColor: typeColor, color: '#fff' }
+                        ? { backgroundColor: typeColor, color: et.onAccent }
                         : { backgroundColor: typeColor + '10', color: et.textSecondary, border: `1px solid ${typeColor}30` }),
                     }}
                   >
@@ -847,8 +862,8 @@ function AddBizEntrySheet({ businessId, defaultDate, onSave, onClose }: SheetPro
               onChange={e => setNote(e.target.value)}
               maxLength={80}
               placeholder={t('biz.notePlaceholder', 'e.g. Vegetable purchase')}
-              className="w-full px-4 py-2.5 rounded-xl text-sm focus:outline-none"
-              style={{ backgroundColor: et.bgCard, border: `1.5px solid ${et.borderSubtle}`, color: et.textPrimary }}
+              className="w-full px-4 py-2.5 rounded-xl text-sm focus:outline-none border-[1.5px] border-border"
+              style={{ backgroundColor: et.bgCard, color: et.textPrimary }}
             />
           </div>
 
@@ -857,20 +872,19 @@ function AddBizEntrySheet({ businessId, defaultDate, onSave, onClose }: SheetPro
             <label className="text-[11px] font-semibold mb-1.5 block" style={{ color: et.textMuted }}>
               {t('biz.date', 'Date')}
             </label>
-            <input
-              type="date"
-              value={date}
-              min="2020-01-01"
-              max={todayStr()}
-              onChange={e => {
-                const v = e.target.value;
-                if (v && (v < '2020-01-01' || v > todayStr())) return;
-                setDate(v);
-                setDateError(false);
-              }}
-              className="w-full px-4 py-2.5 rounded-xl text-sm font-semibold focus:outline-none"
-              style={{ backgroundColor: et.bgCard, border: `1.5px solid ${dateError ? et.accentExpense : et.borderSubtle}`, color: et.textPrimary }}
-            />
+            <div style={{ '--et-field': et.bgCard, '--et-ink': et.textPrimary, '--et-err': et.accentExpense } as CSSProperties}>
+              <DateInput
+                value={date}
+                min="2020-01-01"
+                max={todayStr()}
+                onChange={v => {
+                  if (v && (v < '2020-01-01' || v > todayStr())) return;
+                  setDate(v);
+                  setDateError(false);
+                }}
+                className={`w-full px-4 py-2.5 rounded-xl text-sm font-semibold focus:outline-none border-[1.5px] bg-[var(--et-field)] text-[color:var(--et-ink)] ${dateError ? 'border-[color:var(--et-err)]' : 'border-border'}`}
+              />
+            </div>
             {dateError && (
               <p className="text-[11px] mt-1.5 font-semibold" style={{ color: et.accentExpense }}>
                 {t('biz.invalidDate', 'Please pick a valid date')}
@@ -892,8 +906,8 @@ function AddBizEntrySheet({ businessId, defaultDate, onSave, onClose }: SheetPro
             whileTap={isValid ? { scale: 0.97 } : {}}
             onClick={handleSave}
             disabled={!isValid}
-            className="w-full py-3.5 rounded-2xl text-sm font-extrabold text-white disabled:opacity-40 disabled:cursor-not-allowed transition-all"
-            style={{ backgroundColor: typeColor }}
+            className="w-full py-3.5 rounded-2xl text-sm font-extrabold disabled:opacity-50 disabled:cursor-not-allowed transition-all"
+            style={{ backgroundColor: typeColor, color: et.onAccent }}
           >
             {t('biz.saveEntry', 'Save Entry')}
           </motion.button>

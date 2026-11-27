@@ -12,6 +12,7 @@ import DisclaimerComponent from '../components/DisclaimerComponent';
 import { formatINR } from '../utils/calculations';
 import { calculateSipStatus, type SipStatusInput } from '../utils/investmentStatusEngine';
 import { exportToPDF, exportToExcel, type ExportConfig, dateTag } from '../utils/exportReport';
+import { lightColors } from '../theme/colors';
 import { useCalculatorStore } from '../store/useCalculatorStore';
 import { useLiveStatusStore } from '../store/useLiveStatusStore';
 import { useNotificationStore } from '../store/useNotificationStore';
@@ -203,8 +204,8 @@ export default function GoalPlanner() {
             chart: {
                 type: 'pie',
                 segments: [
-                    { label: 'Total Invested', value: result.totalInvested, color: '#4F46E5' },
-                    { label: 'Wealth Gained', value: result.wealthGained, color: '#10B981' },
+                    { label: 'Total Invested', value: result.totalInvested, color: lightColors.chartPrincipal },
+                    { label: 'Wealth Gained', value: result.wealthGained, color: lightColors.chartReturns },
                 ],
             },
             projectionTitle: 'Year-wise Growth Projection',
@@ -271,11 +272,12 @@ export default function GoalPlanner() {
                                 >
                                     <div className="flex items-center gap-4">
                                         <div className="w-12 h-12 rounded-xl bg-white/20 flex items-center justify-center">
-                                            <Icon size={24} className="text-foreground" />
+                                            <Icon size={24} className="text-white" />
                                         </div>
-                                        <div>
-                                            <h3 className="text-foreground font-bold text-base">{t(goal.labelKey)}</h3>
-                                            <p className="text-foreground/80 text-xs mt-0.5">{t(goal.descriptionKey)}</p>
+                                        {/* White text on the gradient: the theme sheet darkens the gradient until white passes. */}
+                                        <div className="min-w-0 break-words">
+                                            <h3 className="text-white font-bold text-base">{t(goal.labelKey)}</h3>
+                                            <p className="text-white text-xs mt-0.5">{t(goal.descriptionKey)}</p>
                                         </div>
                                     </div>
                                 </motion.button>
@@ -291,14 +293,14 @@ export default function GoalPlanner() {
                             animate={{ opacity: 1, y: 0 }}
                             className={`p-4 rounded-2xl bg-gradient-to-br ${selectedGoal.gradient} border border-white/10 mb-5 flex items-center gap-3`}
                         >
-                            <div className="w-10 h-10 rounded-xl bg-white/20 flex items-center justify-center">
-                                <selectedGoal.icon size={20} className="text-foreground" />
+                            <div className="w-10 h-10 shrink-0 rounded-xl bg-white/20 flex items-center justify-center">
+                                <selectedGoal.icon size={20} className="text-white" />
                             </div>
-                            <div>
-                                <h3 className="text-foreground font-bold text-sm">{t(selectedGoal.labelKey)}</h3>
-                                <p className="text-foreground/80 text-xs">{t(selectedGoal.descriptionKey)}</p>
+                            <div className="min-w-0 break-words">
+                                <h3 className="text-white font-bold text-sm">{t(selectedGoal.labelKey)}</h3>
+                                <p className="text-white text-xs">{t(selectedGoal.descriptionKey)}</p>
                             </div>
-                            <button onClick={() => setSelectedGoal(null)} className="ml-auto px-3 py-1.5 rounded-lg bg-white/20 text-foreground text-xs font-bold border border-white/30">
+                            <button onClick={() => setSelectedGoal(null)} className="ml-auto shrink-0 px-3 py-1.5 rounded-lg bg-black/20 text-white text-xs font-bold border border-white/30">
                                 {t('goalPlanner.change')}
                             </button>
                         </motion.div>
@@ -361,13 +363,15 @@ export default function GoalPlanner() {
                                 </div>
                             </div>
 
-                            <div className="pt-4 border-t border-border/40 flex justify-between gap-4">
+                            {/* Side by side with a divider in the gap; when the amounts cannot fit (large text) the
+                                second block moves below and its divider falls outside the row, where it is hidden. */}
+                            <div className="pt-4 border-t border-border/40 flex flex-wrap justify-between gap-x-8 gap-y-3 overflow-hidden">
                                 <div className="flex-1 text-center">
                                     <p className="text-muted-foreground text-xs mb-1">{t('goalPlanner.currentCost')}</p>
                                     <p className="text-lg font-bold text-foreground">{formatINR(currentCost)}</p>
                                     <p className="text-muted-foreground text-[10px] mt-1">{t('goalPlanner.realRate')} {(result.realRate * 100).toFixed(1)}%</p>
                                 </div>
-                                <div className="flex-1 text-center border-l border-border/40 pl-4">
+                                <div className="flex-1 text-center relative before:absolute before:-left-4 before:top-0 before:h-full before:w-px before:bg-border/40">
                                     <p className="text-muted-foreground text-xs mb-1">{t('goalPlanner.targetCost')} ({targetYears}Y)</p>
                                     <p className="text-xl font-bold text-rose-500">{formatINR(result.targetFV)}</p>
                                     <p className="text-muted-foreground text-[10px] mt-1">{inflationRate}% {t('goalPlanner.inflation')}</p>
@@ -387,10 +391,11 @@ export default function GoalPlanner() {
                                         const progress = Math.min(100, (p.value / result.targetFV) * 100);
                                         return (
                                             <div key={p.year} className="flex items-center gap-3">
-                                                <span className="text-xs text-muted-foreground w-10 text-right">{t('goalPlanner.yr')} {p.year}</span>
+                                                <span className="text-xs text-muted-foreground min-w-[2.5rem] shrink-0 whitespace-nowrap text-right">{t('goalPlanner.yr')} {p.year}</span>
                                                 <div className="flex-1 h-6 rounded-lg bg-muted overflow-hidden relative">
+                                                    {/* Dark theme: a deeper green, so the light amount stays readable on the bar. */}
                                                     <motion.div
-                                                        className="h-full rounded-lg bg-gradient-to-r from-brand-green/80 to-brand-green"
+                                                        className="h-full rounded-lg bg-gradient-to-r from-brand-green/80 to-brand-green dark:from-emerald-700 dark:to-emerald-700"
                                                         initial={{ width: 0 }}
                                                         animate={{ width: `${progress}%` }}
                                                         transition={{ delay: 0.2, duration: 0.5 }}

@@ -12,13 +12,13 @@ const T = {
     ml: { title: 'സേവന നിബന്ധനകൾ', subtitle: 'ഉപയോഗ കരാർ', updated: 'അവസാനം പുതുക്കിയത് · ജൂലൈ 2026', s1: 'സൂചനയ്ക്ക് മാത്രം', s2: 'സാമ്പത്തിക ഉപദേശമല്ല', s3: 'സർക്കാർ പദ്ധതികൾ', s4: 'ബാധ്യതയുടെ പരിധി', s5: 'ബാക്കപ്പുകളും ഡാറ്റ നഷ്ടവും', closing: 'ഈ ആപ്പ് ഉപയോഗിക്കുന്നതിലൂടെ, മുകളിൽ പറഞ്ഞിരിക്കുന്ന നിബന്ധനകൾ നിങ്ങൾ അംഗീകരിക്കുന്നു.' },
 } as const;
 
-// Numbered sections: number and colour here, heading from T (s1-s5), text from ./text (terms.sections).
+// Numbered sections: number and colour (a theme token of useAppColors) here, heading from T (s1-s5), text from ./text (terms.sections).
 const SECTION_STYLE = [
-    { n: '1', color: '#3B82F6' },
-    { n: '2', color: '#10B981' },
-    { n: '3', color: '#8B5CF6' },
-    { n: '4', color: '#F59E0B' },
-    { n: '5', color: '#EC4899' },
+    { n: '1', color: 'info' },
+    { n: '2', color: 'success' },
+    { n: '3', color: 'accent' },
+    { n: '4', color: 'warning' },
+    { n: '5', color: 'danger' },
 ] as const;
 
 const SECTIONS = (t: (typeof T)[Lang], texts: readonly string[]) => {
@@ -64,12 +64,13 @@ function Body({ lang }: { lang: Lang }) {
                             borderRadius: '16px', padding: '24px', display: 'flex', gap: '20px', alignItems: 'flex-start',
                         }}
                     >
+                        {/* The token is dark in the light theme and bright in the dark theme; the page colour on it passes 4.5:1 in both */}
                         <div
                             style={{
                                 width: '36px', height: '36px', borderRadius: '10px', flexShrink: 0,
-                                background: sec.color, display: 'flex', alignItems: 'center', justifyContent: 'center',
-                                color: '#fff', fontSize: '16px', fontWeight: 700,
-                                boxShadow: `0 4px 12px ${sec.color}30`
+                                background: c[sec.color], display: 'flex', alignItems: 'center', justifyContent: 'center',
+                                color: c.bg, fontSize: '16px', fontWeight: 700,
+                                boxShadow: `0 4px 12px ${c[sec.color]}30`
                             }}
                         >
                             {sec.n}

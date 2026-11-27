@@ -119,26 +119,26 @@ export default function CompareCalculator() {
     const emiChartData = useMemo(() => ({
         labels: [t('compare.scenarioA'), t('compare.scenarioB')],
         datasets: [
-            { label: t('compare.principal'), data: [emiA.principal, emiB.principal], backgroundColor: '#3B82F6' },
-            { label: t('compare.totalInterest'), data: [emiResultA.totalInterest, emiResultB.totalInterest], backgroundColor: '#EF4444' },
+            { label: t('compare.principal'), data: [emiA.principal, emiB.principal], backgroundColor: c.chartPrincipal },
+            { label: t('compare.totalInterest'), data: [emiResultA.totalInterest, emiResultB.totalInterest], backgroundColor: c.chartInterest },
         ]
-    }), [emiA.principal, emiB.principal, emiResultA.totalInterest, emiResultB.totalInterest, t]);
+    }), [emiA.principal, emiB.principal, emiResultA.totalInterest, emiResultB.totalInterest, c.chartPrincipal, c.chartInterest, t]);
 
     const sipChartData = useMemo(() => ({
         labels: [t('compare.scenarioA'), t('compare.scenarioB')],
         datasets: [
-            { label: t('compare.invested'), data: [sipResultA.invested, sipResultB.invested], backgroundColor: '#3B82F6' },
-            { label: t('compare.returns'), data: [sipResultA.wealthGained, sipResultB.wealthGained], backgroundColor: '#10B981' },
+            { label: t('compare.invested'), data: [sipResultA.invested, sipResultB.invested], backgroundColor: c.chartPrincipal },
+            { label: t('compare.returns'), data: [sipResultA.wealthGained, sipResultB.wealthGained], backgroundColor: c.chartReturns },
         ]
-    }), [sipResultA, sipResultB, t]);
+    }), [sipResultA, sipResultB, c.chartPrincipal, c.chartReturns, t]);
 
     const fdChartData = useMemo(() => ({
         labels: [t('compare.scenarioA'), t('compare.scenarioB')],
         datasets: [
-            { label: t('compare.principal'), data: [fdA.principal, fdB.principal], backgroundColor: '#3B82F6' },
-            { label: t('compare.interest'), data: [fdResultA.interest, fdResultB.interest], backgroundColor: '#10B981' },
+            { label: t('compare.principal'), data: [fdA.principal, fdB.principal], backgroundColor: c.chartPrincipal },
+            { label: t('compare.interest'), data: [fdResultA.interest, fdResultB.interest], backgroundColor: c.chartInterest },
         ]
-    }), [fdA.principal, fdB.principal, fdResultA.interest, fdResultB.interest, t]);
+    }), [fdA.principal, fdB.principal, fdResultA.interest, fdResultB.interest, c.chartPrincipal, c.chartInterest, t]);
 
     const activeChartData = selectedType === 'emi' ? emiChartData : selectedType === 'sip' ? sipChartData : fdChartData;
 
@@ -213,7 +213,7 @@ export default function CompareCalculator() {
                     {/* Scenario A */}
                     <div className="space-y-3">
                         <div className="text-center py-2 rounded-xl bg-blue-500/10 border border-blue-500/20">
-                            <span className="text-blue-400 text-xs font-bold">📘 {t('compare.scenarioA')}</span>
+                            <span className="text-blue-700 dark:text-blue-400 text-xs font-bold">📘 {t('compare.scenarioA')}</span>
                         </div>
                         {selectedType === 'emi' && (
                             <>
@@ -241,7 +241,7 @@ export default function CompareCalculator() {
                     {/* Scenario B */}
                     <div className="space-y-3">
                         <div className="text-center py-2 rounded-xl bg-amber-500/10 border border-amber-500/20">
-                            <span className="text-amber-400 text-xs font-bold">📙 {t('compare.scenarioB')}</span>
+                            <span className="text-amber-800 dark:text-amber-400 text-xs font-bold">📙 {t('compare.scenarioB')}</span>
                         </div>
                         {selectedType === 'emi' && (
                             <>
@@ -369,7 +369,10 @@ export default function CompareCalculator() {
                                     y: { stacked: true, grid: { color: c.border }, ticks: { color: c.textMuted, font: { size: 9 }, callback: (v: any) => v >= 100000 ? `${(v / 100000).toFixed(0)}L` : `${(v / 1000).toFixed(0)}K` } },
                                     x: { stacked: true, grid: { display: false }, ticks: { color: c.textMuted, font: { size: 11 } } }
                                 },
-                                plugins: { legend: { labels: { color: c.textSecondary, font: { size: 10 } } } }
+                                plugins: {
+                                    legend: { labels: { color: c.textSecondary, font: { size: 10 } } },
+                                    tooltip: { backgroundColor: c.card, titleColor: c.text, bodyColor: c.text, borderColor: c.border, borderWidth: 1 },
+                                }
                             }}
                         />
                     </div>

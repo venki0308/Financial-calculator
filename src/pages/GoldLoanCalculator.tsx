@@ -21,6 +21,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { Chart as ChartJS, ArcElement, Tooltip, Legend } from 'chart.js';
 import { Pie } from 'react-chartjs-2';
 import { useAppColors } from '../theme/useAppColors';
+import { lightColors } from '../theme/colors';
 import NumberInput from '../components/NumberInput';
 import LoanTrackerCard from '../components/LoanTrackerCard';
 import { TrackerFullSection } from '../components/TrackerStartCard';
@@ -367,11 +368,14 @@ export default function GoldLoanCalculator() {
         labels: [t('goldLoan.principalLabel'), t('goldLoan.interestLabel')],
         datasets: [{
             data: [loanAmount, activeResult.totalInterest],
-            backgroundColor: ['#10B981', '#F59E0B'],
-            borderColor: ['#059669', '#D97706'],
+            backgroundColor: [c.chartPrincipal, c.chartInterest],
+            borderColor: [c.card, c.card],
             borderWidth: 2,
         }],
-    }), [loanAmount, activeResult.totalInterest, t]);
+    }), [loanAmount, activeResult.totalInterest, t, c.chartPrincipal, c.chartInterest, c.card]);
+
+    /** LTV risk: lower (up to 75%), moderate (80%), higher (85%). */
+    const ltvRiskColor = tierResult.ltv >= 85 ? c.danger : tierResult.ltv >= 80 ? c.warning : c.success;
 
     // ── Handlers ──
 
@@ -563,8 +567,9 @@ export default function GoldLoanCalculator() {
             inputs,
             results,
             chart: { type: 'pie', segments: [
-                { label: te('goldLoan.principalLabel', 'Principal'), value: loanAmount, color: '#10B981' },
-                { label: te('goldLoan.interestLabel', 'Interest'), value: activeResult.totalInterest, color: '#F59E0B' },
+                // The report is on white paper: the light-theme principal/interest pair.
+                { label: te('goldLoan.principalLabel', 'Principal'), value: loanAmount, color: lightColors.chartPrincipal },
+                { label: te('goldLoan.interestLabel', 'Interest'), value: activeResult.totalInterest, color: lightColors.chartInterest },
             ]},
             additionalTables,
             notes: te('goldLoan.pdfNotes', 'Disclaimer: This report is for informational purposes only.'),
@@ -616,7 +621,7 @@ export default function GoldLoanCalculator() {
                 {loanAmount > TIER_85_MAX ? (
                     <CibilBadge loanType="gold_loan" />
                 ) : loanAmount > 0 ? (
-                    <div className="p-3 rounded-2xl border flex items-center gap-3" style={{ backgroundColor: '#10B98110', borderColor: '#10B98140' }}>
+                    <div className="p-3 rounded-2xl border flex items-center gap-3 bg-emerald-500/5 border-emerald-500/25">
                         <ShieldCheck size={18} className="text-emerald-500 flex-shrink-0" />
                         <div className="flex-1 min-w-0">
                             <p className="text-[11px] font-bold text-emerald-600 dark:text-emerald-400">{t('goldLoan.cibilNotNeededTitle')}</p>
@@ -663,7 +668,7 @@ export default function GoldLoanCalculator() {
                                     style={purity !== p.id ? { borderColor: c.border, color: c.textSecondary } : {}}
                                 >
                                     <div>{p.label}</div>
-                                    <div className="text-[9px] opacity-80 font-medium">{p.factorText}</div>
+                                    <div className="text-[9px] font-medium">{p.factorText}</div>
                                 </button>
                             ))}
                         </div>
@@ -675,7 +680,7 @@ export default function GoldLoanCalculator() {
 
                     {/* Reverse-mode required gold display */}
                     {mode === 'byAmount' && (
-                        <div className="p-3 rounded-xl text-center" style={{ backgroundColor: '#F59E0B15' }}>
+                        <div className="p-3 rounded-xl text-center bg-amber-500/10">
                             <p className="text-[10px] uppercase font-bold tracking-wider text-amber-600 dark:text-amber-400">{t('goldLoan.requiredGold')}</p>
                             <p className="text-2xl font-black text-amber-600 dark:text-amber-400">{requiredGoldGrams} {t('loanUi.gramShort', 'g')}</p>
                             <p className="text-[10px] mt-0.5" style={{ color: c.textSecondary }}>{t('goldLoan.requiredGoldNote', { purity })}</p>
@@ -688,7 +693,7 @@ export default function GoldLoanCalculator() {
                             <span className="text-xs font-bold" style={{ color: c.text }}>{t('goldLoan.applicableLTV')}</span>
                             <p className="text-[9px]" style={{ color: c.textSecondary }}>{t('goldLoan.ltvNote')}</p>
                         </div>
-                        <span className="text-base font-black px-3 py-1 rounded-lg" style={{ backgroundColor: '#F59E0B20', color: '#F59E0B' }}>{tierResult.ltv}%</span>
+                        <span className="text-base font-black px-3 py-1 rounded-lg bg-amber-500/10 text-amber-600 dark:text-amber-400">{tierResult.ltv}%</span>
                     </div>
                 </div>
 
@@ -760,19 +765,19 @@ export default function GoldLoanCalculator() {
                             <div className="p-4 rounded-2xl border shadow-sm" style={{ backgroundColor: c.card, borderColor: c.border }}>
                                 <h3 className="text-sm font-bold mb-3" style={{ color: c.text }}>{t('goldLoan.valuationSummary')}</h3>
                                 <div className="grid grid-cols-2 gap-2">
-                                    <div className="p-3 rounded-xl" style={{ backgroundColor: '#F59E0B15' }}>
+                                    <div className="p-3 rounded-xl bg-amber-500/10">
                                         <p className="text-[9px] uppercase font-bold text-amber-600 dark:text-amber-400">{t('goldLoan.goldValue')}</p>
                                         <p className="text-sm font-black text-amber-600 dark:text-amber-400">{formatINR(goldValue)}</p>
                                     </div>
-                                    <div className="p-3 rounded-xl" style={{ backgroundColor: '#3B82F615' }}>
+                                    <div className="p-3 rounded-xl bg-blue-500/10">
                                         <p className="text-[9px] uppercase font-bold text-blue-500">{t('goldLoan.applicableLTV')}</p>
                                         <p className="text-sm font-black text-blue-500">{tierResult.ltv}%</p>
                                     </div>
-                                    <div className="p-3 rounded-xl" style={{ backgroundColor: '#10B98115' }}>
+                                    <div className="p-3 rounded-xl bg-emerald-500/10">
                                         <p className="text-[9px] uppercase font-bold text-emerald-500">{t('goldLoan.maxEligible')}</p>
                                         <p className="text-sm font-black text-emerald-500">{formatINR(tierResult.maxLoan)}</p>
                                     </div>
-                                    <div className="p-3 rounded-xl" style={{ backgroundColor: '#8B5CF615' }}>
+                                    <div className="p-3 rounded-xl bg-violet-500/10">
                                         <p className="text-[9px] uppercase font-bold text-violet-500">{t('goldLoan.loanAmount')}</p>
                                         <p className="text-sm font-black text-violet-500">{formatINR(loanAmount)}</p>
                                     </div>
@@ -787,7 +792,7 @@ export default function GoldLoanCalculator() {
 
                             {/* ── No-credit-check badge for loans ≤ ₹2.5L ── */}
                             {loanAmount <= TIER_85_MAX && (
-                                <div className="p-3 rounded-2xl border-2 flex items-center gap-3" style={{ backgroundColor: '#10B98110', borderColor: '#10B98140' }}>
+                                <div className="p-3 rounded-2xl border-2 flex items-center gap-3 bg-emerald-500/5 border-emerald-500/25">
                                     <ShieldCheck size={20} className="text-emerald-500 flex-shrink-0" />
                                     <div>
                                         <p className="text-xs font-bold text-emerald-600 dark:text-emerald-400">{t('goldLoan.noKycTitle')}</p>
@@ -797,23 +802,24 @@ export default function GoldLoanCalculator() {
                             )}
 
                             {/* ── Headline Repayment Result ── */}
-                            <div className="p-5 rounded-2xl border-2 shadow-sm text-center" style={{ backgroundColor: c.card, borderColor: '#10B981' }}>
+                            <div className="p-5 rounded-2xl border-2 shadow-sm text-center" style={{ backgroundColor: c.card, borderColor: c.success }}>
                                 <p className="text-[10px] uppercase font-bold tracking-wider mb-1" style={{ color: c.textSecondary }}>
                                     {activeResult.isEmi ? t('goldLoan.monthlyEmi') : t('goldLoan.monthlyInterest')}
                                 </p>
                                 <p className="text-3xl font-black text-emerald-500">{formatINR(activeResult.monthly)}</p>
-                                <div className="grid grid-cols-3 gap-2 mt-4">
-                                    <div className="p-2 rounded-xl" style={{ backgroundColor: '#3B82F615' }}>
+                                {/* Three in a row while the amounts fit; a tile moves to the next row at large text sizes. */}
+                                <div className="flex flex-wrap gap-2 mt-4">
+                                    <div className="flex-1 basis-[30%] p-2 rounded-xl bg-blue-500/10">
                                         <p className="text-[8px] uppercase font-bold text-blue-500">{t('goldLoan.principalLabel')}</p>
-                                        <p className="text-[11px] font-black text-blue-500">{formatINR(loanAmount)}</p>
+                                        <p className="text-[11px] font-black text-blue-500 whitespace-nowrap">{formatINR(loanAmount)}</p>
                                     </div>
-                                    <div className="p-2 rounded-xl" style={{ backgroundColor: '#F59E0B15' }}>
+                                    <div className="flex-1 basis-[30%] p-2 rounded-xl bg-amber-500/10">
                                         <p className="text-[8px] uppercase font-bold text-amber-500">{t('goldLoan.totalInterest')}</p>
-                                        <p className="text-[11px] font-black text-amber-500">{formatINR(activeResult.totalInterest)}</p>
+                                        <p className="text-[11px] font-black text-amber-500 whitespace-nowrap">{formatINR(activeResult.totalInterest)}</p>
                                     </div>
-                                    <div className="p-2 rounded-xl" style={{ backgroundColor: '#10B98115' }}>
+                                    <div className="flex-1 basis-[30%] p-2 rounded-xl bg-emerald-500/10">
                                         <p className="text-[8px] uppercase font-bold text-emerald-500">{t('goldLoan.totalPayment')}</p>
-                                        <p className="text-[11px] font-black text-emerald-500">{formatINR(activeResult.totalPayment)}</p>
+                                        <p className="text-[11px] font-black text-emerald-500 whitespace-nowrap">{formatINR(activeResult.totalPayment)}</p>
                                     </div>
                                 </div>
                                 {!activeResult.isEmi && (
@@ -832,7 +838,7 @@ export default function GoldLoanCalculator() {
                                         maintainAspectRatio: false,
                                         plugins: {
                                             legend: { position: 'bottom', labels: { color: c.textSecondary, font: { size: 11 } } },
-                                            tooltip: { enabled: true },
+                                            tooltip: { enabled: true, backgroundColor: c.card, titleColor: c.text, bodyColor: c.text, borderColor: c.border, borderWidth: 1 },
                                         },
                                     }} />
                                 </div>
@@ -846,13 +852,13 @@ export default function GoldLoanCalculator() {
                             <div className="p-4 rounded-2xl bg-gradient-to-br from-amber-500/10 to-yellow-500/10 border-2 border-amber-500/20">
                                 <div className="flex items-center gap-2 mb-3"><Gem className="w-4 h-4 text-amber-500" /><h3 className="text-sm font-bold text-amber-700 dark:text-amber-400">{t('goldLoan.decisionSummary', 'Decision Summary')}</h3></div>
                                 <div className="grid grid-cols-2 gap-2 mb-3">
-                                    <div className="p-2 rounded-xl text-center" style={{ background: '#10B98110' }}>
+                                    <div className="p-2 rounded-xl text-center bg-emerald-500/5">
                                         <p className="text-[9px] uppercase font-bold text-emerald-500">{t('goldLoan.recMode', 'Recommended Mode')}</p>
                                         <p className="text-xs font-black text-emerald-600">{tenureMonths <= 6 ? t('goldLoan.bullet', 'Bullet') : t('goldLoan.emiMode', 'EMI')}</p>
                                     </div>
-                                    <div className="p-2 rounded-xl text-center" style={{ background: tierResult.ltv >= 85 ? '#EF444410' : tierResult.ltv >= 80 ? '#F59E0B10' : '#10B98110' }}>
-                                        <p className="text-[9px] uppercase font-bold" style={{ color: tierResult.ltv >= 85 ? '#EF4444' : tierResult.ltv >= 80 ? '#F59E0B' : '#10B981' }}>{t('goldLoan.riskLevel', 'Risk Level')}</p>
-                                        <p className="text-xs font-black" style={{ color: tierResult.ltv >= 85 ? '#EF4444' : tierResult.ltv >= 80 ? '#F59E0B' : '#10B981' }}>{tierResult.ltv >= 85 ? t('goldLoan.riskHigher', 'Higher') : tierResult.ltv >= 80 ? t('goldLoan.riskModerate', 'Moderate') : t('goldLoan.riskLower', 'Lower')}</p>
+                                    <div className="p-2 rounded-xl text-center" style={{ background: c.card, border: `1px solid ${ltvRiskColor}40` }}>
+                                        <p className="text-[9px] uppercase font-bold" style={{ color: ltvRiskColor }}>{t('goldLoan.riskLevel', 'Risk Level')}</p>
+                                        <p className="text-xs font-black" style={{ color: ltvRiskColor }}>{tierResult.ltv >= 85 ? t('goldLoan.riskHigher', 'Higher') : tierResult.ltv >= 80 ? t('goldLoan.riskModerate', 'Moderate') : t('goldLoan.riskLower', 'Lower')}</p>
                                     </div>
                                 </div>
                                 <p className="text-[11px] leading-relaxed" style={{ color: c.textSecondary }}>
@@ -876,20 +882,20 @@ export default function GoldLoanCalculator() {
                             <div className="p-4 rounded-2xl border shadow-sm" style={{ backgroundColor: c.card, borderColor: c.border }}>
                                 <div className="flex items-center gap-2 mb-3"><ShieldCheck className="w-4 h-4 text-blue-500" /><h3 className="text-sm font-bold" style={{ color: c.text }}>{t('goldLoan.ltvStrategy', 'LTV Strategy')}</h3></div>
                                 <div className="w-full h-3 rounded-full overflow-hidden mb-2" style={{ background: c.inputBg }}>
-                                    <div className="h-full rounded-full transition-all" style={{ width: `${tierResult.ltv}%`, background: tierResult.ltv >= 85 ? '#EF4444' : tierResult.ltv >= 80 ? '#F59E0B' : '#10B981' }} />
+                                    <div className="h-full rounded-full transition-all" style={{ width: `${tierResult.ltv}%`, background: ltvRiskColor }} />
                                 </div>
                                 <div className="flex justify-between text-[9px] mb-2" style={{ color: c.textMuted }}>
                                     <span>0%</span><span className="text-emerald-500 font-bold">75% {t('goldLoan.safe', 'Safe')}</span><span className="text-amber-500 font-bold">80%</span><span className="text-red-500 font-bold">85%</span>
                                 </div>
                                 <div className="grid grid-cols-3 gap-1.5 text-center">
                                     {[
-                                        { ltv: 75, label: '≤75%', tier: '>₹5L', color: '#10B981' },
-                                        { ltv: 80, label: '≤80%', tier: '₹2.5-5L', color: '#F59E0B' },
-                                        { ltv: 85, label: '≤85%', tier: '≤₹2.5L', color: '#EF4444' },
+                                        { ltv: 75, label: '≤75%', tier: '>₹5L', color: c.success },
+                                        { ltv: 80, label: '≤80%', tier: '₹2.5-5L', color: c.warning },
+                                        { ltv: 85, label: '≤85%', tier: '≤₹2.5L', color: c.danger },
                                     ].map(lv => (
                                         <div key={lv.ltv} className={`p-1.5 rounded-lg ${tierResult.ltv === lv.ltv ? 'ring-2 ring-current' : ''}`} style={{ background: `${lv.color}10`, color: lv.color }}>
                                             <p className="text-[9px] font-bold" style={{ color: lv.color }}>{lv.label}</p>
-                                            <p className="text-[8px]" style={{ color: c.textMuted }}>{lv.tier}</p>
+                                            <p className="text-[8px]" style={{ color: c.textSecondary }}>{lv.tier}</p>
                                         </div>
                                     ))}
                                 </div>
@@ -918,7 +924,7 @@ export default function GoldLoanCalculator() {
                                                     <div key={r.months} className={`flex items-center justify-between p-2 rounded-lg ${diff > 0 ? 'bg-emerald-500/5' : ''}`} style={{ border: `1px solid ${c.border}40` }}>
                                                         <div>
                                                             <p className="text-xs font-bold" style={{ color: c.text }}>{r.months} {t('goldLoan.months', 'months')} ({r.type === 'Bullet' ? t('goldLoan.modeBullet', 'Bullet') : 'EMI'})</p>
-                                                            <p className="text-[9px]" style={{ color: c.textMuted }}>{t('goldLoan.monthly', 'Monthly')}: {formatINR(r.emi)}</p>
+                                                            <p className="text-[9px]" style={{ color: c.textSecondary }}>{t('goldLoan.monthly', 'Monthly')}: {formatINR(r.emi)}</p>
                                                         </div>
                                                         <div className="text-right">
                                                             {diff > 0 ? (
@@ -948,8 +954,8 @@ export default function GoldLoanCalculator() {
                                         return (
                                             <div key={drop} className={`flex items-center justify-between p-2 rounded-lg ${currentLoanVsNewMax ? 'bg-red-500/5 border border-red-200 dark:border-red-800' : ''}`} style={!currentLoanVsNewMax ? { border: `1px solid ${c.border}40` } : {}}>
                                                 <div>
-                                                    <p className="text-xs font-bold" style={{ color: currentLoanVsNewMax ? '#EF4444' : c.text }}>{t('goldLoan.goldPrice', 'Gold price')} {drop}%</p>
-                                                    <p className="text-[9px]" style={{ color: c.textMuted }}>{t('goldLoan.value', 'Value')}: {formatINR(newValue)} · LTV: {newTier.ltv}%</p>
+                                                    <p className="text-xs font-bold" style={{ color: currentLoanVsNewMax ? c.danger : c.text }}>{t('goldLoan.goldPrice', 'Gold price')} {drop}%</p>
+                                                    <p className="text-[9px]" style={{ color: c.textSecondary }}>{t('goldLoan.value', 'Value')}: {formatINR(newValue)} · LTV: {newTier.ltv}%</p>
                                                 </div>
                                                 <div className="text-right">
                                                     {currentLoanVsNewMax ? (
@@ -970,7 +976,7 @@ export default function GoldLoanCalculator() {
                                 <div className="p-4 rounded-2xl border shadow-sm" style={{ backgroundColor: c.card, borderColor: c.border }}>
                                     <h3 className="text-sm font-bold mb-3" style={{ color: c.text }}>{t('goldLoan.comparisonTitle')}</h3>
                                     <div className="grid grid-cols-2 gap-3">
-                                        <div className="p-3 rounded-xl border" style={{ borderColor: '#10B98140', backgroundColor: '#10B98108' }}>
+                                        <div className="p-3 rounded-xl border border-emerald-500/25 bg-emerald-500/5">
                                             <p className="text-[10px] uppercase font-bold text-emerald-500">{t('goldLoan.modeEmi')}</p>
                                             <p className="text-[10px] mt-1" style={{ color: c.textSecondary }}>{t('goldLoan.monthlyOutflow')}</p>
                                             <p className="text-sm font-black" style={{ color: c.text }}>{formatINR(emiResult.emi)}</p>
@@ -978,7 +984,7 @@ export default function GoldLoanCalculator() {
                                             <p className="text-xs font-bold text-emerald-500">{formatINR(emiResult.totalInterest)}</p>
                                             <p className="text-[9px] mt-2 italic" style={{ color: c.textSecondary }}>{t('goldLoan.emiBestFor')}</p>
                                         </div>
-                                        <div className="p-3 rounded-xl border" style={{ borderColor: '#F59E0B40', backgroundColor: '#F59E0B08' }}>
+                                        <div className="p-3 rounded-xl border border-amber-500/25 bg-amber-500/5">
                                             <p className="text-[10px] uppercase font-bold text-amber-500">{t('goldLoan.modeBullet')}</p>
                                             <p className="text-[10px] mt-1" style={{ color: c.textSecondary }}>{t('goldLoan.monthlyOutflow')}</p>
                                             <p className="text-sm font-black" style={{ color: c.text }}>{formatINR(bulletResult.monthlyInterest)}</p>
@@ -999,7 +1005,7 @@ export default function GoldLoanCalculator() {
 
                             {/* ── Smart Insight ── */}
                             {smartInsight && (
-                                <div className="p-4 rounded-2xl border-2" style={{ backgroundColor: '#F59E0B10', borderColor: '#F59E0B40' }}>
+                                <div className="p-4 rounded-2xl border-2 bg-amber-500/5 border-amber-500/25">
                                     <div className="flex items-start gap-2">
                                         <Lightbulb size={16} className="text-amber-500 flex-shrink-0 mt-0.5" />
                                         <p className="text-xs" style={{ color: c.text }}>{t(`goldLoan.${smartInsight.key}`, smartInsight.vars)}</p>
@@ -1026,8 +1032,8 @@ export default function GoldLoanCalculator() {
                                             </thead>
                                             <tbody>
                                                 {sensitivity.map(s => (
-                                                    <tr key={s.delta}
-                                                        style={{ borderBottom: `1px solid ${c.border}40`, backgroundColor: s.isCurrent ? '#F59E0B15' : 'transparent' }}>
+                                                    <tr key={s.delta} className={s.isCurrent ? 'bg-amber-500/10' : ''}
+                                                        style={{ borderBottom: `1px solid ${c.border}40` }}>
                                                         <td className="py-1.5 font-medium" style={{ color: c.text }}>
                                                             {formatINR(s.rate)}{t('loanUi.perGram', '/g')} {s.isCurrent && <span className="text-amber-500">✓</span>}
                                                         </td>
@@ -1090,8 +1096,8 @@ export default function GoldLoanCalculator() {
                                                     <tr key={r.month} style={{ borderBottom: `1px solid ${c.border}40`, color: c.text }}>
                                                         <td className="py-1.5">{r.month}</td>
                                                         <td className="py-1.5 text-right">{formatINR(activeResult.isEmi ? r.emi : r.payment)}</td>
-                                                        <td className="py-1.5 text-right">{formatINR(r.principal)}</td>
-                                                        <td className="py-1.5 text-right">{formatINR(r.interest)}</td>
+                                                        <td className="py-1.5 text-right text-blue-600 dark:text-blue-400">{formatINR(r.principal)}</td>
+                                                        <td className="py-1.5 text-right text-amber-600 dark:text-amber-400">{formatINR(r.interest)}</td>
                                                         <td className="py-1.5 text-right">{formatINR(r.closingBalance)}</td>
                                                     </tr>
                                                 ))}

@@ -424,7 +424,7 @@ export default function IncomeTaxCalculator() {
     return (
         <div className="min-h-dvh bg-slate-50 dark:bg-background">
             {/* Header */}
-            <div className="sticky top-0 z-30 bg-slate-50/95 dark:bg-[#0F172A]  border-b border-slate-200 dark:border-white/10 pt-14 px-4 py-3 flex items-center gap-3">
+            <div className="sticky top-0 z-30 bg-slate-50/95 dark:bg-background border-b border-slate-200 dark:border-white/10 pt-14 px-4 py-3 flex items-center gap-3">
                 <button onClick={() => navigate(-1)} className="p-2 rounded-xl bg-white dark:bg-white/5 border border-slate-200 dark:border-white/10">
                     <ArrowLeft size={18} className="text-slate-700 dark:text-foreground" />
                 </button>
@@ -455,7 +455,7 @@ export default function IncomeTaxCalculator() {
                             <TrendingUp size={16} className="text-emerald-400 flex-shrink-0 mt-0.5" />
                             <div>
                                 <p className="text-emerald-300 text-xs font-bold">{t('tax.budgetUpdate')}</p>
-                                <p className="text-emerald-400/80 text-[10px] mt-0.5 leading-relaxed">
+                                <p className="text-foreground/80 text-[10px] mt-0.5 leading-relaxed">
                                     {t('tax.budgetUpdateDesc')}
                                 </p>
                                 <p className="text-blue-500 dark:text-blue-400/90 text-[10px] mt-1.5 leading-relaxed">
@@ -476,7 +476,7 @@ export default function IncomeTaxCalculator() {
                         >
                             {r === 'new' ? t('tax.newRegime') : t('tax.oldRegime')}
                             <br />
-                            <span className="font-normal text-[9px] opacity-80">{r === 'new' ? `${t('tax.fy')} ${fy}` : t('tax.withDeductions')}</span>
+                            <span className="font-normal text-[9px]">{r === 'new' ? `${t('tax.fy')} ${fy}` : t('tax.withDeductions')}</span>
                         </motion.button>
                     ))}
                 </div>
@@ -502,7 +502,7 @@ export default function IncomeTaxCalculator() {
                                 >
                                     {opt.label}
                                     <br />
-                                    <span className="font-normal text-[8px] opacity-80">{t('tax.exempt', 'exempt')} {opt.exempt}</span>
+                                    <span className="font-normal text-[8px]">{t('tax.exempt', 'exempt')} {opt.exempt}</span>
                                 </button>
                             ))}
                         </div>
