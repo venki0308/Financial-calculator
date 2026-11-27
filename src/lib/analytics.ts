@@ -5,6 +5,7 @@
  *  - trackExported(filename)  a PDF, Excel or CSV report was produced
  *  - useCalculatedEvent(deps) the same as trackCalculated, for screens whose
  *                             results are not saved to calculation history
+ *  - trackTrackerCardUsed(id) the start-date tracker card was used (calculator id only)
  *  - trackSchemeViewed / trackLanguageChanged
  *
  * All of them go through services/analyticsService, which sends only the
@@ -83,6 +84,18 @@ export function trackExported(filename: string): void {
         export_format: format,
         language: language(),
     });
+}
+
+/**
+ * The tracker card (start date under the tenure field) was used on a calculator. Sends the
+ * calculator's id only: no date, amount or result. At most once per calculator per app session.
+ */
+const trackerCardSent = new Set<string>();
+export function trackTrackerCardUsed(calculatorId: string): void {
+    const id = calculatorId.toLowerCase().replace(/[^a-z0-9-]/g, '-').slice(0, 40);
+    if (!id || trackerCardSent.has(id)) return;
+    trackerCardSent.add(id);
+    Core.trackEvent(AnalyticsEvent.TRACKER_CARD_USED, { calculator_id: id });
 }
 
 export const AnalyticsService = {

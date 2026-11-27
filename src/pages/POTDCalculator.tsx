@@ -13,11 +13,12 @@ import RiskCategoryTags from '../components/RiskCategoryTags';
 import { recommendationText } from '../utils/saveUiLabels';
 import { TaxRegime, calculateAssetTax } from '../utils/taxEngine';
 import { DecisionEngine } from '../services/DecisionEngine';
-import DateInput from '../components/DateInput';
+import TrackerStartCard, { TrackerFullSection } from '../components/TrackerStartCard';
 import LiveStatusCard from '../components/LiveStatusCard';
 import DisclaimerComponent from '../components/DisclaimerComponent';
 import { calculateFdStatus, type FdStatusInput } from '../utils/investmentStatusEngine';
-import { todayStr } from '../utils/dateUtils';
+import { todayStr, parseLocalDate } from '../utils/dateUtils';
+import { formatDateUI } from '../utils/uiLocale';
 import { useHistoryTracker } from '../hooks/useHistoryTracker';
 
 const fmtINR = (v: number) => formatINR(Math.round(v));
@@ -311,21 +312,29 @@ export default function POTDCalculator() {
                         )}
                     </div>
 
+                    {/* ── Already investing? (entry to the live tracker) ── */}
+                    <TrackerStartCard
+                        kind="investment"
+                        calculatorId="potd"
+                        date={potdStartDate}
+                        onDateChange={setPotdStartDate}
+                        maxDate={todayStr()}
+                        dateLabel={t('potd.potdStartDate')}
+                        figures={potdStatus ? [
+                            { label: t('potd.invested'), value: fmtINR(investment) },
+                            { label: t('potd.valueToday'), value: fmtINR(potdStatus.valueToday), tone: 'good' },
+                            { label: t('potd.interestEarned'), value: fmtINR(potdStatus.interestEarnedToday), tone: 'good' },
+                            { label: t('potd.maturityDateLabel'), value: formatDateUI(parseLocalDate(potdStatus.maturityDate), { day: 'numeric', month: 'short', year: 'numeric' }) },
+                        ] : undefined}
+                        detailsId="tracker-full"
+                    />
+
                     <div>
                         <label className="text-muted-foreground text-xs font-medium mb-1 block">{t('potd.totalInvestment')}</label>
                         <div className="relative">
                             <span className="absolute left-4 top-1/2 -translate-y-1/2 text-muted-foreground font-medium">₹</span>
                             <input type="number" value={investment} onChange={e => setInvestment(Number(e.target.value) || 0)} className={inputCls + " pl-8"} />
                         </div>
-                    </div>
-                    <div>
-                        <label className="text-muted-foreground text-xs font-medium mb-1 block">{t('potd.potdStartDate')}</label>
-                        <DateInput
-                            value={potdStartDate}
-                            onChange={setPotdStartDate}
-                            max={todayStr()}
-                            className={inputCls}
-                        />
                     </div>
                 </div>
 
@@ -516,6 +525,9 @@ export default function POTDCalculator() {
                 </div>
             </div>
 
+            {/* The start date is entered once, in the card under the tenure; this is the full view. */}
+            <div className={potdStatus ? undefined : 'px-4 mb-5'}>
+            <TrackerFullSection active={!!potdStatus} kind="investment">
             {potdStatus && (
                 <div className="px-4 mb-5">
                     <LiveStatusCard
@@ -535,6 +547,8 @@ export default function POTDCalculator() {
                     />
                 </div>
             )}
+            </TrackerFullSection>
+            </div>
 
             <DisclaimerComponent module="potd" />
         </div>

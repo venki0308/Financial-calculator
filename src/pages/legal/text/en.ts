@@ -156,7 +156,7 @@ export const en: LegalStrings = {
             intro: 'To improve the app, FinCalix collects anonymous usage statistics, such as which features and screens are used most. The app and this website send the following to an analytics service, which processes it on our behalf. Financial amounts are never sent.',
             collectedTitle: 'What Is Collected',
             collected: [
-                'Events: page view, screen view (including app open), calculator used, scheme viewed, language changed, PDF/Excel export, calculation completed, report exported (PDF, Excel, CSV). The analytics service also records first open, session start and engagement time automatically. On the website: taps on the Google Play buttons.',
+                'Events: page view, screen view (including app open), calculator used, scheme viewed, language changed, PDF/Excel export, calculation completed, loan or investment tracker card used, report exported (PDF, Excel, CSV). The analytics service also records first open, session start and engagement time automatically. On the website: taps on the Google Play buttons.',
                 'Event details: screen name, page path, calculator type, scheme type (central or state), language, export type, platform',
                 'Identifiers: a random client ID and a random installation ID',
                 'Device data: screen resolution, language, OS and browser version',
@@ -271,7 +271,7 @@ export const en: LegalStrings = {
         },
         analytics: {
             p1: 'To improve the app, FinCalix collects anonymous usage statistics, such as which features and calculators are used most. An analytics service processes them on our behalf.',
-            p2: 'What is sent: which screens and calculators are opened, scheme views, language changes, completed calculations and exported reports (PDF, Excel, CSV), with a random app ID, device type, language, OS version and approximate country. On the website, taps on the Google Play buttons are also sent.',
+            p2: 'What is sent: which screens and calculators are opened, scheme views, language changes, completed calculations, use of the loan or investment tracker card and exported reports (PDF, Excel, CSV), with a random app ID, device type, language, OS version and approximate country. On the website, taps on the Google Play buttons are also sent.',
             p3: 'This data is pseudonymous: it is tied to a random ID, not to your name or contact details.',
             p4: 'Your financial inputs (salary, EMI amounts, etc.) are never part of analytics.',
         },

@@ -101,6 +101,71 @@ check('Daily interest in expected range (₹400-₹700)', 530, dailyInterest, 10
 const foreclosureCharge = profile.loanType === 'fixed' ? balance * 0.03 : 0;
 check('Foreclosure charge for floating rate = 0', 0, foreclosureCharge, 0);
 
+// ── The tracker (src/utils/loanStatusEngine.ts) equals the amortisation schedule ──
+// For the same inputs, on any day, the tracker card's EMIs paid, principal paid, interest paid and
+// outstanding balance must be the schedule's own row (calculateReducingEMI → schedule), to the paisa.
+{
+  const { buildSync } = await import('esbuild');
+  const load = async (entry) => {
+    const out = buildSync({ entryPoints: [entry], bundle: true, format: 'esm', platform: 'node', write: false, logLevel: 'error' });
+    return import('data:text/javascript;base64,' + Buffer.from(out.outputFiles[0].text).toString('base64'));
+  };
+  const engine = await load('src/utils/loanStatusEngine.ts');
+  const calc = await load('src/utils/calculations.ts');
+  const same = (label, a, b) => check(label, a, b, 0.011);
+  const yes = (label, ok, detail = '') => { if (ok) { pass++; console.log(`  ✓ ${label}`); } else { fail++; failures.push(`${label} ${detail}`); console.log(`  ✗ ${label} ${detail}`); } };
+  const LOANS = [
+    { name: 'home ₹30L 8.75% 240m', P: 3000000, rate: 8.75, n: 240 },
+    { name: 'car ₹8L 9.2% 60m', P: 800000, rate: 9.2, n: 60 },
+    { name: 'two-wheeler ₹90,000 12% 24m', P: 90000, rate: 12, n: 24 },
+  ];
+  const START = '2024-05-09', DUE = 5;
+  // EMI k falls on the 5th of the k-th month after May 2024: k=1 → 5 Jun 2024.
+  const emiDate = (k) => new Date(2024, 4 + k, DUE);
+  const dayBefore = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate() - 1);
+  console.log('\n  Tracker = amortisation schedule (real engine, fixed dates)');
+  for (const L of LOANS) {
+    const r = calc.calculateReducingEMI(L.P, L.rate, L.n);
+    const profile = { loanAmount: L.P, annualRate: L.rate, tenureMonths: L.n, emiAmount: r.emi, disbursementDate: START, emiDueDay: DUE, loanType: 'floating' };
+    const mid = Math.floor(L.n / 2);
+    const CASES = [
+      ['start date is today', new Date(2024, 4, 9), 0],
+      ['one month after the start (first EMI paid)', new Date(2024, 5, 9), 1],
+      ['the day before the first EMI', dayBefore(emiDate(1)), 0],
+      ['mid-loan, on an EMI day', emiDate(mid), mid],
+      ['mid-loan, the day before an EMI', dayBefore(emiDate(mid + 1)), mid],
+      ['final month (one EMI left)', dayBefore(emiDate(L.n)), L.n - 1],
+      ['on the last EMI day (closed)', emiDate(L.n), L.n],
+      ['a year after closure', new Date(emiDate(L.n).getFullYear() + 1, 0, 15), L.n],
+    ];
+    for (const [label, today, k] of CASES) {
+      const s = engine.calculateLiveLoanStatus(profile, today);
+      const row = k > 0 ? r.schedule[k - 1] : { cumulativePrincipal: 0, cumulativeInterest: 0, closingBalance: L.P };
+      const paidSum = r.schedule.slice(0, k).reduce((a, x) => a + x.emi, 0);
+      yes(`${L.name}, ${label}: EMIs paid ${k} of ${L.n}, ${L.n - k} left`, s.emisPaid === k && s.emisRemaining === L.n - k, `got ${s.emisPaid}/${s.emisRemaining}`);
+      same(`   principal paid = schedule row ${k}`, row.cumulativePrincipal, s.principalPaidSoFar);
+      same(`   interest paid = schedule row ${k}`, row.cumulativeInterest, s.interestPaidSoFar);
+      same(`   outstanding balance = schedule row ${k}`, row.closingBalance, s.principalOutstanding);
+      check(`   total paid = sum of the schedule's EMIs`, paidSum, s.totalPaidSoFar, 1);
+      yes(`   closed flag ${k === L.n}`, s.loanFullyPaid === (k === L.n) && s.loanNotStarted === false);
+    }
+    const last = engine.calculateLiveLoanStatus(profile, new Date(2024, 4, 9));
+    yes(`${L.name}: expected closing month = month of EMI ${L.n}`, last.closingDate === `${emiDate(L.n).getFullYear()}-${String(emiDate(L.n).getMonth() + 1).padStart(2, '0')}-05`, last.closingDate);
+    const future = engine.calculateLiveLoanStatus(profile, new Date(2024, 4, 8));
+    yes(`${L.name}: a start date in the future gives "not started", never a figure`, future.loanNotStarted === true && future.emisPaid === 0 && future.principalPaidSoFar === 0);
+  }
+  // Flat-rate loan: every EMI repays the same principal and interest.
+  const flat = calc.calculateFlatEMI(500000, 10, 36);
+  const fp = { loanAmount: 500000, annualRate: 10, tenureMonths: 36, emiAmount: flat.emi, disbursementDate: START, emiDueDay: DUE, loanType: 'fixed', method: 'flat' };
+  const fs12 = engine.calculateLiveLoanStatus(fp, emiDate(12));
+  check('flat ₹5L 10% 36m after 12 EMIs: principal paid = one third', 500000 / 3, fs12.principalPaidSoFar, 0.01);
+  check('flat: interest paid = one third of the total interest', (flat.emi * 36 - 500000) / 3, fs12.interestPaidSoFar, 0.01);
+  check('flat: outstanding = two thirds of the loan', 500000 * 2 / 3, fs12.principalOutstanding, 0.01);
+  // A bad profile never throws.
+  const bad = engine.calculateLiveLoanStatus({ loanAmount: 0, annualRate: 9, tenureMonths: 0, emiAmount: 0, disbursementDate: 'not-a-date', emiDueDay: 5, loanType: 'floating' }, new Date(2026, 0, 1));
+  yes('an unusable profile (zero amount, bad date) returns "not started" instead of throwing', bad.loanNotStarted === true && bad.closingDate === '');
+}
+
 // ── Final ──
 console.log('\n═══════════════════════════════════════════════════════════════');
 console.log(`  RESULTS: ${pass} passed, ${fail} failed`);

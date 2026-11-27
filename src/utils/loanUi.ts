@@ -95,7 +95,3 @@ export function monthYearUI(year: number, month: number): string {
     return formatDateUI(new Date(year, month - 1, 1), { month: 'short', year: 'numeric' });
 }
 
-/** "Typical range 8-14% (Apr 2026)" in the user's language. */
-export function typicalRange(range: string, year: number, month: number): string {
-    return tr('loanUi.typicalRange', 'Typical range {{range}} ({{when}})', { range, when: monthYearUI(year, month) });
-}

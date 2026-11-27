@@ -49,6 +49,8 @@ const REMINDER_CHANNEL_ID = 'fincalix_reminders';
 const PERM_REQUESTED_KEY = 'fincalix_notif_perm_requested';
 // Route handoff from a tapped native notification → App.tsx router.
 const PENDING_NAV_KEY = 'fincalix_pending_nav';
+/** My Loans with the loan the reminder is about selected (same address the tracker card uses). */
+const myLoansRoute = (id: string) => `/my-loans?loan=${encodeURIComponent(id)}`;
 export const NOTIFICATION_NAV_EVENT = 'fincalix:notification-nav';
 // Id ranges: 1000–1099 = daily quotes (see checkDailyQuote).
 // 3000–3006 = daily "log today's expenses" reminders (see
@@ -613,7 +615,7 @@ function checkLoanPayments() {
                         body: 'appUi.notif.loanEmiBody',
                         params: { name: loan.nickName || loan.loanType || { k: 'appUi.notif.loan', d: 'Loan' }, amount: emi, days: diff },
                     },
-                    route: '/my-loans',
+                    route: myLoansRoute(loan.id),
                     itemId: loan.id,
                 });
             } else if (wasDueYesterday) {
@@ -628,7 +630,7 @@ function checkLoanPayments() {
                         pre: '🔴', title: 'appUi.notif.loanOverdueTitle', body: 'appUi.notif.loanOverdueBody',
                         params: { name: loan.nickName || loan.loanType || { k: 'appUi.notif.loan', d: 'Loan' }, amount: emi },
                     },
-                    route: '/my-loans',
+                    route: myLoansRoute(loan.id),
                     itemId: loan.id,
                 });
             }
@@ -855,10 +857,10 @@ function buildUpcomingReminders(): LocalNotificationSchema[] {
             const name = loan.nickName || loan.loanType || 'Loan';
             push('loan_pre', loan.id, at9AM(addDays(due, -2)),
                 `🏦 ${name} — EMI in 2 days`,
-                `EMI: ${emi}. Ensure sufficient balance in your repayment account.`, '/my-loans');
+                `EMI: ${emi}. Ensure sufficient balance in your repayment account.`, myLoansRoute(loan.id));
             push('loan_due', loan.id, at9AM(due),
                 `🏦 ${name} — EMI due today`,
-                `EMI: ${emi}. Ensure sufficient balance in your repayment account.`, '/my-loans');
+                `EMI: ${emi}. Ensure sufficient balance in your repayment account.`, myLoansRoute(loan.id));
         }
     } catch { /* storage unavailable */ }
 

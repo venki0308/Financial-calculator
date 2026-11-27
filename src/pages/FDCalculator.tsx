@@ -10,11 +10,12 @@ import {
 } from 'chart.js';
 import { Pie, Bar } from 'react-chartjs-2';
 import NumberInput from '../components/NumberInput';
-import DateInput from '../components/DateInput';
+import TrackerStartCard, { TrackerFullSection } from '../components/TrackerStartCard';
 import LiveStatusCard from '../components/LiveStatusCard';
 import DisclaimerComponent from '../components/DisclaimerComponent';
 import RateContextNote from '../components/RateContextNote';
-import { toLocalDateStr, todayStr } from '../utils/dateUtils';
+import { toLocalDateStr, todayStr, parseLocalDate } from '../utils/dateUtils';
+import { formatDateUI } from '../utils/uiLocale';
 
 import SmartInsight from '../components/SmartInsight';
 import ShareableCard from '../components/ShareableCard';
@@ -26,12 +27,13 @@ import { exportToPDF, exportToExcel, ExportConfig } from '../utils/exportReport'
 import { triggerCalcNotification } from '../services/calcNotifications';
 import { useAppColors } from '../theme/useAppColors';
 import { useHistoryTracker } from '../hooks/useHistoryTracker';
-import { monthYearUI } from '../utils/saveUiLabels';
+import { useTypicalRange } from '../hooks/useLiveRates';
 
 ChartJS.register(ArcElement, Tooltip, Legend, CategoryScale, LinearScale, BarElement, PointElement, LineElement, Title);
 
 export default function FDCalculator() {
     const { t } = useTranslation();
+    const typicalRangeText = useTypicalRange('fd');
     useTrackCalculator();
     const navigate = useNavigate();
     const { addSaved, removeSaved, savedCalculations } = useCalculatorStore();
@@ -283,7 +285,7 @@ export default function FDCalculator() {
 
                 <div className="space-y-3">
                     <NumberInput label={t('fd.depositAmount')} value={principal} onChange={setPrincipal} min={1000} max={10000000} prefix="₹" />
-                    <NumberInput label={t('fd.interestRate')} value={rate} onChange={setRate} min={1} max={15} suffix="%" step={0.1} helperText={t('saveUi.typicalRange', 'Typical range {{range}} ({{date}})', { range: '6.0-6.5%', date: monthYearUI(2026, 6) })} />
+                    <NumberInput label={t('fd.interestRate')} value={rate} onChange={setRate} min={1} max={15} suffix="%" step={0.1} helperText={typicalRangeText} />
                     <div className="flex items-center justify-between p-3 rounded-xl bg-card border border-border">
                         <div>
                             <span className="text-xs font-medium text-foreground">{t('fd.seniorCitizen')}</span>
@@ -298,16 +300,23 @@ export default function FDCalculator() {
                         <p className="text-[10px] text-emerald-500 font-medium -mt-1">{t('fd.effectiveRateLabel', { effectiveRate, baseRate: rate })}</p>
                     )}
                     <NumberInput label={t('fd.tenure')} value={years} onChange={setYears} min={1} max={20} suffix={` ${t('common.years', 'years')}`} />
+                    {/* ── Already investing? (entry to the live tracker) ── */}
+                    <TrackerStartCard
+                        kind="investment"
+                        calculatorId="fd"
+                        date={fdStartDate}
+                        onDateChange={setFdStartDate}
+                        maxDate={todayStr()}
+                        dateLabel={t('fd.startDate')}
+                        figures={fdStatus ? [
+                            { label: t('fd.invested'), value: formatINR(principal) },
+                            { label: t('liveStatus.valueToday'), value: formatINR(fdStatus.valueToday), tone: 'good' },
+                            { label: t('liveStatus.interestEarned'), value: formatINR(fdStatus.interestEarnedToday), tone: 'good' },
+                            { label: t('liveStatus.maturityDate'), value: formatDateUI(parseLocalDate(fdStatus.maturityDate), { day: 'numeric', month: 'short', year: 'numeric' }) },
+                        ] : undefined}
+                        detailsId="tracker-full"
+                    />
                     <NumberInput label={t('fd.assumedInflation')} value={inflation} onChange={setInflation} min={1} max={15} suffix="%" step={0.5} helperText={t('fd.usedForInflationAdjusted')} />
-                    <div>
-                        <label className="text-muted-foreground text-[10px] uppercase font-bold mb-1.5 block">{t('fd.startDate')}</label>
-                        <DateInput
-                            value={fdStartDate}
-                            onChange={setFdStartDate}
-                            max={todayStr()}
-                            className="w-full bg-card border border-border rounded-xl px-4 py-3 text-foreground text-sm font-semibold focus:outline-none focus:border-brand-blue focus:ring-1 focus:ring-brand-blue/50"
-                        />
-                    </div>
                 </div>
 
                 {/* Result Card */}
@@ -465,7 +474,8 @@ export default function FDCalculator() {
                     gradient="from-indigo-600 via-purple-500 to-pink-500"
                 />
 
-                {/* Live FD Status */}
+                {/* Live FD Status: the start date is entered once, in the card under the tenure; this is the full view. */}
+                <TrackerFullSection active={!!fdStatus} kind="investment">
                 {fdStatus && (
                     <LiveStatusCard
                         calculatorType="FD Calculator"
@@ -483,6 +493,7 @@ export default function FDCalculator() {
                         insightText={fdStatus.daysRemaining > 0 ? t('liveStatus.fdPrematureInsight', { cost: formatINR(fdStatus.costOfBreaking), date: fdStatus.maturityDate }) : t('liveStatus.fdMaturedInsight', { value: formatINR(fdStatus.maturityValue) })}
                     />
                 )}
+                </TrackerFullSection>
             </div>
         </div>
     );

@@ -10,9 +10,12 @@ import {
 import { Pie, Bar } from 'react-chartjs-2';
 import NumberInput from '../components/NumberInput';
 import DateInput from '../components/DateInput';
+import TrackerStartCard, { TrackerFullSection } from '../components/TrackerStartCard';
 import LiveStatusCard from '../components/LiveStatusCard';
 import DisclaimerComponent from '../components/DisclaimerComponent';
 import { calculateSsyStatus, type SsyStatusInput } from '../utils/investmentStatusEngine';
+import { todayStr, parseLocalDate } from '../utils/dateUtils';
+import { formatDateUI } from '../utils/uiLocale';
 
 import SmartInsight from '../components/SmartInsight';
 import { formatINR } from '../utils/calculations';
@@ -299,15 +302,25 @@ export default function SSYCalculator() {
                     <NumberInput label={t('ssy.interestRate')} value={rate} onChange={setRate} min={1} max={15} suffix="%" step={0.1} helperText={t('ssy.currentRate', { rate: liveRates.smallSavings.rates.ssy, quarter: smallSavingsQuarterLabel() })} />
                     <RatesAsOf className="text-muted-foreground text-[10px] mt-1 mb-2" />
                     <NumberInput label={t('ssy.girlChildAge')} value={childAge} onChange={setChildAge} min={0} max={10} suffix={` ${t('ssy.years')}`} helperText={t('ssy.ageHelper')} />
-                    <div>
-                        <label className="text-muted-foreground text-xs font-medium mb-1 block">{t('ssy.accountOpeningDateLabel')}</label>
-                        <DateInput
-                            value={ssyOpenDate}
-                            onChange={setSsyOpenDate}
-                            max={new Date().toISOString().slice(0, 10)}
-                            className="w-full bg-card border border-border rounded-xl px-4 py-3 text-foreground text-sm font-semibold focus:outline-none"
-                        />
-                    </div>
+                    {/* ── Already investing? (entry to the live tracker). Today's figures also need the date of birth below. ── */}
+                    <TrackerStartCard
+                        kind="investment"
+                        calculatorId="ssy"
+                        date={ssyOpenDate}
+                        onDateChange={setSsyOpenDate}
+                        maxDate={todayStr()}
+                        dateLabel={t('ssy.accountOpeningDateLabel')}
+                        figures={ssyStatus ? [
+                            { label: t('ssy.deposited'), value: formatINR(ssyStatus.totalDeposited) },
+                            { label: t('tracker.valueToday', "Today's value"), value: formatINR(ssyStatus.balanceToday), tone: 'good' },
+                            { label: t('ssy.interest'), value: formatINR(ssyStatus.interestEarned), tone: 'good' },
+                            { label: t('ssy.maturityDate'), value: formatDateUI(parseLocalDate(ssyStatus.maturityDate), { day: 'numeric', month: 'short', year: 'numeric' }) },
+                        ] : undefined}
+                        message={ssyOpenDate && !girlDob
+                            ? t('tracker.needsField', 'Also enter "{{field}}" below to see today\'s value.', { field: t('ssy.girlDobLabel').replace(/\s*\([^)]*\)\s*$/, '') })
+                            : undefined}
+                        detailsId="tracker-full"
+                    />
                     <div>
                         <label className="text-muted-foreground text-xs font-medium mb-1 block">{t('ssy.girlDobLabel')}</label>
                         <DateInput
@@ -501,6 +514,8 @@ export default function SSYCalculator() {
                     gradient="from-pink-600 via-rose-500 to-red-500"
                 />
 
+                {/* The opening date is entered once, in the card under the girl's age; this is the full view. */}
+                <TrackerFullSection active={!!ssyStatus} kind="investment">
                 {ssyStatus && (
                     <div className="mb-5">
                         <LiveStatusCard
@@ -531,6 +546,7 @@ export default function SSYCalculator() {
                         />
                     </div>
                 )}
+                </TrackerFullSection>
 
             </div>
 

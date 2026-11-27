@@ -91,5 +91,5 @@ export const appTools: CalcItem[] = [
     { nameKey: 'advisor.title', descKey: 'home.financialAdvisorDesc', icon: Sparkles, color: '#8B5CF6', path: '/financial-advisor', category: 'planning', keywords: ['planner', 'insights', 'asset allocation', 'plan'] },
     { nameKey: 'compare.title', descKey: 'home.compareScenariosDesc', icon: GitCompare, color: '#06B6D4', path: '/compare', category: 'planning', keywords: ['compare', 'scenario', 'investment'] },
     { nameKey: 'biz.title', descKey: 'biz.subtitle', icon: Briefcase, color: '#F97316', path: '/business-tracker', category: 'planning', keywords: ['business', 'shop', 'income', 'expense', 'daily'] },
-    { nameKey: 'myLoans.title', descKey: 'myLoans.subtitle', icon: Landmark, color: '#3B82F6', path: '/my-loans', category: 'loans', keywords: ['loan', 'tracker', 'emi', 'foreclosure', 'part payment', 'prepayment'] },
+    { nameKey: 'myLoans.title', descKey: 'myLoans.subtitle', icon: Landmark, color: '#3B82F6', path: '/my-loans', category: 'loans', keywords: ['loan tracker', 'my loan', 'my loans', 'outstanding', 'balance', 'loan balance', 'emis paid', 'loan', 'tracker', 'emi', 'foreclosure', 'part payment', 'prepayment'] },
 ];

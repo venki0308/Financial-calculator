@@ -4,15 +4,15 @@ import { useTranslation } from 'react-i18next';
 import { ArrowLeft, ChevronDown, ChevronUp, Save, Check, ShieldAlert, FileText, ChevronLeft, ChevronRight, Activity, BrainCircuit, TrendingUp, Target, BarChart2, RotateCw, Info, Trash2 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { formatINR } from '../utils/calculations';
-import { useLiveDefault, useLiveRates } from '../hooks/useLiveRates';
-import { monthYearUI } from '../utils/saveUiLabels';
+import { useLiveDefault, useLiveRates, useTypicalRange } from '../hooks/useLiveRates';
 import { exportToPDF, exportToExcel, ExportConfig } from '../utils/exportReport';
 import { useCalculatorStore } from '../store/useCalculatorStore';
-import DateInput from '../components/DateInput';
+import TrackerStartCard, { TrackerFullSection } from '../components/TrackerStartCard';
 import LiveStatusCard from '../components/LiveStatusCard';
 import DisclaimerComponent from '../components/DisclaimerComponent';
 import { calculateRdStatus, type RdStatusInput } from '../utils/investmentStatusEngine';
-import { todayStr } from '../utils/dateUtils';
+import { todayStr, parseLocalDate } from '../utils/dateUtils';
+import { formatDateUI } from '../utils/uiLocale';
 import { useHistoryTracker } from '../hooks/useHistoryTracker';
 
 const fmtINR = (v: number) => formatINR(Math.round(v));
@@ -20,6 +20,7 @@ const fmtINR = (v: number) => formatINR(Math.round(v));
 export default function RDCalculator() {
     const liveRates = useLiveRates();
     const { t } = useTranslation();
+    const typicalRangeText = useTypicalRange('rd');
     const navigate = useNavigate();
     const { addSaved, removeSaved } = useCalculatorStore();
 
@@ -293,7 +294,7 @@ export default function RDCalculator() {
                                 <input type="number" step="0.1" value={rate} onChange={e => setRate(Number(e.target.value)||0)} className={inputCls + " pr-7 bg-muted/30 focus:bg-card"} />
                                 <span className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground font-medium">%</span>
                             </div>
-                            <p className="text-[10px] text-muted-foreground mt-0.5">{t('saveUi.typicalRange', 'Typical range {{range}} ({{date}})', { range: '6.5-7.0%', date: monthYearUI(2026, 6) })}</p>
+                            <p className="text-[10px] text-muted-foreground mt-0.5">{typicalRangeText}</p>
                         </div>
                         <div>
                             <label className="text-muted-foreground text-[10px] uppercase font-bold mb-1.5 block">{t('rd.timePeriod')}</label>
@@ -303,6 +304,22 @@ export default function RDCalculator() {
                             </div>
                         </div>
                     </div>
+                    {/* ── Already investing? (entry to the live tracker) ── */}
+                    <TrackerStartCard
+                        kind="investment"
+                        calculatorId="rd"
+                        date={rdStartDate}
+                        onDateChange={setRdStartDate}
+                        maxDate={todayStr()}
+                        dateLabel={t('rd.rdStartDate')}
+                        figures={rdStatus ? [
+                            { label: t('rd.deposited'), value: fmtINR(rdStatus.totalDeposited) },
+                            { label: t('tracker.valueToday', "Today's value"), value: fmtINR(rdStatus.currentValue), tone: 'good' },
+                            { label: t('rd.interestEarned'), value: fmtINR(rdStatus.interestEarned), tone: 'good' },
+                            { label: t('rd.maturityDate'), value: formatDateUI(parseLocalDate(rdStatus.maturityDate), { day: 'numeric', month: 'short', year: 'numeric' }) },
+                        ] : undefined}
+                        detailsId="tracker-full"
+                    />
                     {/* Senior Citizen Toggle */}
                     <div className="flex items-center justify-between p-3 rounded-xl bg-card border border-border">
                         <div>
@@ -317,15 +334,6 @@ export default function RDCalculator() {
                     {isSeniorCitizen && (
                         <p className="text-[10px] text-emerald-500 font-medium -mt-1">{t('rd.effectiveRateLabel', { effectiveRate, baseRate: rate })}</p>
                     )}
-                    <div>
-                        <label className="text-muted-foreground text-[10px] uppercase font-bold mb-1.5 block">{t('rd.rdStartDate')}</label>
-                        <DateInput
-                            value={rdStartDate}
-                            onChange={setRdStartDate}
-                            max={todayStr()}
-                            className={inputCls}
-                        />
-                    </div>
                 </div>
 
                 {/* 2. RESULTS HERO */}
@@ -582,6 +590,9 @@ export default function RDCalculator() {
                 </div>
             </div>
 
+            {/* The start date is entered once, in the card under the time period; this is the full view. */}
+            <div className={rdStatus ? undefined : 'px-4 mb-5'}>
+            <TrackerFullSection active={!!rdStatus} kind="investment">
             {rdStatus && (
                 <div className="px-4 mb-5">
                     <LiveStatusCard
@@ -601,6 +612,8 @@ export default function RDCalculator() {
                     />
                 </div>
             )}
+            </TrackerFullSection>
+            </div>
 
             <DisclaimerComponent module="rd" />
         </div>

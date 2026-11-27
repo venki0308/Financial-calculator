@@ -11,6 +11,8 @@ export enum AnalyticsEvent {
     REPORT_EXPORTED = 'report_exported',
     SCHEME_VIEWED = 'scheme_viewed',
     LANGUAGE_CHANGED = 'language_changed',
+    /** The "Already paying this loan?" / "Already investing?" card got a start date. */
+    TRACKER_CARD_USED = 'tracker_card_used',
     /** Website (fincalix.com): a Google Play badge was tapped. */
     PLAY_BADGE_CLICK = 'play_badge_click',
 }
@@ -35,6 +37,8 @@ export const EVENT_PARAMS: Readonly<Record<AnalyticsEvent, Readonly<Record<strin
     [AnalyticsEvent.REPORT_EXPORTED]: { calculator_id: ID, export_format: /^(pdf|excel|csv)$/, language: LANG },
     [AnalyticsEvent.SCHEME_VIEWED]: { scheme_type: /^(central|state)$/ },
     [AnalyticsEvent.LANGUAGE_CHANGED]: { language: LANG },
+    // Which calculator's tracker card was used. Never the date, an amount or a result.
+    [AnalyticsEvent.TRACKER_CARD_USED]: { calculator_id: ID },
     [AnalyticsEvent.PLAY_BADGE_CLICK]: { placement: PLACEMENT },
 };
 

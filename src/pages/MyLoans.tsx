@@ -1,5 +1,5 @@
 import { useState, useMemo, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { ArrowLeft, Wallet, Trash2, TrendingUp, Banknote, ChevronRight, CreditCard } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -17,6 +17,7 @@ import { getAllCreditCards } from '../utils/creditCardStorage';
 import { getUtilization, getUtilizationBarColor, getDaysUntilDue } from '../utils/creditCardCalculations';
 import { parseLocalDate } from '../utils/dateUtils';
 import { formatDateUI } from '../utils/uiLocale';
+import { calculatorRouteForSaved } from '../utils/trackerSave';
 
 const TYPE_META: Record<string, { icon: string; color: string; labelKey: string }> = {
     'Loan EMI': { icon: '🏠', color: '#8B5CF6', labelKey: 'myLoans.typeLabelLoanEmi' },
@@ -200,7 +201,7 @@ function computeMetrics(p: SavedLiveProfile, t: (key: string, opts?: any) => str
             };
         }
         if (isAnyLoanType(type)) {
-            const lp: LoanProfile = { loanAmount: d.loanAmount, annualRate: d.annualRate, tenureMonths: d.tenureMonths, emiAmount: d.emiAmount, disbursementDate: d.disbursementDate, emiDueDay: d.emiDueDay || 5, loanType: d.loanType || 'floating' };
+            const lp: LoanProfile = { loanAmount: d.loanAmount, annualRate: d.annualRate, tenureMonths: d.tenureMonths, emiAmount: d.emiAmount, disbursementDate: d.disbursementDate, emiDueDay: d.emiDueDay || 5, loanType: d.loanType || 'floating', method: d.method === 'flat' ? 'flat' : 'reducing' };
             const s = calculateLiveLoanStatus(lp);
             if (s.loanFullyPaid) return { label1: t('myLoans.metricTotalPaid'), value1: formatINR(s.totalPaidSoFar), label2: t('myLoans.metricInterest'), value2: formatINR(s.interestPaidSoFar), label3: t('myLoans.metricStatus'), value3: t('myLoans.metricPaidOff'), progress: 100, statusText: t('myLoans.metricComplete') };
             if (s.loanNotStarted) return { label1: t('myLoans.metricAmount'), value1: formatINR(d.loanAmount), label2: t('myLoans.metricEmi'), value2: formatINR(d.emiAmount), label3: t('myLoans.metricStarts'), value3: fmtDate(d.disbursementDate), progress: 0, statusText: t('myLoans.metricNotStarted') };
@@ -540,6 +541,9 @@ function isLoanType(type: string): boolean {
 export default function MyLoans() {
     const { t } = useTranslation();
     const navigate = useNavigate();
+    const location = useLocation();
+    // ?loan=<id>: the loan to show first (after "Save to My Loans", or from an EMI reminder).
+    const selectedId = useMemo(() => new URLSearchParams(location.search).get('loan'), [location.search]);
     const c = useAppColors();
     const { savedProfiles, removeProfile } = useLiveStatusStore();
     const [menuProfile, setMenuProfile] = useState<SavedLiveProfile | null>(null);
@@ -591,7 +595,7 @@ export default function MyLoans() {
             const d = p.profileData;
             if (!d?.loanAmount) return;
             try {
-                const s = calculateLiveLoanStatus({ loanAmount: d.loanAmount, annualRate: d.annualRate, tenureMonths: d.tenureMonths, emiAmount: d.emiAmount, disbursementDate: d.disbursementDate, emiDueDay: d.emiDueDay || 5, loanType: d.loanType || 'floating' });
+                const s = calculateLiveLoanStatus({ loanAmount: d.loanAmount, annualRate: d.annualRate, tenureMonths: d.tenureMonths, emiAmount: d.emiAmount, disbursementDate: d.disbursementDate, emiDueDay: d.emiDueDay || 5, loanType: d.loanType || 'floating', method: d.method === 'flat' ? 'flat' : 'reducing' });
                 if (!s.loanNotStarted && !s.loanFullyPaid) {
                     totalOutstanding += s.principalOutstanding;
                     totalEmi += d.emiAmount;
@@ -613,16 +617,37 @@ export default function MyLoans() {
         setMenuProfile(null);
     };
 
+    // Bring the selected loan into view once the list is on screen.
+    useEffect(() => {
+        if (!selectedId) return;
+        const timer = window.setTimeout(() => {
+            const el = Array.from(document.querySelectorAll<HTMLElement>('[data-loan-id]')).find((n) => n.dataset.loanId === selectedId);
+            el?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }, 350);
+        return () => window.clearTimeout(timer);
+    }, [selectedId, allProfiles.length]);
+
+    /** Tapping a loan opens its calculator with the loan filled in; anything else opens its details. */
+    const openProfile = (p: SavedLiveProfile) => {
+        const bullet = p.profileData?.repaymentMode === 'bullet' || p.profileData?.repaymentMode === 'interestOnly';
+        navigate((!bullet && calculatorRouteForSaved(p)) || `/my-loans/${p.id}`);
+    };
+
     const renderCard = (p: SavedLiveProfile, i: number) => {
         const meta = TYPE_META[p.calculatorType] || { icon: '📊', color: '#64748B', labelKey: '' };
         const metrics = computeMetrics(p, t);
+        const selected = p.id === selectedId;
 
         return (
             <motion.div key={p.id}
                 initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }}
                 transition={{ delay: i * 0.05 }}
-                className="p-4 rounded-2xl border shadow-sm"
-                style={{ backgroundColor: c.card, borderColor: c.border }}
+                role="button" tabIndex={0}
+                data-loan-id={p.id} data-selected={selected ? 'true' : undefined}
+                onClick={() => openProfile(p)}
+                onKeyDown={(e) => { if (e.key === 'Enter' && e.target === e.currentTarget) openProfile(p); }}
+                className="p-4 rounded-2xl border shadow-sm cursor-pointer"
+                style={{ backgroundColor: c.card, borderColor: selected ? meta.color : c.border, boxShadow: selected ? `0 0 0 2px ${meta.color}55` : undefined }}
             >
                 {/* Header */}
                 <div className="flex items-start gap-3 mb-3">
@@ -683,13 +708,13 @@ export default function MyLoans() {
                         })()}
                     </p>
                     <div className="flex items-center gap-2">
-                        <button onClick={() => navigate(`/my-loans/${p.id}`)}
+                        <button onClick={(e) => { e.stopPropagation(); navigate(`/my-loans/${p.id}`); }}
                             className="flex items-center gap-1 px-3 py-1.5 rounded-lg text-[10px] font-bold text-white"
                             style={{ backgroundColor: meta.color }}
                         >
                             {t('myLoans.viewDetails')} <ChevronRight size={12} />
                         </button>
-                        <button onClick={() => setMenuProfile(p)} className="p-1.5 rounded-lg bg-red-500/10 text-red-400 border border-red-500/20">
+                        <button onClick={(e) => { e.stopPropagation(); setMenuProfile(p); }} className="p-1.5 rounded-lg bg-red-500/10 text-red-400 border border-red-500/20">
                             <Trash2 size={12} />
                         </button>
                     </div>

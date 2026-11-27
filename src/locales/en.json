@@ -8299,6 +8299,41 @@
     "egRegalia": "e.g. Regalia Gold"
   },
   "rates": {
-    "asOf": "Rates as of {{date}}"
+    "asOf": "Rates as of {{date}}",
+    "typicalRange": "Typical range {{range}} (as of {{date}})"
+  },
+  "tracker": {
+    "loanTitle": "Already paying this loan?",
+    "investTitle": "Already investing?",
+    "loanLine": "Enter the date your loan started to see how much you've paid and how much is left today.",
+    "investLine": "Enter your start date to see today's value.",
+    "loanDateLabel": "Loan start date",
+    "investDateLabel": "Start date",
+    "clearDate": "Clear date",
+    "futureDateLoan": "This date is in the future. Choose the date your loan actually started.",
+    "futureDateInvest": "This date is in the future. Choose the date you actually started.",
+    "asOfToday": "As of today, {{date}}",
+    "save": "Save to My Loans",
+    "openSaved": "Open in My Loans",
+    "details": "See full details",
+    "pointerLoan": "Live loan tracker: enter your loan start date in the \"Already paying this loan?\" card above to see it here.",
+    "pointerInvest": "Live tracker: enter your start date in the \"Already investing?\" card above to see it here.",
+    "emisPaid": "EMIs paid",
+    "emisPaidValue": "{{paid}} of {{total}}",
+    "outstanding": "Outstanding balance",
+    "principalPaid": "Principal paid",
+    "interestPaid": "Interest paid",
+    "emisLeft": "EMIs left",
+    "closingMonth": "Expected closing month",
+    "loanEnded": "With this start date and tenure, the last EMI was in {{month}}, so this loan would already be closed. Check the date or the tenure.",
+    "emiDay": "EMI date every month",
+    "goldNoEmi": "Today's position is shown for loans repaid by monthly EMI. For bullet and interest-only loans, see the repayment summary below.",
+    "valueToday": "Today's value",
+    "investedSoFar": "Invested so far",
+    "depositedSoFar": "Deposited so far",
+    "interestSoFar": "Interest earned so far",
+    "gainSoFar": "Gain so far",
+    "maturityDate": "Maturity date",
+    "needsField": "Also enter \"{{field}}\" below to see today's value."
   }
 }

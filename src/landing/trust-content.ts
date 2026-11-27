@@ -30,6 +30,16 @@ export interface Update { date: string; title: string; items: string[] }
 /** Dated change log (newest first). Only changes that affect what readers see. */
 export const UPDATES: readonly Update[] = [
     {
+        date: '2026-11-27',
+        title: 'Loan tracker easier to find in the app',
+        items: [
+            'In the app, every loan calculator now has an “Already paying this loan?” card right under Loan Tenure. Enter the date the loan started to see EMIs paid, principal and interest paid, the outstanding balance, EMIs left and the expected closing month. The figures are the same as the repayment schedule for the same inputs.',
+            'Savings and investment calculators have the same card: “Already investing?” shows today’s value from your start date.',
+            'The privacy policy lists one more usage event: that the tracker card was used, with the calculator’s name only. No date and no amount is sent.',
+            'The “Typical range” hint under interest-rate fields in the app now shows the date the rates were last checked instead of a fixed month.',
+        ],
+    },
+    {
         date: '2026-11-24',
         title: 'Gold rate, loan rates and scheme facts checked again',
         items: [

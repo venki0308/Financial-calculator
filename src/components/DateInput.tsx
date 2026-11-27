@@ -1,16 +1,16 @@
 /**
- * DateInput — cross-platform date picker.
+ * DateInput — date picker with the app's own calendar.
  *
- * Native Android: opens a custom in-app calendar modal that is fully
- * theme-aware (light + dark) and supports years from 1500 to current year.
- *
- * Web/PWA: falls back to <input type="date">.
+ * A themed field (calendar icon, placeholder until a date is chosen) that opens an in-app calendar
+ * modal: theme-aware (light + dark), years from 1500 to the current year. The same on Android and
+ * in the browser, so a date field never falls back to the browser's white native control.
+ * Callers may pass `className` for the field; without it the default themed style is used.
  */
 
 import { useState, useMemo, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import { formatDateUI } from '../utils/uiLocale';
-import { Capacitor } from '@capacitor/core';
+import { CalendarDays } from 'lucide-react';
 import { useSettingsStore } from '../store/useSettingsStore';
 import { useAppColors } from '../theme/useAppColors';
 import { parseLocalDate } from '../utils/dateUtils';
@@ -60,33 +60,19 @@ interface Props {
 
 /* ────────────────────────── component ────────────────────────── */
 
+/** Field style from theme tokens (light and dark), used when the caller passes no className. */
+const DEFAULT_FIELD = 'w-full rounded-xl border border-slate-200 dark:border-border bg-white dark:bg-background px-3.5 py-3 text-sm font-semibold text-slate-900 dark:text-foreground focus:outline-none focus:border-brand-blue';
+
 export default function DateInput({ label, value, onChange, className = '', max, min, placeholder }: Props) {
     const isDark = useSettingsStore(s => s.darkMode);
 
-    /* ── Web fallback ──────────────────────────────────────────── */
-    if (!Capacitor.isNativePlatform()) {
-        return (
-            <div className="space-y-2">
-                {label && <label className="block text-xs font-medium text-slate-500 dark:text-muted-foreground">{label}</label>}
-                <input
-                    type="date"
-                    value={value}
-                    onChange={e => onChange(e.target.value)}
-                    max={max}
-                    min={min}
-                    className={className}
-                />
-            </div>
-        );
-    }
-
-    /* ── Native (Android) — custom calendar ────────────────────── */
+    // The app's own calendar on Android and in the browser alike (no white native date control).
     return (
         <NativeCalendarInput
             label={label}
             value={value}
             onChange={onChange}
-            className={className}
+            className={className || DEFAULT_FIELD}
             max={max}
             min={min}
             placeholder={placeholder}
@@ -124,9 +110,13 @@ function NativeCalendarInput({ label, value, onChange, className, max, min, plac
                 type="button"
                 onClick={() => setOpen(true)}
                 className={className}
-                style={{ textAlign: 'left', width: '100%' }}
+                data-date-input={value || 'empty'}
+                style={{ textAlign: 'left', width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}
             >
-                {value ? formatDisplay(value, t) : (placeholder ?? t('dateInput.selectDate'))}
+                {value
+                    ? <span className="truncate">{formatDisplay(value, t)}</span>
+                    : <span className="truncate font-medium text-slate-400 dark:text-muted-foreground">{placeholder ?? t('dateInput.selectDate')}</span>}
+                <CalendarDays size={16} className="shrink-0 text-slate-400 dark:text-muted-foreground" aria-hidden="true" />
             </button>
 
             {open && (
@@ -242,7 +232,7 @@ function CalendarModal({ isDark, selected, initialYear, initialMonth, max, min, 
                             {YEARS.map(y => {
                                 const isCurrent = y === year;
                                 return (
-                                    <button key={y} onClick={() => { setYear(y); setShowYearPicker(false); }}
+                                    <button key={y} data-cal-year={y} onClick={() => { setYear(y); setShowYearPicker(false); }}
                                         style={{
                                             padding: '10px 0', borderRadius: 12, fontSize: 14, fontWeight: isCurrent ? 700 : 500,
                                             border: isCurrent ? `2px solid ${accent}` : `1px solid ${border}`,
@@ -279,14 +269,14 @@ function CalendarModal({ isDark, selected, initialYear, initialMonth, max, min, 
                     display: 'flex', alignItems: 'center', justifyContent: 'space-between',
                     padding: '16px 16px 10px',
                 }}>
-                    <button onClick={prevMonth} style={{
+                    <button onClick={prevMonth} data-cal-prev aria-label={t('dateInput.prevMonth', 'Previous month')} style={{
                         width: 36, height: 36, borderRadius: 10,
                         display: 'flex', alignItems: 'center', justifyContent: 'center',
                         background: surface, border: `1px solid ${border}`,
                         color: textPrimary, fontSize: 18, cursor: 'pointer',
                     }}>‹</button>
 
-                    <button onClick={() => setShowYearPicker(true)} style={{
+                    <button onClick={() => setShowYearPicker(true)} data-cal-year-open style={{
                         background: 'none', border: 'none', cursor: 'pointer',
                         display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 0,
                     }}>
@@ -298,7 +288,7 @@ function CalendarModal({ isDark, selected, initialYear, initialMonth, max, min, 
                         </span>
                     </button>
 
-                    <button onClick={nextMonth} style={{
+                    <button onClick={nextMonth} data-cal-next aria-label={t('dateInput.nextMonth', 'Next month')} style={{
                         width: 36, height: 36, borderRadius: 10,
                         display: 'flex', alignItems: 'center', justifyContent: 'center',
                         background: surface, border: `1px solid ${border}`,
@@ -353,7 +343,7 @@ function CalendarModal({ isDark, selected, initialYear, initialMonth, max, min, 
                         }
 
                         return (
-                            <button key={dateStr} disabled={disabled}
+                            <button key={dateStr} disabled={disabled} data-cal-day={dateStr}
                                 onClick={() => onSelect(dateStr)}
                                 style={{
                                     width: '100%', aspectRatio: '1', borderRadius: '50%',

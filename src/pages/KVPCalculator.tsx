@@ -14,7 +14,8 @@ import TaxInputGroup from '../components/TaxInputGroup';
 import RiskCategoryTags from '../components/RiskCategoryTags';
 import { TaxRegime, calculateAssetTax } from '../utils/taxEngine';
 import { DecisionEngine } from '../services/DecisionEngine';
-import DateInput from '../components/DateInput';
+import TrackerStartCard, { TrackerFullSection } from '../components/TrackerStartCard';
+import { todayStr, parseLocalDate } from '../utils/dateUtils';
 import LiveStatusCard from '../components/LiveStatusCard';
 import DisclaimerComponent from '../components/DisclaimerComponent';
 import { calculateKvpStatus, type KvpStatusInput } from '../utils/investmentStatusEngine';
@@ -304,15 +305,23 @@ export default function KVPCalculator() {
                             <span className="absolute right-4 top-1/2 -translate-y-1/2 text-muted-foreground text-sm">%</span>
                         </div>
                     </div>
-                    <div>
-                        <label className="text-muted-foreground text-xs font-medium mb-1 block">{t('kvp.purchaseDateLabel')}</label>
-                        <DateInput
-                            value={kvpPurchaseDate}
-                            onChange={setKvpPurchaseDate}
-                            max={new Date().toISOString().slice(0, 10)}
-                            className={inputCls}
-                        />
-                    </div>
+                    {/* ── Already investing? (entry to the live tracker). KVP has no tenure input (it runs
+                        until the money doubles), so the card closes the form, after the last input. ── */}
+                    <TrackerStartCard
+                        kind="investment"
+                        calculatorId="kvp"
+                        date={kvpPurchaseDate}
+                        onDateChange={setKvpPurchaseDate}
+                        maxDate={todayStr()}
+                        dateLabel={t('kvp.purchaseDateLabel')}
+                        figures={kvpStatus ? [
+                            { label: t('kvp.invested'), value: fmtINR(investment) },
+                            { label: t('tracker.valueToday', "Today's value"), value: fmtINR(kvpStatus.valueToday), tone: 'good' },
+                            { label: t('tracker.gainSoFar', 'Gain so far'), value: fmtINR(kvpStatus.gainSoFar), tone: 'good' },
+                            { label: t('tracker.maturityDate', 'Maturity date'), value: formatDateUI(parseLocalDate(kvpStatus.doublingDate), { day: 'numeric', month: 'short', year: 'numeric' }) },
+                        ] : undefined}
+                        detailsId="tracker-full"
+                    />
                 </div>
 
                 <div className="rounded-2xl bg-gradient-to-br from-brand-green/20 to-emerald-500/10 border border-brand-green/30 p-5">
@@ -509,8 +518,11 @@ export default function KVPCalculator() {
                 </div>
             </div>
 
+            {/* The purchase date is entered once, in the card at the end of the form; this is the full view. */}
+            <div className="px-4 mb-5">
+            <TrackerFullSection active={!!kvpStatus} kind="investment">
             {kvpStatus && (
-                <div className="px-4 mb-5">
+                <div>
                     <LiveStatusCard
                         calculatorType="KVP"
                         profileData={{ principal: investment, rate, purchaseDate: kvpPurchaseDate }}
@@ -537,6 +549,8 @@ export default function KVPCalculator() {
                     />
                 </div>
             )}
+            </TrackerFullSection>
+            </div>
 
             <DisclaimerComponent module="kvp" />
         </div>

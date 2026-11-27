@@ -18,7 +18,7 @@ import {
 } from 'chart.js';
 import { Pie, Bar } from 'react-chartjs-2';
 import NumberInput from '../components/NumberInput';
-import DateInput from '../components/DateInput';
+import TrackerStartCard, { TrackerFullSection } from '../components/TrackerStartCard';
 import LiveStatusCard from '../components/LiveStatusCard';
 import DisclaimerComponent from '../components/DisclaimerComponent';
 import PostTaxBanner from '../components/PostTaxBanner';
@@ -420,15 +420,21 @@ export default function SIPCalculator() {
                             <NumberInput label={t('sip.expectedReturn')} value={goalRate} onChange={setGoalRate} min={1} max={30} suffix="%" step={0.5} />
                         </>
                     )}
-                    <div>
-                        <label className="text-muted-foreground text-[10px] uppercase font-bold mb-1.5 block">{t('sip.sipStartDate')}</label>
-                        <DateInput
-                            value={sipStartDate}
-                            onChange={setSipStartDate}
-                            max={todayStr()}
-                            className="w-full bg-card border border-border rounded-xl px-4 py-3 text-foreground text-sm font-semibold focus:outline-none focus:border-brand-blue focus:ring-1 focus:ring-brand-blue/50"
-                        />
-                    </div>
+                    {/* ── Already investing? (entry to the live tracker) ── */}
+                    <TrackerStartCard
+                        kind="investment"
+                        calculatorId="sip"
+                        date={sipStartDate}
+                        onDateChange={setSipStartDate}
+                        maxDate={todayStr()}
+                        dateLabel={t('sip.sipStartDate')}
+                        figures={sipStatus ? [
+                            { label: t('sip.totalInvested'), value: formatINR(sipStatus.totalInvested) },
+                            { label: t('tracker.valueToday', "Today's value"), value: formatINR(sipStatus.currentValue), tone: 'good' },
+                            { label: t('sip.returns'), value: formatINR(sipStatus.wealthGained), tone: 'good' },
+                        ] : undefined}
+                        detailsId="tracker-full"
+                    />
                 </div>
 
                 {/* Result Card */}
@@ -622,6 +628,8 @@ export default function SIPCalculator() {
                     onClose={() => setShowInfo(false)}
                     calculatorTitle={t('sip.sipCalculator')}
                 />
+                {/* The start date is entered once, in the card under the duration; this is the full view. */}
+                <TrackerFullSection active={!!sipStatus} kind="investment">
                 {sipStatus && (
                     <div className="mb-5">
                         <LiveStatusCard
@@ -641,6 +649,7 @@ export default function SIPCalculator() {
                         />
                     </div>
                 )}
+                </TrackerFullSection>
             </div>
 
 

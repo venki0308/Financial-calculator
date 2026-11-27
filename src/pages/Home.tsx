@@ -9,7 +9,7 @@ import { calculateSummary, getMonthRange } from '../utils/expenseCalculations';
 import { formatINR } from '../utils/calculations';
 import { Capacitor } from '@capacitor/core';
 import { App as CapApp } from '@capacitor/app';
-import { allCalcs } from '../data/calculatorList';
+import { allCalcs, appTools } from '../data/calculatorList';
 import FinancialQuote from '../components/FinancialQuote';
 import { schemes } from '../data/schemes';
 import { calcNameKey } from '../utils/appUiCalcName';
@@ -116,13 +116,18 @@ export default function Home() {
         if (!searchQuery.trim()) return empty;
         const q = searchQuery.toLowerCase();
         
-        const calcResults = allCalcs.filter(c => {
+        // Calculators plus the app's own screens (My Loans, expenses…), so "my loan" or "outstanding" finds the tracker.
+        const calcResults = [...allCalcs, ...appTools.filter(a => !allCalcs.some(c => c.path === a.path))].filter(c => {
             const label = t(c.nameKey);
             const desc = t(c.descKey);
             return label.toLowerCase().includes(q) ||
                    desc.toLowerCase().includes(q) ||
                    c.keywords?.some(kw => kw.toLowerCase().includes(q));
-        }).map(c => ({
+        })
+        // A tool whose keyword is exactly what was typed ("my loan", "outstanding", "balance") comes first.
+        .map((c, i) => ({ c, i, exact: c.keywords?.some(kw => kw.toLowerCase() === q.trim()) ? 0 : 1 }))
+        .sort((a, b) => a.exact - b.exact || a.i - b.i)
+        .map(({ c }) => ({
             type: 'calculator',
             title: t(c.nameKey),
             subtitle: t(c.descKey),

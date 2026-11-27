@@ -16,7 +16,8 @@ import { TaxRegime, calculateAssetTax } from '../utils/taxEngine';
 import { DecisionEngine } from '../services/DecisionEngine';
 import DisclaimerComponent from '../components/DisclaimerComponent';
 import LiveStatusCard from '../components/LiveStatusCard';
-import DateInput from '../components/DateInput';
+import TrackerStartCard, { TrackerFullSection } from '../components/TrackerStartCard';
+import { todayStr, parseLocalDate } from '../utils/dateUtils';
 import { calculatePomisStatus, type PomisStatusInput } from '../utils/investmentStatusEngine';
 import { useHistoryTracker } from '../hooks/useHistoryTracker';
 
@@ -310,16 +311,6 @@ export default function POMISCalculator() {
                         </div>
                     </div>
 
-                    <div>
-                        <label className="text-muted-foreground text-xs font-medium mb-1 block">{t('pomis.investmentStartDate')}</label>
-                        <DateInput
-                            value={pomisStartDate}
-                            onChange={setPomisStartDate}
-                            max={new Date().toISOString().slice(0, 10)}
-                            className={inputCls}
-                        />
-                    </div>
-
                     {/* Account type toggle */}
                     <div className="flex items-center justify-between p-4 bg-card border border-border rounded-xl">
                         <div>
@@ -331,6 +322,24 @@ export default function POMISCalculator() {
                             <motion.div layout className={`w-6 h-6 rounded-full bg-white shadow ${isJoint ? 'ml-auto' : 'ml-0'}`} />
                         </button>
                     </div>
+
+                    {/* ── Already investing? (entry to the live tracker). POMIS has a fixed 5-year term,
+                        so the card closes the form, after the last input. ── */}
+                    <TrackerStartCard
+                        kind="investment"
+                        calculatorId="pomis"
+                        date={pomisStartDate}
+                        onDateChange={setPomisStartDate}
+                        maxDate={todayStr()}
+                        dateLabel={t('pomis.investmentStartDate')}
+                        figures={pomisStatus ? [
+                            { label: t('pomis.monthlyIncomeLabel'), value: formatINR(pomisStatus.monthlyIncome), tone: 'good' },
+                            { label: t('tracker.interestSoFar', 'Interest earned so far'), value: formatINR(pomisStatus.totalIncomeReceived), tone: 'good' },
+                            { label: t('pomis.monthsLeftLabel'), value: `${pomisStatus.monthsRemaining}` },
+                            { label: t('tracker.maturityDate', 'Maturity date'), value: formatDateUI(parseLocalDate(pomisStatus.maturityDate), { day: 'numeric', month: 'short', year: 'numeric' }) },
+                        ] : undefined}
+                        detailsId="tracker-full"
+                    />
                 </div>
 
                 <div className="rounded-2xl bg-gradient-to-br from-brand-blue/20 to-blue-500/10 border border-brand-blue/30 p-5">
@@ -551,6 +560,9 @@ export default function POMISCalculator() {
                 </div>
             </div>
 
+            {/* The start date is entered once, in the card at the end of the form; this is the full view. */}
+            <div className="px-4 mb-5">
+            <TrackerFullSection active={!!pomisStatus} kind="investment">
             {pomisStatus && (
                 <LiveStatusCard
                     calculatorType="POMIS"
@@ -568,6 +580,8 @@ export default function POMISCalculator() {
                     insightText={t('pomis.insightText', { totalReceived: formatINR(pomisStatus.totalIncomeReceived), monthsRemaining: pomisStatus.monthsRemaining, maturityDate: formatDateUI(new Date(pomisStatus.maturityDate), { month: 'short', year: 'numeric' }) })}
                 />
             )}
+            </TrackerFullSection>
+            </div>
 
             <DisclaimerComponent module="pomis" />
         </div>

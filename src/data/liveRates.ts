@@ -39,12 +39,19 @@ export interface SmallSavings {
     validTill: string;
     rates: Record<SmallSavingsKey, number> & { kvpMaturityMonths: number };
 }
+/** Calculators that show a "Typical range" under their interest-rate input. */
+export const RANGE_KEYS = ['homeLoan', 'carLoan', 'personalLoan', 'educationLoan', 'twoWheelerLoan', 'goldLoan', 'fd', 'rd'] as const;
+export type RangeKey = typeof RANGE_KEYS[number];
+/** e.g. "7.5–9.5%": the typical interest-rate range, shown with the ratesUpdated date. */
+export type TypicalRanges = Record<RangeKey, string>;
+
 export interface LiveRates {
     /** Date the values were last checked (YYYY-MM-DD); shown as "Rates as of …". */
     ratesUpdated: string;
     gold: GoldRate;
     repo: RepoRate;
     smallSavings: SmallSavings;
+    ranges: TypicalRanges;
     /** Note text per language; a missing language or key falls back to the built-in text, then English. */
     notes: Partial<Record<RateLang, Partial<Record<NoteKey, string>>>>;
 }
@@ -83,6 +90,14 @@ export function validSmallSavings(s: unknown): s is SmallSavings {
     return str(s.quarter, 30) && str(s.months, 40) && str(s.label, 60) && isIsoDate(s.notifiedOn) && isIsoDate(s.validTill)
         && SMALL_SAVINGS_KEYS.every((k) => num(r[k], 0.1, 15))
         && Number.isInteger(r.kvpMaturityMonths) && num(r.kvpMaturityMonths, 60, 240);
+}
+/** Every calculator's range present, each written like "7.5–9.5%" (low below high). */
+export function validRanges(x: unknown): x is TypicalRanges {
+    if (!isObj(x)) return false;
+    return RANGE_KEYS.every((k) => {
+        const m = typeof x[k] === 'string' ? /^(\d{1,2}(?:\.\d{1,2})?)[–-](\d{1,2}(?:\.\d{1,2})?)%$/.exec(x[k] as string) : null;
+        return !!m && Number(m[1]) > 0 && Number(m[1]) < Number(m[2]) && Number(m[2]) <= 40;
+    });
 }
 /** Plain text only: no markup, a sensible length; {{rate}} is the only placeholder (mclrWarning). */
 export function validNote(x: unknown): x is string {
@@ -124,6 +139,7 @@ export function parseRates(remote: unknown, builtIn: LiveRates = BUILT_IN_RATES)
             gold: pick('gold', remote.gold, validGold, builtIn.gold),
             repo: pick('repo', remote.repo, validRepo, builtIn.repo),
             smallSavings: pick('smallSavings', remote.smallSavings, validSmallSavings, builtIn.smallSavings),
+            ranges: pick('ranges', remote.ranges, validRanges, builtIn.ranges),
             notes,
         },
         source: 'remote',

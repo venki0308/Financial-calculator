@@ -15,7 +15,10 @@ import {
 } from 'chart.js';
 import { Pie } from 'react-chartjs-2';
 import NumberInput from '../components/NumberInput';
-import DateInput from '../components/DateInput';
+import LoanTrackerCard from '../components/LoanTrackerCard';
+import { TrackerFullSection } from '../components/TrackerStartCard';
+import { useLoanPrefill } from '../hooks/useLoanPrefill';
+import { useTypicalRange } from '../hooks/useLiveRates';
 import DisclaimerComponent from '../components/DisclaimerComponent';
 import RateContextNote from '../components/RateContextNote';
 import LiveLoanStatus from '../components/LiveLoanStatus';
@@ -36,7 +39,7 @@ import { useCibil } from '../context/CibilContext';
 import ShareableCard from '../components/ShareableCard';
 import { triggerCalcNotification } from '../services/calcNotifications';
 import { amountInWords, formatDateUI } from '../utils/uiLocale';
-import { loanTypeLabel, typicalRange } from '../utils/loanUi';
+import { loanTypeLabel } from '../utils/loanUi';
 
 ChartJS.register(ArcElement, Tooltip, Legend, CategoryScale, LinearScale, BarElement, PointElement, LineElement, Title);
 
@@ -50,17 +53,23 @@ export default function EMICalculator() {
 
     // ─── State ──────────────────────────────────────────────────────────
     const location = useLocation();
+    // A saved loan opened from My Loans (or Back from it): ?loan=<id> fills the same values in.
+    const prefill = useLoanPrefill();
     const [loanType, setLoanType] = useState(() => {
+        if (prefill && prefill.calculatorType in LOAN_TYPE_CONFIGS) return prefill.calculatorType;
         if (location.pathname.includes('car-loan')) return 'Car Loan';
         if (location.pathname.includes('personal-loan')) return 'Personal Loan';
         if (location.pathname.includes('education-loan')) return 'Education Loan';
         return 'Home Loan';
     });
-    const [method, setMethod] = useState<'reducing' | 'flat'>('reducing');
-    const [principal, setPrincipal] = useState(3000000);
-    const [rate, setRate] = useState(8.75);
-    const [tenure, setTenure] = useState(20);
-    const [tenureUnit, setTenureUnit] = useState<'months' | 'years'>('years');
+    const [method, setMethod] = useState<'reducing' | 'flat'>(prefill?.method ?? 'reducing');
+    const [principal, setPrincipal] = useState(prefill?.loanAmount ?? 3000000);
+    const [rate, setRate] = useState(prefill?.annualRate ?? 8.75);
+    const prefillYears = !!prefill && prefill.tenureMonths % 12 === 0;
+    const [tenure, setTenure] = useState(prefill ? (prefillYears ? prefill.tenureMonths / 12 : prefill.tenureMonths) : 20);
+    const [tenureUnit, setTenureUnit] = useState<'months' | 'years'>(prefill && !prefillYears ? 'months' : 'years');
+    const keepPrefill = useRef(!!prefill);
+    const typicalRangeText = useTypicalRange(loanType === 'Car Loan' ? 'carLoan' : loanType === 'Personal Loan' ? 'personalLoan' : loanType === 'Education Loan' ? 'educationLoan' : 'homeLoan');
     const [showAmortization, setShowAmortization] = useState(false);
     const [amortPage, setAmortPage] = useState(0);
     const [isSaved, setIsSaved] = useState(false);
@@ -71,8 +80,8 @@ export default function EMICalculator() {
     const cibilScore = cibilProfile?.isNTC ? 0 : (cibilProfile?.score ?? 750);
 
     // Live Loan Tracker state
-    const [loanStartDate, setLoanStartDate] = useState('');
-    const [emiDueDay, setEmiDueDay] = useState(5);
+    const [loanStartDate, setLoanStartDate] = useState(prefill?.disbursementDate ?? '');
+    const [emiDueDay, setEmiDueDay] = useState(prefill?.emiDueDay ?? 5);
 
     // Foreclosure state
     const [showForeclosure, setShowForeclosure] = useState(false);
@@ -106,6 +115,8 @@ export default function EMICalculator() {
 
     // Auto-update defaults when loan type changes
     useEffect(() => {
+        // A saved loan keeps its own rate and tenure on the first run.
+        if (keepPrefill.current) { keepPrefill.current = false; return; }
         const c = LOAN_TYPE_CONFIGS[loanType];
         setRate(c.defaultRate);
         if (tenureUnit === 'years') {
@@ -237,8 +248,10 @@ export default function EMICalculator() {
             disbursementDate: loanStartDate,
             emiDueDay,
             loanType: 'floating',
+            method,
         };
-    }, [loanStartDate, emiDueDay, principal, rate, months, result]);
+    }, [loanStartDate, emiDueDay, principal, rate, months, result, method]);
+    const loanCategory = loanType === 'Home Loan' ? 'home_loan' : loanType === 'Car Loan' ? 'car_loan' : loanType === 'Education Loan' ? 'education_loan' : 'personal_loan';
 
     // ─── Amortization pagination ────────────────────────────────────────
     const totalPages = Math.ceil((result.schedule?.length || 0) / ROWS_PER_PAGE);
@@ -614,7 +627,7 @@ export default function EMICalculator() {
                         helperText={`${formatINR(config.minAmount)} - ${formatINR(config.maxAmount)}`} />
 
                     <NumberInput label={t('emi.interestRate')} value={rate} onChange={setRate}
-                        min={1} max={30} suffix="%" step={0.05} helperText={typicalRange('8-14%', 2026, 4)} />
+                        min={1} max={30} suffix="%" step={0.05} helperText={typicalRangeText} />
 
                     <div>
                         <div className="flex rounded-xl bg-slate-100 dark:bg-card border border-slate-200 dark:border-border p-1 mb-2">
@@ -637,6 +650,17 @@ export default function EMICalculator() {
                             suffix={tenureUnit === 'months' ? ` ${t('common.months')}` : ` ${t('common.years')}`}
                             helperText={tenureUnit === 'months' ? `1 - ${config.maxTenureYears * 12} ${t('common.months')}` : `1 - ${config.maxTenureYears} ${t('common.years')}`} />
                     </div>
+
+                    {/* ── Already paying this loan? (entry to the live tracker) ── */}
+                    <LoanTrackerCard
+                        calculatorId={loanType.toLowerCase().replace(/\s+/g, '-')}
+                        loanCategory={loanCategory}
+                        date={loanStartDate}
+                        onDateChange={setLoanStartDate}
+                        emiDueDay={emiDueDay}
+                        onEmiDueDayChange={setEmiDueDay}
+                        profile={loanProfile}
+                    />
                 </div>
 
                 {/* ── Result Card ─────────────────────────────────── */}
@@ -1147,42 +1171,11 @@ export default function EMICalculator() {
                 />
 
                 {/* ── Live Loan Tracker ────────────────────────────── */}
-                <div className="space-y-4 mt-4">
-                    <div className="p-4 rounded-2xl bg-white dark:bg-card border border-slate-200 dark:border-border shadow-sm dark:shadow-none space-y-3">
-                        <div className="flex items-center gap-2">
-                            <span className="text-lg">📍</span>
-                            <div>
-                                <h3 className="text-sm font-bold text-slate-800 dark:text-foreground">{t('emi.liveTracker')}</h3>
-                                <p className="text-[10px] text-muted-foreground">{t('emi.liveTrackerDesc')}</p>
-                            </div>
-                        </div>
-                        <div>
-                            <label className="text-xs font-semibold text-slate-700 dark:text-muted-foreground mb-1.5 block">{t('emi.disbursementDate')}</label>
-                            <DateInput value={loanStartDate} onChange={setLoanStartDate} />
-                        </div>
-                        {loanStartDate && (
-                            <div>
-                                <label className="text-xs font-semibold text-slate-700 dark:text-muted-foreground mb-1.5 block">{t('emi.emiDueDay')}</label>
-                                <div className="flex gap-2 flex-wrap">
-                                    {[1, 5, 7, 10, 15].map((d) => (
-                                        <button key={d} onClick={() => setEmiDueDay(d)}
-                                            className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all ${emiDueDay === d
-                                                ? 'bg-gradient-to-r from-violet-600 to-indigo-600 text-white shadow-sm'
-                                                : 'bg-slate-100 dark:bg-card border border-slate-200 dark:border-border text-slate-600 dark:text-muted-foreground'
-                                            }`}>
-                                            {d}
-                                        </button>
-                                    ))}
-                                </div>
-                                <p className="text-[9px] text-muted-foreground mt-1">{t('emi.emiDueDayHint')}</p>
-                            </div>
-                        )}
-                    </div>
-
-                    {loanProfile && <LiveLoanStatus
-                        profile={loanProfile}
-                        loanCategory={loanType === 'Home Loan' ? 'home_loan' : loanType === 'Car Loan' ? 'car_loan' : loanType === 'Education Loan' ? 'education_loan' : 'personal_loan'}
-                    />}
+                {/* The start date is entered once, in the card under Loan Tenure; this is the full view. */}
+                <div className="mt-4">
+                    <TrackerFullSection active={!!loanProfile} kind="loan">
+                        {loanProfile && <LiveLoanStatus profile={loanProfile} loanCategory={loanCategory} />}
+                    </TrackerFullSection>
                 </div>
 
                 {/* CIBIL Score Advisory */}

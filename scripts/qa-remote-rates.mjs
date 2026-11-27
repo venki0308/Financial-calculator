@@ -41,6 +41,14 @@ const fdMiss = LANGS.filter((l) => !(R.notes[l]?.fdBody || '').includes(`${ss.ns
 check(`FD note agrees with the small-savings rates (NSC ${ss.nsc}%, SCSS ${ss.scss}%) in every language`, fdMiss.length === 0, fdMiss.join(', '));
 check('no dash used as punctuation in any note', LANGS.every((l) => L.NOTE_KEYS.every((k) => !/—|\s–\s|\s-\s/.test(R.notes[l]?.[k] || ''))));
 check('mclrWarning keeps its {{rate}} placeholder in every language', LANGS.every((l) => /\{\{rate\}\}/.test(R.notes[l].mclrWarning)));
+check(`typical ranges: all ${L.RANGE_KEYS.length} calculators, each written like "7.5–9.5%" (low below high)`, L.validRanges(R.ranges), JSON.stringify(R.ranges));
+{
+    const band = (s) => /^([\d.]+)[–-]([\d.]+)%$/.exec(s).slice(1).map(Number);
+    const [fdLo, fdHi] = band(R.ranges.fd);
+    check('FD range agrees with the FD note', (R.notes.en.fdBody || '').includes(`${fdLo.toFixed(1)}–${fdHi.toFixed(1)}%`), R.ranges.fd);
+    check('personal-loan range agrees with the personal-loan note', (R.notes.en.personalLoanBody || '').includes(R.ranges.personalLoan), R.ranges.personalLoan);
+    check('home-loan range starts above the repo rate by a normal spread', band(R.ranges.homeLoan)[0] >= R.repo.rate + 1 && band(R.ranges.homeLoan)[0] <= R.repo.rate + 3.5, R.ranges.homeLoan);
+}
 
 console.log('\n2. A missing or malformed remote copy falls back to the built-in values');
 const whole = [['missing (offline)', undefined], ['null', null], ['a string', 'rates'], ['an array', []], ['no ratesUpdated', { ...clone(), ratesUpdated: undefined }],
@@ -70,6 +78,25 @@ groupCase('one small-savings rate missing (ssy)', (x) => { delete x.smallSavings
 groupCase('a small-savings rate of 71 (typo for 7.1)', (x) => { x.smallSavings.rates.ppf = 71; }, 'smallSavings');
 groupCase('KVP months not a whole number (115.5)', (x) => { x.smallSavings.rates.kvpMaturityMonths = 115.5; }, 'smallSavings');
 groupCase('quarter label missing', (x) => { delete x.smallSavings.label; }, 'smallSavings');
+// Typical ranges: one bad or missing range → all ranges built-in, the numbers still remote.
+for (const [label, mutate] of [
+    ['ranges missing (a file from before build 24)', (x) => { delete x.ranges; }],
+    ['one range missing (rd)', (x) => { delete x.ranges.rd; }],
+    ['a range without % ("8-14")', (x) => { x.ranges.goldLoan = '8-14'; }],
+    ['a range the wrong way round ("14–8%")', (x) => { x.ranges.carLoan = '14–8%'; }],
+    ['a range with markup', (x) => { x.ranges.fd = '<b>6–7%</b>'; }],
+    ['a range of 60–90%', (x) => { x.ranges.personalLoan = '60–90%'; }],
+]) {
+    const remote = clone(); remote.ratesUpdated = '2099-01-01'; remote.repo.rate = 6.25; remote.ranges = { ...remote.ranges, homeLoan: '8.25–10.25%' };
+    mutate(remote);
+    const r = L.parseRates(remote, R);
+    check(`${label} → ranges built-in, the rest still remote`, r.source === 'remote' && JSON.stringify(r.rates.ranges) === JSON.stringify(R.ranges) && r.rates.repo.rate === 6.25 && r.fallbacks.includes('ranges'), r.fallbacks.join(','));
+}
+{
+    const remote = clone(); remote.ratesUpdated = '2099-01-01'; remote.ranges = { ...remote.ranges, homeLoan: '8.25–10.25%' };
+    const r = L.parseRates(remote, R);
+    check('valid newer ranges → the remote ranges are used, with the remote date', r.rates.ranges.homeLoan === '8.25–10.25%' && r.rates.ratesUpdated === '2099-01-01' && r.fallbacks.length === 0);
+}
 {
     const remote = clone(); remote.ratesUpdated = '2099-01-01';
     remote.notes.te.fdBody = 42; remote.notes.hi.goldLoanBody = '<b>Gold</b>'; remote.notes.ta.carLoanBody = ''; remote.notes.kn.repoStable = 'Repo {{repo}}%'; delete remote.notes.ml;
@@ -113,6 +140,15 @@ check('rate notes come from rates.notes with "Rates as of"', /noteText\(rates, l
 const asOf = ['KVPCalculator', 'NSCCalculator', 'POMISCalculator', 'SCSSCalculator', 'SSYCalculator', 'AdvancedPPFCalculator', 'POTDCalculator', 'LoanDetail'].filter((p) => !src(`src/pages/${p}.tsx`).includes('<RatesAsOf'));
 check('"Rates as of" shown on the small-savings calculators and the loan tracker insight', asOf.length === 0, asOf.join(', '));
 check('App starts the live rates at launch', /startLiveRates\(\)/.test(src('src/App.tsx')));
+// "Typical range" under an interest-rate input: from rates.ranges with the ratesUpdated date, never a typed month.
+const rangeUsers = { EMICalculator: /useTypicalRange\(loanType === 'Car Loan' \? 'carLoan'/, AdvancedMortgageCalculator: /useTypicalRange\('homeLoan'\)/, TwoWheelerLoanCalculator: /useTypicalRange\('twoWheelerLoan'\)/, GoldLoanCalculator: /useTypicalRange\('goldLoan'\)/, FDCalculator: /useTypicalRange\('fd'\)/, RDCalculator: /useTypicalRange\('rd'\)/ };
+const noRange = Object.entries(rangeUsers).filter(([p, re]) => !re.test(src(`src/pages/${p}.tsx`))).map(([p]) => p);
+check('typical range on the loan, FD and RD calculators comes from rates.ranges', noRange.length === 0, noRange.join(', '));
+const typedMonth = appFiles.filter((f) => /typicalRange\(\s*'|monthYearUI\(\s*20\d\d|'(?:saveUi|loanUi)\.typicalRange'|goldLoan\.rateRangeHint/.test(src(f)));
+check('no calculator shows a rate range with a typed month ("Apr 2026", "Jul 2026")', typedMonth.length === 0, typedMonth.join(', '));
+check('useTypicalRange shows the range with the ratesUpdated date', /rates\.ranges\[key\]/.test(src('src/hooks/useLiveRates.ts')) && /formatDateUI\(rates\.ratesUpdated/.test(src('src/hooks/useLiveRates.ts')));
+const rangeKey = ['en', 'hi', 'te', 'ta', 'kn', 'ml'].filter((l) => { const s = JSON.parse(src(`src/locales/${l}.json`)).rates?.typicalRange || ''; return !/\{\{range\}\}/.test(s) || !/\{\{date\}\}/.test(s); });
+check('"Typical range {{range}} (as of {{date}})" in all 6 languages', rangeKey.length === 0, rangeKey.join(', '));
 const locales = ['en', 'hi', 'te', 'ta', 'kn', 'ml'].filter((l) => 'rateCtx' in JSON.parse(src(`src/locales/${l}.json`)));
 check('the notes are not duplicated in the locale files (rateCtx removed)', locales.length === 0, locales.join(', '));
 const asOfKey = ['en', 'hi', 'te', 'ta', 'kn', 'ml'].filter((l) => !/\{\{date\}\}/.test(JSON.parse(src(`src/locales/${l}.json`)).rates?.asOf || ''));

@@ -4,9 +4,11 @@ import { ChevronDown, ChevronUp, Lightbulb, Calendar, Clock, IndianRupee, CheckC
 import { motion, AnimatePresence } from 'framer-motion';
 import { useAppColors } from '../theme/useAppColors';
 import { formatINR } from '../utils/calculations';
-import { calculateLiveLoanStatus, type LoanProfile } from '../utils/loanStatusEngine';
+import { useLocation } from 'react-router-dom';
+import { calculateLiveLoanStatus, positionAfterEmis, type LoanProfile } from '../utils/loanStatusEngine';
 import { useLiveStatusStore } from '../store/useLiveStatusStore';
-import { saveLoan as saveLoanToStorage, deleteLoan as deleteLoanFromStorage, getAllLoans, generateLoanId, type SavedLoan, type LoanType } from '../utils/loanStorage';
+import { deleteLoan as deleteLoanFromStorage, type LoanType } from '../utils/loanStorage';
+import { findSavedLoanId, saveLoanTracker } from '../utils/trackerSave';
 import { parseLocalDate } from '../utils/dateUtils';
 import { formatDateUI } from '../utils/uiLocale';
 
@@ -18,14 +20,6 @@ function fmtDate(dateStr: string, locale?: string): string {
     const opts: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'short', year: 'numeric' };
     // On-screen date in the user's language unless a locale is passed explicitly
     return locale ? d.toLocaleDateString(locale, opts) : formatDateUI(d, opts);
-}
-
-const LOAN_CALC_TYPES = new Set([
-    'loan emi', 'mortgage', 'home loan', 'car loan', 'personal loan',
-    'education loan', 'gold loan', 'business loan', 'two wheeler loan',
-]);
-function isLoanCalcType(type: string): boolean {
-    return LOAN_CALC_TYPES.has(type.toLowerCase().replace(/\s+calculator$/i, '').trim());
 }
 
 function fmtYearsMonths(totalMonths: number, t: (key: string, opts?: any) => string): string {
@@ -45,22 +39,13 @@ interface Props {
      * MyLoans TYPE_META so the icon + label render correctly. Defaults to 'Loan EMI'.
      */
     trackerLabel?: string;
+    /** The calculator's own inputs, saved with the loan so My Loans can reopen it exactly. */
+    calcInputs?: Record<string, unknown>;
 }
 
-const LOAN_CATEGORY_TO_TRACKER_LABEL: Record<LoanType, string> = {
-    home_loan: 'Home Loan',
-    car_loan: 'Car Loan',
-    personal_loan: 'Personal Loan',
-    education_loan: 'Education Loan',
-    gold_loan: 'Gold Loan',
-    business_loan: 'Business Loan',
-    two_wheeler_loan: 'Two Wheeler Loan',
-    other: 'Loan EMI',
-};
-
-export default function LiveLoanStatus({ profile, loanCategory = 'home_loan', trackerLabel }: Props) {
-    const effectiveTrackerLabel = trackerLabel || LOAN_CATEGORY_TO_TRACKER_LABEL[loanCategory] || 'Loan EMI';
+export default function LiveLoanStatus({ profile, loanCategory = 'home_loan', trackerLabel, calcInputs }: Props) {
     const { t } = useTranslation();
+    const location = useLocation();
     const c = useAppColors();
     const [expandForeclosure, setExpandForeclosure] = useState(false);
     const [expandTimeline, setExpandTimeline] = useState(false);
@@ -70,28 +55,32 @@ export default function LiveLoanStatus({ profile, loanCategory = 'home_loan', tr
     const [profileSaved, setProfileSaved] = useState(false);
     const [savedProfileId, setSavedProfileId] = useState<string | null>(null);
 
-    const { addProfile, removeProfile, savedProfiles } = useLiveStatusStore();
+    const { removeProfile, savedProfiles } = useLiveStatusStore();
 
     const status = useMemo(() => calculateLiveLoanStatus(profile), [profile]);
 
-    // Check if this loan is already saved (in either store)
-    const existingSaved = useMemo(() => {
-        const fromLiveStore = savedProfiles.find(p =>
-            p.profileData?.disbursementDate === profile.disbursementDate &&
-            p.profileData?.loanAmount === profile.loanAmount &&
-            isLoanCalcType(p.calculatorType)
-        );
-        if (fromLiveStore) return fromLiveStore;
-        const fromLoanStorage = getAllLoans().find(l =>
-            l.disbursementDate === profile.disbursementDate &&
-            l.loanAmount === profile.loanAmount &&
-            l.isActive
-        );
-        return fromLoanStorage ? { id: fromLoanStorage.id } : undefined;
-    }, [savedProfiles, profile]);
+    // Already saved (in either store)?
+    const existingId = useMemo(() => findSavedLoanId(profile, savedProfiles), [savedProfiles, profile]);
 
-    const isAlreadySaved = profileSaved || !!existingSaved;
-    const currentSavedId = savedProfileId || existingSaved?.id || null;
+    const isAlreadySaved = profileSaved || !!existingId;
+    const currentSavedId = savedProfileId || existingId || null;
+
+    // Year-wise snapshot (next 5 years from today's position), read from the same schedule as the
+    // figures above, so it is right for reducing-balance and flat-rate loans alike. Kept above the
+    // early returns so the hook order never changes when the date changes.
+    const yearlySnapshot = useMemo(() => {
+        const rows: { year: number; opening: number; principalPaid: number; interestPaid: number; closing: number }[] = [];
+        if (status.loanNotStarted || status.loanFullyPaid) return rows;
+        const currentYear = new Date().getFullYear();
+        for (let yr = 0; yr < Math.min(5, Math.ceil(status.emisRemaining / 12)); yr++) {
+            const from = status.emisPaid + yr * 12;
+            const to = Math.min(profile.tenureMonths, from + 12);
+            const a = positionAfterEmis(profile, from);
+            const b = positionAfterEmis(profile, to);
+            rows.push({ year: currentYear + yr, opening: a.outstanding, principalPaid: b.principalPaid - a.principalPaid, interestPaid: b.interestPaid - a.interestPaid, closing: b.outstanding });
+        }
+        return rows;
+    }, [status, profile]);
 
     // Loan not started
     if (status.loanNotStarted) {
@@ -129,29 +118,6 @@ export default function LiveLoanStatus({ profile, loanCategory = 'home_loan', tr
     // Foreclosure charges based on RBI rules
     const isFloating = profile.loanType === 'floating';
     const foreclosureChargeRate = isFloating ? 0 : 3;
-
-    // Year-wise amortization snapshot (next 5 years from current position)
-    const yearlySnapshot = useMemo(() => {
-        const rows: { year: number; opening: number; principalPaid: number; interestPaid: number; closing: number }[] = [];
-        let bal = status.principalOutstanding;
-        const r = profile.annualRate / 12 / 100;
-        const currentYear = new Date().getFullYear();
-
-        for (let yr = 0; yr < Math.min(5, Math.ceil(status.emisRemaining / 12)); yr++) {
-            const opening = bal;
-            let yearP = 0, yearI = 0;
-            const monthsThisYear = Math.min(12, status.emisRemaining - yr * 12);
-            for (let m = 0; m < monthsThisYear; m++) {
-                const intPart = bal * r;
-                const prinPart = profile.emiAmount - intPart;
-                yearI += intPart;
-                yearP += prinPart;
-                bal = Math.max(0, bal - prinPart);
-            }
-            rows.push({ year: currentYear + yr, opening, principalPaid: yearP, interestPaid: yearI, closing: bal });
-        }
-        return rows;
-    }, [status, profile]);
 
     return (
         <div className="space-y-4">
@@ -523,35 +489,12 @@ export default function LiveLoanStatus({ profile, loanCategory = 'home_loan', tr
                             <button
                                 onClick={() => {
                                     if (!profileName.trim()) return;
-                                    const id = generateLoanId();
-                                    // Save to live status store with the correct calculatorType so
-                                    // MyLoans renders the right icon + label per loan subtype.
-                                    addProfile({
-                                        id,
-                                        name: profileName.trim(),
-                                        calculatorType: effectiveTrackerLabel,
-                                        profileData: { ...profile },
-                                        createdAt: Date.now(),
-                                        updatedAt: Date.now(),
+                                    const id = saveLoanTracker({
+                                        profile, loanCategory, trackerLabel,
+                                        name: profileName, lenderName,
+                                        calcRoute: location.pathname,
+                                        calcInputs,
                                     });
-                                    // Also save to loanStorage for the legacy My Loans merge.
-                                    const loanData: SavedLoan = {
-                                        id,
-                                        nickName: profileName.trim(),
-                                        loanType: loanCategory,
-                                        lenderName: lenderName.trim(),
-                                        loanAmount: profile.loanAmount,
-                                        interestRate: profile.annualRate,
-                                        tenureMonths: profile.tenureMonths,
-                                        emiAmount: profile.emiAmount,
-                                        rateType: profile.loanType === 'floating' ? 'floating' : 'fixed',
-                                        disbursementDate: profile.disbursementDate,
-                                        emiDueDay: profile.emiDueDay,
-                                        createdAt: new Date().toISOString(),
-                                        updatedAt: new Date().toISOString(),
-                                        isActive: true,
-                                    };
-                                    saveLoanToStorage(loanData);
                                     setProfileSaved(true);
                                     setSavedProfileId(id);
                                     setShowSaveForm(false);

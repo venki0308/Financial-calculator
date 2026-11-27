@@ -5,6 +5,21 @@
 - fincalix.com becomes a marketing site whose only call to action is the Google Play badge. The web app is no longer public: app routes 308 to their static page or to "/". The owner opens it with `?dev=true` (cookie `fincalix_dev`; `?dev=false` clears it).
 - **To revisit: middleware runtime.** `middleware.ts` runs on Vercel's edge runtime. Vercel's build log calls edge "deprecated"; the Node.js runtime was tried on 17 Nov 2026 and returned HTTP 500 on every route (module load error), so edge stays. If Vercel announces removal of the edge runtime, move the gate to the Node.js runtime and re-run `node scripts/qa-landing.mjs` and `node scripts/landing/dev-mode-proof.mjs <preview URL>` before deploying.
 
+## 1.3.2 (build 24) — prepared 27 Nov 2026
+
+Makes the live loan tracker easy to find. The number is 1.3.2 (24) because it could not be confirmed from here whether build 23 was uploaded to Play Console; if it was not, 24 is still fine to upload (a skipped number does no harm). `latestVersion` in `public/config.json` stays 1.2.9.
+
+- **"Already paying this loan?" card, right under Loan Tenure** on every loan calculator (Home, Car, Personal, Education, Loan EMI, Mortgage, Two-wheeler, Gold). Small until a start date is entered (title, one line, date field); then it shows today's position: EMIs paid, outstanding balance, principal paid, interest paid, EMIs left, expected closing month, the EMI date, and two buttons, "Save to My Loans" and "See full details". One shared component (`TrackerStartCard`, loans through `LoanTrackerCard`).
+- **One place for the date.** The old date field at the bottom is gone. The bottom section shows the full tracker when a date exists, otherwise one line pointing up to the card.
+- **Clear messages, not wrong numbers.** A future date, or a date so old that the loan would already be closed, shows a message and no figures. Gold loans in bullet or interest-only mode say that today's position needs a monthly EMI.
+- **Tracker = schedule.** The live engine now reads the same schedule as the amortisation table (`positionAfterEmis`), including flat-rate loans; `qa-loan-engine` checks start today, 1 month ago, mid-loan, final month and after closure.
+- **Investments: "Already investing?"** in the same position on SIP, RD, FD, PPF, SSY, Post Office TD, MIS, NSC, KVP, SCSS and the Goal Planner, with today's value and "See full details". Not on EPF, NPS, Lumpsum, Compound interest, SWP (their today's figures live inside the tracker component and EPF/NPS count the period from today, so the card would show unreliable numbers; see APP_IDEAS.md) and not on Simple interest (a borrowing screen).
+- **Routing.** "Save to My Loans" opens My Loans with the loan selected, and Back returns to the calculator with the same loan (`?loan=<id>`). Tapping a loan in My Loans opens its calculator with the values and start date filled in ("View details" still opens the detail screen). EMI reminders open My Loans with that loan selected. Search finds My Loans for "loan tracker", "my loan", "outstanding", "balance". Back arrows on the loan detail screen go back instead of opening a second copy of My Loans.
+- **Date field.** The app's own calendar everywhere (the white browser date box is gone), themed for dark and light, with a placeholder and a calendar icon.
+- **Rate hints.** "Typical range" under interest-rate fields (loans, FD, RD, gold) comes from `public/config.json` → `rates.ranges` with the "as of" date; the typed months ("Apr 2026", "Jul 2026") are gone. `qa-remote-rates` checks the ranges and the fallback.
+- **Usage statistics.** One new event, `tracker_card_used`, with `calculator_id` only (no date, no amount, at most once per calculator per session). Added to the privacy policy and Data & Privacy in all 6 languages (dated 27 Nov 2026) and to `PLAY_DATA_SAFETY.md`; the Data safety form answers do not change.
+- All new text in English, Hindi, Telugu, Tamil, Kannada and Malayalam.
+
 ## 1.3.1 (build 23) — prepared 23 Nov 2026
 
 Build 22 (1.3.0) is already in Play Console. Build 23 changes the daily quotes, refreshes rates and scheme facts (24 Nov 2026) and moves the rates that change often into `public/config.json`. `latestVersion` in `public/config.json` stays 1.2.9 until a newer version is live on Play.

@@ -4,7 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import { ArrowLeft, Home, GraduationCap, Car, Umbrella, Target, TrendingUp, FileText, Save, Check, Trash2 } from 'lucide-react';
 import { motion } from 'framer-motion';
 import NumberInput from '../components/NumberInput';
-import DateInput from '../components/DateInput';
+import TrackerStartCard, { TrackerFullSection } from '../components/TrackerStartCard';
 import LiveStatusCard from '../components/LiveStatusCard';
 import SaveNameDialog from '../components/SaveNameDialog';
 import DisclaimerComponent from '../components/DisclaimerComponent';
@@ -312,15 +312,22 @@ export default function GoalPlanner() {
                                 <NumberInput label={t('goalPlanner.inflationRate')} value={inflationRate} onChange={setInflationRate} min={0} max={20} suffix="%" step={0.5} />
                             </div>
                             <NumberInput label={t('goalPlanner.expectedReturn')} value={expectedReturn} onChange={setExpectedReturn} min={1} max={30} suffix="%" step={0.5} />
-                            <div>
-                                <label className="text-muted-foreground text-[10px] uppercase font-bold mb-1.5 block">{t('goal.sipStartDate')}</label>
-                                <DateInput
-                                    value={goalStartDate}
-                                    onChange={setGoalStartDate}
-                                    max={todayStr()}
-                                    className="w-full bg-card border border-border rounded-xl px-4 py-3 text-foreground text-sm font-semibold focus:outline-none focus:border-brand-blue focus:ring-1 focus:ring-brand-blue/50"
-                                />
-                            </div>
+                            {/* ── Already investing? (entry to the live tracker), at the end of the form as on the SIP goal tab ── */}
+                            <TrackerStartCard
+                                kind="investment"
+                                calculatorId="goal-planner"
+                                date={goalStartDate}
+                                onDateChange={setGoalStartDate}
+                                maxDate={todayStr()}
+                                dateLabel={t('goal.sipStartDate')}
+                                figures={goalStatus ? [
+                                    { label: t('goal.invested'), value: formatINR(goalStatus.totalInvested) },
+                                    { label: t('tracker.valueToday', "Today's value"), value: formatINR(goalStatus.currentValue), tone: 'good' },
+                                    { label: t('tracker.gainSoFar', 'Gain so far'), value: formatINR(goalStatus.wealthGained), tone: 'good' },
+                                    { label: t('goal.stillNeeded'), value: formatINR(Math.max(0, result.targetFV - goalStatus.currentValue)) },
+                                ] : undefined}
+                                detailsId="tracker-full"
+                            />
                         </div>
 
                         {/* Result */}
@@ -439,8 +446,13 @@ export default function GoalPlanner() {
                     </div>
                 )}
 
-                {goalStatus && selectedGoal && (
+                {/* The start date is entered once, in the card at the end of the form; this is the full view.
+                    With a date but no SIP needed (savings already cover the goal) there is no status, so the
+                    "enter your start date" pointer stays hidden. */}
+                {selectedGoal && (
                     <div className="mt-5">
+                        <TrackerFullSection active={!!goalStatus || !!goalStartDate} kind="investment">
+                        {goalStatus && (
                         <LiveStatusCard
                             calculatorType="Goal Planner"
                             profileData={{ monthlySip: result.monthlySIP, annualReturn: expectedReturn, startDate: goalStartDate, targetAmount: result.targetFV }}
@@ -457,6 +469,8 @@ export default function GoalPlanner() {
                             insightText={goalStatus.progressToGoal >= 100 ? t('goal.insightGoalReached') : goalStatus.currentValue > goalStatus.totalInvested ? t('goal.insightOnTrack', { invested: formatINR(goalStatus.totalInvested), currentValue: formatINR(goalStatus.currentValue), goalDate: goalStatus.expectedGoalDate }) : undefined}
                             warningText={goalStatus.progressToGoal < 100 && goalStatus.currentValue <= goalStatus.totalInvested && goalStatus.totalInvested > 0 ? t('goal.warningNotCompounding', { sip: formatINR(result.monthlySIP) }) : undefined}
                         />
+                        )}
+                        </TrackerFullSection>
                     </div>
                 )}
 

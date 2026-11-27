@@ -39,6 +39,7 @@ const ALLOWED = {
     report_exported: ['calculator_id', 'export_format'],
     scheme_viewed: ['scheme_type'],
     language_changed: [],
+    tracker_card_used: ['calculator_id'],   // the "Already paying this loan?" card: the calculator only
     open_app: ['cta_location'],     // website only
     play_badge: ['cta_location'],   // website only
 };
@@ -158,6 +159,7 @@ function hygiene(events, label) {
         if (GENERIC_TITLE.test(e.dt)) bad.push(`${e.en} generic title`);
         if (/_/.test(e.dt)) bad.push(`${e.en} underscore title ${e.dt}`);
         if (/\/(my-loans|business-tracker|credit-cards)\/(?!:id|add)[^/]+/.test(e.dl)) bad.push(`${e.en} record id in ${e.dl}`);
+        if (/[?&]loan=/.test(e.dl)) bad.push(`${e.en} loan id in ${e.dl}`);
         if (e.tt !== 'internal' || e.ep.debug_mode !== 'true') bad.push(`${e.en} not flagged as test traffic`);
     }
     check(`${label}: every hit is an allowed event with only allowed parameters, flagged as test traffic`, bad.length === 0 && events.length > 0, bad.length ? [...new Set(bad)].slice(0, 4).join(' | ') : `${events.length} hits`);
@@ -272,6 +274,36 @@ async function main() {
             await settle(page, events, 6000);
             const s = await state(page);
             check('stored "denied" is still honoured silently: no request to analytics hosts, nothing queued, choice kept', requests.length === 0 && s.queue.length === 0 && s.consent === 'denied' && !s.gtagLoaded, `${requests.length} requests, ${s.queue.length} queued`);
+            await context.close();
+        }
+
+        // ── 3c. The tracker card: one event with the calculator's id, nothing else
+        console.log('\n3c. Tracker card ("Already paying this loan?")');
+        {
+            const { context, page, events } = await freshProfile(browser, { fincalix_dev_access: 'true', fincalix_disclaimer_accepted_v4: 'true' });
+            await page.goto(base + '/', { waitUntil: 'load' });
+            await wait(page, 3000);
+            await go(page, '/calculator/home-loan', 5000);
+            const pickDate = async (monthsBack) => {
+                await page.locator('[data-tracker-card] [data-date-input]').click();
+                for (let i = 0; i < monthsBack; i++) await page.locator('[data-cal-prev]').click();
+                await page.locator('[data-cal-day$="-10"]').click();
+                await wait(page, 800);
+            };
+            await pickDate(14);
+            const first = await page.locator('[data-tracker-card]').getAttribute('data-tracker-state');
+            await pickDate(3); // the card opens on the chosen month: a second, earlier date
+            await page.locator('[data-tracker-save]').click();
+            await wait(page, 3000);
+            const landed = await page.evaluate(() => location.pathname + location.search);
+            await settle(page, events);
+            const used = events.filter(e => e.en === 'tracker_card_used');
+            check('a start date shows the live position in the card', first === 'live', String(first));
+            check('two dates on one calculator = exactly one tracker_card_used', used.length === 1, `${used.length} events`);
+            check('tracker_card_used carries calculator_id=home-loan and nothing else', used[0]?.ep.calculator_id === 'home-loan' && Object.keys(used[0]?.ep || {}).every(k => k === 'calculator_id' || SDK_PARAMS.includes(k)), JSON.stringify(used[0]?.ep || {}));
+            check('"Save to My Loans" opens My Loans with the loan selected', /^\/my-loans\?loan=loan_/.test(landed), landed);
+            check('no hit carries the loan id, the date or an amount', events.every(e => !/loan_\d|[?&]loan=/.test(e.dl + ' ' + JSON.stringify(e.ep)) && !/\d{4}-\d{2}-\d{2}/.test(JSON.stringify(e.ep))));
+            hygiene(events, 'scenario 3c');
             await context.close();
         }
 

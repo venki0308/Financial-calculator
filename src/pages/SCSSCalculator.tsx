@@ -8,7 +8,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { Chart as ChartJS, ArcElement, Tooltip, Legend } from 'chart.js';
 import { Pie } from 'react-chartjs-2';
 import NumberInput from '../components/NumberInput';
-import DateInput from '../components/DateInput';
+import TrackerStartCard, { TrackerFullSection } from '../components/TrackerStartCard';
 import LiveStatusCard from '../components/LiveStatusCard';
 import DisclaimerComponent from '../components/DisclaimerComponent';
 import SmartInsight from '../components/SmartInsight';
@@ -22,7 +22,8 @@ import { calculateScssStatus, type ScssStatusInput } from '../utils/investmentSt
 import { exportToPDF, exportToExcel, ExportConfig } from '../utils/exportReport';
 import { useCalculatorStore } from '../store/useCalculatorStore';
 import { useAppColors } from '../theme/useAppColors';
-import { todayStr } from '../utils/dateUtils';
+import { todayStr, parseLocalDate } from '../utils/dateUtils';
+import { formatDateUI } from '../utils/uiLocale';
 import { useHistoryTracker } from '../hooks/useHistoryTracker';
 
 ChartJS.register(ArcElement, Tooltip, Legend);
@@ -263,15 +264,21 @@ export default function SCSSCalculator() {
                             <p className="text-[10px] text-muted-foreground px-1">{t('scss.extensionNote')}</p>
                         )}
                     </div>
-                    <div>
-                        <label className="text-foreground text-sm font-medium mb-1.5 block">{t('scss.scssStartDate')}</label>
-                        <DateInput
-                            value={scssStartDate}
-                            onChange={setScssStartDate}
-                            max={todayStr()}
-                            className="w-full bg-card border border-border rounded-xl px-4 py-3 text-foreground text-sm font-semibold focus:outline-none focus:border-brand-blue focus:ring-1 focus:ring-brand-blue/50"
-                        />
-                    </div>
+                    {/* ── Already investing? (entry to the live tracker), directly under the tenure ── */}
+                    <TrackerStartCard
+                        kind="investment"
+                        calculatorId="scss"
+                        date={scssStartDate}
+                        onDateChange={setScssStartDate}
+                        maxDate={todayStr()}
+                        dateLabel={t('scss.scssStartDate')}
+                        figures={scssStatus ? [
+                            { label: t('scss.quarterlyIncomeLabel'), value: formatINR(scssStatus.quarterlyIncome), tone: 'good' },
+                            { label: t('tracker.interestSoFar', 'Interest earned so far'), value: formatINR(scssStatus.totalIncomeReceived), tone: 'good' },
+                            { label: t('tracker.maturityDate', 'Maturity date'), value: formatDateUI(parseLocalDate(scssStatus.maturityDate), { day: 'numeric', month: 'short', year: 'numeric' }) },
+                        ] : undefined}
+                        detailsId="tracker-full"
+                    />
                 </div>
 
                 {/* Result Card */}
@@ -482,8 +489,11 @@ export default function SCSSCalculator() {
                 />
             </div>
 
+            {/* The start date is entered once, in the card under the tenure; this is the full view. */}
+            <div className="px-4 mb-5">
+            <TrackerFullSection active={!!scssStatus} kind="investment">
             {scssStatus && (
-                <div className="px-4 mb-5">
+                <div>
                     <LiveStatusCard
                         calculatorType="SCSS"
                         profileData={{ principal: investment, rate, startDate: scssStartDate, tenure }}
@@ -501,6 +511,8 @@ export default function SCSSCalculator() {
                     />
                 </div>
             )}
+            </TrackerFullSection>
+            </div>
 
             <DisclaimerComponent module="scss" />
         </div>

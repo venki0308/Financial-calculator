@@ -48,6 +48,16 @@
         "savings": 4
       }
     },
+    "ranges": {
+      "homeLoan": "7.5–9.5%",
+      "carLoan": "8.5–10.5%",
+      "personalLoan": "10–24%",
+      "educationLoan": "7.15–10.15%",
+      "twoWheelerLoan": "12–16%",
+      "goldLoan": "8–27%",
+      "fd": "6.0–6.6%",
+      "rd": "6.0–6.7%"
+    },
     "notes": {
       "en": {
         "homeLoanTitle": "Home loan rates",

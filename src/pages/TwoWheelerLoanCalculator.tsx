@@ -1,4 +1,4 @@
-import { useState, useMemo, useEffect } from 'react';
+import { useState, useMemo, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { ArrowLeft, Download, ChevronDown, ChevronUp, Lightbulb, Shield, Zap, Info, Save, Check, Trash2, Share2, AlertTriangle } from 'lucide-react';
@@ -15,12 +15,15 @@ import { nativeShare } from '../utils/nativeShare';
 import { saveLoan as saveLoanToStorage, generateLoanId, type SavedLoan } from '../utils/loanStorage';
 import { todayStr } from '../utils/dateUtils';
 import { VEHICLE_TYPES, VEHICLE_SEGMENTS, CIBIL_TIERS, CIBIL_TIER_DISPLAY, EV_SUBSIDY, STATE_EV_BENEFITS, RUNNING_COSTS, ONROAD_DEFAULTS, type VehicleType } from '../data/twoWheelerData';
-import { typicalRange, stateNameUI, evBenefitUI } from '../utils/loanUi';
+import { stateNameUI, evBenefitUI } from '../utils/loanUi';
 import { formatDateUI } from '../utils/uiLocale';
 import CibilAdvisoryCard from '../components/CibilAdvisoryCard';
 import CibilBadge from '../components/CibilBadge';
 import { useCibil } from '../context/CibilContext';
-import DateInput from '../components/DateInput';
+import LoanTrackerCard from '../components/LoanTrackerCard';
+import { TrackerFullSection } from '../components/TrackerStartCard';
+import { useLoanPrefill } from '../hooks/useLoanPrefill';
+import { useTypicalRange } from '../hooks/useLiveRates';
 import LiveLoanStatus from '../components/LiveLoanStatus';
 import { calculateLiveLoanStatus, type LoanProfile } from '../utils/loanStatusEngine';
 import SaveNameDialog from '../components/SaveNameDialog';
@@ -35,21 +38,32 @@ export default function TwoWheelerLoanCalculator() {
 
 
     // ── State ──
-    const [vehicleType, setVehicleType] = useState<VehicleType>('petrol');
-    const [segmentIdx, setSegmentIdx] = useState(1);
-    const [exShowroom, setExShowroom] = useState(90000);
-    const [batteryKwh, setBatteryKwh] = useState(3);
-    const [selectedState, setSelectedState] = useState('');
+    // A saved loan opened from My Loans (or Back from it): ?loan=<id> fills the same values in.
+    // The loan amount here is worked out from the vehicle price and the down payment, so the card saves
+    // those inputs with the loan (calcInputs). An older save without them opens with the loan amount as
+    // the price and nothing else added, which gives the same loan.
+    const prefill = useLoanPrefill();
+    const pin = prefill?.inputs ?? null;
+    const pnum = (k: string, d: number) => (pin && typeof pin[k] === 'number' && Number.isFinite(pin[k] as number) ? (pin[k] as number) : d);
+    const pnull = (k: string) => (pin ? (typeof pin[k] === 'number' ? (pin[k] as number) : null) : 0);
+    const skipSegmentDefault = useRef(!!prefill);
+    const skipRateDefault = useRef(!!prefill);
+    const typicalRangeText = useTypicalRange('twoWheelerLoan');
+    const [vehicleType, setVehicleType] = useState<VehicleType>(pin?.vehicleType === 'electric' ? 'electric' : 'petrol');
+    const [segmentIdx, setSegmentIdx] = useState(() => Math.min(VEHICLE_SEGMENTS.length - 1, Math.max(0, Math.round(pnum('segmentIdx', 1)))));
+    const [exShowroom, setExShowroom] = useState(prefill ? pnum('exShowroom', prefill.loanAmount) : 90000);
+    const [batteryKwh, setBatteryKwh] = useState(pnum('batteryKwh', 3));
+    const [selectedState, setSelectedState] = useState(typeof pin?.selectedState === 'string' ? pin.selectedState : '');
     // null = "use the auto estimate"; a number (including 0) is a user override.
-    const [rtoCharges, setRtoCharges] = useState<number | null>(null);
-    const [insuranceAmt, setInsuranceAmt] = useState<number | null>(null);
-    const [handlingCharges, setHandlingCharges] = useState(ONROAD_DEFAULTS.handlingCharges);
-    const [accessories, setAccessories] = useState(0);
-    const [downPaymentPct, setDownPaymentPct] = useState(10);
-    const [cibilIdx, setCibilIdx] = useState(0);
-    const [isFemale, setIsFemale] = useState(false);
-    const [rate, setRate] = useState(11.5);
-    const [tenureMonths, setTenureMonths] = useState(36);
+    const [rtoCharges, setRtoCharges] = useState<number | null>(prefill ? pnull('rtoCharges') : null);
+    const [insuranceAmt, setInsuranceAmt] = useState<number | null>(prefill ? pnull('insuranceAmt') : null);
+    const [handlingCharges, setHandlingCharges] = useState(prefill ? pnum('handlingCharges', 0) : ONROAD_DEFAULTS.handlingCharges);
+    const [accessories, setAccessories] = useState(pnum('accessories', 0));
+    const [downPaymentPct, setDownPaymentPct] = useState(prefill ? pnum('downPaymentPct', 0) : 10);
+    const [cibilIdx, setCibilIdx] = useState(() => Math.min(CIBIL_TIERS.length - 1, Math.max(0, Math.round(pnum('cibilIdx', 0)))));
+    const [isFemale, setIsFemale] = useState(pin?.isFemale === true);
+    const [rate, setRate] = useState(prefill?.annualRate ?? 11.5);
+    const [tenureMonths, setTenureMonths] = useState(prefill?.tenureMonths ?? 36);
     const [processingFee, setProcessingFee] = useState(1500);
     const [monthlyIncome, setMonthlyIncome] = useState(0);
     const [extraEmi, setExtraEmi] = useState(0);
@@ -59,7 +73,7 @@ export default function TwoWheelerLoanCalculator() {
     const [showEvGuide, setShowEvGuide] = useState(false);
     const [showPetrolGuide, setShowPetrolGuide] = useState(false);
     const [showRights, setShowRights] = useState(false);
-    const [calculated, setCalculated] = useState(false);
+    const [calculated, setCalculated] = useState(!!prefill);
     const [isSaved, setIsSaved] = useState(false);
     const [savedId, setSavedId] = useState<string | null>(null);
     const [loanSaved, setLoanSaved] = useState(false);
@@ -67,8 +81,8 @@ export default function TwoWheelerLoanCalculator() {
 
     // Live loan tracker state — empty by default so the widget stays hidden
     // until the user picks an actual disbursement date.
-    const [loanStartDate, setLoanStartDate] = useState('');
-    const [emiDueDay, setEmiDueDay] = useState(5);
+    const [loanStartDate, setLoanStartDate] = useState(prefill?.disbursementDate ?? '');
+    const [emiDueDay, setEmiDueDay] = useState(prefill?.emiDueDay ?? 5);
 
     const segment = VEHICLE_SEGMENTS[segmentIdx];
     const cibil = CIBIL_TIERS[cibilIdx];
@@ -76,6 +90,7 @@ export default function TwoWheelerLoanCalculator() {
 
     // Auto-set price when segment changes
     useEffect(() => {
+        if (skipSegmentDefault.current) { skipSegmentDefault.current = false; return; }
         const seg = VEHICLE_SEGMENTS[segmentIdx];
         setExShowroom(Math.round((seg.priceRange[0] + seg.priceRange[1]) / 2));
     }, [segmentIdx]);
@@ -86,6 +101,7 @@ export default function TwoWheelerLoanCalculator() {
     // (idx 1) instead of "excellent" — user previously saw inconsistent rates
     // across the EMI vs Two-Wheeler calculator for the same score.
     useEffect(() => {
+        if (prefill) return; // a saved loan keeps the tier and rate it was saved with
         if (cibilProfile?.isNTC || !cibilProfile?.score) return;
         const s = cibilProfile.score;
         // 0=excellent (780+), 1=very_good (750-779), 2=good (700-749), 3=average (650-699), 4=poor (<650)
@@ -96,6 +112,7 @@ export default function TwoWheelerLoanCalculator() {
 
     // Auto-set rate from cibil + vehicle type
     useEffect(() => {
+        if (skipRateDefault.current) { skipRateDefault.current = false; return; }
         const range = isEV ? cibil.evRange : cibil.petrolRange;
         let suggestedRate = Math.round(((range[0] + range[1]) / 2) * 100) / 100;
         if (isFemale) suggestedRate = Math.max(suggestedRate - 0.5, range[0]);
@@ -159,6 +176,8 @@ export default function TwoWheelerLoanCalculator() {
             loanType: 'fixed',
         };
     }, [loanStartDate, emiDueDay, loanAmount, rate, tenureMonths, emi]);
+    /** What My Loans needs to open this calculator again with the same loan. */
+    const calcInputs = { vehicleType, segmentIdx, exShowroom, batteryKwh, selectedState, rtoCharges, insuranceAmt, handlingCharges, accessories, downPaymentPct, cibilIdx, isFemale };
 
     // True cost of ownership
     const tenureYears = tenureMonths / 12;
@@ -529,7 +548,7 @@ export default function TwoWheelerLoanCalculator() {
                     </div>
                     <div>
                         <p className="text-[9px] mb-1 font-medium" style={{ color: c.textSecondary }}>{t('tw.suggestedRate')}: {suggestedRange[0]}% — {suggestedRange[1]}% {isFemale ? `(${t('tw.womenDiscountApplied')})` : ''}</p>
-                        <NumberInput label={t('tw.rate')} value={rate} onChange={setRate} min={1} max={36} suffix="%" step={0.25} helperText={typicalRange('10-15%', 2026, 4)} />
+                        <NumberInput label={t('tw.rate')} value={rate} onChange={setRate} min={1} max={36} suffix="%" step={0.25} helperText={typicalRangeText} />
                     </div>
                     <div>
                         <label className="text-xs font-bold mb-1.5 block" style={{ color: c.textSecondary }}>{t('tw.tenure')}</label>
@@ -542,6 +561,19 @@ export default function TwoWheelerLoanCalculator() {
                             ))}
                         </div>
                     </div>
+
+                    {/* ── Already paying this loan? (entry to the live tracker) ── */}
+                    <LoanTrackerCard
+                        calculatorId="two-wheeler-loan"
+                        loanCategory="two_wheeler_loan"
+                        date={loanStartDate}
+                        onDateChange={setLoanStartDate}
+                        emiDueDay={emiDueDay}
+                        onEmiDueDayChange={setEmiDueDay}
+                        profile={loanProfile}
+                        calcInputs={calcInputs}
+                        onDetails={calculated ? undefined : handleCalculate}
+                    />
                     <NumberInput label={t('tw.processingFee')} value={processingFee} onChange={setProcessingFee} min={0} max={10000} prefix="₹" />
                 </div>
 
@@ -691,41 +723,10 @@ export default function TwoWheelerLoanCalculator() {
                             </AnimatePresence>
                         </div>
 
-                        {/* Live Loan Tracker — same pattern as EMI/Mortgage/Gold.
-                            Empty start date by default; the moment user picks a date,
-                            the EMI due-day picker reveals and the LiveLoanStatus
-                            widget appears below with real-time tracking. */}
-                        <div className="p-4 rounded-2xl border shadow-sm space-y-3" style={{ backgroundColor: c.card, borderColor: c.border }}>
-                            <div className="flex items-center gap-2">
-                                <Info size={16} className="text-violet-500" />
-                                <div>
-                                    <h3 className="text-sm font-bold" style={{ color: c.text }}>{t('tw.liveTracker')}</h3>
-                                    <p className="text-[10px]" style={{ color: c.textSecondary }}>{t('tw.liveTrackerDesc')}</p>
-                                </div>
-                            </div>
-                            <div>
-                                <label className="text-xs font-semibold mb-1.5 block" style={{ color: c.textSecondary }}>{t('tw.disbursementDate')}</label>
-                                <DateInput value={loanStartDate} onChange={setLoanStartDate} />
-                            </div>
-                            {loanStartDate && (
-                                <div>
-                                    <label className="text-xs font-semibold mb-1.5 block" style={{ color: c.textSecondary }}>{t('tw.emiDueDay')}</label>
-                                    <div className="flex gap-2 flex-wrap">
-                                        {[1, 5, 7, 10, 15].map(d => (
-                                            <button key={d} onClick={() => setEmiDueDay(d)}
-                                                className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all ${emiDueDay === d ? 'bg-gradient-to-r from-violet-600 to-indigo-600 text-white shadow-sm' : 'border'}`}
-                                                style={emiDueDay !== d ? { borderColor: c.border, color: c.textSecondary, backgroundColor: c.bg } : {}}
-                                            >{d}</button>
-                                        ))}
-                                    </div>
-                                    <p className="text-[9px] mt-1" style={{ color: c.textSecondary }}>{t('tw.emiDueDayHint')}</p>
-                                </div>
-                            )}
-                        </div>
-
-                        {loanProfile && (
-                            <LiveLoanStatus profile={loanProfile} loanCategory="two_wheeler_loan" />
-                        )}
+                        {/* The start date is entered once, in the card under Loan Tenure; this is the full view. */}
+                        <TrackerFullSection active={!!loanProfile} kind="loan">
+                            {loanProfile && <LiveLoanStatus profile={loanProfile} loanCategory="two_wheeler_loan" calcInputs={calcInputs} />}
+                        </TrackerFullSection>
 
                         {/* CIBIL Advisory — prefers actual saved score, falls back to picker tier.
                             Score samples align with each tier's midpoint:

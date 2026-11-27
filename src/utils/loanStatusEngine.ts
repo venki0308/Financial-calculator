@@ -4,6 +4,11 @@
  * Works for ALL loan types: Home Loan, Personal Loan, Car Loan,
  * Education Loan, Gold Loan, Two-Wheeler Loan, Business Loan,
  * and any custom loan type.
+ *
+ * The paid / outstanding figures follow the same month-by-month rule as the
+ * amortisation schedule (calculations.ts → generateAmortization), so the
+ * tracker and the schedule always agree for the same inputs
+ * (scripts/qa-loan-engine.mjs checks this).
  */
 
 import { toLocalDateStr, parseLocalDate } from './dateUtils';
@@ -19,6 +24,9 @@ export interface LoanProfile {
     /** Optional foreclosure charge % for fixed-rate loans (defaults to 3%).
      *  Floating-rate loans always have 0% per RBI 2014 circular. */
     foreclosureChargePercent?: number;
+    /** 'flat' = flat-rate loan: every EMI repays the same principal and the same
+     *  interest. Default 'reducing' (interest on the outstanding balance). */
+    method?: 'reducing' | 'flat';
 }
 
 export interface LiveLoanStatus {
@@ -28,6 +36,8 @@ export interface LiveLoanStatus {
     nextEmiDate: string;
     daysToNextEmi: number;
     lastEmiDate: string;
+    /** Date of the last EMI of the loan (YYYY-MM-DD); '' when the profile is unusable. */
+    closingDate: string;
     principalOutstanding: number;
     daysSinceLastEmi: number;
     interestAccruedToday: number;
@@ -47,8 +57,38 @@ export interface LiveLoanStatus {
     loanFullyPaid: boolean;
 }
 
-export function calculateLiveLoanStatus(profile: LoanProfile): LiveLoanStatus {
-    const today = new Date();
+/** Position after `k` EMIs, by the amortisation schedule's own rule. */
+export function positionAfterEmis(profile: LoanProfile, k: number): { principalPaid: number; interestPaid: number; totalPaid: number; outstanding: number } {
+    const n = profile.tenureMonths;
+    const paid = Math.max(0, Math.min(k, n));
+    if (profile.method === 'flat') {
+        const totalInterest = Math.max(0, profile.emiAmount * n - profile.loanAmount);
+        const principalPaid = profile.loanAmount * paid / n;
+        const interestPaid = totalInterest * paid / n;
+        return { principalPaid, interestPaid, totalPaid: principalPaid + interestPaid, outstanding: Math.max(0, profile.loanAmount - principalPaid) };
+    }
+    const r = profile.annualRate / 12 / 100;
+    let balance = profile.loanAmount, principalPaid = 0, interestPaid = 0, totalPaid = 0;
+    for (let m = 1; m <= paid; m++) {
+        if (balance <= 0) break;
+        const interestPart = balance * r;
+        // The month that clears the balance pays only what is left (the last month, or earlier
+        // when the rounded-up EMI has paid the loan off ahead of time).
+        const clears = m === n || profile.emiAmount - interestPart >= balance;
+        const principalPart = clears ? balance : profile.emiAmount - interestPart;
+        totalPaid += clears ? principalPart + interestPart : profile.emiAmount;
+        principalPaid += principalPart;
+        interestPaid += interestPart;
+        balance = clears ? 0 : balance - principalPart;
+    }
+    return { principalPaid, interestPaid, totalPaid, outstanding: Math.max(0, balance) };
+}
+
+/**
+ * @param now  the date to report for (default: today). Tests pass a fixed date.
+ */
+export function calculateLiveLoanStatus(profile: LoanProfile, now: Date = new Date()): LiveLoanStatus {
+    const today = new Date(now.getTime());
     today.setHours(0, 0, 0, 0);
 
     // Parse as LOCAL midnight. `new Date('YYYY-MM-DD')` is UTC-midnight,
@@ -60,10 +100,10 @@ export function calculateLiveLoanStatus(profile: LoanProfile): LiveLoanStatus {
     // Corrupt/zero profiles (tampered import, legacy bug): no EMI dates can
     // exist, and the fully-paid branch below would crash on emiDates[-1].
     // Return the safe "not started" shape instead.
-    if (profile.tenureMonths <= 0 || profile.loanAmount <= 0) {
+    if (profile.tenureMonths <= 0 || profile.loanAmount <= 0 || isNaN(disbDate.getTime())) {
         return {
             today: fmtISO(today), emisPaid: 0, emisRemaining: 0,
-            nextEmiDate: '', daysToNextEmi: 0, lastEmiDate: '',
+            nextEmiDate: '', daysToNextEmi: 0, lastEmiDate: '', closingDate: '',
             principalOutstanding: Math.max(0, profile.loanAmount), daysSinceLastEmi: 0,
             interestAccruedToday: 0, exactPayoffToday: Math.max(0, profile.loanAmount),
             foreclosureCharge: 0, totalSettlementToday: Math.max(0, profile.loanAmount),
@@ -75,14 +115,23 @@ export function calculateLiveLoanStatus(profile: LoanProfile): LiveLoanStatus {
         };
     }
 
-    const monthlyRate = profile.annualRate / 12 / 100;
     const dailyRate = profile.annualRate / 365 / 100;
+
+    // Generate EMI due dates
+    const emiDates: Date[] = [];
+    for (let i = 0; i < profile.tenureMonths; i++) {
+        const d = new Date(disbDate.getFullYear(), disbDate.getMonth() + 1 + i, 1);
+        const maxDay = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
+        d.setDate(Math.min(profile.emiDueDay, maxDay));
+        emiDates.push(d);
+    }
+    const closingDate = fmtISO(emiDates[emiDates.length - 1]);
 
     // Loan hasn't started yet
     if (today < disbDate) {
         return {
             today: fmtISO(today), emisPaid: 0, emisRemaining: profile.tenureMonths,
-            nextEmiDate: '', daysToNextEmi: 0, lastEmiDate: '',
+            nextEmiDate: '', daysToNextEmi: 0, lastEmiDate: '', closingDate,
             principalOutstanding: profile.loanAmount, daysSinceLastEmi: 0,
             interestAccruedToday: 0, exactPayoffToday: profile.loanAmount,
             foreclosureCharge: 0, totalSettlementToday: profile.loanAmount,
@@ -92,15 +141,6 @@ export function calculateLiveLoanStatus(profile: LoanProfile): LiveLoanStatus {
             dailyInterest: 0, hourlyInterest: 0,
             loanNotStarted: true, loanFullyPaid: false,
         };
-    }
-
-    // Generate EMI due dates
-    const emiDates: Date[] = [];
-    for (let i = 0; i < profile.tenureMonths; i++) {
-        const d = new Date(disbDate.getFullYear(), disbDate.getMonth() + 1 + i, 1);
-        const maxDay = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
-        d.setDate(Math.min(profile.emiDueDay, maxDay));
-        emiDates.push(d);
     }
 
     // Find EMIs paid
@@ -114,29 +154,21 @@ export function calculateLiveLoanStatus(profile: LoanProfile): LiveLoanStatus {
     }
 
     const emisRemaining = profile.tenureMonths - emisPaid;
-
-    // Next EMI date
-    let nextEmiDate: Date;
-    if (emisPaid < emiDates.length) {
-        nextEmiDate = emiDates[emisPaid];
-    } else {
-        nextEmiDate = emiDates[emiDates.length - 1];
-    }
+    const pos = positionAfterEmis(profile, emisPaid);
 
     // Loan fully paid
     if (emisPaid >= profile.tenureMonths) {
-        const totalPaid = profile.tenureMonths * profile.emiAmount;
         return {
             today: fmtISO(today), emisPaid: profile.tenureMonths, emisRemaining: 0,
             nextEmiDate: '', daysToNextEmi: 0,
-            lastEmiDate: fmtISO(emiDates[emiDates.length - 1]),
+            lastEmiDate: closingDate, closingDate,
             principalOutstanding: 0, daysSinceLastEmi: 0,
             interestAccruedToday: 0, exactPayoffToday: 0,
             foreclosureCharge: 0, totalSettlementToday: 0,
             percentComplete: 100,
             principalPaidSoFar: profile.loanAmount,
-            interestPaidSoFar: totalPaid - profile.loanAmount,
-            totalPaidSoFar: totalPaid,
+            interestPaidSoFar: pos.interestPaid,
+            totalPaidSoFar: pos.totalPaid,
             interestSavedIfCloseToday: 0,
             nextEmiInterest: 0, nextEmiPrincipal: 0,
             dailyInterest: 0, hourlyInterest: 0,
@@ -144,18 +176,8 @@ export function calculateLiveLoanStatus(profile: LoanProfile): LiveLoanStatus {
         };
     }
 
-    // Amortize to find principal outstanding after emisPaid
-    let balance = profile.loanAmount;
-    let totalInterestPaid = 0;
-    for (let i = 0; i < emisPaid; i++) {
-        const interestPart = balance * monthlyRate;
-        const principalPart = profile.emiAmount - interestPart;
-        totalInterestPaid += interestPart;
-        balance -= principalPart;
-        if (balance < 0) balance = 0;
-    }
-    const principalOutstanding = balance;
-    const principalPaidSoFar = profile.loanAmount - principalOutstanding;
+    const nextEmiDate = emiDates[emisPaid];
+    const principalOutstanding = pos.outstanding;
 
     // Days since last EMI
     const daysSinceLastEmi = Math.max(0, Math.floor(
@@ -174,21 +196,22 @@ export function calculateLiveLoanStatus(profile: LoanProfile): LiveLoanStatus {
         : 0;
     const totalSettlementToday = exactPayoffToday + foreclosureCharge;
 
-    // Interest saved if close today
-    const remainingEmisAmount = emisRemaining * profile.emiAmount;
-    const remainingInterestIfFull = remainingEmisAmount - principalOutstanding;
+    // Interest saved if close today: what the remaining EMIs would still charge
+    const full = positionAfterEmis(profile, profile.tenureMonths);
+    const remainingInterestIfFull = Math.max(0, full.interestPaid - pos.interestPaid);
     const interestSavedIfCloseToday = Math.max(0, remainingInterestIfFull - interestAccruedToday);
 
     // Next EMI breakdown
-    const nextEmiInterest = principalOutstanding * monthlyRate;
-    const nextEmiPrincipal = Math.max(0, profile.emiAmount - nextEmiInterest);
+    const next = positionAfterEmis(profile, emisPaid + 1);
+    const nextEmiInterest = next.interestPaid - pos.interestPaid;
+    const nextEmiPrincipal = Math.max(0, next.principalPaid - pos.principalPaid);
 
     // Days to next EMI
     const daysToNextEmi = Math.max(0, Math.ceil(
         (nextEmiDate.getTime() - today.getTime()) / (1000 * 60 * 60 * 24)
     ));
 
-    const dailyInterest = principalOutstanding * dailyRate;
+    const dailyInterest = profile.method === 'flat' ? nextEmiInterest * 12 / 365 : principalOutstanding * dailyRate;
 
     return {
         today: fmtISO(today),
@@ -197,6 +220,7 @@ export function calculateLiveLoanStatus(profile: LoanProfile): LiveLoanStatus {
         nextEmiDate: fmtISO(nextEmiDate),
         daysToNextEmi,
         lastEmiDate: fmtISO(lastEmiDate),
+        closingDate,
         principalOutstanding,
         daysSinceLastEmi,
         interestAccruedToday,
@@ -204,9 +228,9 @@ export function calculateLiveLoanStatus(profile: LoanProfile): LiveLoanStatus {
         foreclosureCharge,
         totalSettlementToday,
         percentComplete: (emisPaid / profile.tenureMonths) * 100,
-        principalPaidSoFar,
-        interestPaidSoFar: totalInterestPaid,
-        totalPaidSoFar: emisPaid * profile.emiAmount,
+        principalPaidSoFar: pos.principalPaid,
+        interestPaidSoFar: pos.interestPaid,
+        totalPaidSoFar: pos.totalPaid,
         interestSavedIfCloseToday,
         nextEmiInterest,
         nextEmiPrincipal,

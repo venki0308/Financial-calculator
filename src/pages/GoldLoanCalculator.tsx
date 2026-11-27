@@ -22,7 +22,9 @@ import { Chart as ChartJS, ArcElement, Tooltip, Legend } from 'chart.js';
 import { Pie } from 'react-chartjs-2';
 import { useAppColors } from '../theme/useAppColors';
 import NumberInput from '../components/NumberInput';
-import DateInput from '../components/DateInput';
+import LoanTrackerCard from '../components/LoanTrackerCard';
+import { TrackerFullSection } from '../components/TrackerStartCard';
+import { useLoanPrefill } from '../hooks/useLoanPrefill';
 import DisclaimerComponent from '../components/DisclaimerComponent';
 import RateContextNote from '../components/RateContextNote';
 import CibilBadge from '../components/CibilBadge';
@@ -39,7 +41,7 @@ import { saveLoan as saveLoanToStorage, generateLoanId, type SavedLoan } from '.
 import { todayStr } from '../utils/dateUtils';
 import { useCibil } from '../context/CibilContext';
 import { useLiveStatusStore } from '../store/useLiveStatusStore';
-import { useLiveDefault, useLiveRates } from '../hooks/useLiveRates';
+import { useLiveDefault, useLiveRates, useTypicalRange } from '../hooks/useLiveRates';
 import { formatDateUI } from '../utils/uiLocale';
 
 ChartJS.register(ArcElement, Tooltip, Legend);
@@ -174,6 +176,7 @@ function computeTrueBullet(principal: number, annualRate: number, months: number
 
 export default function GoldLoanCalculator() {
     const { t } = useTranslation();
+    const typicalRangeText = useTypicalRange('goldLoan');
     const navigate = useNavigate();
     const c = useAppColors();
     useTrackCalculator();
@@ -187,23 +190,27 @@ export default function GoldLoanCalculator() {
     // jewellery → ₹6L gold value → ~₹4.8L loan at 80% LTV) and (b) land in the
     // > ₹2.5L tier so first-time users see the CIBIL badge + tiered LTV in
     // action. ₹3L loan-amount default in Mode B does the same.
-    const [mode, setMode] = useState<Mode>('byWeight');
+    // A saved loan opened from My Loans (or Back from it): ?loan=<id> opens "by loan amount" with the
+    // saved amount, rate and tenure, so the figures stay the loan's own whatever today's gold price is.
+    const prefill = useLoanPrefill();
+    const keepPrefillRate = useRef(!!prefill);
+    const [mode, setMode] = useState<Mode>(prefill ? 'byAmount' : 'byWeight');
     const [goldWeight, setGoldWeight] = useState(50);
     const [purity, setPurity] = useState<Purity>('22K');
     const liveRates = useLiveRates();
     const [goldRate24K, setGoldRate24K] = useLiveDefault(liveRates.gold.rate24k);
     const goldRateDate = formatDateUI(liveRates.gold.date, { day: 'numeric', month: 'short', year: 'numeric' });
-    const [loanAmountNeeded, setLoanAmountNeeded] = useState(300000);
-    const [interestRate, setInterestRate] = useState(11.0);
-    const [tenureMonths, setTenureMonths] = useState(12);
+    const [loanAmountNeeded, setLoanAmountNeeded] = useState(prefill?.loanAmount ?? 300000);
+    const [interestRate, setInterestRate] = useState(prefill?.annualRate ?? 11.0);
+    const [tenureMonths, setTenureMonths] = useState(prefill?.tenureMonths ?? 12);
     const [repaymentMode, setRepaymentMode] = useState<RepaymentMode>('emi');
 
     // Live loan tracker (EMI mode only — bullet/interest-only have no
     // amortising schedule for the live engine to track).
     // Empty by default so the LiveLoanStatus widget stays hidden until the
     // user actually has a disbursement date in mind.
-    const [loanStartDate, setLoanStartDate] = useState('');
-    const [emiDueDay, setEmiDueDay] = useState(5);
+    const [loanStartDate, setLoanStartDate] = useState(prefill?.disbursementDate ?? '');
+    const [emiDueDay, setEmiDueDay] = useState(prefill?.emiDueDay ?? 5);
 
     // Charges (collapsible)
     const [showCharges, setShowCharges] = useState(false);
@@ -215,7 +222,7 @@ export default function GoldLoanCalculator() {
     const [showAmort, setShowAmort] = useState(false);
     const [showRBIRules, setShowRBIRules] = useState(false);
     const [showSensitivity, setShowSensitivity] = useState(true);
-    const [calculated, setCalculated] = useState(false);
+    const [calculated, setCalculated] = useState(!!prefill);
     const [loanSaved, setLoanSaved] = useState(false);
     const [showNameDialog, setShowNameDialog] = useState(false);
 
@@ -228,6 +235,7 @@ export default function GoldLoanCalculator() {
     // displays — previously they used two different hard-coded tables and
     // disagreed by 1-3 pp.
     useEffect(() => {
+        if (keepPrefillRate.current) { keepPrefillRate.current = false; return; } // a saved loan keeps its own rate
         if (!cibilProfile?.score || cibilProfile.isNTC) return;
         const r = rateFor('gold_loan');
         if (r && r.suggested > 0) setInterestRate(r.suggested);
@@ -726,7 +734,7 @@ export default function GoldLoanCalculator() {
                     </div>
 
                     {/* Interest rate */}
-                    <NumberInput label={t('goldLoan.rate')} value={interestRate} onChange={setInterestRate} min={MIN_INTEREST_RATE} max={MAX_INTEREST_RATE} suffix="%" step={0.25} helperText={cibilProfile?.score && !cibilProfile.isNTC ? t('goldLoan.cibilSuggestedRate') : t('goldLoan.rateRangeHint')} />
+                    <NumberInput label={t('goldLoan.rate')} value={interestRate} onChange={setInterestRate} min={MIN_INTEREST_RATE} max={MAX_INTEREST_RATE} suffix="%" step={0.25} helperText={cibilProfile?.score && !cibilProfile.isNTC ? t('goldLoan.cibilSuggestedRate') : typicalRangeText} />
 
                     {/* Tenure presets */}
                     <div>
@@ -740,6 +748,21 @@ export default function GoldLoanCalculator() {
                             ))}
                         </div>
                     </div>
+
+                    {/* ── Already paying this loan? (entry to the live tracker) ──
+                        Today's position needs a monthly EMI schedule; bullet and interest-only
+                        loans keep the date (it is saved with the loan) and say so. */}
+                    <LoanTrackerCard
+                        calculatorId="gold-loan"
+                        loanCategory="gold_loan"
+                        date={loanStartDate}
+                        onDateChange={setLoanStartDate}
+                        emiDueDay={emiDueDay}
+                        onEmiDueDayChange={setEmiDueDay}
+                        profile={loanProfile}
+                        unavailableNote={repaymentMode !== 'emi' ? t('tracker.goldNoEmi', "Today's position is shown for loans repaid by monthly EMI. For bullet and interest-only loans, see the repayment summary below.") : undefined}
+                        onDetails={calculated ? undefined : handleCalculate}
+                    />
                 </div>
 
                 {/* ── Calculate button ── */}
@@ -1097,51 +1120,12 @@ export default function GoldLoanCalculator() {
                                 )}
                             </div>
 
-                            {/* ── Live Loan Tracker ──
-                                Mirrors the EMI/Mortgage calculator pattern: lets the user
-                                pick a real disbursement date + EMI due day so the
-                                LiveLoanStatus widget can show outstanding principal,
-                                EMIs paid, next EMI date and progress in real time.
-                                Date input is shown for ALL repayment modes (EMI, bullet,
-                                interest-only) so the saved tracker always has the
-                                user's real start date — previously the entire block was
-                                gated by repaymentMode === 'emi', so bullet & interest-
-                                only users had no way to record their actual start date.
-                                The EMI-Due-Day picker stays gated since it only applies
-                                to amortising loans. */}
-                            <div className="p-4 rounded-2xl border shadow-sm space-y-3" style={{ backgroundColor: c.card, borderColor: c.border }}>
-                                <div className="flex items-center gap-2">
-                                    <MapPin size={16} className="text-amber-500" />
-                                    <div>
-                                        <h3 className="text-sm font-bold" style={{ color: c.text }}>{t('goldLoan.liveTracker')}</h3>
-                                        <p className="text-[10px]" style={{ color: c.textSecondary }}>{t('goldLoan.liveTrackerDesc')}</p>
-                                    </div>
-                                </div>
-                                <div>
-                                    <label className="text-xs font-semibold mb-1.5 block" style={{ color: c.textSecondary }}>{t('goldLoan.disbursementDate')}</label>
-                                    <DateInput value={loanStartDate} onChange={setLoanStartDate} />
-                                </div>
-                                {loanStartDate && repaymentMode === 'emi' && (
-                                    <div>
-                                        <label className="text-xs font-semibold mb-1.5 block" style={{ color: c.textSecondary }}>{t('goldLoan.emiDueDay')}</label>
-                                        <div className="flex gap-2 flex-wrap">
-                                            {[1, 5, 7, 10, 15].map(d => (
-                                                <button key={d} onClick={() => setEmiDueDay(d)}
-                                                    className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all ${emiDueDay === d ? 'bg-gradient-to-r from-amber-500 to-orange-500 text-white shadow-sm' : 'border'}`}
-                                                    style={emiDueDay !== d ? { borderColor: c.border, color: c.textSecondary, backgroundColor: c.bg } : {}}
-                                                >{d}</button>
-                                            ))}
-                                        </div>
-                                        <p className="text-[9px] mt-1" style={{ color: c.textSecondary }}>{t('goldLoan.emiDueDayHint')}</p>
-                                    </div>
-                                )}
-                            </div>
-
-                            {/* LiveLoanStatus widget — shows outstanding/paid/progress/etc.
-                                Renders only when the user has supplied a disbursement date
-                                in EMI mode. The component itself handles save-to-MyLoans. */}
-                            {loanProfile && (
-                                <LiveLoanStatus profile={loanProfile} loanCategory="gold_loan" />
+                            {/* The start date is entered once, in the card under Tenure; this is the full view
+                                (EMI mode only: bullet and interest-only loans have no monthly schedule to track). */}
+                            {repaymentMode === 'emi' && (
+                                <TrackerFullSection active={!!loanProfile} kind="loan">
+                                    {loanProfile && <LiveLoanStatus profile={loanProfile} loanCategory="gold_loan" />}
+                                </TrackerFullSection>
                             )}
 
                             {/* CIBIL Score Advisory — full rate-impact analysis tied to

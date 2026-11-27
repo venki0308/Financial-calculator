@@ -1,5 +1,5 @@
 import { useState, useMemo, useEffect } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useParams, useNavigate, useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import {
     ArrowLeft, IndianRupee, Calendar, BarChart3, Clock, ChevronDown, ChevronUp,
@@ -115,6 +115,13 @@ function yearsSince(dateStr: string | undefined, capYears: number = 100): number
 export default function LoanDetail() {
     const { loanId } = useParams();
     const navigate = useNavigate();
+    // Back goes to where the user came from (My Loans, a notification, a calculator); only a screen
+    // opened directly, with nothing behind it, falls back to My Loans.
+    const location = useLocation();
+    const goBack = () => {
+        // The first screen of a session has the key "default": nothing to go back to.
+        if (location.key !== 'default') navigate(-1); else navigate('/my-loans', { replace: true });
+    };
     const { t } = useTranslation();
     const liveRates = useLiveRates();
     const c = useAppColors();
@@ -330,6 +337,7 @@ export default function LoanDetail() {
             loanAmount: d.loanAmount, annualRate: d.annualRate, tenureMonths: d.tenureMonths,
             emiAmount: d.emiAmount, disbursementDate: d.disbursementDate,
             emiDueDay: d.emiDueDay || 5, loanType: d.loanType || 'floating',
+            method: d.method === 'flat' ? 'flat' : 'reducing',
         };
         loanStatus = calculateLiveLoanStatus(loanProfile);
     }
@@ -1053,7 +1061,7 @@ export default function LoanDetail() {
                 <div className="text-center">
                     <p className="text-4xl mb-3">😕</p>
                     <p className="text-sm font-medium" style={{ color: c.textSecondary }}>{t('myLoans.loanNotFound')}</p>
-                    <button onClick={() => navigate('/my-loans')} className="mt-4 px-5 py-2 rounded-xl text-sm font-bold text-white bg-violet-600">{t('myLoans.backToLoans')}</button>
+                    <button onClick={() => navigate('/my-loans', { replace: true })} className="mt-4 px-5 py-2 rounded-xl text-sm font-bold text-white bg-violet-600">{t('myLoans.backToLoans')}</button>
                 </div>
             </div>
         );
@@ -1062,7 +1070,7 @@ export default function LoanDetail() {
     const handleDelete = () => {
         removeProfile(profile.id);
         deleteLoanFromStorage(profile.id);
-        navigate('/my-loans');
+        goBack();
     };
 
     // ═══════════════════════════════════════════════════════════════
@@ -1122,7 +1130,7 @@ export default function LoanDetail() {
                 <div className="sticky top-0 z-10 px-4 pt-14 pb-3 border-b" style={{ backgroundColor: c.bg, borderColor: c.border }}>
                     <div className="flex items-center justify-between">
                         <div className="flex items-center gap-3">
-                            <button onClick={() => navigate('/my-loans')} className="p-2 rounded-xl border" style={{ backgroundColor: c.card, borderColor: c.border }}>
+                            <button onClick={goBack} className="p-2 rounded-xl border" style={{ backgroundColor: c.card, borderColor: c.border }}>
                                 <ArrowLeft size={18} style={{ color: c.textSecondary }} />
                             </button>
                             <div>
@@ -1386,7 +1394,7 @@ export default function LoanDetail() {
             <div className="sticky top-0 z-10 px-4 pt-14 pb-3 border-b" style={{ backgroundColor: c.bg, borderColor: c.border }}>
                 <div className="flex items-center justify-between">
                     <div className="flex items-center gap-3">
-                        <button onClick={() => navigate('/my-loans')} className="p-2 rounded-xl border" style={{ backgroundColor: c.card, borderColor: c.border }}><ArrowLeft size={18} style={{ color: c.textSecondary }} /></button>
+                        <button onClick={goBack} className="p-2 rounded-xl border" style={{ backgroundColor: c.card, borderColor: c.border }}><ArrowLeft size={18} style={{ color: c.textSecondary }} /></button>
                         <div>
                             <h1 className="text-base font-bold" style={{ color: c.text }}>{profile.name}</h1>
                             <p className="text-[10px]" style={{ color: c.textSecondary }}>{profile.calculatorType}</p>

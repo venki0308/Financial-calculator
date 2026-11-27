@@ -1,13 +1,13 @@
 # Play Console Data safety answers
 
-For FinCalix 1.3.1, build 23 (unchanged from 1.3.0, build 22). Rewritten 18 November 2026 (no analytics switch in the app any more)
+For FinCalix 1.3.2, build 24 (one usage event added since build 23: `tracker_card_used`; the answers in the form do not change). Rewritten 18 November 2026 (no analytics switch in the app any more)
 against Google's form definitions at <https://support.google.com/googleplay/android-developer/answer/10787469>.
 
 ## What build 22 actually does
 
 - Usage analytics run for every user from app launch. There is no popup and no switch in the app (owner's decision, 18 Nov 2026), so users cannot opt out inside the app. `node scripts/qa-consent-network.mjs` checks this on fresh browser profiles.
 - The app sends usage statistics to Google Analytics 4 through the Firebase JavaScript SDK inside the WebView:
-  - Events: `page_view` (one per screen visit, with the screen name), `calculator_calculated` (once per completed calculation), `report_exported` (PDF, Excel or CSV), `scheme_viewed`, `language_changed`. Google Analytics adds first open, session start and engagement time on its own.
+  - Events: `page_view` (one per screen visit, with the screen name), `calculator_calculated` (once per completed calculation), `report_exported` (PDF, Excel or CSV), `scheme_viewed`, `language_changed`, `tracker_card_used` (from build 24: the start-date card on a loan or investment calculator was used; at most once per calculator per session). Google Analytics adds first open, session start and engagement time on its own.
   - Website only (fincalix.com, not the Android app): `play_badge_click` when a visitor taps a Google Play badge, with `placement` (`header`, `hero`, `mini_calc` or `final_cta`). The privacy policy lists it.
   - Parameters, allow-listed per event: screen name and page address (record IDs replaced by ":id"), `calculator_id`, `export_format`, `language`, `scheme_type`. No amounts, inputs, results or typed text.
   - Identifiers and device data: a random Analytics client ID, a Firebase installation ID, screen resolution, language, OS and browser version. Google derives an approximate location from the IP address.

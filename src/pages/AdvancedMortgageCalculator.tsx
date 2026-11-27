@@ -14,7 +14,10 @@ import {
 import { useCalculatorStore } from '../store/useCalculatorStore';
 import DisclaimerComponent from '../components/DisclaimerComponent';
 import RateContextNote from '../components/RateContextNote';
-import DateInput from '../components/DateInput';
+import LoanTrackerCard from '../components/LoanTrackerCard';
+import { TrackerFullSection } from '../components/TrackerStartCard';
+import { useLoanPrefill } from '../hooks/useLoanPrefill';
+import { useTypicalRange } from '../hooks/useLiveRates';
 import LiveLoanStatus from '../components/LiveLoanStatus';
 import CibilBadge from '../components/CibilBadge';
 import CibilAdvisoryCard from '../components/CibilAdvisoryCard';
@@ -25,7 +28,6 @@ import { exportToPDF, exportToExcel, dateTag, emiMonthLabel, emiYearRange, type 
 import { Chart as ChartJS, ArcElement, Tooltip, Legend } from 'chart.js';
 import { Pie } from 'react-chartjs-2';
 import { useHistoryTracker } from '../hooks/useHistoryTracker';
-import { typicalRange } from '../utils/loanUi';
 
 ChartJS.register(ArcElement, Tooltip, Legend);
 
@@ -46,18 +48,21 @@ export default function AdvancedMortgageCalculator() {
     // ─── Input State ────────────────────────────────────────────────────────
     // Loan amount is entered DIRECTLY (industry standard — Groww/HDFC/SBI/Axis all
     // ask for the sanctioned amount). Property value is an OPTIONAL LTV check.
-    const [loanAmount, setLoanAmount] = useState(8000000);
+    // A saved loan opened from My Loans (or Back from it): ?loan=<id> fills the same values in.
+    const prefill = useLoanPrefill();
+    const typicalRangeText = useTypicalRange('homeLoan');
+    const [loanAmount, setLoanAmount] = useState(prefill?.loanAmount ?? 8000000);
     const [propertyValue, setPropertyValue] = useState(0);
     const [showLtvCheck, setShowLtvCheck] = useState(false);
-    const [interestRate, setInterestRate] = useState(8.0);
-    const [tenureYears, setTenureYears] = useState(20);
+    const [interestRate, setInterestRate] = useState(prefill?.annualRate ?? 8.0);
+    const [tenureYears, setTenureYears] = useState(prefill ? Math.max(1, Math.round(prefill.tenureMonths / 12)) : 20);
     const [monthlyIncome, setMonthlyIncome] = useState(150000);
-    const [loanRateType, setLoanRateType] = useState<'floating' | 'fixed'>('floating');
+    const [loanRateType, setLoanRateType] = useState<'floating' | 'fixed'>(prefill?.loanType ?? 'floating');
     const [loanPurpose, setLoanPurpose] = useState<'home' | 'plot' | 'renovation'>('home');
 
     // ─── Live Loan Status Inputs ───────────────────────────────────────────
-    const [loanStartDate, setLoanStartDate] = useState('');
-    const [emiDueDay, setEmiDueDay] = useState(5);
+    const [loanStartDate, setLoanStartDate] = useState(prefill?.disbursementDate ?? '');
+    const [emiDueDay, setEmiDueDay] = useState(prefill?.emiDueDay ?? 5);
 
     // ─── True Cost Inputs ──────────────────────────────────────────────────
     const [processingFee, setProcessingFee] = useState(0);
@@ -590,7 +595,7 @@ export default function AdvancedMortgageCalculator() {
                             max={20}
                             step={0.1}
                             suffix="%"
-                            helperText={typicalRange('7.25-8.7%', 2026, 7)}
+                            helperText={typicalRangeText}
                         />
                         <NumberInput
                             label={t('mortgage.tenureYears')}
@@ -602,7 +607,19 @@ export default function AdvancedMortgageCalculator() {
                             suffix={t('cagr.yr', 'Yr')}
                         />
                     </div>
-                    
+
+                    {/* ── Already paying this loan? (entry to the live tracker) ── */}
+                    <LoanTrackerCard
+                        calculatorId="mortgage"
+                        loanCategory="home_loan"
+                       
+                        date={loanStartDate}
+                        onDateChange={setLoanStartDate}
+                        emiDueDay={emiDueDay}
+                        onEmiDueDayChange={setEmiDueDay}
+                        profile={loanProfile}
+                    />
+
                     <NumberInput
                         label={t('mortgage.netMonthlyIncome')}
                         value={monthlyIncome}
@@ -1361,41 +1378,10 @@ export default function AdvancedMortgageCalculator() {
                     </AnimatePresence>
                 </div>
 
-                {/* ── Live Loan Tracker ──────────────────────────── */}
-                <div className="p-5 rounded-2xl border shadow-sm space-y-4" style={{ backgroundColor: c.card, borderColor: c.border }}>
-                    <div className="flex items-center gap-2">
-                        <span className="text-lg">📍</span>
-                        <div>
-                            <h3 className="font-semibold text-sm" style={{ color: c.text }}>{t('mortgage.liveTracker')}</h3>
-                            <p className="text-[10px]" style={{ color: c.textSecondary }}>{t('mortgage.liveTrackerDesc')}</p>
-                        </div>
-                    </div>
-                    <div>
-                        <p className="text-xs font-medium mb-1.5" style={{ color: c.textSecondary }}>{t('mortgage.disbursementDate')}</p>
-                        <DateInput value={loanStartDate} onChange={setLoanStartDate} />
-                    </div>
-                    {loanStartDate && (
-                        <div>
-                            <p className="text-xs font-medium mb-1.5" style={{ color: c.textSecondary }}>{t('mortgage.emiDueDay')}</p>
-                            <div className="flex gap-2 flex-wrap">
-                                {[1, 5, 7, 10, 15].map(day => (
-                                    <button key={day} onClick={() => setEmiDueDay(day)}
-                                        className="px-3.5 py-2 rounded-xl text-xs font-bold transition-all border"
-                                        style={{
-                                            backgroundColor: emiDueDay === day ? '#3B82F6' : 'transparent',
-                                            color: emiDueDay === day ? '#fff' : c.textSecondary,
-                                            borderColor: emiDueDay === day ? '#3B82F6' : c.border,
-                                        }}>
-                                        {day}
-                                    </button>
-                                ))}
-                            </div>
-                            <p className="text-[9px] mt-1" style={{ color: c.textSecondary }}>{t('mortgage.emiDueDayHint')}</p>
-                        </div>
-                    )}
-                </div>
-
-                {loanProfile && <LiveLoanStatus profile={loanProfile} />}
+                {/* The start date is entered once, in the card under Loan Tenure; this is the full view. */}
+                <TrackerFullSection active={!!loanProfile} kind="loan">
+                    {loanProfile && <LiveLoanStatus profile={loanProfile} loanCategory="home_loan" />}
+                </TrackerFullSection>
 
                 {/* CIBIL Score Advisory — rate band, approval status, savings potential */}
                 <div className="mt-2">

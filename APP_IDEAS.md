@@ -35,6 +35,25 @@ changed in the app; each needs its own app release. Sources: `seo/research/verif
    6 months; savings rate before 1 year; shorter-term rate minus 2 points for 2/3-year TDs; a
    5-year TD only after 4 years, at the savings rate.
 
+6. **Investment "today" figures** (found 27 Nov 2026 while adding the "Already investing?" card;
+   the card shows what the full tracker below already showed, nothing was changed in the maths):
+   - PPF and SSY with monthly, quarterly or half-yearly deposits: the status counts the whole
+     year's deposit from day one of each account year, so a new monthly depositor sees a full
+     year deposited. PPF also stops at 15 years whatever the chosen period, and its maturity date
+     is opening date + 15 years (the real one is 1 April after 15 full financial years).
+   - RD: the status credits interest at quarter ends while the schedule accrues monthly
+     (₹5,000 × 12 months at 6.7%: tracker maturity ₹62,555, main result ₹62,210).
+   - FD: the status uses a 365-day basis, so its maturity value differs by a few rupees from the
+     main result. Post Office TD "value today" includes yearly interest already paid out.
+   - EPF and NPS (`LiveInvestmentTracker`): the period is retirement age minus current age counted
+     from the past start date, so time left and the projected value are off. Simple interest: the
+     tracker ignores the interest-free switch. These screens did not get the card for this reason.
+   - Goal Planner: today's value assumes today's recommended SIP was paid since the start date.
+   - POMIS: the tracker saves the uncapped amount while the status uses the capped one.
+7. **Screen title "My Loans"** is "मेरे ऋण" (hi) and "నా రుణాలు" (te), the bookish word; the new
+   card's buttons follow the title. If the owner prefers "लोन" / "లోన్లు", change the title and the
+   two buttons (`tracker.save`, `tracker.openSaved`) together.
+
 ## App issues found during the SEO programme (17 Nov 2026) — open, not shown on any website page
 
 6. **RD live status overstates maturity** — `investmentStatusEngine.calculateRdStatus` compounds whole

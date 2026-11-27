@@ -5,10 +5,11 @@ import { ArrowLeft, Info, Share2, Save, Check, Download, FileText, Landmark, Che
 import { motion, AnimatePresence } from 'framer-motion';
 import { nativeShare } from '../utils/nativeShare';
 import NumberInput from '../components/NumberInput';
-import DateInput from '../components/DateInput';
+import TrackerStartCard, { TrackerFullSection } from '../components/TrackerStartCard';
 import LiveStatusCard from '../components/LiveStatusCard';
 import DisclaimerComponent from '../components/DisclaimerComponent';
 import { calculatePpfStatus, type PpfStatusInput } from '../utils/investmentStatusEngine';
+import { todayStr } from '../utils/dateUtils';
 
 import { formatINR } from '../utils/calculations';
 import { amountInWords } from '../utils/uiLocale';
@@ -292,15 +293,21 @@ export default function AdvancedPPFCalculator() {
                     <NumberInput label={t('ppf.investmentPeriod')} value={years} onChange={setYears}
                         min={PPF_LOCK_IN_YEARS} max={50} suffix={` ${t('ppf.years')}`}
                         helperText={t('ppf.minYearsHelper', { min: PPF_LOCK_IN_YEARS, ext: PPF_EXTENSION_YEARS })} />
-                    <div>
-                        <label className="text-muted-foreground text-xs font-medium mb-1 block">{t('ppf.accountOpeningDate')}</label>
-                        <DateInput
-                            value={ppfOpenDate}
-                            onChange={setPpfOpenDate}
-                            max={new Date().toISOString().slice(0, 10)}
-                            className="w-full bg-white dark:bg-card border border-slate-200 dark:border-border rounded-xl px-4 py-3 text-slate-900 dark:text-foreground text-sm font-semibold focus:outline-none"
-                        />
-                    </div>
+                    {/* ── Already investing? (entry to the live tracker) ── */}
+                    <TrackerStartCard
+                        kind="investment"
+                        calculatorId="ppf"
+                        date={ppfOpenDate}
+                        onDateChange={setPpfOpenDate}
+                        maxDate={todayStr()}
+                        dateLabel={t('ppf.accountOpeningDate')}
+                        figures={ppfStatus ? [
+                            { label: t('ppf.deposited'), value: formatINR(ppfStatus.totalDeposited) },
+                            { label: t('tracker.valueToday', "Today's value"), value: formatINR(ppfStatus.balanceToday), tone: 'good' },
+                            { label: t('ppf.interestLabel'), value: formatINR(ppfStatus.interestEarned), tone: 'good' },
+                        ] : undefined}
+                        detailsId="tracker-full"
+                    />
                 </div>
 
                 {/* Annual Contribution Banner */}
@@ -451,6 +458,9 @@ export default function AdvancedPPFCalculator() {
                     gradient="from-emerald-600 via-teal-500 to-cyan-600"
                 />
 
+                {/* The opening date is entered once, in the card under the investment period; this is the full view. */}
+                <div className={ppfStatus ? undefined : 'mb-5'}>
+                <TrackerFullSection active={!!ppfStatus} kind="investment">
                 {ppfStatus && (
                     <div className="mb-5">
                         <LiveStatusCard
@@ -479,6 +489,8 @@ export default function AdvancedPPFCalculator() {
                         />
                     </div>
                 )}
+                </TrackerFullSection>
+                </div>
 
                 <DisclaimerComponent module="ppf" />
                 <CalculatorInfoModal isOpen={showInfo} onClose={() => setShowInfo(false)} calculatorTitle={t('ppf.title')} />
