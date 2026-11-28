@@ -1960,9 +1960,6 @@ export default function BudgetTab() {
                     { label: t('expenses.fixedExpenses'), value: totalFixed, color: theme.accentExpense, sign: '\u2212' },
                     { label: t('expenses.categoryBudgetLimits'), value: totalCategoryLimits, color: theme.accentGold, sign: '\u2212' },
                   ];
-                  if (totalInvestments > 0) {
-                    rows.push({ label: t('expenses.investments'), value: totalInvestments, color: theme.accentInvestment, sign: '\u2212' });
-                  }
                   if (subscriptionMonthlyTotal > 0) {
                     rows.push({
                       label: t('expenses.subscriptions', 'Subscriptions'),
@@ -1971,6 +1968,8 @@ export default function BudgetTab() {
                       sign: '\u2212',
                     });
                   }
+                  // Investments last, always (also at ₹0), right above "Cash left after investments" (owner, 28 Nov 2026).
+                  rows.push({ label: t('expenses.investments'), value: totalInvestments, color: theme.accentInvestment, sign: '\u2212' });
 
                   return (
                     <>
@@ -2000,16 +1999,16 @@ export default function BudgetTab() {
                         initial={{ opacity: 0, scale: 0.95 }}
                         animate={{ opacity: 1, scale: 1 }}
                         transition={{ delay: 0.25 }}
-                        className="flex justify-between items-center py-2 px-3 rounded-xl"
+                        className="flex justify-between items-center gap-3 py-2 px-3 rounded-xl"
                         style={{
                           backgroundColor: unallocatedTrue >= 0 ? theme.bgIncome : theme.bgExpense,
                         }}
                       >
-                        <span className="font-bold text-sm" style={{ color: theme.textPrimary }}>
-                          {unallocatedTrue >= 0 ? t('expenses.estSavings') : t('expenses.overallocated')}
+                        <span className="font-bold text-sm leading-tight break-words min-w-0" style={{ color: theme.textPrimary }}>
+                          {unallocatedTrue >= 0 ? t('expenses.cashLeft', 'Cash left after investments') : t('expenses.overallocated')}
                         </span>
                         <span
-                          className="font-bold text-sm"
+                          className="font-bold text-sm flex-shrink-0"
                           style={{ color: unallocatedTrue >= 0 ? theme.accentIncome : theme.accentExpense }}
                         >
                           {unallocatedTrue >= 0 ? '+' : ''}{fmtINR(unallocatedTrue)}

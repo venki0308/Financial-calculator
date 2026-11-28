@@ -133,7 +133,11 @@ export default function Home() {
     // Compute effective current balance from the SAME data source as BudgetTab:
     // 1. If user has bank accounts, sum their balances
     // 2. Otherwise derive from budget income - fixed expenses - actual spending
-    const effectiveBalance = useMemo(() => {
+    // { value, invested }: invested is set only when the value is worked out from the budget
+    // (income less fixed costs, spending and investments). Then the tile is labelled
+    // "Cash left after investments" and shows the month's investments under it (owner,
+    // 28 Nov 2026); a total of the user's bank accounts keeps "Current Balance".
+    const balance = useMemo((): { value: number; invested: number | null } => {
         // Salary-cycle aware "this month" window. With the default month
         // start day (1) getMonthRange(0) yields exactly the calendar month:
         // key === 'YYYY-MM' of today and start/end are the calendar month
@@ -147,7 +151,7 @@ export default function Home() {
         // Priority 1: sum of bank account balances (if user has set up accounts)
         const accounts = getAllAccounts();
         if (accounts.length > 0) {
-            return accounts.reduce((s, a) => s + a.manualBalance, 0);
+            return { value: accounts.reduce((s, a) => s + a.manualBalance, 0), invested: null };
         }
 
         // Priority 2: derive from expenseStorage budget (same as BudgetTab)
@@ -161,10 +165,12 @@ export default function Home() {
             // Cash balance = income − fixed − expenses − investments (invested
             // money left the wallet too). Can go negative when the user has
             // overspent — show the real number.
-            return fallbackIncome - budgetFixed - summary.totalExpenses - summary.totalInvestments;
+            return { value: fallbackIncome - budgetFixed - summary.totalExpenses - summary.totalInvestments, invested: summary.totalInvestments };
         }
-        return 0;
+        return { value: 0, invested: null };
     }, [monthlyIncome]);
+    const effectiveBalance = balance.value;
+    const cashLeft = balance.invested !== null;
 
     // Monthly income shown on the MY BUDGET card — expenseStorage is authoritative
     // (BudgetTab saves there), old Zustand store is fallback for legacy users.
@@ -335,25 +341,28 @@ export default function Home() {
                     <button onClick={() => navigate('/expenses')} className="text-brand-purple text-xs font-bold">{t('home.viewAll')}</button>
                 </div>
                 <div className="grid grid-cols-2 gap-3">
-                    <button type="button" className="p-4 rounded-2xl bg-card border border-border group active:scale-95 transition-transform cursor-pointer text-left min-w-0" onClick={() => navigate('/expenses')}>
+                    <button type="button" className="p-4 rounded-2xl bg-card border border-border group active:scale-95 transition-transform cursor-pointer text-left min-w-0 flex flex-col" onClick={() => navigate('/expenses')}>
                         <div className="flex items-center justify-between mb-2">
                             <div className="w-7 h-7 rounded-lg bg-indigo-50 dark:bg-brand-purple/10 flex items-center justify-center text-brand-purple">
                                 <Wallet size={14} />
                             </div>
                             <ChevronRight size={14} className="text-muted-foreground" />
                         </div>
-                        <p className="text-[10px] text-muted-foreground uppercase font-bold tracking-tighter">{t('home.currentBalance')}</p>
-                        <p className="text-lg font-bold text-foreground mt-0.5 break-words">{formatINR(effectiveBalance)}</p>
+                        {/* Label, then the month's investments, then the amount at the bottom: both tiles keep
+                            their amounts on one line whatever the label length (the reports' order too). */}
+                        <p className={`text-[10px] text-muted-foreground uppercase font-bold tracking-tighter leading-tight break-words ${cashLeft ? '' : 'flex-1'}`}>{cashLeft ? t('expenses.cashLeft') : t('home.currentBalance')}</p>
+                        {cashLeft && <p className="text-[10px] text-muted-foreground font-semibold break-words mt-1 flex-1">{t('expenses.investmentsLabel')}: {formatINR(balance.invested ?? 0)}</p>}
+                        <p className="text-base min-[400px]:text-lg font-bold text-foreground mt-0.5 break-words tabular-nums">{formatINR(effectiveBalance)}</p>
                     </button>
-                    <button type="button" className="p-4 rounded-2xl bg-card border border-border group active:scale-95 transition-transform cursor-pointer text-left min-w-0" onClick={() => navigate('/expenses')}>
+                    <button type="button" className="p-4 rounded-2xl bg-card border border-border group active:scale-95 transition-transform cursor-pointer text-left min-w-0 flex flex-col" onClick={() => navigate('/expenses')}>
                         <div className="flex items-center justify-between mb-2">
                             <div className="w-7 h-7 rounded-lg bg-emerald-50 dark:bg-brand-green/10 flex items-center justify-center text-brand-green">
                                 <TrendingUp size={14} />
                             </div>
                             <ChevronRight size={14} className="text-muted-foreground" />
                         </div>
-                        <p className="text-[10px] text-muted-foreground uppercase font-bold tracking-tighter">{t('home.monthlyIncome')}</p>
-                        <p className="text-lg font-bold text-foreground mt-0.5 break-words">{formatINR(displayMonthlyIncome)}</p>
+                        <p className="text-[10px] text-muted-foreground uppercase font-bold tracking-tighter leading-tight break-words flex-1">{t('home.monthlyIncome')}</p>
+                        <p className="text-base min-[400px]:text-lg font-bold text-foreground mt-0.5 break-words tabular-nums">{formatINR(displayMonthlyIncome)}</p>
                     </button>
                 </div>
             </section>

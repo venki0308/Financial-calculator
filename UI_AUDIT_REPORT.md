@@ -286,6 +286,33 @@ Income less expenses less investments was called "Net Savings" (also "Net Saved"
 | Custom PDF, boxes, cash flow, day table | Net Savings, Net Saved | Cash left after investments |
 | Excel | the entries only | the entries as before, plus a Summary sheet: Income, Expenses, Investments, Cash left after investments for the same period, with the signs of the entries sheet so the four lines add up |
 
-The report texts are in all six languages (`pdfReport.netSavings`, `estNetSavings`, `net`, `rule503020Note`): Telugu "పెట్టుబడుల తర్వాత మిగిలిన డబ్బు", Hindi "निवेश के बाद बचा पैसा", Tamil "முதலீடுகளுக்குப் பிறகு மீதமுள்ள பணம்", Kannada "ಹೂಡಿಕೆಗಳ ನಂತರ ಉಳಿದ ಹಣ", Malayalam "നിക്ഷേപങ്ങൾക്ക് ശേഷം ബാക്കിയുള്ള പണം". The PDF and the Excel are written in English in every app language (the PDF font cannot draw Indian scripts), so the files show the English text. The Monthly tab of the expense tracker screen has its own "Net Savings" text (`expenses.netSavings`), which was not part of this change.
+The report texts are in all six languages (`pdfReport.netSavings`, `estNetSavings`, `net`, `rule503020Note`): Telugu "పెట్టుబడుల తర్వాత మిగిలిన డబ్బు", Hindi "निवेश के बाद बचा पैसा", Tamil "முதலீடுகளுக்குப் பிறகு மீதமுள்ள பணம்", Kannada "ಹೂಡಿಕೆಗಳ ನಂತರ ಉಳಿದ ಹಣ", Malayalam "നിക്ഷേപങ്ങൾക്ക് ശേഷം ബാക്കിയുള്ള പണം". The PDF and the Excel are written in English in every app language (the PDF font cannot draw Indian scripts), so the files show the English text. The screens followed in step 5.
 
 Checked by `node scripts/qa-exports.mjs` (96 points, all pass): the figure, Investments right above it in every table (3 tables) and before it on page 1, no old wording left, and the Excel Summary lines, order and sums. All seven expense report types were saved again and searched: no "Net Savings", "Net Saved" or "Net" label remains; the business report keeps "Net" for a business's profit, which has no investments in it.
+
+### 5. Expense screens match the reports (owner, 28 Nov 2026)
+
+The same figure on the screens now has the same name, from one new text `expenses.cashLeft` (the report wording, in all six languages), with Investments next to it where the screen has room.
+
+| Screen | Before | Now |
+|---|---|---|
+| Daily | Earned, Spent, Net (three columns) | two by two: Earned, Spent; Invested, Cash left after investments |
+| Weekly | Earned, Invested, Daily Avg, Net Saved | Earned, Daily Avg; Invested, Cash left after investments (icon 24 px so "investments" fits whole at 1.3x) |
+| Monthly | Total Invested row only when above ₹0, then Net Savings | Total Invested always (₹0 too), then Cash left after investments |
+| Yearly, annual tiles | Total Investments, Total Savings | Total Investments, Cash left after investments |
+| Yearly, month list totals | Total, income, expenses, Net | Total, income, expenses; then a line: Investments, Cash left after investments |
+| Reports, Last 6 Months | Income, Expenses, Net (income less expenses only: 57.5K for November) | two by two: Income, Expenses; Investments, Cash left after investments (47.5K for November, the same figure as the Monthly tab and the PDF) |
+| Reports, custom range card | Income, Expenses, Net | two by two: Income, Expenses; Investments, Cash left after investments |
+| Budget, monthly summary | ... Investments (only when above ₹0), Subscriptions, Est. Savings | ... Subscriptions, Investments (always), Cash left after investments |
+| Home, My Budget tile | Current Balance | "Cash left after investments" with "Investments: ₹…" under it when the figure is worked out from the budget; "Current Balance" when it is the total of the bank accounts the user added |
+
+Not changed: the business tracker ("Net" is a business's profit, with no investments), Bank Accounts ("Net" is the total of the account balances), the search results line ("Net" of the matched entries), Net Worth (assets less debts), and the savings rate, which still counts investments as savings.
+
+Two small faults seen while checking the new label at 1.3x, both already there before, fixed because they sit in the same tiles: on Home "₹1,20,000" broke as "₹1,20,00 / 0" in Telugu (the two amounts are one size smaller below 400 px wide), and in the Yearly totals row the Telugu "Total" ran into the amount (the label now takes its own width).
+
+Checks:
+
+- `node scripts/qa-ui-audit.mjs --only =home,=expenses-budget,=expenses-daily,=expenses-weekly,=expenses-monthly,=expenses-yearly,=expenses-reports,=expenses-reports-download,=budget-tracker --layout-themes dark,light --out release-evidence/ui-audit/cash-left`: 9 views, dark and light, English, plus English at 1.3x and Telugu at 1.3x in both themes (54 visits, 54 screenshots): 0 high, 0 medium, no layout finding, no finding on the new texts. Screenshots: `release-evidence/ui-audit/cash-left/<theme>[-en-1.3x|-te-1.3x]/`.
+- Home without bank accounts (the case the sample profile does not show): English and Telugu, dark and light, 1.3x: label, Investments line and amount right (₹47,475 = income less fixed costs, spending and investments), both amounts on one line, no overflow (`release-evidence/ui-audit/cash-left/home-no-accounts/`).
+- Android emulator, new section F2 of `scripts/emulator/emu-ui-native.mjs`: Home and every expense view (28 views: 7 screens, English and Telugu, dark and light, system font 1.3x): the label shows, no sideways scroll, no clipped text. The whole emulator script: 80 of 80; loan tracker regression (`emu-tracker.mjs`): 70 of 70. Screenshots: `release-evidence/ui-audit/android/F2-*.png`.
+- `npm run qa`: all 18 audits pass.

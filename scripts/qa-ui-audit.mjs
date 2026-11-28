@@ -12,6 +12,9 @@
 //                                                        English, Telugu at 1.3× for layout; exit code 1 when a high or
 //                                                        medium finding is not in scripts/ui-audit/allow.json
 //   --jobs <n>                                           pages measured at the same time in the one browser (default 5)
+//   --only expenses,=home                                several filters (any matches); "=slug" is an exact screen slug
+//   --layout-themes dark,light                           the 1.3× English and Telugu passes in each theme (default: dark only),
+//                                                        with screenshots in <out>/<theme>-en-1.3x and <out>/<theme>-te-1.3x
 //
 // Needs dist/ from "npm run build:web" and Google Chrome. Writes <out>/report.json (every finding),
 // <out>/summary.md (totals, findings grouped by root cause, worst screens) and <out>/<theme>/<screen>--<state>.jpg.
@@ -41,6 +44,9 @@ const ONLY = value('only', '');
 const JOBS = Math.max(1, Math.min(8, Number(value('jobs', 5)) || 5));
 const OUT = path.resolve(ROOT, value('out', CI ? 'release-evidence/ui-audit/ci' : 'release-evidence/ui-audit/after'));
 const LAYOUT_THEME = THEMES.includes('dark') ? 'dark' : THEMES[0];
+// --layout-themes dark,light: the 1.3× English pass and the Telugu 1.3× pass run (with screenshots) in each
+// of these themes instead of only the first one.
+const LAYOUT_THEMES = (() => { const l = String(value('layout-themes', '')).split(',').map((s) => s.trim()).filter((t) => THEMES.includes(t)); return l.length ? l : [LAYOUT_THEME]; })();
 const FONT_SCALE = 1.3;
 const ALLOW_FILE = path.join(ROOT, 'scripts', 'ui-audit', 'allow.json');
 
@@ -110,6 +116,7 @@ async function runScreen(prof, base, screen, pass, statics) {
                 await page.evaluate(applyFontScale, FONT_SCALE);
                 await page.waitForTimeout(180);
                 record((await page.evaluate(auditPage, { theme: pass.theme, contrast: false, touch: false, controls: false, charts: false })).findings, { ...meta, scale: FONT_SCALE });
+                if (SHOTS) { const file = path.join(OUT, `${pass.theme}-en-${FONT_SCALE}x`, `${screen.slug}--${pass.state}.jpg`); await shoot(page, file); }
             }
         }
         for (const e of [...new Set(prof.errors)]) { failure(meta, 'medium', `uncaught error on this screen: ${e}`); log.notes.push(`uncaught: ${e}`); }
@@ -355,7 +362,9 @@ async function main() {
     let startedAt = Date.now();
     const inventory = writeInventory();
     for (const p of inventory.problems) console.log(`inventory problem: ${p}`);
-    const match = (item) => !ONLY || item.route.includes(ONLY) || item.slug.includes(ONLY) || item.name.toLowerCase().includes(ONLY.toLowerCase());
+    // --only a,b,=slug: any of the words (route, slug or name contains it); "=slug" matches that slug exactly.
+    const ONLY_LIST = String(ONLY || '').split(',').map((x) => x.trim()).filter(Boolean);
+    const match = (item) => !ONLY_LIST.length || ONLY_LIST.some((o) => (o.startsWith('=') ? item.slug === o.slice(1) : item.route.includes(o) || item.slug.includes(o) || item.name.toLowerCase().includes(o.toLowerCase())));
     const screens = inventory.screens.filter(match);
     const overlays = OVERLAYS.filter((o) => match({ route: o.route, slug: `overlay-${o.slug}`, name: o.name }));
     if (!screens.length && !overlays.length) throw new Error(`nothing matches --only ${ONLY}`);
@@ -365,7 +374,7 @@ async function main() {
     const units = [];
     const chunk = (list, size) => { const out = []; for (let i = 0; i < list.length; i += size) out.push(list.slice(i, i + size)); return out; };
     for (const theme of THEMES) for (const state of ['empty', 'results']) {
-        const pass = { theme, state, lang: 'en', fontScale: !CI && theme === LAYOUT_THEME && state === 'results' };
+        const pass = { theme, state, lang: 'en', fontScale: !CI && LAYOUT_THEMES.includes(theme) && state === 'results' };
         const tasks = [
             ...screens.filter((s) => s.states.includes(state)).map((screen) => ({ type: 'screen', screen })),
             ...overlays.filter((o) => o.state === state && !o.profile).map((overlay) => ({ type: 'overlay', overlay })),
@@ -373,8 +382,10 @@ async function main() {
         for (const part of chunk(tasks, 34)) units.push({ label: `${theme}/${state}`, profile: { theme, lang: 'en', seeded: state === 'results' }, pass, tasks: part });
         for (const overlay of overlays.filter((o) => o.state === state && o.profile)) units.push({ label: `${theme}/${state}/${overlay.slug}`, profile: { theme, lang: 'en', seeded: state === 'results', ...overlay.profile }, pass, tasks: [{ type: 'overlay', overlay }] });
     }
-    const tePass = { theme: LAYOUT_THEME, state: 'results', lang: 'te', layoutOnly: true };
-    for (const part of chunk(screens.filter((s) => s.states.includes('results')).map((screen) => ({ type: 'screen', screen })), 34)) units.push({ label: `${LAYOUT_THEME}/results/te`, profile: { theme: LAYOUT_THEME, lang: 'te', seeded: true }, pass: tePass, tasks: part });
+    for (const layoutTheme of LAYOUT_THEMES) {
+        const tePass = { theme: layoutTheme, state: 'results', lang: 'te', layoutOnly: true };
+        for (const part of chunk(screens.filter((s) => s.states.includes('results')).map((screen) => ({ type: 'screen', screen })), 34)) units.push({ label: `${layoutTheme}/results/te`, profile: { theme: layoutTheme, lang: 'te', seeded: true }, pass: tePass, tasks: part });
+    }
     units.sort((a, b) => b.tasks.length - a.tasks.length);
 
     const meta = { date: new Date().toISOString().slice(0, 16).replace('T', ' ') + ' UTC', mode: CI ? 'ci (no screenshots)' : SHOTS ? 'full' : 'full, no screenshots', screens: screens.length, overlays: overlays.length };

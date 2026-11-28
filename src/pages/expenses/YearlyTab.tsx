@@ -414,7 +414,8 @@ function AnnualSummaryCard({ summary, theme, t }: AnnualSummaryCardProps) {
       bg: theme.bgInvestment,
     },
     {
-      label: t('expenses.totalSavings'),
+      // Income less expenses less investments, right after the Total Investments tile (owner, 28 Nov 2026).
+      label: t('expenses.cashLeft', 'Cash left after investments'),
       value: fmtINR(summary.netSavings),
       icon: '\uD83C\uDFE6',
       color: summary.netSavings >= 0 ? theme.accentIncome : theme.accentExpense,
@@ -465,7 +466,7 @@ function AnnualSummaryCard({ summary, theme, t }: AnnualSummaryCardProps) {
           >
             <div className="flex items-center gap-1.5 mb-1">
               <span className="text-sm">{item.icon}</span>
-              <span className="text-[10px] font-semibold" style={{ color: theme.textSecondary }}>
+              <span className="text-[10px] font-semibold leading-tight break-words min-w-0" style={{ color: theme.textSecondary }}>
                 {item.label}
               </span>
             </div>
@@ -647,7 +648,7 @@ function MonthByMonthSection({ monthlySummaries, yearSummary, currentMonth, them
         className="flex items-center gap-2 mt-3 pt-3 px-2"
         style={{ borderTop: `2px solid ${theme.borderSubtle}` }}
       >
-        <span className="text-[11px] font-extrabold w-8 flex-shrink-0" style={{ color: theme.textPrimary }}>
+        <span className="text-[11px] font-extrabold min-w-[2rem] flex-shrink-0 mr-1" style={{ color: theme.textPrimary }}>
           {t('expenses.total')}
         </span>
         <div className="flex-1 flex items-center justify-between">
@@ -657,13 +658,20 @@ function MonthByMonthSection({ monthlySummaries, yearSummary, currentMonth, them
           <span className="text-xs font-extrabold" style={{ color: theme.accentExpense }}>
             {fmtINRShort(yearSummary.totalExpenses)}
           </span>
-          <span
-            className="text-xs font-extrabold"
-            style={{ color: yearSummary.netSavings >= 0 ? theme.accentIncome : theme.accentExpense }}
-          >
-            {t('expenses.netTotal')}: {fmtINRShort(yearSummary.netSavings)}
-          </span>
         </div>
+      </div>
+      {/* Investments, then what is left after them (owner, 28 Nov 2026); on their own line so the
+          long label never squeezes the income and expense columns above. */}
+      <div className="flex flex-wrap items-center justify-end gap-x-4 gap-y-1 mt-1.5 px-2 text-right">
+        <span className="text-[11px] font-bold" style={{ color: theme.accentInvestment }}>
+          {t('expenses.investmentsLabel', 'Investments')}: {fmtINRShort(yearSummary.totalInvestments)}
+        </span>
+        <span
+          className="text-[11px] font-extrabold"
+          style={{ color: yearSummary.netSavings >= 0 ? theme.accentIncome : theme.accentExpense }}
+        >
+          {t('expenses.cashLeft', 'Cash left after investments')}: {fmtINRShort(yearSummary.netSavings)}
+        </span>
       </div>
     </div>
   );

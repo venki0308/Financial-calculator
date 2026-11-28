@@ -335,7 +335,9 @@ export default function DailyTab() {
           boxShadow: et.shadowCard,
         }}
       >
-        <div className="grid grid-cols-3 gap-3">
+        {/* Two by two: Earned, Spent; then Invested right before "Cash left after investments"
+            (owner, 28 Nov 2026). Each cell is a column so the amounts line up when a label wraps. */}
+        <div className="grid grid-cols-2 gap-3 [&>div]:flex [&>div]:flex-col [&>div]:justify-between">
           {/* Earned */}
           <div className="text-center">
             <div className="flex items-center justify-center gap-1.5 mb-1">
@@ -386,18 +388,43 @@ export default function DailyTab() {
             </p>
           </div>
 
-          {/* Net */}
+          {/* Invested */}
           <div className="text-center">
             <div className="flex items-center justify-center gap-1.5 mb-1">
               <span
-                className="block rounded-full"
+                className="block rounded-full flex-shrink-0"
+                style={{
+                  width: 8, height: 8,
+                  backgroundColor: et.accentInvestment,
+                }}
+              />
+              <span className="text-[11px] font-medium" style={{ color: et.textMuted }}>
+                {t('expenses.invested', 'Invested')}
+              </span>
+            </div>
+            <p
+              className="text-lg font-extrabold"
+              style={{
+                color: et.accentInvestment,
+                fontVariantNumeric: 'tabular-nums',
+              }}
+            >
+              {fmtINR(todayInvestment)}
+            </p>
+          </div>
+
+          {/* Cash left after investments */}
+          <div className="text-center">
+            <div className="flex items-center justify-center gap-1.5 mb-1">
+              <span
+                className="block rounded-full flex-shrink-0"
                 style={{
                   width: 8, height: 8,
                   backgroundColor: todayNet >= 0 ? et.accentIncome : et.accentExpense,
                 }}
               />
-              <span className="text-[11px] font-medium" style={{ color: et.textMuted }}>
-                {t('expenses.net', 'Net')}
+              <span className="text-[11px] font-medium leading-tight" style={{ color: et.textMuted }}>
+                {t('expenses.cashLeft', 'Cash left after investments')}
               </span>
             </div>
             <p

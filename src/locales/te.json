@@ -696,6 +696,7 @@
     "noEntriesWeek": "ఈ వారం ఎంట్రీలు లేవు",
     "cashFlow": "నగదు ప్రవాహం",
     "netSavings": "నికర పొదుపు",
+    "cashLeft": "పెట్టుబడుల తర్వాత మిగిలిన డబ్బు",
     "savingsRateLabel": "పొదుపు రేటు",
     "investmentRateLabel": "పెట్టుబడి రేటు",
     "budgetVsActualTitle": "బడ్జెట్ vs వాస్తవం",

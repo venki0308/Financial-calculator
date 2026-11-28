@@ -613,13 +613,13 @@ const FLOWS = [
             }
             if (s.want('expenses-monthly')) {
                 await tab(3);
-                await s.snap('expenses-monthly', 'Expense tracker, Monthly tab (November 2026): income, expenses, invested, net savings and spending calendar');
+                await s.snap('expenses-monthly', 'Expense tracker, Monthly tab (November 2026): income, expenses, invested, cash left after investments and spending calendar');
                 if (s.facts) {
                     const L = await s.lines();
                     s.facts.expenses = {
                         month: L.find(l => /^[A-Z][a-z]+ 20\d\d$/.test(l)) || null,
                         income: pick(L, 'Total Income'), spent: unsigned(pick(L, 'Total Expenses')), invested: unsigned(pick(L, 'Total Invested')),
-                        savings: pick(L, 'Net Savings'), savingsRate: pick(L, 'Savings Rate', /%/),
+                        savings: pick(L, 'Cash left after investments'), savingsRate: pick(L, 'Savings Rate', /%/),
                         topCategory: pick(L, 'Spending by Category', /[A-Za-z]{3}/), topCategoryAmount: pick(L, 'Spending by Category'),
                         budget: pick(L, ['Budget vs Actual', 'Budget']), budgetResult: L.find(l => /under budget|over budget/.test(l)) || null,
                     };

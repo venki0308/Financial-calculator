@@ -441,6 +441,14 @@ export default function WeeklyTab({ refreshKey = 0, onEditEntry }: WeeklyTabProp
               icon: <Wallet size={14} />,
             },
             {
+              label: t('expenses.dailyAverage', 'Daily Avg'),
+              value: fmtINR(canonicalExpenses / dailyAvgDivisor),
+              color: et.accentGold,
+              bg: `${et.accentGold}12`,
+              icon: <BarChart3 size={14} />,
+            },
+            // Invested right before "Cash left after investments" (owner, 28 Nov 2026).
+            {
               label: t('expenses.invested', 'Invested'),
               value: fmtINR(summary.totalInvestments),
               color: et.accentInvestment,
@@ -448,14 +456,7 @@ export default function WeeklyTab({ refreshKey = 0, onEditEntry }: WeeklyTabProp
               icon: <TrendingUp size={14} />,
             },
             {
-              label: t('expenses.dailyAverage', 'Daily Avg'),
-              value: fmtINR(canonicalExpenses / dailyAvgDivisor),
-              color: et.accentGold,
-              bg: `${et.accentGold}12`,
-              icon: <BarChart3 size={14} />,
-            },
-            {
-              label: t('expenses.netSaved', 'Net Saved'),
+              label: t('expenses.cashLeft', 'Cash left after investments'),
               value: fmtINR(canonicalWeekNet),
               color: canonicalWeekNet >= 0 ? et.accentIncome : et.accentExpense,
               bg: canonicalWeekNet >= 0 ? et.bgIncome : et.bgExpense,
@@ -464,17 +465,18 @@ export default function WeeklyTab({ refreshKey = 0, onEditEntry }: WeeklyTabProp
           ].map((stat) => (
             <div
               key={stat.label}
-              className="rounded-xl px-3 py-2.5 flex items-center gap-2.5"
+              className="rounded-xl px-2.5 py-2.5 flex items-center gap-2"
               style={{ backgroundColor: stat.bg }}
             >
+              {/* 24 px icon: leaves room for "investments" as one word at 1.3× font on a 360 px screen. */}
               <div
-                className="w-7 h-7 rounded-lg flex items-center justify-center flex-shrink-0"
+                className="w-6 h-6 rounded-lg flex items-center justify-center flex-shrink-0"
                 style={{ backgroundColor: `${stat.color}20`, color: stat.color }}
               >
                 {stat.icon}
               </div>
               <div className="min-w-0">
-                <p className="text-[10px] font-medium" style={{ color: et.textSecondary }}>
+                <p className="text-[10px] font-medium leading-tight break-words" style={{ color: et.textSecondary }}>
                   {stat.label}
                 </p>
                 <p className="text-sm font-bold truncate" style={{ color: stat.color }}>

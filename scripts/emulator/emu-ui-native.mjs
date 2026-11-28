@@ -218,6 +218,39 @@ try {
             if (!ok) note({ screen: route, theme: 'dark', lang, scale: 1.3, issue: `sideways ${r.sideways}px; clipped: ${r.clipped.join(' | ')}`, severity: r.sideways > 0 ? 'high' : 'medium' });
         }
     }
+
+    // ───────── F2. Expense screens at 1.3×: "Cash left after investments" (owner, 28 Nov 2026) ─────────
+    // English and Telugu, dark and light, with the sample month of expenses and no bank accounts, so Home
+    // shows the worked-out figure. Each view: no sideways scroll, no clipped text, the label is there.
+    const EXPENSE_VIEWS = [['/', 'home'], ['/expenses?tab=budget', 'budget'], ['/expenses?tab=daily', 'daily'], ['/expenses?tab=weekly', 'weekly'], ['/expenses?tab=monthly', 'monthly'], ['/expenses?tab=yearly', 'yearly'], ['/expenses?tab=reports', 'reports']];
+    const LAYOUT_JS = `(() => { const out = { sideways: document.documentElement.scrollWidth - innerWidth, clipped: [] };
+        for (const e of document.querySelectorAll('h1,h2,h3,h4,p,span,button,label,a,div')) {
+            if (!e.firstChild || [...e.childNodes].every(n => n.nodeType !== 3 || !n.textContent.trim())) continue;
+            const cs = getComputedStyle(e); const r = e.getBoundingClientRect(); if (r.width < 4 || r.height < 4 || cs.visibility === 'hidden') continue;
+            let sc = false; for (let p = e.parentElement; p && !sc; p = p.parentElement) { const ps = getComputedStyle(p); if (/auto|scroll/.test(ps.overflowX) && p.scrollWidth > p.clientWidth + 4) sc = true; }
+            if (sc) continue;
+            const hid = /hidden|clip/.test(cs.overflowX + cs.overflowY);
+            const ell = cs.textOverflow === 'ellipsis' || cs.webkitLineClamp !== 'none';
+            if (hid && !ell && (e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 2)) out.clipped.push(e.textContent.trim().slice(0, 40));
+            else if (r.right > innerWidth + 1 && r.left < innerWidth) out.clipped.push('off-screen: ' + e.textContent.trim().slice(0, 40));
+        }
+        out.clipped = [...new Set(out.clipped)].slice(0, 6); return out; })()`;
+    const { EXPENSES } = await import('../../tools/marketing/demo-data.mjs');
+    for (const lang of ['en', 'te']) for (const dark of [true, false]) {
+        const theme = dark ? 'dark' : 'light';
+        s.close(); s = await boot(lang, dark);
+        s = await reloadWith(s, `localStorage.setItem('fincalix_entries', ${JSON.stringify(JSON.stringify(EXPENSES.entries))}); localStorage.setItem('fincalix_budgets', ${JSON.stringify(JSON.stringify(EXPENSES.budgets))}); localStorage.removeItem('fincalix_accounts')`);
+        const label = loc[lang].expenses.cashLeft;
+        for (const [route, slug] of EXPENSE_VIEWS) {
+            await go(s, route); await sleep(2600);
+            const r = await s.evaluate(LAYOUT_JS);
+            const has = await s.evaluate(`document.body.textContent.includes(${JSON.stringify(label)})`);
+            shot(`F2-${lang}-${theme}-${slug}`);
+            const ok = r.sideways <= 0 && r.clipped.length === 0 && has;
+            check(`font 1.3×, ${lang}, ${theme}: ${route} shows "${label}", no sideways scroll, no clipped text`, ok, ok ? '' : `label ${has ? 'shown' : 'MISSING'}; sideways ${r.sideways}px; clipped: ${r.clipped.join(' | ')}`);
+            if (!ok) note({ screen: route, theme, lang, scale: 1.3, issue: `label ${has ? 'shown' : 'missing'}; sideways ${r.sideways}px; clipped: ${r.clipped.join(' | ')}`, severity: r.sideways > 0 ? 'high' : 'medium' });
+        }
+    }
 } finally {
     adb('shell', 'settings', 'put', 'system', 'font_scale', '1.0');
 }

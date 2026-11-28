@@ -524,10 +524,9 @@ export default function MonthlyTab({ refreshKey = 0, onEditEntry }: MonthlyTabPr
           )}
         </div>
 
-        {/* Total Invested row — money routed into investments also leaves
-            the wallet, so it's shown as an outflow before Net Savings.
-            Hidden when the user has no investments to keep the card clean. */}
-        {summary.totalInvestments > 0 && (
+        {/* Total Invested row: money put into investments also leaves the wallet, so it is
+            shown right before "Cash left after investments", always, also at ₹0 (owner, 28 Nov 2026). */}
+        {(
           <div className="flex items-center justify-between mb-2.5">
             <div className="flex items-center gap-2.5">
               <div
@@ -541,7 +540,7 @@ export default function MonthlyTab({ refreshKey = 0, onEditEntry }: MonthlyTabPr
               </span>
             </div>
             <span className="text-sm font-bold" style={{ color: accentInvestment }}>
-              -{fmtINR(summary.totalInvestments)}
+              {summary.totalInvestments > 0 ? '-' : ''}{fmtINR(summary.totalInvestments)}
             </span>
           </div>
         )}
@@ -556,9 +555,9 @@ export default function MonthlyTab({ refreshKey = 0, onEditEntry }: MonthlyTabPr
           </div>
         </div>
 
-        {/* Net Saved */}
-        <div className="flex items-center justify-between mb-3">
-          <div className="flex items-center gap-2.5">
+        {/* Cash left after investments */}
+        <div className="flex items-center justify-between gap-3 mb-3">
+          <div className="flex items-center gap-2.5 min-w-0">
             <div
               className="w-7 h-7 rounded-lg flex items-center justify-center"
               style={{
@@ -569,12 +568,12 @@ export default function MonthlyTab({ refreshKey = 0, onEditEntry }: MonthlyTabPr
             >
               <PiggyBank size={14} style={{ color: isPositiveSavings ? accentIncome : accentExpense }} />
             </div>
-            <span className="text-xs font-bold" style={{ color: textPrimary }}>
-              {t('expenses.netSavings')}
+            <span className="text-xs font-bold leading-tight break-words min-w-0" style={{ color: textPrimary }}>
+              {t('expenses.cashLeft', 'Cash left after investments')}
             </span>
           </div>
           <span
-            className="text-lg font-extrabold"
+            className="text-lg font-extrabold flex-shrink-0"
             style={{ color: isPositiveSavings ? accentIncome : accentExpense }}
           >
             {isPositiveSavings ? '' : '-'}{fmtINR(Math.abs(netSavings))}

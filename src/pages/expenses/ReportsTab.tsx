@@ -78,6 +78,8 @@ interface MonthSnapshot {
   shortLabel: string;
   income: number;
   expenses: number;
+  investments: number;
+  /** Income less expenses less investments ("Cash left after investments", as in the PDF). */
   savings: number;
   savingsRate: number;
   hasData: boolean;
@@ -194,7 +196,8 @@ export default function ReportsTab() {
         shortLabel: MONTH_NAMES[range.month - 1],
         income: summary.totalIncome,
         expenses: summary.totalExpenses,
-        savings: summary.netSavings,
+        investments: summary.totalInvestments,
+        savings: summary.cashBalance,
         savingsRate: summary.savingsRate,
         hasData: entries.length > 0,
       });
@@ -1383,7 +1386,8 @@ export default function ReportsTab() {
 
                         {m.hasData ? (
                           <>
-                            <div className="grid grid-cols-3 gap-2 mb-2">
+                            {/* Income, Expenses; then Investments right before "Cash left after investments" (owner, 28 Nov 2026). */}
+                            <div className="grid grid-cols-2 gap-x-3 gap-y-2 mb-2">
                               <div>
                                 <span className="text-[9px] font-medium block" style={{ color: theme.textMuted }}>{t('expenses.incomeLabel')}</span>
                                 <span className="text-[11px] font-bold" style={{ color: theme.accentIncome }}>{fmtINRShort(m.income)}</span>
@@ -1393,7 +1397,11 @@ export default function ReportsTab() {
                                 <span className="text-[11px] font-bold" style={{ color: theme.accentExpense }}>{fmtINRShort(m.expenses)}</span>
                               </div>
                               <div>
-                                <span className="text-[9px] font-medium block" style={{ color: theme.textMuted }}>{t('expenses.netTotal')}</span>
+                                <span className="text-[9px] font-medium block" style={{ color: theme.textMuted }}>{t('expenses.investmentsLabel', 'Investments')}</span>
+                                <span className="text-[11px] font-bold" style={{ color: theme.accentInvestment }}>{fmtINRShort(m.investments)}</span>
+                              </div>
+                              <div>
+                                <span className="text-[9px] font-medium block leading-tight" style={{ color: theme.textMuted }}>{t('expenses.cashLeft', 'Cash left after investments')}</span>
                                 <span className="text-[11px] font-bold" style={{ color: m.savings >= 0 ? theme.accentIncome : theme.accentExpense }}>
                                   {fmtINRShort(m.savings)}
                                 </span>
@@ -1735,7 +1743,8 @@ export default function ReportsTab() {
                     {customRangeDays} {t('expenses.days')}
                   </span>
                 </div>
-                <div className="grid grid-cols-3 gap-2">
+                {/* Income, Expenses; then Investments right before "Cash left after investments" (owner, 28 Nov 2026). */}
+                <div className="grid grid-cols-2 gap-x-3 gap-y-2">
                   <div>
                     <span className="text-[9px] block" style={{ color: theme.textMuted }}>
                       {t('expenses.incomeLabel')}
@@ -1754,7 +1763,15 @@ export default function ReportsTab() {
                   </div>
                   <div>
                     <span className="text-[9px] block" style={{ color: theme.textMuted }}>
-                      {t('expenses.netTotal')}
+                      {t('expenses.investmentsLabel', 'Investments')}
+                    </span>
+                    <span className="text-xs font-bold" style={{ color: theme.accentInvestment }}>
+                      {fmtINRShort(customRangeSummary.totalInvestments)}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="text-[9px] block leading-tight" style={{ color: theme.textMuted }}>
+                      {t('expenses.cashLeft', 'Cash left after investments')}
                     </span>
                     <span
                       className="text-xs font-bold"

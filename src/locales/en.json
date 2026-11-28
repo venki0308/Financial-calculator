@@ -692,6 +692,7 @@
     "noEntriesWeek": "No entries this week",
     "cashFlow": "Cash Flow",
     "netSavings": "Net Savings",
+    "cashLeft": "Cash left after investments",
     "savingsRateLabel": "Savings Rate",
     "investmentRateLabel": "Investment Rate",
     "budgetVsActualTitle": "Budget vs Actual",
