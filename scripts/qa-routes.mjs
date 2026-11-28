@@ -1310,6 +1310,10 @@ const describeFx = (fx) => [fx.downloads.length ? `${fx.downloads.length} file(s
 const ACTION_PREPARE = {
     '/calculator/scientific': async (page) => { await page.locator('button:text-is("7")').first().click({ timeout: 2000 }).catch(() => {}); await page.waitForTimeout(150); },
 };
+/** Clear or delete controls that act without a question on purpose, by the owner's decision. */
+const NO_QUESTION_OK = [
+    { route: '/notifications', label: /^Clear all$/i, why: 'owner, 28 Nov 2026: leave as is; notifications are not saved records' },
+];
 /** Stores the app itself rewrites at start-up or on a restore (run stamps, the notification list, the safety copy): not restored user data. */
 const RESTORE_OWN = /scheduler|notification|snapshot|backup|feature-flags|remote_?config|export_notice|recently_used|__/i;
 let lastBackup = '';
@@ -1477,7 +1481,9 @@ async function actScreen(S, browser, scr) {
                     if (fx.moved && !realPaths.has(fx.after.path) && !lib.findRoute(table, fx.after.path)) p.unshift('not a route');
                     const did = fx.stored.length > 0 || fx.changed || fx.moved || fx.reloaded;
                     check(S, `${what} ${asked ? 'asks first, then does it' : 'does it at once'} (${describeFx(fx)})`, did && !p.length && (!asked || !!fx.yes), { ...base, expected: asked ? 'after "yes": the item is gone and the screen works' : 'the item is gone or the screen changes, and the screen works', actual: `${asked ? `yes button: "${fx.yes || 'none found'}"; ` : ''}${describeFx(fx)}${p.length ? ' — ' + p.join('; ') : ''}`, cause: p[0] ? p[0].split(':')[0] : 'a delete control does nothing', effect: 'the user cannot remove the item, or lands on a broken screen' });
-                    if (!asked && fx.stored.length && /\b(delete|clear|reset|erase)\b/i.test(d.label)) rec(S, 'warn', `${what}: deletes stored data without asking`, { ...base, expected: 'a question before stored data is deleted', actual: `stored: ${fx.stored.join(', ')}`, cause: 'a delete without a confirmation', effect: 'one wrong tap removes data' });
+                    const decided = NO_QUESTION_OK.find((x) => x.route === scr.route && x.label.test(d.label));
+                    if (!asked && fx.stored.length && decided) rec(S, 'info', `${what}: clears at once (${decided.why})`, { ...base, kind: 'decided' });
+                    else if (!asked && fx.stored.length && /\b(delete|clear|reset|erase)\b/i.test(d.label)) rec(S, 'warn', `${what}: deletes stored data without asking`, { ...base, expected: 'a question before stored data is deleted', actual: `stored: ${fx.stored.join(', ')}`, cause: 'a delete without a confirmation', effect: 'one wrong tap removes data' });
                     if (fx.moved && !fx.reloaded && !fx.after.lost) {
                         // The deleted item's own screen must not come back broken.
                         await goBack(page);

@@ -29,7 +29,8 @@ Makes the live loan tracker easy to find. The number is 1.3.2 (24) because it co
   - "Delete Tracker" on a saved loan or goal now asks first (the same sheet as on My Loans); Android Back closes the question.
   - PDF reports of every calculator: white headings on a darker green, the footer note in dark grey at 7 pt, legend figures in whole rupees.
   - Expense report PDF: green, red, purple and amber figures and the small grey labels in darker shades that pass 4.5:1 on white and on the soft boxes; bars that carry a white percentage are darker; the spending calendar uses dark figures at 6.5 pt on every day.
-  - Expense Excel: the payment method in words (UPI, Net Banking) instead of the stored code; investments are negative like expenses, so the amount column adds up to the Net Savings of the PDF.
+  - Expense Excel: the payment method in words (UPI, Net Banking) instead of the stored code; investments are negative like expenses, so the amount column adds up to the PDF's "Cash left after investments".
+  - Expense reports (owner, 28 Nov 2026): "Net Savings" / "Net Saved" / "Net" is now "Cash left after investments" in every PDF, always right after an Investments line or box, so investing does not read as losing savings; figures and signs unchanged. The Excel gains a Summary sheet with the same four lines. Texts in all 6 languages.
   - New audits: `node scripts/qa-exports.mjs` (part of `npm run qa`) opens one PDF and one Excel each from EMI, SIP and the expense report and checks figures, legends, colours and readability; `scripts/qa-routes.mjs` has a new section `actions` that clicks every delete, export and share control the crawl used to leave out.
 - All new text in English, Hindi, Telugu, Tamil, Kannada and Malayalam.
 

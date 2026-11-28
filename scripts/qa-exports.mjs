@@ -39,6 +39,8 @@ const OUT = 'release-evidence/ui-audit/documents';
 const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'fincalix-docs-'));
 const DPI = 220;                      // pages are measured at this resolution
 const AA = 4.5, AA_LARGE = 3, MIN_PT = 6.5;
+/** Income less expenses less investments in the expense report (src/locales/en.json pdfReport.netSavings). */
+const CASH_LEFT = JSON.parse(fs.readFileSync('src/locales/en.json', 'utf8')).pdfReport.netSavings;
 
 // ── Results ─────────────────────────────────────────────────────────────────
 const results = [];
@@ -478,13 +480,21 @@ async function expensePair(cap) {
     check(`expense PDF: Total Income is Rs. ${inr(income)} (sum of the month's income entries)`, num(cell('Total Income')) === income, `the file says ${cell('Total Income')}`);
     check(`expense PDF: Logged Expenses is Rs. ${inr(spent)} (sum of the month's expense entries)`, num(cell('Logged Expenses')) === spent, `the file says ${cell('Logged Expenses')}`);
     check(`expense PDF: Investments is Rs. ${inr(invested)}`, num(cell('Investments')) === invested, `the file says ${cell('Investments')}`);
-    check(`expense PDF: Net Savings is Rs. ${inr(net)} (income less expenses less investments)`, num(cell('Net Savings')) === net, `the file says ${cell('Net Savings')}`);
+    check(`expense PDF: ${CASH_LEFT} is Rs. ${inr(net)} (income less expenses less investments)`, num(cell(CASH_LEFT)) === net, `the file says ${cell(CASH_LEFT)}`);
+    // Wherever the figure appears in a table, Investments is the line right above it (owner, 28 Nov 2026).
+    const above = [];
+    for (const pg of rows) pg.rows.forEach((r, i) => { if (r[0] === CASH_LEFT) above.push(i > 0 ? pg.rows[i - 1][0] : '(none)'); });
+    check(`expense PDF: every table line "${CASH_LEFT}" has Investments right above it (${above.length} tables)`, above.length >= 3 && above.every((a) => a === 'Investments'), `lines above: ${above.join(', ')}`);
+    const oldWords = rows.flatMap((pg) => pg.rows.flat()).filter((c) => /^Net( Sav| Saved|$)/i.test(c) || /Net savings/i.test(c));
+    check('expense PDF: the old wording (Net, Net Saved, Net Savings) is gone', oldWords.length === 0, oldWords.slice(0, 5).join(' | '));
     check(`expense PDF: Savings Rate is ${(100 * (net + invested) / income).toFixed(1)}% (savings and investments over income)`, Math.abs(num(cell('Savings Rate')) - 100 * (net + invested) / income) < 0.06, `the file says ${cell('Savings Rate')}`);
     check(`expense PDF: the entry counts are right (${mine.filter((e) => e.type === 'income').length} income, ${mine.filter((e) => e.type === 'expense').length} expenses)`, num(cell('Total Income', 2)) === mine.filter((e) => e.type === 'income').length && num(cell('Logged Expenses', 2)) === mine.filter((e) => e.type === 'expense').length, `${cell('Total Income', 2)} | ${cell('Logged Expenses', 2)}`);
     const p1 = words[0];
     const img1 = pages[0];
     const firstPage = p1.words.map((w) => w.text).join(' ');
     check('expense PDF: the four boxes on page 1 show the same figures', [income, spent, invested, net].every((v) => firstPage.includes(inr(v))), firstPage.slice(0, 200));
+    const at = (t) => firstPage.indexOf(t);
+    check('expense PDF: on page 1 the TOTAL INVESTED box comes right before CASH LEFT AFTER INVESTMENTS', at('TOTAL INVESTED') >= 0 && at('CASH LEFT AFTER') > at('TOTAL INVESTED') && !/NET SAVINGS/.test(firstPage), firstPage.slice(0, 240));
     check('expense PDF: the figures are the ones on the screen', [income, spent].every((v) => cap.screens.expense.text.replace(/\s/g, '').includes(inr(v)) || cap.screens.expense.text.includes(`${(v / 1000).toFixed(1)}K`) || cap.screens.expense.text.includes(`${(v / 100000).toFixed(1)}L`)), 'income and expenses of the month are not on the Reports screen');
     // Colour meaning: income green, expenses red (the same as on the screen).
     const scale1 = img1.w / p1.width;
@@ -530,7 +540,20 @@ async function expensePair(cap) {
     const wrong = body.map((r, i) => { const e = inRange.find((x) => x.date === r[0] && x.description === r[3] && x.amount === Math.abs(r[5])); return !e ? `row ${i + 2} is not an entry` : r[1] !== cap1(e.type) ? `row ${i + 2}: type ${r[1]}` : (e.type === 'income' ? r[5] !== e.amount : r[5] !== -e.amount) ? `row ${i + 2} (${e.type}): amount ${r[5]}` : ''; }).filter(Boolean);
     check('expense Excel: every row is an entry with its date, type and amount; money going out (expenses and investments) is negative', wrong.length === 0, wrong.slice(0, 4).join('; '));
     const monthSum = body.filter((r) => String(r[0]).startsWith(month)).reduce((a, r) => a + r[5], 0);
-    check(`expense Excel: the amount column of ${month} adds up to the Net Savings of the PDF (Rs. ${inr(net)})`, monthSum === net, `the column adds up to ${inr(monthSum)}`);
+    check(`expense Excel: the amount column of ${month} adds up to "${CASH_LEFT}" of the PDF (Rs. ${inr(net)})`, monthSum === net, `the column adds up to ${inr(monthSum)}`);
+    // The Summary sheet: the PDF's lines for the same period, with the signs of the Results sheet.
+    const summ = book.sheet('Summary');
+    if (check('expense Excel: a Summary sheet is there', !!summ, book.sheets.map((x) => x.name).join(', '))) {
+        const lines = summ.rows.filter((r) => r.length >= 2 && typeof r[1] === 'number');
+        const sumType = (t) => inRange.filter((e) => e.type === t).reduce((a, e) => a + e.amount, 0);
+        const want = [['Income', sumType('income')], ['Expenses', -sumType('expense')], ['Investments', -sumType('investment')]];
+        want.push([CASH_LEFT, want.reduce((a, w) => a + w[1], 0)]);
+        check(`expense Excel: the Summary lines are ${want.map((w) => w[0]).join(', ')}, in that order, Investments right above ${CASH_LEFT}`, lines.length === 4 && lines.every((r, i) => r[0] === want[i][0]), lines.map((r) => r[0]).join(', '));
+        check(`expense Excel: the Summary figures are the sums of the entries from ${from} to ${to} (${want.map((w) => inr(w[1])).join(', ')})`, lines.length === 4 && lines.every((r, i) => Math.abs(r[1] - want[i][1]) < 0.01), lines.map((r) => r[1]).join(', '));
+        const colSum = body.reduce((a, r) => a + r[5], 0);
+        check(`expense Excel: "${CASH_LEFT}" on the Summary equals the sum of the Results amount column (${inr(colSum)})`, lines.length === 4 && Math.abs(lines[3][1] - colSum) < 0.01, `Summary ${lines[3] && lines[3][1]}, column ${colSum}`);
+        check('expense Excel: the Summary names its period', String((summ.rows[0] || [])[1] || '').includes(from) && String((summ.rows[0] || [])[1] || '').includes(to), JSON.stringify(summ.rows[0]));
+    }
     check('expense Excel: the amounts are numbers, so they can be summed', body.every((r) => typeof r[5] === 'number'));
     check('expense Excel: the payment method is written in words (UPI, Net Banking), not as an internal code', body.every((r) => !/_/.test(String(r[4])) && (String(r[4]) === '' || /^[A-Z]/.test(String(r[4])))), [...new Set(body.map((r) => r[4]))].join(', '));
     check(`expense Excel: headings name the columns (${sheet.rows[0].join(', ')})`, sheet.rows[0].length === 6);

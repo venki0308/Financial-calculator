@@ -349,7 +349,9 @@ export const exportToPDF = async (
 export const exportToExcel = async (
     headers: string[],
     data: (string | number)[][],
-    filename: string
+    filename: string,
+    /** More sheets after "Results" (the expense report's Summary): rows as written, numbers stay numbers. */
+    extraSheets: Array<{ name: string; rows: (string | number)[][]; widths?: number[] }> = [],
 ): Promise<void> => {
     try {
         const parseCell = (cell: string | number): string | number => {
@@ -381,6 +383,11 @@ export const exportToExcel = async (
         ws['!cols'] = colWidths.map(w => ({ wch: w }));
 
         XLSX.utils.book_append_sheet(wb, ws, 'Results');
+        for (const sheet of extraSheets) {
+            const extra = XLSX.utils.aoa_to_sheet(sanitizeAoa(sheet.rows));
+            if (sheet.widths) extra['!cols'] = sheet.widths.map(w => ({ wch: w }));
+            XLSX.utils.book_append_sheet(wb, extra, sheet.name.slice(0, 31));
+        }
 
         const xlsxFilename = filename.endsWith('.xlsx') ? filename : `${filename}.xlsx`;
 

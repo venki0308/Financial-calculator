@@ -89,6 +89,11 @@ const INCOME_INK: [number, number, number] = [21, 128, 61];     // green-700
 const EXPENSE_INK: [number, number, number] = [185, 28, 28];    // red-700
 const INVESTMENT_INK: [number, number, number] = [109, 40, 217]; // violet-700
 const WARN_INK: [number, number, number] = [161, 98, 7];        // yellow-700
+
+// Income less expenses less investments. Named so that investing does not read as losing savings
+// (owner, 28 Nov 2026), and always shown right after an "Investments" line or box. The monthly
+// report takes the same text from pdfReport.netSavings (en.json); the other reports use this.
+const CASH_LEFT = 'Cash left after investments';
 const TEXT: [number, number, number] = [30, 41, 59];            // slate-800
 const HEADER_TEXT: [number, number, number] = [255, 255, 255];  // white
 const BORDER: [number, number, number] = [226, 232, 240];       // slate-200
@@ -629,7 +634,9 @@ export function drawStatBoxes(
         doc.setTextColor(...MUTED);
         doc.setFontSize(7);
         doc.setFont('helvetica', 'normal');
-        doc.text(s(b.label.toUpperCase()), x + 4, yPos + 7);
+        // A long label ("Cash left after investments" in a row of four) wraps to two lines inside its box.
+        const labelLines = (doc.splitTextToSize(s(b.label.toUpperCase()), boxWidth - 8) as string[]).slice(0, 2);
+        doc.text(labelLines, x + 4, labelLines.length > 1 ? yPos + 5 : yPos + 7);
 
         doc.setTextColor(...t.text);
         doc.setFontSize(13);
@@ -1343,16 +1350,16 @@ export async function generateDailyPDF(data: DailyReportData): Promise<void> {
     yPos = drawStatBoxes(doc, [
         { label: 'Total Earned', value: formatINR(summary.totalIncome), tone: 'income' },
         { label: 'Total Spent', value: formatINR(summary.totalExpenses), tone: 'expense' },
-        { label: 'Net', value: formatINR(summary.cashBalance), tone: summary.cashBalance >= 0 ? 'income' : 'expense' },
     ], yPos);
-
-    if (summary.totalInvestments > 0) {
-        yPos = drawStatBoxes(doc, [
-            { label: 'Invested Today', value: formatINR(summary.totalInvestments), tone: 'investment' },
-            { label: 'Active Entries', value: String(summary.entryCount), tone: 'neutral' },
-            { label: 'Categories Used', value: String(summary.expenseByCategory.length + summary.incomeByCategory.length), tone: 'neutral' },
-        ], yPos);
-    }
+    // Investments first, then what is left after them.
+    yPos = drawStatBoxes(doc, [
+        { label: 'Invested Today', value: formatINR(summary.totalInvestments), tone: 'investment' },
+        { label: CASH_LEFT, value: formatINR(summary.cashBalance), tone: summary.cashBalance >= 0 ? 'income' : 'expense' },
+    ], yPos);
+    yPos = drawStatBoxes(doc, [
+        { label: 'Active Entries', value: String(summary.entryCount), tone: 'neutral' },
+        { label: 'Categories Used', value: String(summary.expenseByCategory.length + summary.incomeByCategory.length), tone: 'neutral' },
+    ], yPos);
 
     // ── SECTION 1: TRANSACTION LOG ──────────────────────────────────────
     yPos = drawSectionHeader(doc, `All Transactions - ${fullDate(data.date)}`, yPos);
@@ -1643,7 +1650,7 @@ export async function generateWeeklyPDF(data: WeeklyReportData): Promise<void> {
         { label: 'Total Income', value: formatINR(summary.totalIncome), tone: 'income' },
         { label: 'Total Expenses', value: formatINR(canonicalWeekExpenses), tone: 'expense' },
         { label: 'Total Invested', value: formatINR(summary.totalInvestments), tone: 'investment' },
-        { label: 'Net Saved', value: formatINR(canonicalWeekNet), tone: canonicalWeekNet >= 0 ? 'income' : 'expense' },
+        { label: CASH_LEFT, value: formatINR(canonicalWeekNet), tone: canonicalWeekNet >= 0 ? 'income' : 'expense' },
     ], yPos);
 
     yPos = drawStatBoxes(doc, [
@@ -1683,11 +1690,11 @@ export async function generateWeeklyPDF(data: WeeklyReportData): Promise<void> {
     dayBody.push(['TOTAL', '', formatINR(totalI), formatINR(totalE), formatINR(totalIn), formatINR(totalI - totalE - totalIn)]);
 
     table(doc, autoTable, {
-        // "Net Saved" = Income - Expenses - Investments (cash actually left).
+        // "Cash left after investments" = Income less Expenses less Investments.
         // Investments count as savings only for the Savings Rate metric.
-        // The TOTAL row at the bottom matches the headline "Net Saved" stat
+        // The TOTAL row at the bottom matches the headline "Cash left after investments" stat
         // box for consistency.
-        head: [['Day', 'Date', 'Income', 'Expenses', 'Investments', 'Net Saved']],
+        head: [['Day', 'Date', 'Income', 'Expenses', 'Investments', CASH_LEFT]],
         body: dayBody,
         startY: yPos,
         headerHook,
@@ -1945,7 +1952,7 @@ export async function generateMonthlyPDF(data: MonthlyReportData): Promise<void>
     ], yPos);
     yPos = drawStatBoxes(doc, [
         { label: l('totalInvested', 'Total Invested'), value: formatINR(summary.totalInvestments), tone: 'investment' },
-        { label: l('netSavings', 'Net Savings'), value: formatINR(effectiveNetSavings), tone: effectiveNetSavings >= 0 ? 'income' : 'expense' },
+        { label: l('netSavings', CASH_LEFT), value: formatINR(effectiveNetSavings), tone: effectiveNetSavings >= 0 ? 'income' : 'expense' },
     ], yPos);
 
     // Savings Rate badge + progress bar
@@ -2027,7 +2034,7 @@ export async function generateMonthlyPDF(data: MonthlyReportData): Promise<void>
         ]);
     }
     cashFlowBody.push([l('investments', 'Investments'), formatINR(summary.totalInvestments), summary.totalIncome > 0 ? l('ofIncome', `${investPct.toFixed(1)}% of income`).replace('{{pct}}', investPct.toFixed(1)) : lEntries(summary.investmentCount)]);
-    cashFlowBody.push([l('netSavings', 'Net Savings'), formatINR(effectiveNetSavings), effectiveNetSavings >= 0 ? l('positive', 'Positive') : l('negative', 'Negative')]);
+    cashFlowBody.push([l('netSavings', CASH_LEFT), formatINR(effectiveNetSavings), effectiveNetSavings >= 0 ? l('positive', 'Positive') : l('negative', 'Negative')]);
     cashFlowBody.push([l('savingsRate', 'Savings Rate'), `${effectiveSavingsRate.toFixed(1)}%`, l('target20', 'Target: 20%')]);
 
     table(doc, autoTable, {
@@ -2072,7 +2079,7 @@ export async function generateMonthlyPDF(data: MonthlyReportData): Promise<void>
                     // "More invested than planned" is good (isIncome direction),
                     // but the zero-actual message must not say "No income logged".
                     [l('investments', 'Investments'), formatINR(plannedInvestments), formatINR(summary.totalInvestments), varianceLabel(plannedInvestments, summary.totalInvestments, true, 'No investments logged')],
-                    [l('estNetSavings', 'Est. / Net Savings'), formatINR(estSavings), formatINR(effectiveNetSavings), varianceLabel(estSavings, effectiveNetSavings, true)],
+                    [l('estNetSavings', CASH_LEFT), formatINR(estSavings), formatINR(effectiveNetSavings), varianceLabel(estSavings, effectiveNetSavings, true)],
                 ],
                 startY: yPos,
                 headerHook,
@@ -2234,7 +2241,7 @@ export async function generateMonthlyPDF(data: MonthlyReportData): Promise<void>
                 [l('income', 'Income'), formatINR(summary.totalIncome), formatINR(prevSummary.totalIncome), fmtChg(summary.totalIncome, prevSummary.totalIncome)],
                 [l('totalExpenses', 'Total Expenses'), formatINR(effectiveExpenses), formatINR(prevEffExp), fmtChg(effectiveExpenses, prevEffExp)],
                 [l('investments', 'Investments'), formatINR(summary.totalInvestments), formatINR(prevSummary.totalInvestments), fmtChg(summary.totalInvestments, prevSummary.totalInvestments)],
-                [l('netSavings', 'Net Savings'), formatINR(effectiveNetSavings), formatINR(prevEffNet), fmtChg(effectiveNetSavings, prevEffNet)],
+                [l('netSavings', CASH_LEFT), formatINR(effectiveNetSavings), formatINR(prevEffNet), fmtChg(effectiveNetSavings, prevEffNet)],
                 [l('savingsRate', 'Savings Rate'), `${effectiveSavingsRate.toFixed(1)}%`, `${prevSR.toFixed(1)}%`, `${(effectiveSavingsRate - prevSR).toFixed(1)}pp`],
             ],
             startY: yPos,
@@ -2384,7 +2391,7 @@ export async function generateMonthlyPDF(data: MonthlyReportData): Promise<void>
         wBody.push([l('total', 'TOTAL'), '', formatINR(wI), formatINR(wE), formatINR(wIn), formatINR(wI - wE - wIn)]);
 
         table(doc, autoTable, {
-            head: [[l('week', 'Week'), l('period', 'Period'), l('income', 'Income'), l('expenses', 'Expenses'), l('investments', 'Investments'), l('net', 'Net')]],
+            head: [[l('week', 'Week'), l('period', 'Period'), l('income', 'Income'), l('expenses', 'Expenses'), l('investments', 'Investments'), l('net', CASH_LEFT)]],
             body: wBody,
             startY: yPos,
             headerHook,
@@ -3581,7 +3588,7 @@ export async function generateAnnualPDF(data: AnnualReportData): Promise<void> {
     ]);
 
     table(doc, autoTable, {
-        head: [['Month', 'Income', 'Expenses', 'Investments', 'Net Savings', 'Savings Rate']],
+        head: [['Month', 'Income', 'Expenses', 'Investments', CASH_LEFT, 'Savings Rate']],
         body: monthBody,
         startY: yPos,
         headerHook,
@@ -3865,7 +3872,7 @@ export async function generateCustomPDF(data: CustomReportData): Promise<void> {
     ], yPos);
     yPos = drawStatBoxes(doc, [
         { label: 'Total Invested', value: formatINR(summary.totalInvestments), tone: 'investment' },
-        { label: 'Net Savings', value: formatINR(summary.cashBalance), tone: summary.cashBalance >= 0 ? 'income' : 'expense' },
+        { label: CASH_LEFT, value: formatINR(summary.cashBalance), tone: summary.cashBalance >= 0 ? 'income' : 'expense' },
     ], yPos);
     yPos = drawStatBoxes(doc, [
         { label: 'Days', value: String(days), tone: 'neutral' },
@@ -3881,7 +3888,7 @@ export async function generateCustomPDF(data: CustomReportData): Promise<void> {
             ['Total Income', formatINR(summary.totalIncome), entriesLabel(summary.incomeCount)],
             ['Total Expenses', formatINR(summary.totalExpenses), entriesLabel(summary.expenseCount)],
             ['Investments', formatINR(summary.totalInvestments), entriesLabel(summary.investmentCount)],
-            ['Net Savings', formatINR(summary.cashBalance), summary.cashBalance >= 0 ? 'Positive' : 'Negative'],
+            [CASH_LEFT, formatINR(summary.cashBalance), summary.cashBalance >= 0 ? 'Positive' : 'Negative'],
             ['Savings Rate', `${summary.savingsRate.toFixed(1)}%`, 'Target: 20%'],
         ],
         startY: yPos,
@@ -3917,11 +3924,11 @@ export async function generateCustomPDF(data: CustomReportData): Promise<void> {
         });
         dayBody.push(['TOTAL', formatINR(dI), formatINR(dE), formatINR(dIn), formatINR(dI - dE - dIn)]);
         table(doc, autoTable, {
-            // "Net Saved" = Income - Expenses - Investments (cash actually
-            // left). The row totals tie back to the headline "Net Savings"
+            // "Cash left after investments" = Income less Expenses less Investments (cash actually
+            // left). The row totals tie back to the headline "Cash left after investments"
             // stat (summary.cashBalance) at the top of the report; only the
             // Savings Rate metric still treats investments as savings.
-            head: [['Date', 'Income', 'Expenses', 'Investments', 'Net Saved']],
+            head: [['Date', 'Income', 'Expenses', 'Investments', CASH_LEFT]],
             body: dayBody,
             startY: yPos,
             headerHook,

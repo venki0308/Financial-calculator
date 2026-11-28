@@ -240,11 +240,11 @@ What the actions section found (131 controls on 100 screens):
 | Screen | Issue found by running them | Severity | Fixed? | How |
 |---|---|---|---|---|
 | Saved loan, saved goal (`/my-loans/<id>`) | "Delete Tracker" deleted the loan or goal on one tap, without a question (the list on My Loans already asked) | medium | Yes | the same question sheet as on My Loans; Cancel keeps the data; Android Back closes it (emulator check E3) |
-| Notifications | "Clear all" removes every notification without a question | low | No | notifications are not saved records; a question here would be one more tap for a harmless action. Say the word and it asks |
+| Notifications | "Clear all" removes every notification without a question | low | No | owner's decision, 28 Nov 2026: leave as is (notifications are not saved records) |
 
 ### 3. Exported documents: EMI, SIP and the expense report
 
-`node scripts/qa-exports.mjs` (now part of `npm run qa`) saves one PDF and one Excel each from the three screens, opens them and checks 88 points: every figure against an independent calculation, each legend against its chart, every word of every page for contrast and size, and the workbooks cell by cell. The workbooks are also opened in Microsoft Excel and printed. Evidence: `release-evidence/ui-audit/documents/index.html` (every PDF page, the Excel pages, the screen each file came from, and the measured colours).
+`node scripts/qa-exports.mjs` (now part of `npm run qa`) saves one PDF and one Excel each from the three screens, opens them and checks 96 points: every figure against an independent calculation, each legend against its chart, every word of every page for contrast and size, and the workbooks cell by cell. The workbooks are also opened in Microsoft Excel and printed. Evidence: `release-evidence/ui-audit/documents/index.html` (every PDF page, the Excel pages, the screen each file came from, and the measured colours).
 
 | Document | Issue | Severity | Fixed? | How |
 |---|---|---|---|---|
@@ -271,3 +271,21 @@ Left as it is, with the reason:
 - In the EMI and SIP Excel the summary amounts are text with "INR"; the schedule and the yearly table are numbers.
 - Printed in black and white, blue and green (SIP) or blue and amber (EMI) slices are close in grey (1.4:1 and 1.6:1). The legend gives each value in figures, so nothing is lost, but the slices carry no label of their own.
 - `exportUtils.ts` still holds three PDF builders that no screen calls (an older loan, overdraft and expense report). They were not changed.
+
+### 4. Expense report wording (owner, 28 Nov 2026)
+
+Income less expenses less investments was called "Net Savings" (also "Net Saved" and "Net"), which made investing read as losing savings. In every expense report PDF (daily, weekly, monthly, annual, custom) it is now "Cash left after investments", and an Investments line or box comes right before it every time. The figures and their signs are unchanged.
+
+| Where | Before | Now |
+|---|---|---|
+| Daily PDF, top boxes | Earned, Spent, Net; Invested only on days with an investment, in a later row | Earned, Spent; then Invested Today and Cash left after investments, always |
+| Weekly PDF, boxes and day table | Net Saved | Cash left after investments, right after Invested / Investments |
+| Monthly PDF, boxes, cash flow, budget plan, month comparison, week table | Net Savings, Est. / Net Savings, Net | Cash left after investments, Investments right above it |
+| Monthly PDF, 50/30/20 note | Savings = Net savings + investments | Savings = cash left after investments + investments |
+| Annual PDF, month table | Net Savings | Cash left after investments |
+| Custom PDF, boxes, cash flow, day table | Net Savings, Net Saved | Cash left after investments |
+| Excel | the entries only | the entries as before, plus a Summary sheet: Income, Expenses, Investments, Cash left after investments for the same period, with the signs of the entries sheet so the four lines add up |
+
+The report texts are in all six languages (`pdfReport.netSavings`, `estNetSavings`, `net`, `rule503020Note`): Telugu "పెట్టుబడుల తర్వాత మిగిలిన డబ్బు", Hindi "निवेश के बाद बचा पैसा", Tamil "முதலீடுகளுக்குப் பிறகு மீதமுள்ள பணம்", Kannada "ಹೂಡಿಕೆಗಳ ನಂತರ ಉಳಿದ ಹಣ", Malayalam "നിക്ഷേപങ്ങൾക്ക് ശേഷം ബാക്കിയുള്ള പണം". The PDF and the Excel are written in English in every app language (the PDF font cannot draw Indian scripts), so the files show the English text. The Monthly tab of the expense tracker screen has its own "Net Savings" text (`expenses.netSavings`), which was not part of this change.
+
+Checked by `node scripts/qa-exports.mjs` (96 points, all pass): the figure, Investments right above it in every table (3 tables) and before it on page 1, no old wording left, and the Excel Summary lines, order and sums. All seven expense report types were saved again and searched: no "Net Savings", "Net Saved" or "Net" label remains; the business report keeps "Net" for a business's profit, which has no investments in it.

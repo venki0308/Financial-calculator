@@ -112,6 +112,7 @@ Both themes must pass WCAG AA on every screen: `node scripts/qa-ui-audit.mjs --c
 - Navigation: back arrows go back (`navigate(-1)`, with a `replace` fallback when the screen was opened directly, as in `LoanDetail.tsx`); never push the parent list as a new screen. Outside links go through `openExternal()`. `node scripts/qa-routes.mjs --ci` checks every route, alias, search result and back arrow.
 - A control that deletes saved data (a loan, a goal, a card, a business, a budget, everything) asks first with the app's own sheet or dialog, and Cancel keeps the data; the `actions` section of `scripts/qa-routes.mjs` clicks every such control.
 - Exported PDFs follow the same rules as the screens: text at 4.5:1 or more and 6.5 pt or more (ink shades such as `INCOME_INK` in `expenseReportPDF.ts`; the lighter shades only for bars, dots and slices with nothing written on them), principal blue, interest amber, returns green, figures in whole rupees. `node scripts/qa-exports.mjs` measures it.
+- In the expense reports (PDF and Excel), income less expenses less investments is "Cash left after investments" (`pdfReport.netSavings`; `CASH_LEFT` in `expenseReportPDF.ts`), never "Net Savings", and an Investments line or box always comes right before it (owner, 28 Nov 2026).
 - Evidence: `release-evidence/ui-audit/index.html` (git-ignored) is the contact sheet of every screen in both themes, with before/after pairs.
 
 ### State layer: Zustand stores (`src/store/`)

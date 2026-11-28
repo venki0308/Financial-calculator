@@ -353,7 +353,7 @@ export default function ReportsTab() {
             totalIncome: te('pdfReport.totalIncome', 'Total Income'),
             totalExpenses: te('pdfReport.totalExpenses', 'Total Expenses'),
             totalInvested: te('pdfReport.totalInvested', 'Total Invested'),
-            netSavings: te('pdfReport.netSavings', 'Net Savings'),
+            netSavings: te('pdfReport.netSavings', 'Cash left after investments'),
             savingsRateLabel: te('pdfReport.savingsRateLabel', 'Savings Rate:'),
             cashFlowActual: te('pdfReport.cashFlowActual', '{{month}} Cash Flow (Actual)'),
             loggedExpenses: te('pdfReport.loggedExpenses', 'Logged Expenses'),
@@ -379,7 +379,7 @@ export default function ReportsTab() {
             variance: te('pdfReport.variance', 'Variance'),
             income: te('pdfReport.income', 'Income'),
             fixedCategoryBudgets: te('pdfReport.fixedCategoryBudgets', 'Fixed + Category Budgets'),
-            estNetSavings: te('pdfReport.estNetSavings', 'Est. / Net Savings'),
+            estNetSavings: te('pdfReport.estNetSavings', 'Cash left after investments'),
             budgetPlanNote: te('pdfReport.budgetPlanNote', ''),
             budgetSetup: te('pdfReport.budgetSetup', 'Your Budget Setup - {{month}}'),
             fixedMonthlyExpenses: te('pdfReport.fixedMonthlyExpenses', 'Fixed Monthly Expenses'),
@@ -398,7 +398,7 @@ export default function ReportsTab() {
             week: te('pdfReport.week', 'Week'),
             period: te('pdfReport.period', 'Period'),
             expenses: te('pdfReport.expenses', 'Expenses'),
-            net: te('pdfReport.net', 'Net'),
+            net: te('pdfReport.net', 'Cash left after investments'),
             spendingByCategory: te('pdfReport.spendingByCategory', 'Spending by Category'),
             rank: te('pdfReport.rank', 'Rank'),
             category: te('pdfReport.category', 'Category'),
@@ -566,6 +566,31 @@ export default function ReportsTab() {
   // exportToExcel helper (already used by calculators + Business Tracker;
   // personal reports previously had no Excel option at all). Expense amounts
   // are negative so a plain column sum in Excel gives the net figure.
+  // The Excel's Summary sheet: the same lines as the PDF, Investments on its own line right above
+  // "Cash left after investments", with the signs of the Results sheet (money going out is negative),
+  // so the four lines add up. English, like the PDF and the Results sheet.
+  const summarySheet = (entries: { type: string; amount: number }[]) => {
+    const te = getEnglishT();
+    const sumOf = (type: string) => entries.filter(e => e.type === type).reduce((a, e) => a + e.amount, 0);
+    const r2 = (n: number) => Math.round(n * 100) / 100;
+    const income = r2(sumOf('income'));
+    const spent = r2(-sumOf('expense'));
+    const invested = r2(-sumOf('investment'));
+    return {
+      name: 'Summary',
+      widths: [32, 28],
+      rows: [
+        [te('pdfReport.period', 'Period'), `${customStart} → ${customEnd}`],
+        [],
+        [te('pdfReport.metric', 'Metric'), `${te('pdfReport.amount', 'Amount')} (Rs)`],
+        [te('pdfReport.income', 'Income'), income],
+        [te('pdfReport.expenses', 'Expenses'), spent],
+        [te('pdfReport.investments', 'Investments'), invested],
+        [te('pdfReport.netSavings', 'Cash left after investments'), r2(income + spent + invested)],
+      ] as (string | number)[][],
+    };
+  };
+
   const handleGenerateExcel = async () => {
     setGenerating('excel');
     try {
@@ -587,10 +612,11 @@ export default function ReportsTab() {
           // Words, not the stored code (UPI, Net Banking, not upi, net_banking).
           PAYMENT_METHOD_LABELS[e.paymentMethod]?.label ?? e.paymentMethod ?? '',
           // Money going out (expenses and investments) is negative, so the column
-          // adds up to the Net Savings figure of the PDF report.
+          // adds up to "Cash left after investments" of the PDF report.
           e.type === 'income' ? e.amount : -e.amount,
         ]),
         `FinCalix_Expenses_${customStart}_to_${customEnd}`,
+        [summarySheet(entries)],
       );
     } catch (err) {
       console.error('Excel generation failed:', err);
