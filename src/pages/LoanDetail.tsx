@@ -22,6 +22,7 @@ import { useLiveRates } from '../hooks/useLiveRates';
 import RatesAsOf from '../components/RatesAsOf';
 import { exportToPDF, exportToExcel, getEnglishT, type ExportConfig } from '../utils/exportReport';
 import { toLocalDateStr, todayStr, parseLocalDate } from '../utils/dateUtils';
+import { useBackClose } from '../utils/backStack';
 import { formatDateUI } from '../utils/uiLocale';
 import i18n from '../i18n';
 type Translate = (key: string, fallback?: unknown, opts?: Record<string, unknown>) => string;
@@ -1051,6 +1052,9 @@ export default function LoanDetail() {
     }, [investmentMetrics, d]);
 
     const [showYearTable, setShowYearTable] = useState(false);
+    // "Delete Tracker" asks first (the same sheet as on My Loans); Android Back closes the question.
+    const [askDelete, setAskDelete] = useState(false);
+    useBackClose(askDelete, () => setAskDelete(false));
 
     if (!profile) {
         return (
@@ -1065,10 +1069,44 @@ export default function LoanDetail() {
     }
 
     const handleDelete = () => {
+        setAskDelete(false);
         removeProfile(profile.id);
         deleteLoanFromStorage(profile.id);
         goBack();
     };
+
+    // The question before a saved loan or goal is deleted. Above the bottom navigation (z-[9999]).
+    const deleteSheet = (
+        <AnimatePresence>
+            {askDelete && (
+                <>
+                    <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+                        className="fixed inset-0 bg-black/50 z-[10000]" onClick={() => setAskDelete(false)} />
+                    <motion.div
+                        initial={{ y: '100%' }} animate={{ y: 0 }} exit={{ y: '100%' }}
+                        transition={{ type: 'spring', damping: 25, stiffness: 300 }}
+                        role="dialog" aria-modal="true" aria-label={t('myLoans.deleteTracker')}
+                        className="fixed inset-x-0 bottom-0 z-[10001] rounded-t-3xl p-5 space-y-2 mx-auto w-full max-w-[428px]"
+                        style={{ backgroundColor: c.card, paddingBottom: 'calc(env(safe-area-inset-bottom, 16px) + 24px)' }}
+                    >
+                        <div className="w-10 h-1 rounded-full bg-slate-300 dark:bg-slate-600 mx-auto mb-3" />
+                        <p className="text-sm font-bold mb-3 break-words" style={{ color: c.text }}>{profile.name}</p>
+                        <button onClick={handleDelete}
+                            className="w-full flex items-center gap-3 p-3.5 rounded-xl border border-red-500/20 text-sm font-medium text-red-500 active:scale-95 transition-transform"
+                        >
+                            <Trash2 size={16} /> {t('myLoans.deleteTracker')}
+                        </button>
+                        <button onClick={() => setAskDelete(false)}
+                            className="w-full py-3 rounded-xl text-sm font-bold border mt-2 active:scale-95 transition-transform"
+                            style={{ borderColor: c.border, color: c.textSecondary }}
+                        >
+                            {t('myLoans.cancel')}
+                        </button>
+                    </motion.div>
+                </>
+            )}
+        </AnimatePresence>
+    );
 
     // ═══════════════════════════════════════════════════════════════
     // LOAN DETAIL
@@ -1327,12 +1365,13 @@ export default function LoanDetail() {
                     {/* Actions */}
                     <div className="grid grid-cols-2 gap-3">
                         <button onClick={handleExportPDF} className="flex items-center justify-center gap-2 py-3 rounded-xl text-sm font-bold border" style={{ borderColor: c.border, color: c.text }}><Download size={16} /> PDF</button>
-                        <button onClick={handleDelete} className="flex items-center justify-center gap-2 py-3 rounded-xl text-sm font-bold bg-red-500/10 text-red-500 border border-red-500/20"><Trash2 size={16} /> {t('myLoans.deleteTracker')}</button>
+                        <button onClick={() => setAskDelete(true)} className="flex items-center justify-center gap-2 py-3 rounded-xl text-sm font-bold bg-red-500/10 text-red-500 border border-red-500/20"><Trash2 size={16} /> {t('myLoans.deleteTracker')}</button>
                     </div>
 
                     {/* Compliance disclaimer */}
                     <DisclaimerComponent module="emi" />
                 </div>
+                {deleteSheet}
             </div>
         );
     }
@@ -1511,12 +1550,13 @@ export default function LoanDetail() {
                 {/* Actions */}
                 <div className="grid grid-cols-2 gap-3">
                     <button onClick={handleInvestmentPDF} className="flex items-center justify-center gap-2 py-3 rounded-xl text-sm font-bold border" style={{ borderColor: c.border, color: c.text }}><Download size={16} /> PDF</button>
-                    <button onClick={handleDelete} className="flex items-center justify-center gap-2 py-3 rounded-xl text-sm font-bold bg-red-500/10 text-red-500 border border-red-500/20"><Trash2 size={16} /> {t('myLoans.deleteTracker')}</button>
+                    <button onClick={() => setAskDelete(true)} className="flex items-center justify-center gap-2 py-3 rounded-xl text-sm font-bold bg-red-500/10 text-red-500 border border-red-500/20"><Trash2 size={16} /> {t('myLoans.deleteTracker')}</button>
                 </div>
 
                 {/* Compliance disclaimer */}
                 <DisclaimerComponent module="general" />
             </div>
+            {deleteSheet}
         </div>
     );
 }

@@ -9,7 +9,11 @@
 //   nav         bottom navigation from seven screens
 //   crawl       every clickable element on Home, lists, schemes, Profile, Settings, expenses, My Loans, notifications…
 //   calc-crawl  every clickable element on every calculator and tool
-//   saved       saved loans, cards, goals and saved calculations reopen with their values
+//   actions     the controls the two crawls leave out because they delete, export or share data: each one is
+//               clicked in its own fresh profile; an export must save a real file (kept in
+//               release-evidence/ui-audit/exports/), a share must hand over clean text, a delete must ask or
+//               remove, Cancel must keep the data, and the screen afterwards must work
+//   saved      saved loans, cards, goals and saved calculations reopen with their values
 //   settings    theme and language changes keep the screen
 //   links       outside links open through the app's link opener and the app's address stays
 //
@@ -31,10 +35,13 @@
 import { chromium } from 'playwright-core';
 import fs from 'node:fs';
 import path from 'node:path';
+import { createRequire } from 'node:module';
 import { serveDist } from './landing/serve-dist.mjs';
 import { withBrowserLock } from './ui-audit/lock.mjs';
 import * as lib from './ui-audit/routes-lib.mjs';
 import { EXPENSES } from '../tools/marketing/demo-data.mjs';
+
+const XLSX = createRequire(import.meta.url)('xlsx');   // reads the Excel files the actions section saves
 
 // ── Command line ────────────────────────────────────────────────────────────
 const argv = process.argv.slice(2);
@@ -47,7 +54,7 @@ const MATCH = String(opt('--match', '')).toLowerCase();
 const PORT = Number(opt('--port', 4332));
 const OUT = 'release-evidence/ui-audit';
 const ALLOW_FILE = 'scripts/ui-audit/routes-allow.json';
-const SECTIONS = ['table', 'refresh', 'search', 'arrow', 'nav', 'crawl', 'calc-crawl', 'saved', 'settings', 'links'];
+const SECTIONS = ['table', 'refresh', 'search', 'arrow', 'nav', 'crawl', 'calc-crawl', 'actions', 'saved', 'settings', 'links'];
 const CI_SECTIONS = ['table', 'refresh', 'search', 'arrow', 'nav'];
 const want = (s) => (ONLY.length ? ONLY.some((o) => (SECTIONS.includes(o) ? o === s : s.includes(o))) : CI ? CI_SECTIONS.includes(s) : true);
 const matches = (...texts) => !MATCH || texts.some((t) => String(t).toLowerCase().includes(MATCH));
@@ -159,6 +166,13 @@ function qaInit({ seed, namespaces }) {
     } catch (e) { /* storage is not available on this document */ }
     const opened = [];
     window.open = function (u) { opened.push(String(u)); return null; };   // the app's link opener ends here in a browser
+    // What the app hands to the share sheet, the clipboard or the printer is recorded instead of shown.
+    const shared = [];
+    const asText = (d) => { try { return JSON.stringify({ title: d && d.title, text: d && d.text, url: d && d.url, files: d && d.files ? d.files.length : undefined }); } catch (e) { return String(d); } };
+    try { Object.defineProperty(navigator, 'share', { configurable: true, value: function (d) { shared.push('share ' + asText(d)); return Promise.resolve(); } }); } catch (e) { /* not configurable here */ }
+    try { Object.defineProperty(navigator, 'canShare', { configurable: true, value: function () { return true; } }); } catch (e) { /* not configurable here */ }
+    try { if (navigator.clipboard) navigator.clipboard.writeText = function (t) { shared.push('copy ' + String(t)); return Promise.resolve(); }; } catch (e) { /* no clipboard */ }
+    window.print = function () { shared.push('print'); };
     const NS = new Set(namespaces);
     const TLD = /\.(com|in|org|gov|net|io|co|nic|html|pdf|json|js|png|jpg|app)$/i;
     const clean = (s) => String(s || '').replace(/\s+/g, ' ').trim();
@@ -192,6 +206,62 @@ function qaInit({ seed, namespaces }) {
     const Q = {
         _els: [],
         takeOpened: () => opened.splice(0),
+        takeShared: () => shared.splice(0),
+        /** Every stored value as length:hash, to see which stores a tap changed. */
+        store() {
+            const o = {};
+            try {
+                for (let i = 0; i < localStorage.length; i++) {
+                    const k = localStorage.key(i);
+                    if (k.indexOf('__qa') === 0) continue;
+                    const v = localStorage.getItem(k) || '';
+                    let h = 5381;
+                    for (let j = 0; j < v.length; j++) h = ((h << 5) + h + v.charCodeAt(j)) | 0;
+                    o[k] = v.length + ':' + h;
+                }
+            } catch (e) { /* storage is not available */ }
+            return o;
+        },
+        /** Every stored value with its JSON keys sorted, to compare what is stored whatever the order it was written in. */
+        storeCanon() {
+            // A time stamp written when the profile was seeded differs by seconds between two profiles: keep its day only.
+            const now = Date.now();
+            const canon = (v) => {
+                if (Array.isArray(v)) return v.map(canon);
+                if (v && typeof v === 'object') { const o = {}; for (const k of Object.keys(v).sort()) o[k] = canon(v[k]); return o; }
+                if (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(v)) return v.slice(0, 10);
+                if (typeof v === 'number' && Math.abs(v - now) < 6 * 3600 * 1000) return 'now';
+                return v;
+            };
+            const out = {};
+            try {
+                for (let i = 0; i < localStorage.length; i++) {
+                    const k = localStorage.key(i);
+                    if (k.indexOf('__qa') === 0) continue;
+                    const v = localStorage.getItem(k) || '';
+                    try { out[k] = JSON.stringify(canon(JSON.parse(v))); } catch (e) { out[k] = v; }
+                }
+            } catch (e) { /* storage is not available */ }
+            return out;
+        },
+        /** The text of the sheet or dialog on top. */
+        layerText() { const l = fixedLayers().filter((f) => clean(f.innerText)); return l.length ? clean(l[l.length - 1].innerText).slice(0, 220) : ''; },
+        /** Mark a button inside the sheet or dialog on top: its export option, its share option, or its "yes, do it" button. */
+        markInLayer(kind) {
+            unmark();
+            const RX = { export: /pdf|excel|xlsx?|csv|download|export|save/i, share: /share|copy|send/i, confirm: /delete|remove|clear|reset|erase|yes|confirm|restore|import|replace|continue|proceed|^ok$/i };
+            const no = /^(cancel|close|no|not now|later|back|keep|keep it|go back)$/i;
+            const layers = fixedLayers().reverse();
+            for (const f of layers) {
+                for (const b of f.querySelectorAll('button, [role="button"]')) {
+                    if (!vis(b) || b.disabled || b.querySelector('svg.lucide-x')) continue;
+                    const t = clean(b.innerText);
+                    if (no.test(t)) continue;
+                    if (RX[kind].test(t + ' ' + (b.getAttribute('aria-label') || ''))) { b.setAttribute('data-qa-hit', '1'); return t.slice(0, 60) || 'button'; }
+                }
+            }
+            return null;
+        },
         docs: () => { try { return Number(sessionStorage.getItem('__qa_docs') || 0); } catch (e) { return -1; } },
         /** What is on screen now: address, history position, heading, text, layers above the page. */
         snap() {
@@ -206,13 +276,22 @@ function qaInit({ seed, namespaces }) {
             while ((m = re.exec(text))) { const tok = m[0]; if (NS.has(tok.split('.')[0]) && !TLD.test(tok) && rawKeys.indexOf(tok) < 0) rawKeys.push(tok); }
             let hash = 5381;
             for (let i = 0; i < text.length; i++) hash = ((hash << 5) + hash + text.charCodeAt(i)) | 0;
+            // How the screen looks apart from its words: classes, inline styles and field values. A chosen
+            // option, a filled bookmark or a picked colour changes this without changing any text.
+            let look = 5381;
+            const skip = [nav(), banner()];
+            for (const el of document.body ? document.body.querySelectorAll('*') : []) {
+                if (skip.some((x) => x && x.contains(el))) continue;
+                const s = String(el.getAttribute('class') || '') + '|' + String(el.getAttribute('style') || '') + '|' + (el.getAttribute('aria-pressed') || '') + (el.getAttribute('aria-checked') || '') + (el.getAttribute('aria-selected') || '') + (el.getAttribute('fill') || '') + ('value' in el && typeof el.value === 'string' ? el.value : '') + (el.checked ? '1' : '');
+                for (let i = 0; i < s.length; i++) look = ((look << 5) + look + s.charCodeAt(i)) | 0;
+            }
             const main = document.querySelector('main');
             const st = history.state;
             const n = nav();
             return {
                 path: location.pathname, search: location.search, url: location.pathname + location.search,
                 idx: st && typeof st.idx === 'number' ? st.idx : null, len: history.length, docs: Q.docs(),
-                heading, text: text.slice(0, 2500), textLen: text.length, hash, blank: text.length < 12,
+                heading, text: text.slice(0, 2500), textLen: text.length, hash, look, blank: text.length < 12,
                 error: /something went wrong/i.test(text), rawKeys,
                 overlays: fixedLayers().map((el) => el.tagName.toLowerCase() + '.' + String(el.className || '').slice(0, 40)),
                 scroll: Math.round(Math.max(window.scrollY, main ? main.scrollTop : 0)),
@@ -363,7 +442,7 @@ async function pool(items, size, worker) {
 /** A fresh profile: its own storage, outside requests blocked (and recorded), pages 360 x 800. */
 async function makeContext(browser, storageOpts = {}) {
     const storage = lib.buildStorage({ ...storageOpts, expenses: storageOpts.seeded ? EXPENSES : undefined, schemeIds: storageOpts.seeded ? [data.schemes[0].id, data.schemes[data.schemes.length - 1].id] : [] });
-    const context = await browser.newContext({ viewport: VIEWPORT, serviceWorkers: 'block' });
+    const context = await browser.newContext({ viewport: VIEWPORT, serviceWorkers: 'block', acceptDownloads: true });
     const mains = new Set();
     await context.route((u) => !u.href.startsWith(BASE), async (route) => {
         const rq = route.request();
@@ -381,7 +460,8 @@ async function makeContext(browser, storageOpts = {}) {
     const newPage = async () => {
         const p = await context.newPage();
         mains.add(p);
-        p.__errors = []; p.__away = []; p.__popups = [];
+        p.__errors = []; p.__away = []; p.__popups = []; p.__downloads = []; p.__choosers = [];
+        p.on('download', (d) => p.__downloads.push(d));
         p.on('pageerror', (e) => p.__errors.push(String(e && e.message ? e.message : e).split('\n')[0]));
         return p;
     };
@@ -402,7 +482,11 @@ async function findWebOnly() {
         if (body !== shell) webOnly.set(a, res.status === 200 ? 'the website page at the same address' : `HTTP ${res.status} ${res.headers.get('location') || ''}`.trim());
     }));
 }
-const resetPage = (page) => { page.__errors.length = 0; page.__away.length = 0; page.__popups.length = 0; };
+const resetPage = (page) => { page.__errors.length = 0; page.__away.length = 0; page.__popups.length = 0; page.__downloads.length = 0; page.__choosers.length = 0; };
+const storeOf = (page) => page.evaluate(() => window.__qa.store()).catch(() => ({}));
+/** The stores a tap changed. Housekeeping keys (analytics queue, timestamps of the last check) are not user data. */
+const NOISE_KEY = /analytics|queue|last_?(seen|check|sync|open|visit)|session|heartbeat|fincalix_pending_nav/i;
+const storeDiff = (a, b) => [...new Set([...Object.keys(a), ...Object.keys(b)])].filter((k) => a[k] !== b[k] && !NOISE_KEY.test(k));
 
 async function openNotifications(page) {
     await load(page, '/', 200);
@@ -899,24 +983,37 @@ async function crawlScreen(S, browser, scr) {
             return;
         }
         let list = await page.evaluate(() => window.__qa.list());
-        if (scr.filter) list = list.filter(scr.filter);
-        list = list.slice(0, scr.max || 140);
-        stats.elements = list.length;
+        if (scr.again) {
+            list = list.filter((d) => d.key === scr.again.key && d.nth === scr.again.nth);
+            stats.again = true;
+            if (!list.length) rec(S, 'warn', `${scr.name} › ${short(scr.again.key.split('|')[1], 46)}: not on the screen in a fresh profile either`, { route: scr.route, screen: scr.name, kind: 'missing', cause: 'an element listed at first is not found again' });
+        } else {
+            if (scr.filter) list = list.filter(scr.filter);
+            list = list.slice(0, scr.max || 140);
+            stats.elements = list.length;   // an element run again was already counted the first time
+        }
         let dirty = false;
         let remounted = false;
         let sheetBackTests = 0;
         for (const d of list) {
             const what = `${scr.name} › ${short(d.label, 46)}${d.nth ? ` #${d.nth + 1}` : ''}`;
             const base = { route: scr.route, screen: scr.name, element: d.label };
-            if (isDenied(d)) { stats.skipped++; rec(S, 'info', `${what}: not clicked (deletes, exports or shares data)`, { ...base, kind: 'skipped' }); continue; }
+            if (isDenied(d)) { stats.skipped++; rec(S, 'info', `${what}: left to the actions section (deletes, exports or shares data)`, { ...base, kind: 'skipped' }); continue; }
             try {
                 let cur = await snap(page);
                 if (dirty || cur.lost || cur.url !== origin.url || newLayers(cur.overlays, origin.overlays).length) { await open(); dirty = false; remounted = false; } else if (remounted && scr.prepare) { await scr.prepare(page); remounted = false; }
                 let m = await page.evaluate(([k, n, i]) => window.__qa.mark(k, n, i), [d.key, d.nth, d.index]);
                 if (!m && scr.prepare) { await scr.prepare(page); m = await page.evaluate(([k, n, i]) => window.__qa.mark(k, n, i), [d.key, d.nth, d.index]); }
                 if (!m) { await open(); m = await page.evaluate(([k, n, i]) => window.__qa.mark(k, n, i), [d.key, d.nth, d.index]); }
-                if (!m || (!m.exact && isDenied({ label: m.label, icons: [] }))) { rec(S, 'info', `${what}: no longer on the screen`, { ...base, kind: 'missing' }); continue; }
+                if (!m || (!m.exact && isDenied({ label: m.label, icons: [] }))) {
+                    // Earlier taps on this screen changed it (a city removed, a "recently used" row filled): the element is
+                    // run again on its own, in a fresh profile, once the screen's other elements are done.
+                    if (scr.again) rec(S, 'warn', `${what}: not on the screen in a fresh profile either`, { ...base, kind: 'missing', cause: 'an element listed at first is not found again' });
+                    else { missed.push({ scr, d }); rec(S, 'info', `${what}: gone after earlier taps on this screen; run again alone in a fresh profile`, { ...base, kind: 'missing' }); }
+                    continue;
+                }
                 const before = await snap(page);
+                const store0 = await storeOf(page);
                 resetPage(page);
                 await page.evaluate(() => window.__qa.takeOpened());
                 const how = await clickMarked(page, { corner: m.nested && m.tag !== 'button' && m.tag !== 'a' });
@@ -1047,6 +1144,9 @@ async function crawlScreen(S, browser, scr) {
                     continue;
                 }
                 if (after.hash !== before.hash || after.dark !== before.dark) { stats.inPlace++; rec(S, 'info', `${what}: changes the screen in place`, { ...R, kind: 'in-place' }); continue; }
+                if (after.look !== before.look) { stats.inPlace++; rec(S, 'info', `${what}: changes the screen in place`, { ...R, kind: 'in-place', note: 'the look changes (a chosen option, a colour, an icon), not the words' }); continue; }
+                const stored = storeDiff(store0, await storeOf(page));
+                if (stored.length) { stats.inPlace++; rec(S, 'info', `${what}: saves without changing the screen`, { ...R, kind: 'stored', note: `stored: ${stored.join(', ')}` }); continue; }
                 stats.noChange++;
                 rec(S, 'info', `${what}: no visible change`, { ...R, kind: 'no-change' });
             } catch (err) {
@@ -1118,11 +1218,16 @@ function hubScreens() {
         { name: 'Data Safety', route: '/data-safety', max: 40 },
     ];
 }
+const missed = [];
+async function runMissed(S, browser) {
+    for (const m of missed.splice(0)) await crawlScreen(S, browser, { ...m.scr, filter: null, again: { key: m.d.key, nth: m.d.nth } });
+}
 async function sectionCrawl(S, browser) {
     const screens = hubScreens().filter((s) => matches(s.name, s.route));
     await pool(screens, 3, (scr) => crawlScreen(S, browser, scr));
+    await runMissed(S, browser);
     const sum = (k) => crawlStats.filter((s) => screens.some((x) => x.name === s.screen)).reduce((a, s) => a + s[k], 0);
-    console.log(`  ${screens.length} screens, ${sum('elements')} elements: ${sum('clicked')} clicked (${sum('navigated')} open a screen, ${sum('sheets')} open a sheet, ${sum('outside')} open an outside page, ${sum('inPlace')} change the screen in place, ${sum('noChange')} no visible change), ${sum('skipped')} not clicked`);
+    console.log(`  ${screens.length} screens, ${sum('elements')} elements: ${sum('clicked')} clicked (${sum('navigated')} open a screen, ${sum('sheets')} open a sheet, ${sum('outside')} open an outside page, ${sum('inPlace')} change the screen in place, ${sum('noChange')} no visible change), ${sum('skipped')} left to the actions section`);
 }
 async function sectionCalcCrawl(S, browser) {
     const hubs = new Set(hubScreens().map((s) => s.route));
@@ -1130,9 +1235,280 @@ async function sectionCalcCrawl(S, browser) {
     const screens = routes.map((route) => ({ name: (tools.find((t) => t.path === route) || {}).name || route, route, max: 90, expect: false }));
     const from = crawlStats.length;
     await pool(screens, 4, (scr) => crawlScreen(S, browser, scr));
+    await runMissed(S, browser);
     const mine = crawlStats.slice(from);
     const sum = (k) => mine.reduce((a, s) => a + s[k], 0);
-    console.log(`  ${screens.length} screens, ${sum('elements')} elements: ${sum('clicked')} clicked (${sum('navigated')} open a screen, ${sum('sheets')} open a sheet, ${sum('outside')} open an outside page, ${sum('inPlace')} change the screen in place, ${sum('noChange')} no visible change), ${sum('skipped')} not clicked`);
+    console.log(`  ${screens.length} screens, ${sum('elements')} elements: ${sum('clicked')} clicked (${sum('navigated')} open a screen, ${sum('sheets')} open a sheet, ${sum('outside')} open an outside page, ${sum('inPlace')} change the screen in place, ${sum('noChange')} no visible change), ${sum('skipped')} left to the actions section`);
+}
+
+// ── 8. Actions: the delete, export and share controls the click crawl leaves out ──
+const EXPORT_DIR = path.join(OUT, 'exports');
+const slugOf = (s) => String(s).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60) || 'x';
+function actionKind(d) {
+    const t = `${d.label} ${d.hint || ''}`;
+    const icons = d.icons || [];
+    if (/\bimport\b/i.test(t) || icons.includes('upload')) return 'import';
+    if (/\b(pdf|excel|xlsx?|csv|export|download|print|backup)\b/i.test(t) || icons.some((i) => /^(download|file-down|printer|file-spreadsheet)$/.test(i))) return 'export';
+    if (/\bshare\b/i.test(t) || icons.some((i) => /^share2?$/.test(i))) return 'share';
+    if (/\b(delete|clear|reset|erase|dismiss|remove)\b/i.test(t) || icons.some((i) => /^trash2?$/.test(i))) return 'delete';
+    return 'other';   // caught by a word of the list (Unlimited Restore, Save Budget, Copy Previous Month): an ordinary control
+}
+/** Is the saved file what its name says? Returns { ok, detail }. */
+function inspectFile(file) {
+    const buf = fs.readFileSync(file);
+    const ext = path.extname(file).toLowerCase();
+    const kb = `${(buf.length / 1024).toFixed(1)} KB`;
+    if (!buf.length) return { ok: false, detail: 'empty file' };
+    const head = buf.subarray(0, 8).toString('latin1');
+    if (ext === '.pdf') {
+        const body = buf.toString('latin1');
+        const pages = (body.match(/\/Type\s*\/Page(?![s\w])/g) || []).length;
+        return { ok: head.startsWith('%PDF-') && body.includes('%%EOF') && pages > 0, detail: `PDF, ${pages} page${pages === 1 ? '' : 's'}, ${kb}`, pages };
+    }
+    if (ext === '.xlsx' || ext === '.xls') {
+        try {
+            const wb = XLSX.read(buf, { type: 'buffer' });
+            const rows = wb.SheetNames.map((n) => XLSX.utils.sheet_to_json(wb.Sheets[n], { header: 1, blankrows: false }).length);
+            return { ok: wb.SheetNames.length > 0 && rows.some((r) => r > 1), detail: `Excel, ${wb.SheetNames.length} sheet${wb.SheetNames.length === 1 ? '' : 's'} (${wb.SheetNames.map((n, i) => `${n}: ${rows[i]} rows`).join(', ')}), ${kb}`, sheets: wb.SheetNames.length };
+        } catch (e) { return { ok: false, detail: `not a workbook: ${short(e.message, 80)}` }; }
+    }
+    if (ext === '.json') { try { const j = JSON.parse(buf.toString('utf8')); return { ok: !!j && typeof j === 'object', detail: `JSON, ${Object.keys(j).length} top-level keys, ${kb}` }; } catch { return { ok: false, detail: 'not JSON' }; } }
+    if (ext === '.csv') { const lines = buf.toString('utf8').split(/\r?\n/).filter(Boolean); return { ok: lines.length > 1 && lines[0].includes(','), detail: `CSV, ${lines.length} lines, ${kb}` }; }
+    if (ext === '.png') return { ok: head.charCodeAt(0) === 0x89 && head.slice(1, 4) === 'PNG', detail: `PNG, ${kb}` };
+    return { ok: true, detail: `${ext || 'file'}, ${kb}` };
+}
+/** Wait until the tap has shown what it does (a file, a share, a sheet, a new screen, changed data), then describe it. */
+async function effectOf(page, before, store0, kind, timeout) {
+    const t0 = Date.now();
+    const shared = [];
+    let after = before;
+    let stored = [];
+    for (;;) {
+        await page.waitForTimeout(220);
+        after = await snap(page);
+        if (!after.lost) shared.push(...(await page.evaluate(() => window.__qa.takeShared()).catch(() => [])));
+        stored = after.lost ? [] : storeDiff(store0, await storeOf(page));
+        const layers = newLayers(after.overlays, before.overlays).length > 0;
+        const moved = after.url !== before.url || after.docs !== before.docs;
+        const done = kind === 'export' ? page.__downloads.length || layers || shared.length || page.__choosers.length
+            : kind === 'import' ? page.__choosers.length || layers
+                : kind === 'share' ? shared.length || page.__downloads.length || layers
+                    : (layers || moved || stored.length || after.hash !== before.hash || after.look !== before.look) && Date.now() - t0 > 500;
+        if (done || page.__errors.length || after.lost || Date.now() - t0 > timeout) break;
+    }
+    await page.waitForTimeout(350);
+    after = await snap(page);
+    if (!after.lost) { shared.push(...(await page.evaluate(() => window.__qa.takeShared()).catch(() => []))); stored = storeDiff(store0, await storeOf(page)); }
+    return {
+        after, shared, stored, errs: page.__errors.slice(), downloads: page.__downloads.slice(), choosers: page.__choosers.slice(),
+        layers: newLayers(after.overlays, before.overlays).length > 0, moved: after.url !== before.url, reloaded: after.docs !== before.docs && after.docs > 0 && before.docs > 0,
+        changed: after.hash !== before.hash || after.look !== before.look,
+    };
+}
+const describeFx = (fx) => [fx.downloads.length ? `${fx.downloads.length} file(s)` : '', fx.shared.length ? `share: ${short(fx.shared[0], 70)}` : '', fx.layers ? 'a sheet or dialog' : '', fx.moved ? `opens ${fx.after.url}` : '', fx.reloaded ? 'the app restarts' : '', fx.stored.length ? `stored: ${fx.stored.join(', ')}` : '', fx.changed && !fx.moved ? 'the screen changes' : ''].filter(Boolean).join('; ') || 'nothing happens';
+/** A control that needs something to act on: the backspace key of the scientific calculator needs a digit first. */
+const ACTION_PREPARE = {
+    '/calculator/scientific': async (page) => { await page.locator('button:text-is("7")').first().click({ timeout: 2000 }).catch(() => {}); await page.waitForTimeout(150); },
+};
+/** Stores the app itself rewrites at start-up or on a restore (run stamps, the notification list, the safety copy): not restored user data. */
+const RESTORE_OWN = /scheduler|notification|snapshot|backup|feature-flags|remote_?config|export_notice|recently_used|__/i;
+let lastBackup = '';
+const actionTally = { elements: 0, export: 0, share: 0, delete: 0, import: 0, other: 0, files: 0, asked: 0 };
+
+async function actScreen(S, browser, scr) {
+    const direct = scr.route === '/' || scr.route === '/notifications';
+    const opts = { seeded: true, ...(scr.storage || {}), notifications: [...(direct ? [] : [scr.route]), ...((scr.storage && scr.storage.notifications) || [])] };
+    let ctx = null;
+    let page = null;
+    const open = async () => {
+        if (scr.route === '/') await load(page, '/', 350);
+        else if (scr.route === '/notifications') await openNotifications(page);
+        else await openVia(page, scr.route);
+        if (scr.prepare) await scr.prepare(page);
+        await page.waitForTimeout(120);
+    };
+    /** A profile nothing has touched: every action starts from the same seeded data. */
+    const fresh = async () => {
+        if (ctx) await ctx.context.close().catch(() => {});
+        ctx = await makeContext(browser, opts);
+        page = await ctx.newPage();
+        page.on('filechooser', (fc) => page.__choosers.push(fc));
+        await open();
+    };
+    const tap = async (d) => {
+        if (ACTION_PREPARE[scr.route]) await ACTION_PREPARE[scr.route](page);
+        let m = null;
+        // A screen that fills in after its first paint (a budget read from storage) shows its buttons a moment later.
+        for (let i = 0; i < 4 && !m; i++) {
+            if (i) await page.waitForTimeout(700);
+            m = await page.evaluate(([k, n, i2]) => window.__qa.mark(k, n, i2), [d.key, d.nth, d.index]);
+        }
+        if (!m) return null;
+        const before = await snap(page);
+        const store0 = await storeOf(page);
+        resetPage(page);
+        await page.evaluate(() => { window.__qa.takeOpened(); window.__qa.takeShared(); });
+        const how = await clickMarked(page, { corner: m.nested && m.tag !== 'button' && m.tag !== 'a' });
+        return { before, store0, how };
+    };
+    const saveFiles = async (fx, name) => {
+        const out = [];
+        for (const dl of fx.downloads) {
+            const dir = path.join(EXPORT_DIR, slugOf(scr.name));
+            fs.mkdirSync(dir, { recursive: true });
+            const file = path.join(dir, dl.suggestedFilename().replace(/[<>:"/\\|?*]+/g, '_'));
+            try { await dl.saveAs(file); out.push({ file, name: path.basename(file), ...inspectFile(file) }); } catch (e) { out.push({ file, name: path.basename(file), ok: false, detail: `could not be saved: ${short(e.message, 80)}` }); }
+        }
+        if (name && out.length && /\.json$/i.test(out[0].file)) lastBackup = out[0].file;
+        return out;
+    };
+    try {
+        await fresh();
+        const origin = await snap(page);
+        if (origin.url !== scr.route && !(origin.path === scr.route && !scr.route.includes('?'))) {
+            rec(S, 'fail', `${scr.name}: the screen could not be opened`, { route: scr.route, expected: scr.route, actual: origin.url, cause: 'the audit could not open the screen' });
+            return;
+        }
+        let list = await page.evaluate(() => window.__qa.list());
+        if (scr.filter) list = list.filter(scr.filter);
+        list = list.slice(0, scr.max || 140).filter(isDenied);
+        let first = true;
+        for (const d of list) {
+            const kind = actionKind(d);
+            const what = `${scr.name} › ${short(d.label, 46)}${d.nth ? ` #${d.nth + 1}` : ''}`;
+            const base = { route: scr.route, screen: scr.name, element: d.label, kind: 'action', action: kind, source: fileOfRoute(scr.route) || '' };
+            actionTally.elements++;
+            actionTally[kind]++;
+            try {
+                if (!first) await fresh();
+                first = false;
+                const t = await tap(d);
+                if (!t) { rec(S, 'fail', `${what}: not on the screen in a fresh profile`, { ...base, cause: 'the audit could not find the control again (not an app result)' }); continue; }
+                const { before, store0 } = t;
+                let fx = await effectOf(page, before, store0, kind, kind === 'export' ? 15000 : kind === 'import' ? 4000 : kind === 'share' ? 6000 : 1800);
+                const bad = (f) => problemsOf(f.after, f.errs);
+
+                if (kind === 'export') {
+                    let via = '';
+                    if (!fx.downloads.length && fx.layers) {
+                        // The button opens a chooser (PDF or Excel, download or share): take its first export option.
+                        via = await page.evaluate(() => window.__qa.markInLayer('export'));
+                        if (via) { await clickMarked(page); fx = await effectOf(page, before, store0, kind, 15000); }
+                    }
+                    const files = await saveFiles(fx, true);
+                    actionTally.files += files.length;
+                    const p = bad(fx);
+                    if (files.length) for (const f of files) check(S, `${what} saves ${f.name} (${f.detail})`, f.ok && !p.length, { ...base, expected: 'a file of the type its name says, with content', actual: `${f.detail}${p.length ? ' — ' + p.join('; ') : ''}${via ? ` (through "${via}")` : ''}`, file: path.relative(OUT, f.file).replace(/\\/g, '/'), cause: 'an export saves a broken or empty file', effect: 'the user gets a file that does not open' });
+                    else check(S, `${what} saves a file`, false, { ...base, expected: 'a PDF, Excel, CSV or backup file', actual: `${describeFx(fx)}${fx.layers ? `: "${short(await page.evaluate(() => window.__qa.layerText()).catch(() => ''), 90)}"` : ''}${p.length ? ' — ' + p.join('; ') : ''}`, cause: 'an export button saves nothing', effect: 'the user taps Export and gets no file' });
+                    continue;
+                }
+                if (kind === 'share') {
+                    let via = '';
+                    if (!fx.shared.length && !fx.downloads.length && fx.layers) {
+                        via = await page.evaluate(() => window.__qa.markInLayer('share'));
+                        if (via) { await clickMarked(page); const again = await effectOf(page, before, store0, kind, 6000); again.shared.unshift(...fx.shared); fx = again; }
+                    }
+                    const files = await saveFiles(fx, false);
+                    const text = fx.shared.join(' ');
+                    const p = bad(fx);
+                    if (/\bundefined\b|\bNaN\b|\[object |\bnull\b/.test(text)) p.push('the shared text holds a raw value (undefined / NaN / null)');
+                    const got = fx.shared.length || files.length;
+                    check(S, `${what} hands over ${fx.shared.length ? (/^copy /.test(fx.shared[0]) ? 'text to the clipboard' : /^print/.test(fx.shared[0]) ? 'the page to the printer' : 'text to the share sheet') : files.length ? `a file (${files[0].detail})` : 'something to share'}`, !!got && !p.length && files.every((f) => f.ok), { ...base, expected: 'clean text, a link or a file handed to the share sheet (or copied)', actual: `${got ? short(text || files[0].detail, 200) : describeFx(fx)}${p.length ? ' — ' + p.join('; ') : ''}${via ? ` (through "${via}")` : ''}`, cause: got ? 'a share hands over broken text' : 'a share button shares nothing', effect: 'the user taps Share and nothing usable is shared' });
+                    continue;
+                }
+                if (kind === 'import') {
+                    const chooser = fx.choosers[0];
+                    check(S, `${what} opens the file picker`, !!chooser && !bad(fx).length, { ...base, expected: 'the file picker', actual: chooser ? 'file picker' : describeFx(fx) });
+                    if (!chooser) continue;
+                    if (!lastBackup) { rec(S, 'warn', `${what}: no backup file from this run to restore`, { ...base, cause: 'run the whole Settings screen so that Export App Data comes first' }); continue; }
+                    const canon0 = await page.evaluate(() => window.__qa.storeCanon());
+                    await chooser.setFiles(lastBackup);
+                    await page.waitForTimeout(700);
+                    const asked = newLayers((await snap(page)).overlays, before.overlays).length > 0;
+                    const yes = asked ? await page.evaluate(() => window.__qa.markInLayer('confirm')) : null;
+                    if (yes) await clickMarked(page);
+                    await page.waitForTimeout(2600);   // the app restarts 0.8 s after a restore
+                    await ready(page, 300);
+                    const a = await snap(page);
+                    const p = problemsOf(a, page.__errors.slice());
+                    // The backup comes from a profile with the same seeded data, so after the restore every store must
+                    // hold what it held before (compared as data: the order of JSON keys does not count).
+                    const canon1 = await page.evaluate(() => window.__qa.storeCanon());
+                    const kept = [...new Set([...Object.keys(canon0), ...Object.keys(canon1)])].filter((k) => canon0[k] !== canon1[k] && !NOISE_KEY.test(k) && !RESTORE_OWN.test(k));
+                    const where = (k) => { const x = canon0[k] || ''; const y = canon1[k] || ''; let i = 0; while (i < x.length && i < y.length && x[i] === y[i]) i++; return `${k} (before: …${x.slice(Math.max(0, i - 30), i + 40)}… after: …${y.slice(Math.max(0, i - 30), i + 40)}…)`; };
+                    check(S, `${what}: a backup saved by Export App Data is restored${asked ? ' after a question' : ''}, every store as before`, asked && !!yes && !p.length && a.docs !== before.docs && !kept.length, { ...base, expected: 'a question first, then the same data in every store, the app restarted on a working screen', actual: `${asked ? `asked ("${yes || 'no yes button'}")` : 'no question'}; ${a.docs !== before.docs ? 'restarted' : 'not restarted'} on ${a.url}${kept.length ? `; stores that differ: ${kept.slice(0, 4).map(where).join(' | ')}` : '; every store holds the same data'}${p.length ? ' — ' + p.join('; ') : ''}`, cause: 'restoring a backup changes or loses data' });
+                    continue;
+                }
+                if (kind === 'delete') {
+                    let asked = false;
+                    if (fx.layers) {
+                        asked = true;
+                        actionTally.asked++;
+                        const question = short(await page.evaluate(() => window.__qa.layerText()).catch(() => ''), 110);
+                        // 1. Saying no keeps everything.
+                        const closer = await page.evaluate(() => window.__qa.markCloser());
+                        if (closer) {
+                            await clickMarked(page, { corner: closer === 'backdrop' });
+                            let c = await snap(page);
+                            // A dialog fades out: give it up to 2.5 s before calling it stuck.
+                            for (let i = 0; i < 10 && newLayers(c.overlays, before.overlays).length; i++) { await page.waitForTimeout(250); c = await snap(page); }
+                            await page.waitForTimeout(250);
+                            const lostKeys = storeDiff(store0, await storeOf(page));
+                            check(S, `${what}: Cancel closes the question and keeps the data`, c.url === before.url && !newLayers(c.overlays, before.overlays).length && !lostKeys.length, { ...base, expected: 'the question closes, nothing is deleted', actual: `${newLayers(c.overlays, before.overlays).length ? 'still open' : 'closed'}${lostKeys.length ? `; changed: ${lostKeys.join(', ')}` : '; nothing changed'} ("${question}")`, cause: 'Cancel on a delete question still deletes, or the question does not close', effect: 'data is lost although the user said no' });
+                        } else rec(S, 'fail', `${what}: the delete question has no Cancel`, { ...base, expected: 'a Cancel button or a backdrop that closes it', actual: `"${question}"`, cause: 'delete question without a way out' });
+                        // 2. Saying yes deletes: once more, from untouched data.
+                        await fresh();
+                        const t2 = await tap(d);
+                        if (!t2) { rec(S, 'fail', `${what}: not on the screen in a fresh profile`, { ...base }); continue; }
+                        await page.waitForTimeout(600);
+                        let yes = '';
+                        for (let i = 0; i < 3; i++) {
+                            const y = await page.evaluate(() => window.__qa.markInLayer('confirm'));
+                            if (!y) break;
+                            yes = yes ? `${yes} → ${y}` : y;
+                            await clickMarked(page);
+                            await page.waitForTimeout(700);
+                            if (!newLayers((await snap(page)).overlays, t2.before.overlays).length) break;
+                        }
+                        fx = await effectOf(page, t2.before, t2.store0, kind, 2500);
+                        fx.yes = yes;
+                    }
+                    const p = bad(fx);
+                    if (fx.moved && !realPaths.has(fx.after.path) && !lib.findRoute(table, fx.after.path)) p.unshift('not a route');
+                    const did = fx.stored.length > 0 || fx.changed || fx.moved || fx.reloaded;
+                    check(S, `${what} ${asked ? 'asks first, then does it' : 'does it at once'} (${describeFx(fx)})`, did && !p.length && (!asked || !!fx.yes), { ...base, expected: asked ? 'after "yes": the item is gone and the screen works' : 'the item is gone or the screen changes, and the screen works', actual: `${asked ? `yes button: "${fx.yes || 'none found'}"; ` : ''}${describeFx(fx)}${p.length ? ' — ' + p.join('; ') : ''}`, cause: p[0] ? p[0].split(':')[0] : 'a delete control does nothing', effect: 'the user cannot remove the item, or lands on a broken screen' });
+                    if (!asked && fx.stored.length && /\b(delete|clear|reset|erase)\b/i.test(d.label)) rec(S, 'warn', `${what}: deletes stored data without asking`, { ...base, expected: 'a question before stored data is deleted', actual: `stored: ${fx.stored.join(', ')}`, cause: 'a delete without a confirmation', effect: 'one wrong tap removes data' });
+                    if (fx.moved && !fx.reloaded && !fx.after.lost) {
+                        // The deleted item's own screen must not come back broken.
+                        await goBack(page);
+                        const b = await snap(page);
+                        const pb = problemsOf(b, page.__errors.slice(fx.errs.length));
+                        check(S, `${what}: Back after the delete shows a working screen (${b.url})`, !pb.length, { ...base, expected: 'a working screen', actual: `${b.url}${pb.length ? ' — ' + pb.join('; ') : ''}`, cause: 'Back after a delete opens the deleted item', effect: 'a blank or broken screen after deleting' });
+                    }
+                    continue;
+                }
+                const p = bad(fx);
+                check(S, `${what}: ${describeFx(fx)}`, !p.length, { ...base, expected: 'no error', actual: `${describeFx(fx)}${p.length ? ' — ' + p.join('; ') : ''}`, cause: 'a tap causes an error' });
+            } catch (err) {
+                rec(S, 'warn', `${what}: could not be driven`, { ...base, actual: short(err.message, 160), cause: 'the audit could not drive an element (not an app result)' });
+            }
+        }
+    } catch (err) {
+        rec(S, 'fail', `${scr.name}: the actions run stopped`, { route: scr.route, actual: short(err.message, 200), cause: 'the audit itself stopped (not an app result)' });
+    } finally {
+        if (ctx) await ctx.context.close().catch(() => {});
+    }
+}
+async function sectionActions(S, browser) {
+    const hubs = hubScreens();
+    const hubRoutes = new Set(hubs.map((s) => s.route));
+    const calcs = table.real.filter((r) => !r.path.includes(':') && !hubRoutes.has(r.path) && !['/app', '/notifications'].includes(r.path)).map((r) => ({ name: (tools.find((t) => t.path === r.path) || {}).name || r.path, route: r.path, max: 90 }));
+    const screens = [...hubs, ...calcs].filter((s) => matches(s.name, s.route));
+    if (!MATCH) fs.rmSync(EXPORT_DIR, { recursive: true, force: true });
+    await pool(screens, 4, (scr) => actScreen(S, browser, scr));
+    const left = results.filter((r) => (r.section === 'crawl' || r.section === 'calc-crawl') && r.kind === 'skipped').length;
+    if (left && !MATCH) check(S, 'every control the click crawls left out was run here', left === actionTally.elements, { expected: `${left} controls`, actual: `${actionTally.elements} controls`, cause: 'the actions section and the click crawl do not list the same controls' });
+    console.log(`  ${screens.length} screens, ${actionTally.elements} controls: ${actionTally.export} export (${actionTally.files} files saved to ${EXPORT_DIR.replace(/\\/g, '/')}), ${actionTally.share} share, ${actionTally.delete} delete or clear (${actionTally.asked} ask first), ${actionTally.import} import, ${actionTally.other} other`);
 }
 
 // ── 7. Saved items reopen with their values ─────────────────────────────────
@@ -1540,8 +1916,14 @@ function writeReport(ran) {
     const noArrow = all.find((r) => r.label === 'screens without a back arrow');
     if (noArrow) md.push('## Screens without a back arrow', '', noArrow.note, '');
     if (crawl.length) {
-        md.push('## Click crawl per screen', '', '| Screen | Route | Elements | Clicked | Open a screen | Sheets | Outside | In place | No change | Not clicked |', '|---|---|---|---|---|---|---|---|---|---|');
-        for (const c of crawl) md.push(`| ${c.screen} | ${c.route} | ${c.elements} | ${c.clicked} | ${c.navigated} | ${c.sheets} | ${c.outside} | ${c.inPlace} | ${c.noChange} | ${c.skipped} |`);
+        md.push('## Click crawl per screen', '', '| Screen | Route | Elements | Clicked | Open a screen | Sheets | Outside | In place | No change | Left to actions |', '|---|---|---|---|---|---|---|---|---|---|');
+        for (const c of crawl) md.push(`| ${c.screen}${c.again ? ' (one element again, fresh profile)' : ''} |${c.route} | ${c.elements} | ${c.clicked} | ${c.navigated} | ${c.sheets} | ${c.outside} | ${c.inPlace} | ${c.noChange} | ${c.skipped} |`);
+        md.push('');
+    }
+    const acts = all.filter((r) => r.section === 'actions' && r.kind === 'action');
+    if (acts.length) {
+        md.push('## Actions: delete, export and share controls', '', 'Each control is clicked in its own fresh profile. Saved files are in `exports/` next to this file.', '', '| Screen | Control | Kind | Result | Outcome |', '|---|---|---|---|---|');
+        for (const r of acts) md.push(`| ${r.screen} | ${short(r.element, 40).replace(/\|/g, '/')} | ${r.action} | ${r.status === 'pass' ? 'pass' : r.status === 'fail' ? '**FAIL**' : 'note'} | ${short(r.label.replace(`${r.screen} › `, ''), 150).replace(/\|/g, '/')} |`);
         md.push('');
     }
     md.push('## Not checked in a browser (Android emulator)', '', '- Hardware Back on every screen, and the "press back again to exit" toast on Home only (`src/App.tsx:422`).', '- Outside links in the in-app browser (Chrome Custom Tabs through `@capacitor/browser`, `src/utils/openExternal.ts`) and the return to the same screen.', '- Notification taps from the system tray (`fincalix_pending_nav`, `src/services/NotificationScheduler.ts`); the audit taps the same notifications in the app\'s own list.', '- Back while a sheet or dialog is open (sheets are not in history).', '');
@@ -1574,9 +1956,10 @@ if (ran.some((s) => s !== 'table')) {
             await runSection('nav', '5. Bottom navigation', (S) => sectionNav(S, browser));
             await runSection('crawl', '6. Click crawl: Home, lists, schemes, Profile, Settings, expenses, My Loans, notifications', (S) => sectionCrawl(S, browser));
             await runSection('calc-crawl', '7. Click crawl: every calculator and tool', (S) => sectionCalcCrawl(S, browser));
-            await runSection('saved', '8. Saved items reopen with their values', (S) => sectionSaved(S, browser));
-            await runSection('settings', '9. Theme and language keep the screen', (S) => sectionSettings(S, browser));
-            await runSection('links', '10. Outside links', (S) => sectionLinks(S, browser));
+            await runSection('actions', '8. Actions: every delete, export and share control, each in a fresh profile', (S) => sectionActions(S, browser));
+            await runSection('saved', '9. Saved items reopen with their values', (S) => sectionSaved(S, browser));
+            await runSection('settings', '10. Theme and language keep the screen', (S) => sectionSettings(S, browser));
+            await runSection('links', '11. Outside links', (S) => sectionLinks(S, browser));
         } finally {
             await browser.close().catch(() => {});
             await server.stop();

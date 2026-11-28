@@ -4,11 +4,11 @@ Every screen of the app was opened in the dark and the light theme, empty and wi
 
 | Findings | Before | After |
 |---|---:|---:|
-| High (unreadable, off-screen, broken) | 445 | 4 |
+| High (unreadable, off-screen, broken) | 445 | 0 |
 | Medium (below AA, clipped, overlapping, unthemed control, small target) | 7409 | 0 |
-| Low (borderline, faint card edges) | 1928 | 652 |
+| Low (borderline, faint card edges) | 1928 | 653 |
 
-The remaining high and medium items are listed under "Left" with their reasons; the audit's allow-list holds exactly those.
+No high or medium finding remains (the last 4 high were the mortgage watermark, deleted on 28 Nov 2026 on the owner's word). The audit's allow-list holds one entry, a timing exception: the health score number is sometimes measured while it fades in.
 
 Contact sheet with every screenshot, dark and light side by side, and before/after pairs: `release-evidence/ui-audit/index.html` (open it in a browser).
 
@@ -137,14 +137,13 @@ Contact sheet with every screenshot, dark and light side by side, and before/aft
 
 | Area | Screen | Theme | Issue | Severity | Fixed? | Reason |
 |---|---|---|---|---|---|---|
-| Whole app (central fixes) | /calculator/mortgage-calculator | both | large faint rupee watermark behind the result card, 1.21:1 | high (by ratio) | No | decoration, aria-hidden; on the allow-list. Say the word and it is deleted. |
 | Whole app (central fixes) | /expenses | light | health score number sometimes measured half-faded while it animates in | medium (timing) | No | colour passes when shown; on the allow-list with the reason |
 | Whole app (central fixes) | about 60 screens | both | tinted note boxes, inner tiles and hairline cards are 1.05 to 1.29:1 against the page (605 findings) | low | No | the app's soft card style; all text inside passes. A stronger edge on every tile would be a restyle: one decision for the whole app. |
 | Whole app (central fixes) | several | both | 43 texts at 4.30 to 4.49:1 (just under 4.5) | low | No | theme tokens on tinted surfaces; a further token nudge would darken every label for a 0.1 gain |
 | Whole app (central fixes) | saved calculations, history | both | a saved calculation opens its calculator but does not refill the inputs | low | No | needs prefill support in each of 47 calculators; saved values are shown on the card and the calculator opens in one tap |
 | Whole app (central fixes) | calculators | both | per-calculator identity colours, active-tab colours (7 variants), card radius and padding variants | low | No | consistent within each screen; unifying them changes the look of every calculator, which is a redesign |
 | Whole app (central fixes) | web dev mode | both | refreshing /privacy-policy, /data-privacy, /terms-of-service, /data-safety, /about shows the public website page | low | No | by design: these are the public legal pages with the same text; on the routes allow-list with the reason |
-| Whole app (central fixes) | EPF, NPS, Lumpsum, Compound interest, SWP sliders in collapsed sections; PDF legends | both | changed by the same rules but not opened by the audit | low | No | the audit does not open collapsed panels or read PDFs; type-checked and spot-checked only |
+| Whole app (central fixes) | EPF, NPS, Lumpsum, Compound interest, SWP sliders in collapsed sections | both | changed by the same rules but not opened by the audit | low | No | the audit does not open collapsed panels; type-checked and spot-checked only. (PDF legends are now measured: see the follow-up below.) |
 | Shared components | all screens with tinted tiles, the disclaimer card, the quote card | both | tinted card or its edge is below 1.3:1 against the page (invisible / card) | low | No | the tile is told apart by its hue and its content, and a stronger edge would change the look of every tracker; low severity |
 | Shared components | loan calculators: EMI date chips | both | chips are 40 x 30 px to the eye | low | No | the audit measures 48 x 48 with the central hit area and no longer reports them; a larger visible chip would be a redesign |
 | Shared components | calculators: disclaimer header, official source links, Clear date | both | small visible size (38 px, 17 px, 15 px high) | low | No | same: covered by the central 48 px hit area, not reported any more |
@@ -155,7 +154,6 @@ Contact sheet with every screenshot, dark and light side by side, and before/aft
 | Home, lists, schemes, settings, legal | /world-clock | both | analog clock SVG (#3730a3, #6366f1, #1e1b4b, #ef4444) and day/night accent (#f59e0b, #10b981, #3730a3), source card gradient from-[#4F46E5] to-[#4338CA]: 14 hard-coded colours remain | low | No | no audit finding on them; the clock face is an illustration with its own fixed palette |
 | Home, lists, schemes, settings, legal | legal pages | both | rgba() tints for box backgrounds and borders remain (59 literals in src/pages/legal) | low | No | backgrounds and borders only, every text on them passes; no rgba token exists in useAppColors |
 | Home, lists, schemes, settings, legal | /profile, /settings, /calculators | both | menu and category identity colours are still hex data in the page files (Profile 9, Settings 9, Calculators 13 with their tints) | low | No | identity colours used as tints; the icons drawn in them now pass through accentInk() |
-| Loans, credit cards, CIBIL | /calculator/mortgage-calculator | both | decorative rupee watermark in the hero card, 1.21:1 (the 4 high that remain: 2 themes x 2 states) | high | No | It is a faint background decoration (opacity 10%), not information; making it 3:1 would be a redesign and removing it is an owner decision. Now aria-hidden. Needs an allow.json entry (lead's file) or a decision to delete the 3 lines at AdvancedMortgageCalcula… |
 | Loans, credit cards, CIBIL | all loan screens | both | tinted callout cards whose edge is under 1.3:1 against the page ('invisible card', 148 low in all, many inside shared components) | low | No | Soft tints by design; every text inside passes. Stronger borders would change the card style on all screens (lead's call). |
 | Loans, credit cards, CIBIL | /my-loans | both | 34 identity colours in TYPE_META (one per tracker type) | low | No | Identity colours by brief rule 5: kept for the icon tile, tint and progress bar; text and the button now use shades that pass. |
 | Loans, credit cards, CIBIL | /calculator/credit-card-payoff, /my-loans/<id> | both | 'Minimum Only' interest stays red and 'Principal repaid' progress stays green | low | No | They mean 'bad vs good plan' and 'paid', not the principal/interest pair. |
@@ -192,14 +190,84 @@ Contact sheet with every screenshot, dark and light side by side, and before/aft
 | Saved calculations and history rows could not be opened | low | Partly | they open the calculator; inputs are not refilled (see Left) |
 | Web dev mode: refreshing a legal page shows the website's page | low | No | by design; on the allow-list |
 
-Route crawl on the final build (`node scripts/qa-routes.mjs`): 79 routes, 32 old addresses, 54 registered tools, 51 schemes; 100 screens crawled, 1130 of 1266 navigation elements clicked (delete, export and share buttons are listed, not clicked). 3193 checks: 2235 passed, 5 failed (the 5 by-design legal-page refreshes in web dev mode, on the allow-list), 51 notes (49: the browser's own Back does not close a sheet, which is handled on Android by the Back stack and checked on the emulator; 2: the Play Store link uses its own opener).
+Route crawl on the final build (`node scripts/qa-routes.mjs`, 11 sections): 79 routes, 32 old addresses, 54 registered tools, 51 schemes; 100 screens crawled, 1,266 navigation elements, every one of them clicked (1,135 by the click crawls, 131 delete, export and share controls by the new actions section). 3,350 entries: 2,388 checks passed, 5 failed (the 5 by-design legal-page refreshes in web dev mode, on the allow-list), 52 notes, 905 recorded observations. The follow-up below accounts for every group.
 
 ## Android (emulator)
 
-Status bar and navigation bar match the theme in dark and light, with readable system icons. Hardware Back returns to the previous screen; the "Press back again to exit" toast appears only on Home. An official-source link opens in the in-app browser and Back returns to the same calculator. A real notification tapped in the shade opens its screen, and Back returns to where the user was. With a calendar or a sheet open, Back closes it first and stays on the screen. Theme and language changes stay on Settings. At 1.3x system font, 16 key screens in English and Telugu have no sideways scroll and no clipped text, and the five bottom tabs stay on screen. On the final debug build (same web files as the signed packages): `scripts/emulator/emu-ui-native.mjs` 50 of 50, loan tracker regression `scripts/emulator/emu-tracker.mjs` 70 of 70.
+Status bar and navigation bar match the theme in dark and light, with readable system icons. Hardware Back returns to the previous screen; the "Press back again to exit" toast appears only on Home. An official-source link opens in the in-app browser and Back returns to the same calculator. A real notification tapped in the shade opens its screen, and Back returns to where the user was. With a calendar or a sheet open, Back closes it first and stays on the screen. Theme and language changes stay on Settings. At 1.3x system font, 16 key screens in English and Telugu have no sideways scroll and no clipped text, and the five bottom tabs stay on screen. On the final debug build (same web files as the signed packages): `scripts/emulator/emu-ui-native.mjs` 52 of 52 (two new checks: "Delete Tracker" on a saved loan asks first, Back closes the question and keeps the loan; saying yes deletes it and returns to My Loans), loan tracker regression `scripts/emulator/emu-tracker.mjs` 70 of 70.
 
 ## Colours
 
 Hard-coded colours in screens and components went from 1,690 to 496 (2,129 to 933 counting data, export and theme files). The budget is `HEX_BUDGET` in `scripts/qa-all.mjs`, checked by `npm run qa`; it may only go down. What remains is listed there per file: identity colours of calculators and categories, PDF and Excel builders, shadows and scrims, and the world-clock artwork.
 
 One meaning per colour: success, warning, error, info and accent text tokens; principal blue and interest amber on every chart, legend, tile, schedule and export legend; market returns green. The pair was checked with deuteranopia and protanopia simulations in both themes.
+
+## Follow-up (28 Nov 2026, same build 1.3.2 (24))
+
+### 1. Mortgage watermark
+
+Deleted from `src/pages/AdvancedMortgageCalculator.tsx`, and its entry removed from `scripts/ui-audit/allow.json`. The visual audit now reports 0 high and 0 medium findings (653 low) on 92 screens and 37 overlays.
+
+### 2. Route crawl: where the "other 902" were
+
+The first report counted 3,193 entries: 2,235 passed checks, 5 failed, 51 notes and 902 recorded observations. A recorded observation is what the crawl saw after a tap that has no right or wrong address to compare with. 766 of the 902 were taps that had been made; 136 were controls that had not been tapped. Those 136 are now run. The crawl on the final build has 3,350 entries:
+
+| Group | Count | What it is | Run? |
+|---|---:|---|---|
+| Passed checks | 2,388 | a route, a tap, a Back or a saved item did what it must | yes |
+| Failed, allowed | 5 | refreshing the 5 legal pages in web dev mode shows the website page (by design) | yes |
+| Notes | 52 | 49: the browser's own Back leaves a screen with a sheet open (on Android the Back stack closes the sheet first: emulator check); 2: the Play Store link uses its own opener; 1: "Clear all" on Notifications does not ask | yes |
+| Recorded: changes the screen in place | 603 | a tab, option, toggle or filter tapped; the screen changed and no error appeared | yes |
+| Recorded: opens a sheet | 88 | the sheet opened and closed again with its close button, its backdrop or Back | yes |
+| Recorded: saves without changing the screen | 5 | the tap wrote to storage (a history entry) and the screen stayed the same | yes |
+| Recorded: no visible change | 52 | 29: the option that is already chosen, tapped again; 12: the pointer line under the tracker, which only scrolls; 6: keys of the scientific calculator with nothing to act on (memory, clear, history); 4: a fourth priority on the insurance screen, where three is the limit; 1: a mailto link (mail is blocked in the audit) | yes |
+| Recorded: left to the actions section | 131 | controls that delete, export or share data. The click crawl must not tap them in a profile it keeps using. **Before: listed, not tapped. Now: each one is tapped in its own fresh profile by the new `actions` section (147 checks, all passed, and 1 note).** | yes, new |
+| Recorded: gone after earlier taps | 5 | 3 tools on the Calculators list (the list had changed after earlier taps) and 2 controls of the World Clock (a city had just been removed). **Before: not tapped. Now: each is run again alone in a fresh profile; all 5 pass.** | yes, new |
+| Recorded: facts | 21 | screens without a back arrow, old links kept on purpose, mailto links, and similar statements that are not taps | not taps |
+
+Every one of the 1,266 navigation elements is now tapped: 1,135 by the click crawls and 131 by the actions section.
+
+What the actions section found (131 controls on 100 screens):
+
+| Kind | Controls | Result |
+|---|---:|---|
+| Export (PDF, Excel, backup) | 65 | 65 real files saved: 34 PDF, 30 Excel, 1 backup; each opened and checked for pages, sheets and rows |
+| Share | 33 | 33 hand clean text to the share sheet or the clipboard (no "undefined", "NaN" or empty text) |
+| Delete or clear | 29 | 11 ask first, Cancel keeps the data, yes deletes, the screen afterwards works; 18 act at once on things that are not saved records (dismiss a notification, a history line, a bookmark, backspace) |
+| Import | 1 | the file picker opens; a backup saved by Export App Data is restored after a question and every store holds the same data |
+| Other | 3 | Save Budget, Copy Previous Month, Unlimited Restore: work, no error |
+
+| Screen | Issue found by running them | Severity | Fixed? | How |
+|---|---|---|---|---|
+| Saved loan, saved goal (`/my-loans/<id>`) | "Delete Tracker" deleted the loan or goal on one tap, without a question (the list on My Loans already asked) | medium | Yes | the same question sheet as on My Loans; Cancel keeps the data; Android Back closes it (emulator check E3) |
+| Notifications | "Clear all" removes every notification without a question | low | No | notifications are not saved records; a question here would be one more tap for a harmless action. Say the word and it asks |
+
+### 3. Exported documents: EMI, SIP and the expense report
+
+`node scripts/qa-exports.mjs` (now part of `npm run qa`) saves one PDF and one Excel each from the three screens, opens them and checks 88 points: every figure against an independent calculation, each legend against its chart, every word of every page for contrast and size, and the workbooks cell by cell. The workbooks are also opened in Microsoft Excel and printed. Evidence: `release-evidence/ui-audit/documents/index.html` (every PDF page, the Excel pages, the screen each file came from, and the measured colours).
+
+| Document | Issue | Severity | Fixed? | How |
+|---|---|---|---|---|
+| Every calculator PDF (the shared report of EMI, SIP and the other calculators) | "Metric / Value" heading white on light green, 2.51:1 | medium | Yes | darker green, 5.48:1 |
+| Every calculator PDF | footer note in pale grey at 6.5 pt, 2.77:1 | medium | Yes | dark grey at 7 pt, 7:1 |
+| SIP PDF (and any PDF whose chart value is not a whole number) | legend showed "5,61,695.382" | medium | Yes | legend figures in whole rupees, as in the tables |
+| Expense report PDF (all report types) | green, amber, red and purple figures at 2.1 to 4.2:1 on white and on the soft boxes; white percentages on amber and green bars at 2.1 to 2.3:1; small grey labels on tinted boxes at 3.4 to 4.4:1 | medium | Yes | ink shades of the same hues for text and for bars that carry a white label (4.5:1 or more); the lighter shades stay for bars, dots and slices with nothing written on them |
+| Expense report PDF | spending calendar: day numbers at 5.5 pt; white figures on mid-red cells at 3.7:1 | medium | Yes | 6.5 pt; dark figures on every cell; the red scale stops at 70% so that they stay readable |
+| Loan comparison PDF | scenario B heading white on amber 2.1:1, amber figures 2.15:1, scenario A green 2.5:1 | medium | Yes | amber 700 and emerald 700 for headings, bars and figures |
+| Expense Excel | payment method written as the stored code (upi, net_banking) | low | Yes | written in words (UPI, Net Banking) |
+| Expense Excel | investments were positive, so the amount column did not add up to the Net Savings of the PDF (67,475 against 47,475) | medium | Yes | money going out (expenses and investments) is negative; the column of a month adds up to the PDF's Net Savings |
+
+Confirmed correct, nothing to change:
+
+- EMI: the monthly EMI (rounded up to the next rupee), total interest and total payment match the recomputed loan; all 240 schedule rows match to the rupee; the months are named in order; the PDF and the Excel hold the same rows; the amounts in Excel are numbers.
+- SIP: invested, returns and total value match the recomputed plan for every year; the PDF and the Excel agree.
+- Expense report: income, expenses, investments, net savings, savings rate and the entry counts are the sums of the entries; every category amount and share in the legend matches; each slice of the chart has the colour of its legend dot and the size of its share; income is green and expenses red.
+- Legends: principal and invested blue, interest amber, market returns green; each swatch has the colour of its slice and each slice the size of its value.
+- Readability of every other PDF the app can save was measured the same way: 41 files, 180 pages, 31,416 words, the lowest contrast 4.51:1, the smallest text 6.7 pt (`release-evidence/ui-audit/exports/readability.json`).
+
+Left as it is, with the reason:
+
+- The Excel files are plain workbooks: no cell colours and no charts, so there is no legend in them. Colour in a workbook would need another library.
+- In the EMI and SIP Excel the summary amounts are text with "INR"; the schedule and the yearly table are numbers.
+- Printed in black and white, blue and green (SIP) or blue and amber (EMI) slices are close in grey (1.4:1 and 1.6:1). The legend gives each value in figures, so nothing is lost, but the slices carry no label of their own.
+- `exportUtils.ts` still holds three PDF builders that no screen calls (an older loan, overdraft and expense report). They were not changed.

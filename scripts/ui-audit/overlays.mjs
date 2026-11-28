@@ -177,6 +177,8 @@ export const OVERLAYS = [
 
     { slug: 'loan-card-menu', name: 'My Loans: card menu', route: '/my-loans', state: 'results', how: 'My Loans → ⋮ on a loan card',
         open: async (page) => { await page.locator('[data-loan-id] button:has(svg)').last().click(); await pause(page, 600); } },
+    { slug: 'loan-detail-delete-confirm', name: 'Saved loan: delete tracker (confirmation)', route: `/my-loans/${IDS.loanTracked}`, state: 'results', how: 'My Loans → a saved loan → Delete Tracker',
+        open: async (page, { w }) => { await button(page, w('Delete Tracker')).last().click(); await pause(page, 700); } },
     { slug: 'credit-card-delete-confirm', name: 'Delete credit card (confirmation)', route: `/expenses/credit-cards/${IDS.card1}`, state: 'results', how: 'Card details → Delete Card',
         open: async (page, { w }) => { await button(page, w('Delete Card')).click(); await pause(page, 600); } },
     { slug: 'saved-card-open', scope: 'main', name: 'Saved calculation: opened card', route: '/profile/saved', state: 'results', how: 'Profile → Saved → tap a saved calculation',

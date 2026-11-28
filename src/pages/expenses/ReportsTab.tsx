@@ -53,6 +53,7 @@ import {
   generateAppSectionPDF,
 } from '../../utils/expenseReportPDF';
 import { getEnglishT } from '../../utils/exportReport';
+import { PAYMENT_METHOD_LABELS } from '../../types/expense';
 import { exportToExcel } from '../../utils/exportUtils';
 import type { PDFSubscription } from '../../utils/expenseReportPDF';
 // Subscriptions live in a separate Zustand store from the main expense
@@ -583,8 +584,11 @@ export default function ReportsTab() {
           typeLabel(e.type),
           getCategoryById(e.category)?.name ?? e.category,
           e.description ?? '',
-          e.paymentMethod ?? '',
-          e.type === 'expense' ? -e.amount : e.amount,
+          // Words, not the stored code (UPI, Net Banking, not upi, net_banking).
+          PAYMENT_METHOD_LABELS[e.paymentMethod]?.label ?? e.paymentMethod ?? '',
+          // Money going out (expenses and investments) is negative, so the column
+          // adds up to the Net Savings figure of the PDF report.
+          e.type === 'income' ? e.amount : -e.amount,
         ]),
         `FinCalix_Expenses_${customStart}_to_${customEnd}`,
       );

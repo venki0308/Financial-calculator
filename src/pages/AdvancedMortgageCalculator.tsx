@@ -856,11 +856,6 @@ export default function AdvancedMortgageCalculator() {
 
                 {/* 4. RESULTS SECTION */}
                 <div className="p-5 rounded-2xl shadow-sm text-white relative overflow-hidden bg-gradient-to-br from-emerald-700 to-emerald-800">
-                    {/* Decorative watermark: faint on purpose, hidden from screen readers. */}
-                    <div className="absolute top-0 right-0 p-4 opacity-10 pointer-events-none" aria-hidden="true">
-                        <IndianRupee className="w-32 h-32" />
-                    </div>
-                    
                     {/* Two totals side by side while they fit; one under the other at large text sizes. */}
                     <div className="relative z-10 flex flex-wrap gap-x-4 gap-y-6">
                         <div className="w-full min-w-0">

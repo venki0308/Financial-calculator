@@ -113,7 +113,7 @@ function addPdfDisclaimer(doc: any) {
         doc.setFontSize(8); doc.setTextColor(100);
         doc.text('FinCalix — Your Financial Companion', 14, ph - 13);
         doc.text(`Page ${i} of ${totalPages}`, pw - 14, ph - 13, { align: 'right' });
-        doc.setFontSize(6.5); doc.setTextColor(155);
+        doc.setFontSize(7); doc.setTextColor(85);
         const dLines = doc.splitTextToSize(disc, pw - 28);
         doc.text(dLines, 14, ph - 8);
     }
@@ -254,7 +254,7 @@ export const exportToPDF = async (
                     head: [],
                     body: resultRows,
                     theme: 'grid',
-                    headStyles: { fillColor: [16, 185, 129], textColor: [255, 255, 255], fontStyle: 'bold' },
+                    headStyles: { fillColor: [4, 120, 87], textColor: [255, 255, 255], fontStyle: 'bold' },
                     alternateRowStyles: { fillColor: [240, 253, 244] },
                     styles: genericStyles,
                     columnStyles: resultColsDef,
@@ -262,7 +262,7 @@ export const exportToPDF = async (
                     margin: { left: 14, right: 14 },
                     didParseCell: (d: any) => {
                         if (d.row.index === resultRows.length - 1) {
-                            d.cell.styles.fillColor = [16, 185, 129];
+                            d.cell.styles.fillColor = [4, 120, 87];
                             d.cell.styles.textColor = [255, 255, 255];
                             d.cell.styles.fontStyle = 'bold';
                         }
@@ -477,13 +477,13 @@ export const exportComparisonPDF = async (params: ComparisonPDFParams): Promise<
             margin: { left: 14, right: 14 },
             didParseCell: (d: any) => {
                 if (d.section === 'body' && d.column.index === (winner === 'A' ? 1 : 2) && d.row.index >= 3) {
-                    d.cell.styles.textColor = [16, 185, 129]; d.cell.styles.fontStyle = 'bold';
+                    d.cell.styles.textColor = [4, 120, 87]; d.cell.styles.fontStyle = 'bold';
                 }
             },
         });
 
         y = (doc as any).lastAutoTable?.finalY ?? 130;
-        doc.setFontSize(11); doc.setTextColor(16, 185, 129); doc.setFont('helvetica', 'bold');
+        doc.setFontSize(11); doc.setTextColor(4, 120, 87); doc.setFont('helvetica', 'bold');
         doc.text(`Scenario ${winner} saves ${formatForPDF(Math.abs(scenarioA.totalInterest - scenarioB.totalInterest))} in total interest.`, 14, y + 10);
 
         // ─── Visual Comparison Bars ──────────────────────────────────
@@ -499,11 +499,11 @@ export const exportComparisonPDF = async (params: ComparisonPDFParams): Promise<
             doc.setFontSize(9); doc.setTextColor(60); doc.setFont('helvetica', 'bold'); doc.text(m.label, 14, y); y += 5;
             doc.setFont('helvetica', 'normal'); doc.setFontSize(7);
             doc.setTextColor(100); doc.text('A', 14, y + 3.5);
-            doc.setFillColor(16, 185, 129); doc.rect(22, y, (m.a / max) * bw, 5, 'F');
-            doc.setTextColor(16, 185, 129); doc.text(formatForPDF(m.a), 22 + (m.a / max) * bw + 2, y + 3.5); y += 7;
+            doc.setFillColor(4, 120, 87); doc.rect(22, y, (m.a / max) * bw, 5, 'F');
+            doc.setTextColor(4, 120, 87); doc.text(formatForPDF(m.a), 22 + (m.a / max) * bw + 2, y + 3.5); y += 7;
             doc.setTextColor(100); doc.text('B', 14, y + 3.5);
-            doc.setFillColor(245, 158, 11); doc.rect(22, y, (m.b / max) * bw, 5, 'F');
-            doc.setTextColor(245, 158, 11); doc.text(formatForPDF(m.b), 22 + (m.b / max) * bw + 2, y + 3.5); y += 14;
+            doc.setFillColor(180, 83, 9); doc.rect(22, y, (m.b / max) * bw, 5, 'F');
+            doc.setTextColor(180, 83, 9); doc.text(formatForPDF(m.b), 22 + (m.b / max) * bw + 2, y + 3.5); y += 14;
         });
 
         // ─── Amortization Schedule A ─────────────────────────────────
@@ -519,7 +519,7 @@ export const exportComparisonPDF = async (params: ComparisonPDFParams): Promise<
             body: scenarioA.amortization.filter((_, i) => i % 6 === 0 || i === scenarioA.amortization.length - 1)
                 .map(r => [String(r.month), formatForPDF(r.emi), formatForPDF(r.principal), formatForPDF(r.interest), formatForPDF(r.balance)]),
             theme: 'striped',
-            headStyles: { fillColor: [16, 185, 129], textColor: [255, 255, 255], fontStyle: 'bold', fontSize: 7 },
+            headStyles: { fillColor: [4, 120, 87], textColor: [255, 255, 255], fontStyle: 'bold', fontSize: 7 },
             alternateRowStyles: { fillColor: [240, 253, 244] },
             styles: { fontSize: 7, cellPadding: 1.5 }, margin: { left: 14, right: 14 },
         });
@@ -537,7 +537,7 @@ export const exportComparisonPDF = async (params: ComparisonPDFParams): Promise<
             body: scenarioB.amortization.filter((_, i) => i % 6 === 0 || i === scenarioB.amortization.length - 1)
                 .map(r => [String(r.month), formatForPDF(r.emi), formatForPDF(r.principal), formatForPDF(r.interest), formatForPDF(r.balance)]),
             theme: 'striped',
-            headStyles: { fillColor: [245, 158, 11], textColor: [255, 255, 255], fontStyle: 'bold', fontSize: 7 },
+            headStyles: { fillColor: [180, 83, 9], textColor: [255, 255, 255], fontStyle: 'bold', fontSize: 7 },
             alternateRowStyles: { fillColor: [254, 252, 232] },
             styles: { fontSize: 7, cellPadding: 1.5 }, margin: { left: 14, right: 14 },
         });
@@ -931,7 +931,7 @@ export const exportExpenseReportPDF = async (data: ExpenseReportData): Promise<v
             doc.setFontSize(8); doc.setTextColor(100); doc.setFont('helvetica', 'normal');
             doc.text('FinCalix — Your Financial Companion', 14, ph - 13);
             doc.text(`Page ${i} of ${totalPages}`, pw - 14, ph - 13, { align: 'right' });
-            doc.setFontSize(6.5); doc.setTextColor(155);
+            doc.setFontSize(7); doc.setTextColor(85);
             const dLines = doc.splitTextToSize(disc, pw - 28);
             doc.text(dLines, 14, ph - 8);
         }

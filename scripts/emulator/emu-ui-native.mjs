@@ -5,12 +5,14 @@
 //  C. Hardware Back: previous screen everywhere; the "press back again to exit" toast only on Home.
 //  D. An official source link opens in the in-app browser; Back returns to the same screen.
 //  E. A real notification, tapped in the notification shade, opens its screen; Back returns.
+//  E2/E3. Back closes an open calendar, sheet or delete question first; "Delete Tracker" on a saved loan asks first.
 //  F. Large font (system font scale 1.3): key screens in English and Telugu, sideways scroll and clipped text.
 // usage: EMU_OUT=<dir> node scripts/emulator/emu-ui-native.mjs   (needs adb, a running emulator, the debug APK)
 import fs from 'node:fs';
 import path from 'node:path';
 import sharp from 'sharp';
 import { adb, connect, go, shot, sleep, check, summary, launch, stop, acceptDisclaimer, tapText, OUT, PKG } from './emu-lib.mjs';
+import * as seedProfile from '../ui-audit/routes-lib.mjs';   // the seeded profile of the route audit: one saved loan to delete
 
 const ROOT = 'd:/Skills/Financial-calculator';
 const loc = Object.fromEntries(['en', 'te'].map((l) => [l, JSON.parse(fs.readFileSync(`${ROOT}/src/locales/${l}.json`, 'utf8'))]));
@@ -160,6 +162,30 @@ const sheetOpen = await s.evaluate(`(async () => { const w = (ms) => new Promise
 await back();
 const sheetAfter = await s.evaluate(`({ open: [...document.querySelectorAll('button,li,div')].some(x => x.textContent.trim().startsWith('తెలుగు') && x.textContent.trim().length < 40 && x.getBoundingClientRect().height > 0 && x.getBoundingClientRect().top < innerHeight), path: location.pathname })`);
 check('Back with the language sheet open closes the sheet and stays on Settings', sheetOpen && !sheetAfter.open && sheetAfter.path === '/settings', JSON.stringify(sheetAfter));
+
+// ───────── E3. "Delete Tracker" on a saved loan asks first; Back closes the question ─────────
+{
+    const seed = seedProfile.buildStorage({ seeded: true });
+    const loanId = seedProfile.IDS.loan;
+    s = await reloadWith(s, `localStorage.setItem('fincalix_my_loans', ${JSON.stringify(seed.fincalix_my_loans)}); localStorage.setItem('live-status-storage', ${JSON.stringify(seed['live-status-storage'])})`);
+    await go(s, '/my-loans'); await sleep(1500);
+    await go(s, `/my-loans/${loanId}`); await sleep(2500);
+    const loans = () => s.evaluate(`(() => { try { return JSON.parse(localStorage.getItem('fincalix_my_loans') || '[]').length; } catch (e) { return -1; } })()`);
+    const tap = (inDialog) => s.evaluate(`(async () => { const w = (ms) => new Promise(r => setTimeout(r, ms)); const root = ${inDialog ? `document.querySelector('[role="dialog"]')` : 'document'}; if (!root) return false; const b = [...root.querySelectorAll('button')].filter(x => !${inDialog ? 'false' : `x.closest('[role="dialog"]')`}).find(x => x.textContent.trim() === ${JSON.stringify(loc.en.myLoans.deleteTracker)}); if (!b) return false; b.scrollIntoView({ block: 'center' }); await w(350); b.click(); await w(900); return true; })()`);
+    const before = await loans();
+    const tapped = await tap(false);
+    const asked = await s.evaluate(`!!document.querySelector('[role="dialog"]')`);
+    shot('e3-delete-question');
+    await back();
+    const kept = await s.evaluate(`({ open: !!document.querySelector('[role="dialog"]'), path: location.pathname })`);
+    check('Delete Tracker on a saved loan asks first; Back closes the question, keeps the loan and stays on the loan', tapped && asked && !kept.open && kept.path === `/my-loans/${loanId}` && (await loans()) === before, JSON.stringify({ tapped, asked, ...kept, loans: await loans(), before }));
+    await tap(false);
+    const yes = await tap(true);
+    await sleep(1800);
+    const gone = await s.evaluate(`({ path: location.pathname, text: document.body.innerText.trim().length, error: /something went wrong/i.test(document.body.innerText) })`);
+    shot('e3-after-delete');
+    check('saying yes deletes the loan and returns to a working screen', yes && (await loans()) === before - 1 && gone.path !== `/my-loans/${loanId}` && gone.text > 40 && !gone.error, JSON.stringify({ yes, ...gone, loans: await loans(), before }));
+}
 
 // ───────── F. Large font (1.3×), English and Telugu ─────────
 const SCREENS = ['/', '/calculators', '/calculator/home-loan', '/calculator/sip', '/calculator/fixed-deposit', '/gold-loan', '/two-wheeler-loan', '/my-loans', '/expenses', '/schemes', '/cibil-score', '/settings', '/profile', '/calculator/income-tax', '/calculator/ppf', '/notifications'];

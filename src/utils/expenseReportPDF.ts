@@ -81,7 +81,14 @@ const BRAND: [number, number, number] = [99, 71, 219];          // purple banner
 const INCOME: [number, number, number] = [34, 197, 94];         // green
 const EXPENSE: [number, number, number] = [239, 68, 68];        // red
 const INVESTMENT: [number, number, number] = [139, 92, 246];    // purple
-const MUTED: [number, number, number] = [100, 116, 139];        // slate-500
+const MUTED: [number, number, number] = [71, 85, 105];          // slate-600: small labels, also on the soft boxes (4.5:1 or more)
+// Ink shades of the same hues: dark enough for text on white paper and on the soft boxes, and for a
+// fill under a white label (4.5:1 or more, measured by scripts/qa-exports.mjs). The lighter shades
+// above stay for chart bars, dots and slices, where nothing is written on them.
+const INCOME_INK: [number, number, number] = [21, 128, 61];     // green-700
+const EXPENSE_INK: [number, number, number] = [185, 28, 28];    // red-700
+const INVESTMENT_INK: [number, number, number] = [109, 40, 217]; // violet-700
+const WARN_INK: [number, number, number] = [161, 98, 7];        // yellow-700
 const TEXT: [number, number, number] = [30, 41, 59];            // slate-800
 const HEADER_TEXT: [number, number, number] = [255, 255, 255];  // white
 const BORDER: [number, number, number] = [226, 232, 240];       // slate-200
@@ -209,9 +216,9 @@ function descriptionFor(entry: Entry): string {
 
 /** Maps a type label back to its display color tuple. */
 function typeColor(label: string): [number, number, number] {
-    if (label === 'Expense') return EXPENSE;
-    if (label === 'Income') return INCOME;
-    if (label === 'Investment') return INVESTMENT;
+    if (label === 'Expense') return EXPENSE_INK;
+    if (label === 'Income') return INCOME_INK;
+    if (label === 'Investment') return INVESTMENT_INK;
     return MUTED;
 }
 
@@ -606,9 +613,9 @@ export function drawStatBoxes(
     const boxHeight = 22;
 
     const TONE: Record<typeof boxes[number]['tone'], { fill: [number, number, number]; text: [number, number, number] }> = {
-        income: { fill: TINT_INCOME, text: INCOME },
-        expense: { fill: TINT_EXPENSE, text: EXPENSE },
-        investment: { fill: TINT_INVESTMENT, text: INVESTMENT },
+        income: { fill: TINT_INCOME, text: INCOME_INK },
+        expense: { fill: TINT_EXPENSE, text: EXPENSE_INK },
+        investment: { fill: TINT_INVESTMENT, text: INVESTMENT_INK },
         neutral: { fill: TINT_NEUTRAL, text: TEXT },
     };
 
@@ -878,7 +885,7 @@ function drawBarTrend(
                 doc.setFillColor(...s2.color);
                 doc.roundedRect(groupLeft + si * barW, baseY - h, barW - 0.6, h, 0.6, 0.6, 'F');
                 if (showValues) {
-                    doc.setFontSize(6);
+                    doc.setFontSize(6.5);
                     doc.setTextColor(...MUTED);
                     doc.text(
                         s(v >= 100000 ? `${(v / 100000).toFixed(1)}L` : v >= 1000 ? `${(v / 1000).toFixed(v >= 10000 ? 0 : 1)}k` : String(Math.round(v))),
@@ -929,7 +936,7 @@ function drawBudgetBars(
         y = ensureRoom(doc, y, rowH + 2);
         const ratio = r.spent / r.limit;
         const color: [number, number, number] =
-            ratio > 1 ? EXPENSE : ratio > 0.8 ? [245, 158, 11] : INCOME;
+            ratio > 1 ? EXPENSE_INK : ratio > 0.8 ? WARN_INK : INCOME_INK;   // the percentage is written in white on the bar
 
         doc.setFont('helvetica', 'normal');
         doc.setFontSize(8);
@@ -1010,7 +1017,8 @@ function drawCalendarHeatmap(
 
         if (v > 0) {
             // Blend white → EXPENSE red by intensity (min 12% so small spends show)
-            const t = 0.12 + 0.88 * (v / max);
+            // The scale stops at 70% red so that the dark figures stay readable on the darkest day.
+            const t = 0.12 + 0.58 * (v / max);
             doc.setFillColor(
                 Math.round(255 - (255 - EXPENSE[0]) * t),
                 Math.round(255 - (255 - EXPENSE[1]) * t),
@@ -1024,12 +1032,12 @@ function drawCalendarHeatmap(
             doc.roundedRect(x, cy, cellW, cellH, 1, 1, 'FD');
         }
 
-        doc.setFontSize(5.5);
-        doc.setTextColor(...(v > max * 0.55 ? HEADER_TEXT : MUTED));
-        doc.text(String(day), x + 1.4, cy + 3);
+        doc.setFontSize(6.5);
+        doc.setTextColor(...(v > 0 ? TEXT : MUTED));
+        doc.text(String(day), x + 1.4, cy + 3.2);
         if (v > 0) {
-            doc.setFontSize(5.5);
-            doc.setTextColor(...(v > max * 0.55 ? HEADER_TEXT : TEXT));
+            doc.setFontSize(6.5);
+            doc.setTextColor(...TEXT);
             const label = v >= 100000 ? `${(v / 100000).toFixed(1)}L` : v >= 1000 ? `${Math.round(v / 1000)}k` : String(Math.round(v));
             doc.text(label, x + cellW - 1.2, cy + cellH - 1.6, { align: 'right' });
         }
@@ -1151,9 +1159,9 @@ function table(
     },
 ): void {
     const TONE_MAP: Record<NonNullable<typeof cfg.amountTone>, [number, number, number]> = {
-        expense: EXPENSE,
-        income: INCOME,
-        investment: INVESTMENT,
+        expense: EXPENSE_INK,
+        income: INCOME_INK,
+        investment: INVESTMENT_INK,
     };
     const uniformAmountColor = cfg.amountTone ? TONE_MAP[cfg.amountTone] : undefined;
 
@@ -1729,7 +1737,7 @@ export async function generateWeeklyPDF(data: WeeklyReportData): Promise<void> {
         if (sorted.length > MAX_TX_ROWS) {
             yPos = (doc as PDFDoc).lastAutoTable.finalY + 4;
             doc.setFontSize(8);
-            doc.setTextColor(202, 138, 4);
+            doc.setTextColor(...WARN_INK);
             doc.setFont('helvetica', 'italic');
             doc.text(
                 `Note: showing ${MAX_TX_ROWS} of ${sorted.length} entries. All totals reflect the FULL dataset.`,
@@ -1947,7 +1955,7 @@ export async function generateMonthlyPDF(data: MonthlyReportData): Promise<void>
     doc.setTextColor(...TEXT);
     doc.text(l('savingsRateLabel', 'Savings Rate:'), 15, yPos);
     const rateText = `${effectiveSavingsRate.toFixed(1)}%   -   ${savingsGrade(effectiveSavingsRate)}`;
-    doc.setTextColor(...(effectiveSavingsRate >= 20 ? INCOME : effectiveSavingsRate >= 10 ? [202, 138, 4] as [number, number, number] : EXPENSE));
+    doc.setTextColor(...(effectiveSavingsRate >= 20 ? INCOME_INK : effectiveSavingsRate >= 10 ? WARN_INK : EXPENSE_INK));
     doc.text(rateText, 42, yPos);
 
     // Progress bar (background + fill)
@@ -1955,7 +1963,7 @@ export async function generateMonthlyPDF(data: MonthlyReportData): Promise<void>
     doc.setFillColor(...BORDER);
     doc.roundedRect(barX, barY, barW, barH, 1, 1, 'F');
     const fillW = Math.max(0, Math.min(100, effectiveSavingsRate)) / 100 * barW;
-    doc.setFillColor(...(effectiveSavingsRate >= 20 ? INCOME : effectiveSavingsRate >= 10 ? [202, 138, 4] as [number, number, number] : EXPENSE));
+    doc.setFillColor(...(effectiveSavingsRate >= 20 ? INCOME_INK : effectiveSavingsRate >= 10 ? WARN_INK : EXPENSE_INK));
     doc.roundedRect(barX, barY, fillW, barH, 1, 1, 'F');
     yPos = barY + barH + 6;
     doc.setTextColor(...TEXT);
@@ -2180,7 +2188,7 @@ export async function generateMonthlyPDF(data: MonthlyReportData): Promise<void>
             yPos = ensureRoom(doc, yPos, 12);
             doc.setFontSize(9);
             doc.setFont('helvetica', 'bold');
-            doc.setTextColor(...(plannedSavings >= 0 ? INCOME : EXPENSE));
+            doc.setTextColor(...(plannedSavings >= 0 ? INCOME_INK : EXPENSE_INK));
             doc.text(l('plannedMonthlySavings', `Planned Monthly Savings (after fixed + limits + subs + investments): ${formatINR(plannedSavings)}`).replace('{{amount}}', formatINR(plannedSavings)), 15, yPos);
             doc.setFont('helvetica', 'normal');
             doc.setFontSize(10);
@@ -3498,7 +3506,7 @@ export async function generateAnnualPDF(data: AnnualReportData): Promise<void> {
         doc.setTextColor(...MUTED);
         doc.text('N/A   -   No income logged', 60, yPos);
     } else {
-        doc.setTextColor(...(annualCanonRate >= 20 ? INCOME : annualCanonRate >= 10 ? [202, 138, 4] as [number, number, number] : EXPENSE));
+        doc.setTextColor(...(annualCanonRate >= 20 ? INCOME_INK : annualCanonRate >= 10 ? WARN_INK : EXPENSE_INK));
         doc.text(`${annualCanonRate.toFixed(1)}%   -   ${savingsGrade(annualCanonRate)}`, 60, yPos);
     }
     yPos += 8;

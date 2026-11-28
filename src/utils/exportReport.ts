@@ -245,8 +245,9 @@ function addFooters(doc: any, _title: string) {
         doc.setTextColor(100);
         doc.text('FinCalix — Your Financial Companion', 14, ph - 13);
         doc.text(`Page ${i} of ${total}`, pw - 14, ph - 13, { align: 'right' });
-        doc.setFontSize(6.5);
-        doc.setTextColor(155);
+        // Small print must still be readable: 7 pt, dark grey (7:1 on white paper).
+        doc.setFontSize(7);
+        doc.setTextColor(85);
         const lines = doc.splitTextToSize(disc, pw - 28);
         doc.text(lines, 14, ph - 8);
     }
@@ -334,7 +335,8 @@ export async function exportToPDF(config: ExportConfig): Promise<void> {
             head: [['Metric', 'Value']],
             body: results.map(({ label, value }) => [san(label), san(value)]),
             theme: 'grid',
-            headStyles: { fillColor: [16, 185, 129], textColor: [255, 255, 255], fontStyle: 'bold', fontSize: 9 },
+            // Emerald 700: white headings pass 4.5:1 on it (they did not on the lighter emerald 500).
+            headStyles: { fillColor: [4, 120, 87], textColor: [255, 255, 255], fontStyle: 'bold', fontSize: 9 },
             alternateRowStyles: { fillColor: [240, 253, 244] },
             styles: { fontSize: 9, cellPadding: 2 },
             columnStyles: { 0: { cellWidth: 91 }, 1: { cellWidth: 91 } },
@@ -363,7 +365,8 @@ export async function exportToPDF(config: ExportConfig): Promise<void> {
                 autoTable(doc, {
                     startY: y,
                     head: [],
-                    body: chart.segments.map(s => ['', s.label, san(s.value.toLocaleString('en-IN'))]),
+                    // Whole rupees, as in the tables above (a raw value printed 5,61,695.382).
+                    body: chart.segments.map(s => ['', s.label, san(Math.round(s.value).toLocaleString('en-IN'))]),
                     theme: 'plain',
                     styles: { fontSize: 9, cellPadding: 1.5 },
                     columnStyles: {

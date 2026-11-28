@@ -3,6 +3,45 @@
 Things found while building the website that belong in the Android app. Nothing here has been
 changed in the app; each needs its own app release. Sources: `seo/research/verified-facts-2026-11-17.md`.
 
+## Next task (logged 28 Nov 2026 by the owner; not started)
+
+**Saved calculations must reopen with their inputs filled, and must be linked to their calculator
+by a fixed id, not by a translated name, with a migration for existing saves.**
+
+What is there today (read on 28 Nov 2026, nothing changed):
+
+- A saved calculation is `Calculation { id, calculatorType, inputValues, resultValues, timestamp }`
+  in `useCalculatorStore` (`calculator-storage`, `savedCalculations`, at most 200; `history` has the
+  same shape, 50 entries).
+- `calculatorType` is free text written by each screen, in three styles: an English name
+  (`'SIP Calculator'`, `'Loan EMI Calculator'`, `'FD Calculator'`), a short code (`'swp'`, `'rd'`,
+  `'ci'`, `'cagr'`, `'epf'`, `'ssy'`, `'lumpsum'`), or the name **in the user's language**
+  (`t('nps.calculatorType')`, `t('mortgage.calculatorType')`, `t('gst.calculatorType', { mode })`,
+  `t('goldLoan.title')`, `t('tw.title')`, `t('property.flatPrice')` and others). 58 call sites.
+- The Saved screen finds the calculator through `calcForSavedType()` (`src/data/calculatorList.ts`)
+  and `calcNameKey()` (`src/utils/appUiCalcName.ts`), which only know English names and the short
+  codes. A calculation saved while the app was in Hindi, Telugu, Tamil, Kannada or Malayalam by one
+  of the translated call sites has no known calculator, so it cannot be opened.
+- Opening a saved item only navigates to the calculator (`navigate(tool.path)`): the screen shows
+  its default inputs, not the saved ones. Saved loans already work the right way
+  (`?loan=<id>` + `useLoanPrefill`, `src/utils/trackerSave.ts`).
+
+What the task must deliver:
+
+1. A fixed `calculatorId` on every saved and history entry: the registry id from
+   `src/data/calculatorList.ts` (one per calculator, never translated, never shown).
+   `calculatorType` stays only as a label for old data.
+2. Every calculator saves with its id and reopens from `?saved=<id>` with every input filled (one
+   shared hook in the style of `useLoanPrefill`; `inputValues` keys named per calculator and kept
+   stable). Back and a refresh return to the same saved item.
+3. A migration for existing saves, run once at start-up next to `src/utils/dataIntegrity.ts`: map
+   every known English name, short code and each translated name in all six languages to its id;
+   keep entries that cannot be mapped (shown as "saved result", never deleted). Idempotent.
+4. Audits: `scripts/qa-routes.mjs` section `saved` reopens one saved calculation per calculator and
+   compares every input; a migration test with saves written in each of the six languages; no
+   language-dependent text in any stored key (`grep` for `calculatorType: t(`).
+5. Not in scope: changing what the calculators compute, or the Saved screen's design.
+
 ## Ideas
 
 - **Scheme "How to apply" steps name portals that did not answer on 18 Nov 2026** (plain text,

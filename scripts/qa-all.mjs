@@ -43,6 +43,7 @@ const AUDITS = [
     // From here on each audit drives Chrome: strictly one at a time.
     { name: 'ui audit (contrast, controls, layout, touch areas)', browser: true, ...node('scripts/qa-ui-audit.mjs', '--ci') },
     { name: 'routes (crawl, refresh, search, back arrows, tabs)', browser: true, ...node('scripts/qa-routes.mjs', '--ci') },
+    { name: 'exported documents (EMI, SIP, expense report)', browser: true, ...node('scripts/qa-exports.mjs') },
     { name: 'landing (website)', browser: true, ...node('scripts/qa-landing.mjs') },
     { name: 'consent and network', browser: true, ...node('scripts/qa-consent-network.mjs') },
     { name: 'links (official sources)', browser: true, ...node('scripts/qa-links.mjs', ...(flag('--offline') ? ['--offline'] : [])) },

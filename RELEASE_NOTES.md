@@ -24,6 +24,13 @@ Makes the live loan tracker easy to find. The number is 1.3.2 (24) because it co
   - Layout: bottom navigation in five equal columns, text wraps instead of overlapping at 1.3x font and in Telugu, 48 px touch areas on every button, link and tab.
   - Navigation: back arrows go back (business detail loop fixed), expense tabs and the calculator category live in the address, search ranks the tool name first and covers the app's own screens, outside links open in the in-app browser, unknown ids show a way back, Android Back closes an open sheet, dialog or calendar first.
   - New build gates: `node scripts/qa-ui-audit.mjs --ci` and `node scripts/qa-routes.mjs --ci`, both part of the new `npm run qa` (`scripts/qa-all.mjs`: builds, then runs every audit, the Chrome ones one at a time). Hard-coded colours: 2,129 → 933 in total, 1,690 → 496 in screens and components; budget `node scripts/ui-audit/hex-report.mjs --no-write --max 933 --max-ui 496` (may only go down).
+- **Follow-up to the audit (28 Nov 2026, same build).**
+  - The decorative rupee watermark on the mortgage result card is gone, with its allow-list entry.
+  - "Delete Tracker" on a saved loan or goal now asks first (the same sheet as on My Loans); Android Back closes the question.
+  - PDF reports of every calculator: white headings on a darker green, the footer note in dark grey at 7 pt, legend figures in whole rupees.
+  - Expense report PDF: green, red, purple and amber figures and the small grey labels in darker shades that pass 4.5:1 on white and on the soft boxes; bars that carry a white percentage are darker; the spending calendar uses dark figures at 6.5 pt on every day.
+  - Expense Excel: the payment method in words (UPI, Net Banking) instead of the stored code; investments are negative like expenses, so the amount column adds up to the Net Savings of the PDF.
+  - New audits: `node scripts/qa-exports.mjs` (part of `npm run qa`) opens one PDF and one Excel each from EMI, SIP and the expense report and checks figures, legends, colours and readability; `scripts/qa-routes.mjs` has a new section `actions` that clicks every delete, export and share control the crawl used to leave out.
 - All new text in English, Hindi, Telugu, Tamil, Kannada and Malayalam.
 
 ## 1.3.1 (build 23) — prepared 23 Nov 2026

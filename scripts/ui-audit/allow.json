@@ -10,13 +10,6 @@
     },
     "allow": [
         {
-            "kind": "icon",
-            "screen": "*",
-            "text": "lucide-indian-rupee",
-            "classes": "w-32 h-32",
-            "reason": "Decoration, not information: a large faint rupee watermark behind the mortgage result card (10% opacity, aria-hidden). Raising it to 3:1 would turn a watermark into a second focal point; removing it is the owner's call. Lead, 28 Nov 2026."
-        },
-        {
             "kind": "contrast",
             "screen": "*",
             "classes": "text-3xl font-black leading-none text-red-500",
