@@ -47,6 +47,9 @@ const PLAN = {
     ml: { dark: ['home'], light: ['home'] },
 };
 
+/** Where each labelled field sits on a screen, learned in English ("<route>|<label>" → input index). */
+const FIELD_AT = new Map();
+
 const args = Object.fromEntries(process.argv.slice(2).filter(a => a.startsWith('--')).map(a => {
     const [k, v = 'true'] = a.slice(2).split('=');
     return [k, v];
@@ -149,7 +152,7 @@ const CAPTURE_CSS = [
 function seedStorage({ lang, dark, entries, budgets }) {
     localStorage.clear();
     localStorage.setItem('fincalix_dev_access', 'true');               // full app instead of the landing page
-    localStorage.setItem('fincalix_disclaimer_accepted_v4', 'true');   // first-launch disclaimer already accepted
+    localStorage.setItem('fincalix_disclaimer_accepted_v5', 'true');   // first-launch disclaimer already accepted
     localStorage.setItem('fincalix_analytics_consent', 'denied');      // analytics off during captures
     localStorage.setItem('fincalix_analytics_test_traffic', '1');      // and flagged as test traffic if ever sent
     localStorage.setItem('language', lang);
@@ -208,21 +211,32 @@ class Session {
         await this.wait(wait);
     }
 
-    /** Type into the nth <input> of the page (document order, same in every language). */
+    /** Type into the nth <input> of the page (document order, same in every language). In English the field
+     *  is found by its label when the order has changed, and that position is reused for the other languages
+     *  (English runs first). */
     async fill(index, value, expectLabel) {
+        index = await this.at(index, expectLabel);
         const el = this.page.locator('input').nth(index);
-        if (this.lang === 'en' && expectLabel) {
-            const found = await el.evaluate((node) => {
-                for (let p = node.parentElement, k = 0; p && k < 4; p = p.parentElement, k++) { const l = p.querySelector('label'); if (l) return l.innerText; }
-                return '';
-            });
-            if (!found.toLowerCase().includes(expectLabel.toLowerCase())) throw new Error(`input ${index} is "${found}", expected "${expectLabel}"`);
-        }
         await el.scrollIntoViewIfNeeded();
         await el.click();
         await el.fill(String(value));
         await el.evaluate(node => node.blur());
         await this.wait(150);
+    }
+    /** The position of the field labelled `expectLabel` on this screen (see fill). */
+    async at(index, expectLabel) {
+        if (!expectLabel) return index;
+        const key = `${this.route}|${expectLabel}`;
+        if (this.lang !== 'en') return FIELD_AT.has(key) ? FIELD_AT.get(key) : index;
+        const labels = await this.page.locator('input').evaluateAll((nodes) => nodes.map((node) => {
+            for (let p = node.parentElement, k = 0; p && k < 4; p = p.parentElement, k++) { const l = p.querySelector('label'); if (l) return l.innerText; }
+            return '';
+        }));
+        const has = (i) => String(labels[i] || '').toLowerCase().includes(expectLabel.toLowerCase());
+        const found = has(index) ? index : labels.findIndex((_, i) => has(i));
+        if (found < 0) throw new Error(`no field labelled "${expectLabel}" (input ${index} is "${labels[index] || ''}")`);
+        FIELD_AT.set(key, found);
+        return found;
     }
     /** What a field shows once it has lost focus, e.g. "₹45,00,000", "8.5%", "20 years". */
     async shown(index) {
@@ -323,16 +337,16 @@ const FLOWS = [
             await s.wait(500);
             const oldLines = s.facts ? await s.lines() : [];
             if (s.extras) {
-                await s.align(s.page.locator('input').nth(16));
+                await s.align(s.page.locator('input').nth(await s.at(16, '80C')));
                 await s.snap('tax-3', 'Income tax, Old Regime tab: deduction inputs (80C, NPS, 80D)');
-                await s.align(s.page.locator('input').nth(15));
+                await s.align(s.page.locator('input').nth(await s.at(15, 'Home Loan Interest')));
                 await s.snap('tax-5', 'Income tax, Old Regime tab: housing benefits with home-loan interest');
             }
 
             await s.button('New Regime').click();
             await s.wait(600);
             await s.align('Old vs New Regime');
-            await s.snap('tax', 'Income tax FY 2026-27: Old vs New Regime with the tax under each and the recommended regime');
+            await s.snap('tax', 'Income tax, Tax Year 2026-27 (FY 2026-27): Old vs New Regime with the tax under each and the recommended regime');
             if (s.extras) {
                 await s.align(s.button('New Regime'));
                 await s.snap('tax-2', 'Income tax: regime tabs, input mode and the annual salary input');
@@ -535,7 +549,7 @@ const FLOWS = [
         async run(s) {
             await s.goto('/calculator/ppf');
             await s.button('Yearly', true).click();
-            await s.fill(0, D.PPF.yearly, 'Investment Per');
+            await s.fill(0, D.PPF.yearly, 'Amount per');
             await s.fill(2, D.PPF.years, 'Investment Period');
             await s.wait(700);
             await s.open('View Year-by-Year Breakdown');
@@ -670,7 +684,7 @@ const FLOWS = [
                 await s.snap(n === 0 ? 'goal-planner' : 'goal-planner-2', `Goal planner, "${goal.name}": monthly SIP needed, total to invest, inflation-adjusted target and growth projection`);
                 if (n === 0) { await s.top(); await s.snap('goal-planner-4', `Goal planner, "${goal.name}": goal inputs`); }
                 if (s.extras) {
-                    await s.button('Save to My Loans').click();
+                    await s.button('Save Goal').click();
                     await s.wait(500);
                     await s.page.locator('input[maxlength="60"]').fill(goal.name);
                     await s.button('Save', true).click();
@@ -690,8 +704,8 @@ const FLOWS = [
             }
             if (s.facts) s.facts.goals = goals;
             if (!s.extras) return;
-            await s.goto('/my-loans', { wait: 1200 });
-            await s.snap('goal-planner-3', 'My Loans: both saved goals listed as investment trackers');
+            await s.goto('/profile/saved', { wait: 1200 });
+            await s.snap('goal-planner-3', 'Saved Calculations: both saved goals, each opening the Goal Planner with its inputs');
         },
     },
     {
@@ -876,7 +890,7 @@ async function main() {
         delete facts.notes;
         const notes = [
             'Every figure is the text the app displayed in the English run, read from the page by tools/marketing/capture.mjs. Inputs are the fictional demo values in tools/marketing/demo-data.mjs.',
-            'tax: FY 2026-27, salaried, below 60; the whole salary was entered as annual Basic Salary. The app applies the standard deduction itself (Old Regime 50,000, New Regime 75,000).',
+            'tax: Tax Year 2026-27 (earlier called FY 2026-27 / AY 2027-28), salaried, below 60; the whole salary was entered as annual Basic Salary. The app applies the standard deduction itself (Old Regime 50,000, New Regime 75,000).',
             'tax.zeroTaxNewRegimeTax is the "Final Tax Liability" line; the headline card shows the same result as the word in tax.zeroTaxHeadline.',
             'foreclosure: the headline figures are from the app\'s "Part-Payment What-If" (Reduce Tenure). fullClosure is the separate "Foreclosure Simulation" on the same loan.',
             'foreclosure.fullClosure: the app shows "Interest you skip" and "You save" one rupee apart (its own rounding).',

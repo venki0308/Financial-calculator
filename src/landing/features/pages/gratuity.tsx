@@ -2,13 +2,13 @@
  * /gratuity — primary query "gratuity calculator" (SEO_PLAN.md §5d). Replaces the hand-written guide.
  * Figures: features/math-retire.gratuityCalc, copied from src/pages/GratuityCalculator.tsx, always
  * called with whole counted years (a part-year counts only above six months, s.53(2)) and only for
- * five or more years (s.53(1)), so the app's ≥ 0.5-year rounding and 4-years-240-days threshold
- * never reach the page. Rules (§8): Code on Social Security, 2020, ss.53–54 (in force 21 Nov 2025),
+ * five or more years (s.53(1)), so the app's 4-years-240-days threshold never reaches the page.
+ * Central Government: math-retire.govtGratuityCalc, copied from the app's Government branch (G1-39). Rules (§8): Code on Social Security, 2020, ss.53–54 (in force 21 Nov 2025),
  * Labour Ministry FAQs of 25 Oct 2026 (₹20 lakh ceiling, fixed-term after 1 year, 30 days to pay);
  * tax: Income-tax Act, 2025 s.19 Table Sl. 3, 5, 6 (the notified limit is not stated: not verified).
  * Facts: seo/research/verified-facts-retire.md.
  */
-import { gratuityCalc } from '../math-retire';
+import { govtGratuityCalc, gratuityCalc } from '../math-retire';
 import { amt, inr } from '../fmt';
 import { DataTable, Rules, Scenarios, Section } from '../ui';
 import type { FeatureDef } from '../types';
@@ -16,6 +16,8 @@ import type { FeatureDef } from '../types';
 const CODE = { label: 'Code on Social Security, 2020 (sections 53–54)', url: 'https://www.labour.gov.in/static/uploads/2025/07/b0620548445580767b5c0d18c95c26f7.pdf' };
 const FAQ = { label: 'Labour Ministry: FAQs on the Labour Codes (25 Oct 2026)', url: 'https://www.labour.gov.in/static/uploads/2026/11/da640b1558a315e81e22ce5ac12f463f.pdf' };
 const ACT = { label: 'Income-tax Act, 2025 (section 19)', url: 'https://egazette.gov.in/WriteReadData/2025/265620.pdf' };
+const DOPPW = { label: 'DoPPW: retirement gratuity (CCS (Pension) Rules 2021)', url: 'https://pensionersportal.gov.in/retire-benefit.aspx' };
+const PIB_25L = { label: 'PIB: gratuity ceiling raised to ₹25 lakh from 1 January 2024', url: 'https://www.pib.gov.in/PressReleasePage.aspx?PRID=2022470' };
 
 const WAGE = 50000;
 const YEARS = 10;
@@ -36,6 +38,9 @@ function Body() {
     const seven = forService(30000, 7, 7);
     const six = forService(30000, 7, 6);
     const longStay = gratuityCalc(75000, 25);
+    const govt = govtGratuityCalc(WAGE, 10, 7);
+    const govtPrivate = gratuityCalc(WAGE, 10 + 1);
+    const govtCap = govtGratuityCalc(200000, 33);
     return (
         <>
             <Section title="The gratuity formula, step by step">
@@ -85,6 +90,20 @@ function Body() {
                 />
             </Section>
 
+            <Section title="Central Government employees: a different rule">
+                <p>
+                    Central Government staff get retirement gratuity under the CCS (Pension) Rules, 2021, not the Code. It is a quarter
+                    of a month’s Basic + DA for each completed six months of service, at most 16½ times Basic + DA, and at most {amt(2500000)}.
+                    It needs at least 5 years of service. The FinCalix app works it out this way when you choose Government; state
+                    government rules may differ.
+                </p>
+                <ol className="steps">
+                    <li>{inr(WAGE)} Basic + DA and 10 years 7 months of service: {govt.halfYears} completed six-month periods.</li>
+                    <li>{inr(WAGE)} × ¼ × {govt.halfYears} = <strong>{inr(govt.gratuity)}</strong>. Under the private-sector formula the same service counts as 11 years and gives {inr(govtPrivate.gratuity)}.</li>
+                    <li>{inr(200000)} for 33 years: 16½ × {inr(200000)} = {amt(govtCap.formulaGratuity)}, so the {amt(2500000)} limit applies and {amt(govtCap.gratuity)} is paid.</li>
+                </ol>
+            </Section>
+
             <Section title="Examples with real numbers">
                 <Scenarios items={[
                     { title: 'Fixed-term contract of one year', body: <>A fixed-term employee on {inr(20000)} a month who completes the one-year contract gets {inr(fteOne.gratuity)}. Over a three-year contract at {inr(35000)}, it is {inr(fteThree.gratuity)}.</> },
@@ -100,6 +119,8 @@ function Body() {
                 { text: 'Fixed-term employees are eligible after one year of service under the contract; the Code applies from 21 November 2025 and the maximum gratuity is ₹20 lakh as notified.', source: FAQ },
                 { text: 'The employer must pay within 30 days of the gratuity becoming payable.', source: FAQ },
                 { text: 'Gratuity may be forfeited, wholly or partly, if service is terminated for damage to the employer’s property, violence or an offence involving moral turpitude.', source: CODE },
+                { text: 'Central Government employees: ¼ of a month’s Basic + DA for each completed six-monthly period of qualifying service, at most 16½ times Basic + DA, after at least 5 years.', source: DOPPW },
+                { text: 'The Central Government gratuity limit is ₹25 lakh from 1 January 2024.', source: PIB_25L },
                 { text: 'Tax: death-cum-retirement gratuity of government employees is fully deductible; for other employees, section 19 limits the deductible part (for “any other gratuity”, the least of the amount received, half a month’s average salary per completed year and a limit the Central Government notifies).', source: ACT },
             ]} />
         </>
@@ -113,7 +134,7 @@ export const gratuity: FeatureDef = {
     h1: 'Gratuity calculator: how much you get when you leave',
     crumb: 'Gratuity',
     category: 'retire',
-    updated: '2026-11-17',
+    updated: '2026-11-30',
     analyticsTitle: 'Website - Gratuity',
     eyebrow: 'Code on Social Security, 2020 · in force 21 Nov 2025',
     answer: (
@@ -141,5 +162,5 @@ export const gratuity: FeatureDef = {
         { href: '/nps', label: 'NPS calculator', note: 'Pension savings for after you retire' },
         { href: '/financial-planning', label: 'Financial planning', note: 'Plan around your exit benefits' },
     ],
-    disclaimer: { text: 'Gratuity figures use the Code on Social Security formula on the wages you enter. Your employer’s records, any better terms in your contract, and government service rules (which have their own gratuity) decide the amount. Tax on gratuity depends on your case; FinCalix is not a legal or tax advisor.' },
+    disclaimer: { text: 'Gratuity figures use the Code on Social Security formula on the wages you enter. Central Government figures use the CCS (Pension) Rules formula above. Your employer’s records, any better terms in your contract, and state government service rules decide the amount. Tax on gratuity depends on your case; FinCalix is not a legal or tax advisor.' },
 };

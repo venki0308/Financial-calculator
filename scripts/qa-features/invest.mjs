@@ -15,7 +15,7 @@ export default async function ({ check, load, inr, page }) {
     for (const [m, r, y] of [[5000, 12, 10], [1000, 8, 25], [25000, 14, 3], [10000, 12, 20], [12500, 12, 3]]) {
         check(`sip ${m}/${r}%/${y}y = calculateSIP`, near(sipSum(m, r, y), calc.calculateSIP(m, r, y).futureValue, 0.01));
     }
-    for (const [v, y] of [[1161695, 10], [5e6, 25]]) check(`sip today's money ${v}/${y}y`, near(v / 1.06 ** y, mi.sipTodaysMoney(v, y), 0.01));
+    for (const [v, y] of [[1161695, 10], [5e6, 25]]) check(`sip today's money ${v}/${y}y`, near(v / 1.05 ** y, mi.sipTodaysMoney(v, y), 0.01));
 
     // ── Lumpsum: grow year by year; real value = nominal ÷ inflation factor ──
     for (const [p, r, y, inf] of [[100000, 12, 10, 5], [500000, 10, 7, 5], [200000, 12, 18, 6], [2500000, 8, 5, 5]]) {
@@ -35,6 +35,11 @@ export default async function ({ check, load, inr, page }) {
         check(`swp ${p}/${r}%/${y}y max withdrawal`, near(swpMax(p, r, y * 12), s.maxSustainableWithdrawal, 0.5));
         if (mo === null || mo > y * 12) check(`swp ${p}/${w} balance after ${y}y`, near(swpBal(p, w, r, y * 12), s.finalBalance, 1));
     }
+
+    // G3-28: a plan that ends at ₹0 with its last full withdrawal lasts the full plan (₹12 lakh, ₹10,000 a month, 0%, 10 years);
+    // one rupee less and the last withdrawal is partial, so it runs out in month 120.
+    check('swp: exactly enough lasts the full plan', mi.swpPlan(1200000, 10000, 0, 10, 5).depletionMonth === null);
+    check('swp: ₹1 short runs out in the last month', mi.swpPlan(1199999, 10000, 0, 10, 5).depletionMonth === 120);
 
     // ── STP (fixed, monthly, no tax/exit load): each transfer's equity units grow for the remaining months ──
     const stpInd = (a, n, src, tgt) => {
@@ -63,9 +68,28 @@ export default async function ({ check, load, inr, page }) {
         const a = full.rebalancingActions.find((x) => x.key === k);
         check(`rebalance ${k}: ${diff > 0 ? 'buy' : 'sell'} ${Math.abs(diff)}`, a.amount === Math.abs(diff) && a.action === (diff > 0 ? 'BUY' : diff < 0 ? 'SELL' : 'HOLD'));
     }
-    const deficit = ['equity', 'debt', 'gold', 'cash'].reduce((s, k) => s + Math.max(0, total * T[k] / 100 - H[k]), 0);
-    const fresh = prag.calculatePRAG({ holdings: H, targetAllocation: T, rebalanceMode: 'newInvestment', newMonthlyInvestment: 25000 });
-    check('rebalance new money: months', fresh.newInvestmentPlan.monthsToRebalance === Math.ceil(deficit / 25000));
+    // New money only: nothing is sold, so a held asset with a 0% target can never get there (null); otherwise
+    // the total must grow until every holding is at most its target share. Checked by stepping the total up
+    // by bisection on the smallest amount that fits, then rounded (a different method from the engine's max(holding ÷ share)).
+    const noSell = prag.calculatePRAG({ holdings: H, targetAllocation: T, rebalanceMode: 'newInvestment', newMonthlyInvestment: 25000 });
+    check('rebalance new money: not possible with a held 0% target', noSell.newInvestmentPlan.newMoneyNeeded === null && noSell.newInvestmentPlan.monthsWithoutSelling === null);
+    const T2 = { ...T, gold: 5, cash: 5 };
+    const fits = (n) => ['equity', 'debt', 'gold', 'cash'].every((k) => H[k] <= (total + n) * T2[k] / 100);
+    let lo = 0, hi = 1e8;
+    for (let t = 0; t < 200; t++) { const mid = (lo + hi) / 2; if (fits(mid)) hi = mid; else lo = mid; }
+    const need = Math.round(hi);
+    const fresh = prag.calculatePRAG({ holdings: H, targetAllocation: T2, rebalanceMode: 'newInvestment', newMonthlyInvestment: 25000 });
+    check(`rebalance new money: ${need} needed`, near(fresh.newInvestmentPlan.newMoneyNeeded, need, 1));
+    check('rebalance new money: months', fresh.newInvestmentPlan.monthsWithoutSelling === Math.ceil(fresh.newInvestmentPlan.newMoneyNeeded / 25000));
+    // Health score out of 100 (no freshness credit): spread (5 per class above 5%, at most 20), closeness
+    // (40 minus 2 per point of total deviation), cash + debt (20 at 20% or more), scaled from 80 to 100.
+    const shares = { equity: 70, debt: 20, gold: 5, cash: 5 };
+    const spread = Math.min(20, Object.values(shares).filter((v) => v > 5).length * 5);
+    const dev = ['equity', 'debt', 'gold', 'cash'].reduce((s, k) => s + Math.abs(shares[k] - T[k]), 0);
+    const liq = shares.cash + shares.debt;
+    const health = Math.round((spread + Math.max(0, 40 - dev * 2) + (liq >= 20 ? 20 : Math.round(liq))) * 100 / 80);
+    check(`rebalance health score ${health}/100`, full.portfolioHealthScore === health);
+    check('rebalance: no expected return or volatility in the engine', !('currentExpectedReturn' in full) && !('projections' in full));
 
     // ── Goal planner: future cost by yearly loop; SIP from a summed annuity factor; lump sum by discounting ──
     const goalInd = (cost, inf, y, ret, saved) => {
@@ -102,6 +126,7 @@ export default async function ({ check, load, inr, page }) {
         ['stp', inr(stpInd(1200000, 12, 7, 12).total)],
         ['cagr', pc((Math.exp(Math.log(410000 / 250000) / 4) - 1) * 100)],
         ['portfolio-rebalancing', `Sell ${inr(200000)}`],
+        ['portfolio-rebalancing', inr(need)],
         ['elss', inr(oldTax(1500000, 0) - oldTax(1500000, 150000))],
         ['goal-planner', inr(goalInd(2000000, 8, 15, 12, 0).sip)],
     ];

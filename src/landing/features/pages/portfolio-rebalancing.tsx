@@ -1,15 +1,16 @@
 /**
  * /portfolio-rebalancing — primary query "portfolio rebalancing calculator" (SEO_PLAN.md §5b).
- * Buy/sell amounts, modes, weighted return/volatility: the app's calculatePRAG
- * (src/utils/pragCalculations.ts, the "Asset Rebalancer" screen PRAGCalculator.tsx). Age-based
+ * Buy/sell amounts, modes, new money without selling and the health score: the app's calculatePRAG
+ * (src/utils/pragCalculations.ts, the "Asset Rebalancer" screen PRAGCalculator.tsx). No expected return,
+ * volatility or growth projection: the app removed them in 1.3.3 (owner, 29 Nov 2026). Age-based
  * mixes: suggestAllocation (src/constants/assetAllocation.ts). Tax: Income-tax Act, 2025 ss.72,
  * 76, 196, 198; 4% cess (Finance Act 2026) — seo/research/verified-facts-invest.md.
  */
 import { calculatePRAG } from '../../../utils/pragCalculations';
 import type { PRAGInputs } from '../../../utils/pragCalculations';
-import { ASSET_CLASSES, suggestAllocation } from '../../../constants/assetAllocation';
+import { suggestAllocation } from '../../../constants/assetAllocation';
 import type { AssetKey } from '../../../constants/assetAllocation';
-import { amt, inr, pct, taxText } from '../fmt';
+import { amt, inr, taxText } from '../fmt';
 import { DataTable, Rules, Scenarios, Section } from '../ui';
 import type { FeatureDef } from '../types';
 
@@ -25,8 +26,15 @@ const run = (mode: PRAGInputs['rebalanceMode'], monthly?: number) =>
 const full = run('full');
 const band = run('partial');
 const NEW_MONEY = 25000;
-const fresh = run('newInvestment', NEW_MONEY);
-const act = (r: typeof full, k: AssetKey) => r.rebalancingActions.find((a) => a.key === k)!;
+/** With a 0% cash target the app says "Not possible without selling" (cash can only reach 0% by selling). */
+const noSell = run('newInvestment', NEW_MONEY).newInvestmentPlan!;
+/** The same holdings with 5% kept for gold and for cash: the no-sell route works. */
+const TARGET_KEEP = { ...zero, equity: 60, debt: 30, gold: 5, cash: 5 };
+const fresh = calculatePRAG({ holdings: HOLD, targetAllocation: TARGET_KEEP, rebalanceMode: 'newInvestment', newMonthlyInvestment: NEW_MONEY });
+const plan = fresh.newInvestmentPlan!;
+const NEED = plan.newMoneyNeeded ?? 0;
+const MONTHS_NO_SELL = plan.monthsWithoutSelling ?? 0;
+const act =(r: typeof full, k: AssetKey) => r.rebalancingActions.find((a) => a.key === k)!;
 const moved = full.rebalancingActions.filter((a) => a.action === 'SELL').reduce((s, a) => s + a.amount, 0);
 const NAME: Record<string, string> = { equity: 'Equity', debt: 'Debt', gold: 'Gold', cash: 'Cash' };
 const SHOWN: AssetKey[] = ['equity', 'debt', 'gold', 'cash'];
@@ -66,14 +74,30 @@ function Body() {
                     head={['Mode', 'What it does', 'Trades in this example']}
                     rows={[
                         ['Full', 'Sell what is over target, buy what is under', SHOWN.filter((k) => act(full, k).action !== 'HOLD').map((k) => `${NAME[k]}: ${word(act(full, k))}`).join('; ')],
-                        ['Tolerance band', 'Trade only assets more than 5 percentage points off target', SHOWN.filter((k) => act(band, k).action !== 'HOLD').map((k) => `${NAME[k]}: ${word(act(band, k))}`).join('; ')],
-                        ['New money only', `Sell nothing; direct ${inr(NEW_MONEY)} a month to what is under target`, `${fresh.newInvestmentPlan!.monthsToRebalance} months: ${SHOWN.filter((k) => fresh.newInvestmentPlan!.allocationPerMonth[k] > 0).map((k) => `${inr(fresh.newInvestmentPlan!.allocationPerMonth[k])} to ${NAME[k].toLowerCase()}`).join(', ')}`],
+                        ['Partial (tolerance band)', 'Trade only assets more than 5 percentage points off target', SHOWN.filter((k) => act(band, k).action !== 'HOLD').map((k) => `${NAME[k]}: ${word(act(band, k))}`).join('; ')],
+                        ['New money only', `Sell nothing; direct ${inr(NEW_MONEY)} a month to what is under target`, noSell.newMoneyNeeded === null ? 'Not possible without selling: cash has a 0% target, and only a sale can take it to 0%' : `${noSell.monthsWithoutSelling} months`],
                     ]}
                 />
                 <p>
-                    The new-money route avoids selling and therefore any capital gains tax, at the cost of staying off target for
-                    {' '}{fresh.newInvestmentPlan!.monthsToRebalance} months. The tolerance band leaves small gaps alone — here gold at
-                    {' '}{act(band, 'gold').currentPercent}% against {TARGET.gold}% is not touched.
+                    Partial mode leaves small gaps alone. Here gold at {act(band, 'gold').currentPercent}% against {TARGET.gold}% is
+                    not touched, and neither is cash at {act(band, 'cash').currentPercent}% against {TARGET.cash}%.
+                </p>
+            </Section>
+
+            <Section title="Rebalancing with new money only">
+                <p>
+                    Without selling, nothing you hold gets smaller. The total has to grow until the most over-weight asset is back at its
+                    target share. So the new-money route works only when every asset you hold keeps a target above 0%. Keep {TARGET_KEEP.gold}%
+                    for gold and {TARGET_KEEP.cash}% for cash, with {TARGET_KEEP.equity}% equity and {TARGET_KEEP.debt}% debt:
+                </p>
+                <ol className="steps">
+                    <li>Equity is the most over-weight: {inr(HOLD.equity)} must be {TARGET_KEEP.equity}% of the new total, so the total must reach {inr(full.totalPortfolioValue + NEED)}.</li>
+                    <li>New money needed: {inr(full.totalPortfolioValue + NEED)} − {inr(full.totalPortfolioValue)} = {inr(NEED)}.</li>
+                    <li>At {inr(NEW_MONEY)} a month that takes {MONTHS_NO_SELL} months, with {SHOWN.filter((k) => plan.allocationWithoutSelling[k] > 0).map((k) => `${inr(plan.allocationWithoutSelling[k])} to ${NAME[k].toLowerCase()}`).join(', ')} each month.</li>
+                </ol>
+                <p>
+                    No sale means no capital gains tax, but the portfolio stays off target for those {MONTHS_NO_SELL} months. The app
+                    also lets you add one amount instead of a monthly one; it splits that amount by what each asset still needs.
                 </p>
             </Section>
 
@@ -85,9 +109,10 @@ function Body() {
                     <li>Sales and purchases balance: {inr(moved)} sold, {inr(moved)} bought, total unchanged.</li>
                 </ol>
                 <p>
-                    The app also weighs each asset by an assumed return and volatility ({ASSET_CLASSES.filter((a) => SHOWN.includes(a.key)).map((a) => `${a.fallbackLabel.toLowerCase()} ${a.expectedReturn}%`).join(', ')}).
-                    On those assumptions the current mix would earn {pct(full.currentExpectedReturn)} a year at {pct(full.currentVolatility)} volatility,
-                    and the target mix {pct(full.targetExpectedReturn)} at {pct(full.targetVolatility)}: rebalancing trades a little expected return for a steadier ride.
+                    The app also gives the portfolio a health score out of 100. It looks only at the split: how many assets hold more
+                    than 5%, how close each share is to its target, and whether cash and debt together are at least 20%. This drifted
+                    portfolio scores {full.portfolioHealthScore}. The app shows no expected return for a mix, because no one knows what
+                    each asset will earn.
                 </p>
             </Section>
 
@@ -113,7 +138,7 @@ function Body() {
                 { text: 'Equity-fund units: 20% on short-term gains (held 12 months or less); 12.5% on long-term gains above ₹1.25 lakh in a tax year.', source: ACT },
                 { text: 'Units of a fund with more than 65% in debt, bought on or after 1 April 2023: gains are always short-term (section 76).', source: ACT },
                 { text: 'Health and education cess of 4% applies on top of the tax.', source: FA },
-                { text: 'Assumed returns and volatilities are the app’s planning assumptions, not forecasts; market investments can lose value.', source: SEBI },
+                { text: 'Market investments can gain or lose value. The rebalancer works only with the amounts and targets you enter and does not forecast returns.', source: SEBI },
             ]} />
         </>
     );
@@ -126,13 +151,13 @@ export const portfolioRebalancingPage: FeatureDef = {
     h1: 'Portfolio rebalancing calculator: what to buy and sell',
     crumb: 'Portfolio rebalancing',
     category: 'investments',
-    updated: '2026-11-17',
+    updated: '2026-11-30',
     analyticsTitle: 'Website - Portfolio Rebalancing',
     eyebrow: 'Asset allocation · rebalancing',
     answer: (
         <>
             <p>A {amt(full.totalPortfolioValue)} portfolio that has drifted to {act(full, 'equity').currentPercent}% equity needs {inr(act(full, 'equity').amount)} of equity and {inr(act(full, 'cash').amount)} of cash sold, and {inr(act(full, 'debt').amount)} of debt and {inr(act(full, 'gold').amount)} of gold bought, to get back to {TARGET.equity}/{TARGET.debt}/{TARGET.gold}.</p>
-            <p>Without selling, {inr(NEW_MONEY)} a month of new money gets there in {fresh.newInvestmentPlan!.monthsToRebalance} months. Selling fund units can trigger capital gains tax under the Income-tax Act, 2025.</p>
+            <p>Without selling, every asset you hold needs a target above 0%. With {TARGET_KEEP.gold}% kept for gold and for cash, {inr(NEED)} of new money is needed: {MONTHS_NO_SELL} months at {inr(NEW_MONEY)} a month. Selling fund units can trigger capital gains tax under the Income-tax Act, 2025.</p>
         </>
     ),
     sources: [ACT, SEBI],
@@ -140,8 +165,8 @@ export const portfolioRebalancingPage: FeatureDef = {
     Body,
     faqs: [
         { q: 'How do I rebalance my portfolio?', a: `Work out each asset’s target value (total × target %), then sell what is above it and buy what is below. In the example, ${amt(full.totalPortfolioValue)} at ${TARGET.equity}% equity means holding ${inr(act(full, 'equity').targetValue)} in equity, so ${inr(act(full, 'equity').amount)} is sold.` },
-        { q: 'Can I rebalance without selling?', a: `Yes, by sending new investments only to the assets below target. ${inr(NEW_MONEY)} a month brings the example back on target in ${fresh.newInvestmentPlan!.monthsToRebalance} months with no sale and no capital gains tax.` },
-        { q: 'How often should I rebalance?', a: 'There is no official rule; it is your own choice. You can rebalance on a fixed date or only when an asset drifts too far — the app’s tolerance mode acts at 5 percentage points.' },
+        { q: 'Can I rebalance without selling?', a: `Yes, if every asset you hold keeps a target above 0%. New money then goes only to the assets below target until the total has grown enough. With a ${TARGET_KEEP.equity}/${TARGET_KEEP.debt}/${TARGET_KEEP.gold}/${TARGET_KEEP.cash} target the example needs ${inr(NEED)} of new money, ${MONTHS_NO_SELL} months at ${inr(NEW_MONEY)} a month, with no sale and no capital gains tax.` },
+        { q: 'How often should I rebalance?', a: 'There is no official rule; it is your own choice. You can rebalance on a fixed date or only when an asset drifts too far: the app’s Partial mode acts at 5 percentage points.' },
         { q: 'What is asset allocation?', a: 'How your money is split between asset types such as equity, debt, gold and cash. Equity usually moves more than debt or cash, so the split shapes how much the whole portfolio can rise or fall.' },
         { q: 'What asset allocation suits my age?', a: `The app’s auto-suggest starts with equity at 100 minus your age, then adjusts for risk appetite and goal. At 35 with a moderate profile it suggests ${suggestAllocation(35, 'moderate', 'wealth', 15, 1000000).equity}% equity.` },
         { q: 'Is there tax on rebalancing?', a: `Only when you sell at a gain. A ${inr(GAIN)} short-term gain on equity-fund units costs ${inr(stcgTax)} including cess; the same gain held over 12 months is within the ${inr(LTCG_FREE)} yearly long-term exemption if you have no other such gains.` },

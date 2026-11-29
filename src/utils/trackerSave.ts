@@ -44,14 +44,22 @@ const DEFAULT_ROUTE: Record<string, string> = {
 };
 const KNOWN_ROUTES = new Set(Object.values(DEFAULT_ROUTE));
 
-/** Id of the saved loan with the same start date and amount, or null. */
-export function findSavedLoanId(profile: Pick<LoanProfile, 'disbursementDate' | 'loanAmount'>, savedProfiles: SavedLiveProfile[] = useLiveStatusStore.getState().savedProfiles): string | null {
+/**
+ * Id of the saved loan with the same start date, amount, rate, tenure and EMI, or null. A loan whose rate
+ * or tenure was changed on screen is a different loan: it is offered "Save to My Loans" again instead of
+ * opening the old one with other figures.
+ */
+export function findSavedLoanId(profile: Pick<LoanProfile, 'disbursementDate' | 'loanAmount' | 'annualRate' | 'tenureMonths' | 'emiAmount'>, savedProfiles: SavedLiveProfile[] = useLiveStatusStore.getState().savedProfiles): string | null {
     const live = savedProfiles.find((p) =>
         p.profileData?.disbursementDate === profile.disbursementDate &&
         p.profileData?.loanAmount === profile.loanAmount &&
+        p.profileData?.annualRate === profile.annualRate &&
+        p.profileData?.tenureMonths === profile.tenureMonths &&
+        p.profileData?.emiAmount === profile.emiAmount &&
         isLoanCalcType(p.calculatorType));
     if (live) return live.id;
-    const stored = getAllLoans().find((l) => l.disbursementDate === profile.disbursementDate && l.loanAmount === profile.loanAmount && l.isActive);
+    const stored = getAllLoans().find((l) => l.disbursementDate === profile.disbursementDate && l.loanAmount === profile.loanAmount
+        && l.interestRate === profile.annualRate && l.tenureMonths === profile.tenureMonths && l.emiAmount === profile.emiAmount && l.isActive);
     return stored ? stored.id : null;
 }
 

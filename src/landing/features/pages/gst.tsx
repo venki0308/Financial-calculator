@@ -127,9 +127,12 @@ function Body() {
 
             <Section title="More GST tools in the app">
                 <p>
-                    Besides adding and removing GST, the GST calculator in the FinCalix app builds a bill with several items at
-                    different rates, nets input tax credit against GST on sales, and works out profit margin with GST. Your
-                    financial data stays on your device.
+                    The GST calculator in the FinCalix app has five tabs: Add GST, Remove GST, Profit, Input credit and Invoice. Its
+                    rate buttons are the ones in force now: 0%, 3%, 5%, 18% and 40%. Remove GST starts from a total that already
+                    includes GST and shows the price before GST. Invoice builds a bill with several items at different rates.
+                    Profit shows both the margin on the selling price and the markup on cost, with a separate GST rate for what you
+                    bought. Input credit nets the GST you paid on purchases against the GST on your sales; when the credit is larger,
+                    the app shows the extra as carried forward to your next return, not as a refund. Your financial data stays on your device.
                 </p>
             </Section>
 
@@ -150,7 +153,7 @@ export const gstPage: FeatureDef = {
     h1: 'GST calculator: add GST to a price or remove it from a total',
     crumb: 'GST calculator',
     category: 'tax',
-    updated: '2026-11-17',
+    updated: '2026-11-30',
     analyticsTitle: 'Website - GST',
     eyebrow: 'GST · rates since 22 September 2025',
     answer: (
@@ -193,7 +196,7 @@ export const gstPage: FeatureDef = {
         { href: '/break-even', label: 'Break-even calculator', note: 'Units you must sell to cover costs' },
         { href: '/credit-card-interest', label: 'Credit card interest calculator', note: 'Interest and the 18% GST on card charges' },
         { href: '/expense-tracker', label: 'Expense tracker', note: 'Track what you spend, GST included' },
-        { href: '/income-tax', label: 'Income tax calculator FY 2026-27', note: 'Tax on your salary for the year' },
+        { href: '/income-tax', label: 'Income tax calculator, Tax Year 2026-27 (FY 2026-27)', note: 'Tax on your salary for the year' },
     ],
     disclaimer: { text: 'GST figures apply the rate you choose to the amount you enter. The rate for a particular item or service depends on its classification in the GST rate notifications and can change on the GST Council’s recommendation; check the invoice or ask a GST practitioner. FinCalix is not affiliated with CBIC or the GST Council.' },
 };

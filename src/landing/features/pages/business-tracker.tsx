@@ -13,6 +13,7 @@ import type { FeatureDef } from '../types';
 
 const ACT = { label: 'Income-tax Act, 2025 — advance tax (section 408)', url: 'https://egazette.gov.in/WriteReadData/2025/265620.pdf' };
 const FA26 = { label: 'Finance Act, 2026 — return due dates (section 263)', url: 'https://egazette.gov.in/WriteReadData/2026/271439.pdf' };
+const NEW_ACT = { label: 'Income Tax Department: objective and scope of the new Act (FAQ 8 and 9)', url: 'https://www.incometax.gov.in/iec/foportal/help/all-topics/e-filing-services/objective-and-scope-new-act' };
 
 const entry = (type: 'income' | 'expense', amount: number, category: string, note: string): BizEntry =>
     ({ id: `${category}-${amount}`, businessId: 'kirana', date: '2026-11-17', type, amount, category, note, createdAt: '2026-11-17T00:00:00.000Z' });
@@ -53,7 +54,7 @@ function Body() {
                     <li><strong>Income entries:</strong> {BIZ_INCOME_CATEGORIES.map((c) => c.label).join(', ')}.</li>
                     <li><strong>Expense entries:</strong> {BIZ_EXPENSE_CATEGORIES.map((c) => c.label).join(', ')}.</li>
                     <li><strong>Every entry</strong> has a date (you can fill in a missed day later), an amount, a category and an optional note.</li>
-                    <li><strong>Daily, weekly, monthly and yearly views</strong> with income, expenses, net profit and profit margin, an expense breakdown by category, and a month-by-month table in the yearly view.</li>
+                    <li><strong>Daily, weekly, monthly and yearly views</strong> (a month is the calendar month, 1st to the last day, not your salary cycle) with income, expenses, net profit and profit margin, an expense breakdown by category, and a month-by-month table in the yearly view.</li>
                     <li><strong>PDF and Excel export</strong> for any period, to share with your accountant or partner. No login, and the data stays on your phone.</li>
                 </ul>
             </Section>
@@ -95,7 +96,8 @@ function Body() {
             </Section>
 
             <Rules checked="2026-11-17" items={[
-                { text: 'For tax year 2026-27, the income-tax return of a business that is not liable to audit is due by 31 August 2027 (by 31 October 2027 with an audit).', source: FA26 },
+                { text: 'For Tax Year 2026-27, the income-tax return of a business that is not liable to audit is due by 31 August 2027 (by 31 October 2027 with an audit).', source: FA26 },
+                { text: 'A shop’s income from 1 April 2026 to 31 March 2027 falls in Tax Year 2026-27; the new Act drops the assessment year.', source: NEW_ACT },
                 { text: 'Advance tax on business income is paid in four parts — 15%, 45%, 75% and 100% by 15 June, 15 September, 15 December and 15 March. If you declare presumptive income, the whole amount is due by 15 March.', source: ACT },
                 { text: 'The tracker’s profit is cash in minus cash out for the period you choose. It is not taxable profit: depreciation, stock left unsold and money owed to or by you are not counted.' },
             ]} />
@@ -110,13 +112,13 @@ export const businessTracker: FeatureDef = {
     h1: 'Daily income and expense app for your shop',
     crumb: 'Business tracker',
     category: 'goals',
-    updated: '2026-11-17',
+    updated: '2026-11-30',
     analyticsTitle: 'Website - Business Tracker',
     eyebrow: 'Small business · Daily hisab',
     answer: (
         <>
             <p>A shop selling {inr(M.sales)} a day for {M.days} days and spending {inr(M.stock)} a day on stock, with {inr(fixed)} of rent, wages and bills, makes a net profit of {inr(month.net)} for the month: a {m1(monthMargin)} margin on {inr(month.income)} of income.</p>
-            <p>The FinCalix Business Tracker records each day’s income and expenses by category and shows profit and margin by day, week, month or year. For tax year 2026-27, a business without a tax audit files its return by 31 August 2027.</p>
+            <p>The FinCalix Business Tracker records each day’s income and expenses by category and shows profit and margin by day, week, month or year. For Tax Year 2026-27 (earlier called FY 2026-27 / AY 2027-28), a business without a tax audit files its return by 31 August 2027.</p>
         </>
     ),
     sources: [FA26, ACT],

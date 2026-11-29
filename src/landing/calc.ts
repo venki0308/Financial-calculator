@@ -99,7 +99,7 @@ export function computeResult(s: CalcState): Result {
             ],
             bar: { a: newTax, b: oldTax, aLabel: 'New Regime', bLabel: 'Old Regime' },
             href: playUrl('mini_calc'), linkLabel: 'Get the full breakdown in the app',
-            note: 'FY 2026-27, salaried resident below 60, including 4% cess. An estimate, not tax advice.',
+            note: 'Tax Year 2026-27, salaried resident below 60, including 4% cess. An estimate, not tax advice.',
         };
     }
     const { amount, rate, years } = s.emi;

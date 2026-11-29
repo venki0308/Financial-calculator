@@ -1,6 +1,6 @@
 /**
  * /sip — primary query "sip calculator" (SEO_PLAN.md §5b). Replaces public/sip.
- * Growth: the app's calculateSIP. Today's money: SIPCalculator.tsx's 6% inflation insight
+ * Growth: the app's calculateSIP. Today's money: SIPCalculator.tsx's inflation card at its starting 5%
  * (math-invest.sipTodaysMoney). Cost of delay: SIPCalculator.tsx costOfDelay (two calculateSIP calls).
  * Goal amount: math.goalSip. Tax: Income-tax Act, 2025 ss.196, 198 (seo/research/verified-facts-invest.md).
  */
@@ -68,8 +68,9 @@ function Body() {
 
             <Section title="Your SIP in today’s money">
                 <p>
-                    A rupee in ten years will buy less than a rupee does now. The FinCalix app shows every SIP result again at {SIP_INFLATION}%
-                    inflation a year: the {inr(base.futureValue)} above is worth about {inr(real)} at today’s prices.
+                    A rupee in ten years will buy less than a rupee does now. The FinCalix app shows every SIP result again in today’s
+                    money, at an inflation rate you can change. It starts at {SIP_INFLATION}% a year: the {inr(base.futureValue)} above is
+                    then worth about {inr(real)} at today’s prices.
                 </p>
                 <DataTable
                     caption={`${inr(M)} a month at ${R}%: value then and in today’s prices (${SIP_INFLATION}% inflation)`}
@@ -101,7 +102,7 @@ function Body() {
 
             <Rules checked="2026-11-17" items={[
                 { text: 'Each instalment buys units on its own date, so each has its own holding period. Redeeming equity-fund units within 12 months: 20% on the gain. After 12 months: 12.5% on yearly long-term gains beyond ₹1.25 lakh. Values on this page are before any tax.', source: ACT },
-                { text: 'The return you enter is an assumption. Mutual fund investments carry market risk; read the scheme documents before investing.', source: SEBI },
+                { text: 'The return you enter is an assumption. Markets can give more, less or a loss. Read the scheme documents before investing.', source: SEBI },
             ]} />
         </>
     );
@@ -114,7 +115,7 @@ export const sipPage: FeatureDef = {
     h1: 'SIP calculator: what your monthly SIP will grow to',
     crumb: 'SIP calculator',
     category: 'investments',
-    updated: '2026-11-17',
+    updated: '2026-11-30',
     analyticsTitle: 'Website - SIP',
     eyebrow: 'Mutual fund SIP · monthly investing',
     answer: (

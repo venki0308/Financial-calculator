@@ -59,6 +59,9 @@ const NAME_KEYS: Record<string, string> = {
 };
 
 /** A built-in English label in the user's language (unknown text is returned unchanged). */
+/** The i18n key of a built-in English name (category, account type…), for texts translated later (bell entries). */
+export const labelKeyUI = (english: string): string | undefined => NAME_KEYS[english];
+
 export function labelUI(english: string | undefined | null, t: T): string {
     if (!english) return '';
     const key = NAME_KEYS[english];

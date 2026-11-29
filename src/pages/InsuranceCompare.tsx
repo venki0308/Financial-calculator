@@ -15,6 +15,8 @@ import DateInput from '../components/DateInput';
 import { useAppColors } from '../theme/useAppColors';
 import SnapshotPreviewCard from '../components/SnapshotPreviewCard';
 import SaveNameDialog from '../components/SaveNameDialog';
+import { OfficialSourceRow } from '../components/OfficialSources';
+import { CALCULATOR_SOURCES } from '../data/officialSources';
 
 // ─── Constants ──────────────────────────────────────────────────────────────────
 
@@ -31,54 +33,7 @@ function fmtL(lakhs: number): string {
   return `₹${lakhs}L`;
 }
 
-function fmtRange(lo: number, hi: number): string {
-  return `${fmt(lo)} — ${fmt(hi)}`;
-}
-
 // ─── Health Calculations ────────────────────────────────────────────────────────
-
-function getAgeBase(age: number): [number, number] {
-  if (age <= 17) return [2000, 4000];
-  if (age <= 30) return [3500, 6000];
-  if (age <= 40) return [5500, 9500];
-  if (age <= 50) return [9000, 16000];
-  if (age <= 60) return [15000, 28000];
-  if (age <= 70) return [28000, 55000];
-  if (age <= 80) return [50000, 90000];
-  return [80000, 140000];
-}
-
-function getSiMul(siL: number): number {
-  // siL in lakhs
-  if (siL <= 3) return 0.55;
-  if (siL <= 5) return 0.75;
-  if (siL <= 10) return 1.00;
-  if (siL <= 15) return 1.30;
-  if (siL <= 25) return 1.70;
-  if (siL <= 50) return 2.40;
-  return 3.20;
-}
-
-function getCityMul(city: 'metro' | 'tier2' | 'tier3'): number {
-  return city === 'metro' ? 1.25 : city === 'tier2' ? 1.00 : 0.82;
-}
-
-function getFloaterFactor(n: number): number {
-  if (n <= 1) return 1.0;
-  if (n === 2) return 0.82;
-  if (n === 3) return 0.76;
-  if (n === 4) return 0.72;
-  return 0.68;
-}
-
-function getMemberPremium(age: number, siL: number, city: 'metro' | 'tier2' | 'tier3', preExisting: boolean): [number, number] {
-  const [bLo, bHi] = getAgeBase(age);
-  const mul = getSiMul(siL) * getCityMul(city) * (preExisting ? 1.20 : 1.00);
-  return [
-    Math.round((bLo * mul) / 100) * 100,
-    Math.round((bHi * mul) / 100) * 100,
-  ];
-}
 
 function calcAdequacy(
   siL: number,
@@ -279,30 +234,6 @@ export default function InsuranceCompare() {
   const elderlyParents = parents.filter(a => a >= 70);
   const seniorParents = parents.filter(a => a >= 60);
 
-  // ── Premium calculation ───────────────────────────────────────────────────────
-  const premiumData = useMemo(() => {
-    const members: { label: string; lo: number; hi: number }[] = [];
-    const add = (label: string, age: number) => {
-      const [lo, hi] = getMemberPremium(age, sumInsured, cityType, hasPreExisting);
-      members.push({ label, lo, hi });
-    };
-    add(t('ins.compare.selfAge', { age: selfAge }), selfAge);
-    if (hasSpouse) add(t('ins.compare.spouseAge', { age: spouseAge }), spouseAge);
-    children.forEach((age, i) => add(t('ins.compare.childAge', { n: i + 1, age: age === 0 ? '<1' : age }), age));
-    parents.forEach((age, i) => add(t('ins.compare.parentAge', { n: i + 1, age }), age));
-    const rawLo = members.reduce((s, m) => s + m.lo, 0);
-    const rawHi = members.reduce((s, m) => s + m.hi, 0);
-    const ff = getFloaterFactor(members.length);
-    return {
-      members,
-      rawLo, rawHi,
-      floaterPct: Math.round((1 - ff) * 100),
-      lo: Math.round(rawLo * ff / 100) * 100,
-      hi: Math.round(rawHi * ff / 100) * 100,
-    };
-  }, [selfAge, hasSpouse, spouseAge, children, parents, sumInsured, cityType, hasPreExisting, t]);
-
-  // ── Adequacy score ────────────────────────────────────────────────────────────
   const adequacyScore = useMemo(
     () => calcAdequacy(sumInsured, cityType, allAges, parents, hasPreExisting),
     [sumInsured, cityType, allAges, parents, hasPreExisting],
@@ -339,64 +270,21 @@ export default function InsuranceCompare() {
     return items;
   }, [children, parents, seniorParents.length, elderlyParents.length, hasPreExisting, sumInsured, cityType, allAges.length]);
 
-  // ── 1. PLAN COMPARISON: Base + Top-Up vs Full Coverage ──────────────────────
-  const planComparison = useMemo(() => {
-    const siAmount = sumInsured * 100000;
-    const baseSi = cityType === 'metro' ? 10 : cityType === 'tier2' ? 5 : 5; // lakhs
-    const topUpSi = Math.max(0, sumInsured - baseSi);
-    const [baseLo, baseHi] = [premiumData.lo * 0.55, premiumData.hi * 0.55]; // base portion
-    const topUpPremium = topUpSi > 0 ? Math.round(topUpSi * 100000 * 0.003) : 0;
-    const planACost = Math.round(baseLo) + topUpPremium;
-    const planBCost = premiumData.lo;
-    return {
-      baseSi, topUpSi, siAmount,
-      planA: { name: t('ins.cmp.planA', 'Plan A: Base + Top-Up'), baseCover: baseSi, topUpCover: topUpSi, premium: planACost, desc: t('ins.cmp.planADesc', 'Lower base premium + affordable top-up for high coverage') },
-      planB: { name: t('ins.cmp.planB', 'Plan B: Single Full Plan'), cover: sumInsured, premium: planBCost, desc: t('ins.cmp.planBDesc', 'One comprehensive plan — simpler but higher premium') },
-      savings: planBCost - planACost,
-    };
-  }, [sumInsured, cityType, premiumData, t]);
-
   // ── 2. PRIORITY MAPPING ───────────────────────────────────────────────────────
   const priorityMapping = useMemo(() => {
     const map: { priority: string; label: string; metric: string; recommendation: string }[] = [];
     priorities.forEach(p => {
-      if (p === 'csr') map.push({ priority: p, label: t('ins.cmp.csrLabel', 'Claim Settlement'), metric: t('ins.cmp.csrMetric', 'Look for CSR > 95%'), recommendation: t('ins.cmp.csrRec', 'Verify only at irdai.gov.in. Third-party sites show stale data.') });
+      if (p === 'csr') map.push({ priority: p, label: t('ins.cmp.csrLabel', 'Claim Settlement'), metric: t('ins.cmp.csrMetric'), recommendation: t('ins.cmp.csrRec', 'Verify only at irdai.gov.in. Third-party sites show stale data.') });
       if (p === 'network') map.push({ priority: p, label: t('ins.cmp.networkLabel', 'Hospital Network'), metric: t('ins.cmp.networkMetric', 'Check your hospital on insurer website'), recommendation: t('ins.cmp.networkRec', 'Network lists change frequently. Never rely on broker sites.') });
       if (p === 'claim_speed') map.push({ priority: p, label: t('ins.cmp.claimLabel', 'Claim Speed'), metric: t('ins.cmp.claimMetric', 'In-house > TPA processing'), recommendation: t('ins.cmp.claimRec', 'Ask insurer: "Who processes cashless claims?" In-house = faster.') });
       if (p === 'restoration') map.push({ priority: p, label: t('ins.cmp.restoreLabel', 'Restoration'), metric: t('ins.cmp.restoreMetric', 'Unlimited > Once/year'), recommendation: t('ins.cmp.restoreRec', 'Ask if restoration applies to same illness or different only.') });
       if (p === 'opd') map.push({ priority: p, label: t('ins.cmp.opdLabel', 'OPD Cover'), metric: t('ins.cmp.opdMetric', 'Check annual OPD limit'), recommendation: t('ins.cmp.opdRec', 'Check sublimits per visit and network doctor requirement.') });
-      if (p === 'senior') map.push({ priority: p, label: t('ins.cmp.seniorLabel', 'Senior Friendly'), metric: t('ins.cmp.seniorMetric', 'Zero co-pay + no age sublimits'), recommendation: t('ins.cmp.seniorRec', 'Avoid plans with age-based co-payment (10-20% of every claim).') });
+      if (p === 'senior') map.push({ priority: p, label: t('ins.cmp.seniorLabel', 'Senior Friendly'), metric: t('ins.cmp.seniorMetric', 'Zero co-pay + no age sublimits'), recommendation: t('ins.cmp.seniorRec') });
       if (p === 'child') map.push({ priority: p, label: t('ins.cmp.childLabel', 'Child Focused'), metric: t('ins.cmp.childMetric', 'Day 1 newborn + vaccination'), recommendation: t('ins.cmp.childRec', 'Verify newborn clause and paediatric sublimits.') });
       if (p === 'wellness') map.push({ priority: p, label: t('ins.cmp.wellnessLabel', 'Wellness'), metric: t('ins.cmp.wellnessMetric', 'Premium discount for healthy habits'), recommendation: t('ins.cmp.wellnessRec', 'Read fine print — reward redemption often requires specific apps.') });
     });
     return map;
   }, [priorities, t]);
-
-  // ── 3. TRADE-OFF ANALYSIS ─────────────────────────────────────────────────────
-  const tradeOffs = useMemo(() => {
-    const items: { title: string; choice1: string; choice2: string; verdict: string }[] = [];
-    items.push({
-      title: t('ins.cmp.tradeoffCost', 'Cost vs Coverage'),
-      choice1: t('ins.cmp.tradeoffLowPremium', 'Lower premium (₹5-10L cover) — save ₹5-15K/yr'),
-      choice2: t('ins.cmp.tradeoffHighCover', 'Higher cover (₹25-50L) — protected against major illness'),
-      verdict: cityType === 'metro' ? t('ins.cmp.tradeoffMetroVerdict', 'In metros, higher cover wins. One ICU stay can exceed ₹5L.') : t('ins.cmp.tradeoffTierVerdict', 'In Tier 2/3, ₹10-15L is usually adequate.'),
-    });
-    items.push({
-      title: t('ins.cmp.tradeoffRisk', 'Risk vs Premium'),
-      choice1: t('ins.cmp.tradeoffCopay', 'Co-pay plan (10-20% you pay) — 15-25% lower premium'),
-      choice2: t('ins.cmp.tradeoffZeroCopay', 'Zero co-pay plan — higher premium but full coverage'),
-      verdict: hasPreExisting ? t('ins.cmp.tradeoffPedVerdict', 'With pre-existing conditions, zero co-pay is critical. Co-pay on chronic illness claims adds up.') : t('ins.cmp.tradeoffNoPedVerdict', 'For healthy families, co-pay plans can save money if you rarely claim.'),
-    });
-    if (parents.length > 0) {
-      items.push({
-        title: t('ins.cmp.tradeoffFamily', 'Floater vs Individual'),
-        choice1: t('ins.cmp.tradeoffFloater', 'Family floater — one policy, shared sum insured'),
-        choice2: t('ins.cmp.tradeoffIndividual', 'Separate policies — higher cost but independent cover'),
-        verdict: seniorParents.length > 0 ? t('ins.cmp.tradeoffSeniorVerdict', 'Separate policy for parents 60+ recommended. Floater with seniors inflates young family premium.') : t('ins.cmp.tradeoffYoungVerdict', 'Floater is cost-effective when all members are under 60.'),
-      });
-    }
-    return items;
-  }, [cityType, hasPreExisting, parents.length, seniorParents.length, t]);
 
   // ── 4. FAMILY-BASED RECOMMENDATIONS ───────────────────────────────────────────
   const familyRecs = useMemo(() => {
@@ -404,39 +292,10 @@ export default function InsuranceCompare() {
     if (seniorParents.length > 0) recs.push({ icon: '👴', text: t('ins.cmp.famSenior', 'Parents 60+ should ideally be on a separate senior citizen plan to avoid inflating your family floater premium.') });
     if (elderlyParents.length > 0) recs.push({ icon: '🏥', text: t('ins.cmp.famElderly', 'Parents 70+ have very high hospitalisation risk. Ensure zero co-pay and no room rent capping. Consider ₹25L+ cover for them.') });
     if (children.some(c => c <= 4)) recs.push({ icon: '👶', text: t('ins.cmp.famToddler', 'Toddlers need day-care procedure cover and vaccination OPD. Verify the newborn clause — Day 1 cover is best.') });
-    if (hasSpouse && children.length === 0) recs.push({ icon: '💑', text: t('ins.cmp.famCouple', 'Planning children? Add maternity benefit now. Most plans have 2-4 year waiting period for maternity.') });
+    if (hasSpouse && children.length === 0) recs.push({ icon: '💑', text: t('ins.cmp.famCouple') });
     if (allAges.every(a => a < 35)) recs.push({ icon: '💪', text: t('ins.cmp.famYoung', 'All members under 35 — lock in a high sum insured now. Premiums are lowest at this age and won\'t increase for existing members.') });
     return recs;
   }, [seniorParents.length, elderlyParents.length, children, hasSpouse, allAges, t]);
-
-  // ── 5. REAL RISK CONTEXT (Hospital costs + coverage gaps) ─────────────────────
-  const riskContext = useMemo(() => {
-    const mul = cityType === 'metro' ? 1.0 : cityType === 'tier2' ? 0.6 : 0.4;
-    const siAmount = sumInsured * 100000;
-    const scenarios = [
-      { event: t('ins.cmp.scenarioICU', '10-Day ICU Stay'), cost: Math.round(450000 * mul), covered: siAmount >= Math.round(450000 * mul) },
-      { event: t('ins.cmp.scenarioHeart', 'Heart Surgery + Recovery'), cost: Math.round(700000 * mul), covered: siAmount >= Math.round(700000 * mul) },
-      { event: t('ins.cmp.scenarioCancer', 'Cancer (1yr treatment)'), cost: Math.round(1500000 * mul), covered: siAmount >= Math.round(1500000 * mul) },
-      { event: t('ins.cmp.scenarioKnee', 'Joint Replacement'), cost: Math.round(400000 * mul), covered: siAmount >= Math.round(400000 * mul) },
-    ];
-    const gaps = scenarios.filter(s => !s.covered);
-    return { scenarios, gaps, hasGaps: gaps.length > 0 };
-  }, [sumInsured, cityType, t]);
-
-  // ── 6. COST OPTIMIZATION ──────────────────────────────────────────────────────
-  const costOptimization = useMemo(() => {
-    const options = SUM_INSURED_VALUES.map(siL => {
-      const ages = allAges;
-      const rawLo = ages.reduce((s, age) => s + getMemberPremium(age, siL, cityType, hasPreExisting)[0], 0);
-      const ff = getFloaterFactor(ages.length);
-      const premium = Math.round(rawLo * ff / 100) * 100;
-      const adequacy = calcAdequacy(siL, cityType, allAges, parents, hasPreExisting);
-      const valueScore = adequacy > 0 && premium > 0 ? Math.round((adequacy / premium) * 10000) : 0;
-      return { siL, premium, adequacy, valueScore, isCurrent: siL === sumInsured };
-    });
-    const best = options.reduce((a, b) => (b.valueScore > a.valueScore && b.adequacy >= 70) ? b : a, options[0]);
-    return { options, best };
-  }, [sumInsured, allAges, parents, cityType, hasPreExisting]);
 
   // ── Save / Remove handlers ────────────────────────────────────────────────────
   const suggestedName = `Health Compare — ${allAges.length} members · ${fmtL(sumInsured)} cover`;
@@ -452,8 +311,6 @@ export default function InsuranceCompare() {
         members: allAges.length,
         cityType,
         hasPreExisting,
-        premiumA: premiumData.lo,
-        premiumB: premiumData.hi,
         winner: hasPreExisting ? 'PED Plan' : 'Standard',
         tab: 'health',
         startDate: policyStartDate || new Date().toISOString().slice(0, 10),
@@ -480,7 +337,7 @@ export default function InsuranceCompare() {
       {/* Header */}
       <div className="sticky top-0 z-20 bg-background px-4 pt-14 pb-3 border-b border-border">
         <div className="flex items-center gap-3">
-          <button onClick={() => step === 'results' ? setStep('profile') : navigate(-1)} className="p-2 rounded-xl bg-card border border-border">
+          <button onClick={() => step === 'results' ? setStep('profile') : navigate(-1)} aria-label={t('common.back')} className="p-2 rounded-xl bg-card border border-border">
             <ArrowLeft size={18} className="text-muted-foreground" />
           </button>
           <div className="flex items-center gap-2">
@@ -564,7 +421,7 @@ export default function InsuranceCompare() {
                             className="w-16 px-2 py-1.5 rounded-lg bg-muted border border-border text-foreground text-sm font-bold text-center"
                           />
                           <span className="text-[10px] text-muted-foreground flex-1">{childAgeLabel(age, t)}</span>
-                          <button onClick={() => removeChild(idx)} className="p-1 rounded-lg bg-red-500/10 text-red-400">
+                          <button onClick={() => removeChild(idx)} aria-label={`${t('common.remove')}: ${t('ins.compare.childN', { n: idx + 1 })}`} className="p-1 rounded-lg bg-red-500/10 text-red-400">
                             <Minus size={12} />
                           </button>
                         </div>
@@ -616,7 +473,7 @@ export default function InsuranceCompare() {
                           <span className="text-[10px] text-muted-foreground flex-1">
                             {age >= 70 ? t('ins.compare.elderly') : age >= 60 ? t('ins.compare.senior') : t('ins.compare.adult')}
                           </span>
-                          <button onClick={() => removeParent(idx)} className="p-1 rounded-lg bg-red-500/10 text-red-400">
+                          <button onClick={() => removeParent(idx)} aria-label={`${t('common.remove')}: ${t('ins.compare.parentN', { n: idx + 1 })}`} className="p-1 rounded-lg bg-red-500/10 text-red-400">
                             <Minus size={12} />
                           </button>
                         </div>
@@ -648,7 +505,7 @@ export default function InsuranceCompare() {
                       <p className="text-xs font-bold text-foreground">{t('ins.compare.preExisting')}</p>
                       <p className="text-[10px] text-muted-foreground mt-0.5">{t('ins.compare.preExistingHint')}</p>
                     </div>
-                    <button onClick={() => setHasPreExisting(!hasPreExisting)}
+                    <button onClick={() => setHasPreExisting(!hasPreExisting)} role="switch" aria-checked={hasPreExisting} aria-label={t('ins.compare.preExisting')}
                       className={`w-12 h-7 rounded-full transition-all relative ${hasPreExisting ? 'bg-emerald-500' : 'bg-muted border border-border'}`}>
                       <div className={`w-5 h-5 rounded-full bg-white absolute top-1 transition-all ${hasPreExisting ? 'left-6' : 'left-1'}`} />
                     </button>
@@ -761,125 +618,6 @@ export default function InsuranceCompare() {
                 </div>
               </div>
 
-              {/* Card B — Premium Range */}
-              <div className="p-4 rounded-2xl bg-gradient-to-br from-emerald-500/5 to-teal-500/5 border border-emerald-500/20">
-                <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider mb-0.5">{t('ins.health.premiumTitle')}</p>
-                <p className="text-[9px] text-muted-foreground mb-3">{t('ins.compare.irdaiBasis')}</p>
-                <p className="text-2xl font-black text-foreground mb-0.5">{fmtRange(premiumData.lo, premiumData.hi)}</p>
-                <p className="text-emerald-400 text-sm font-semibold mb-4">
-                  {t('ins.compare.perMonth', { range: fmtRange(Math.round(premiumData.lo / 12 / 100) * 100, Math.round(premiumData.hi / 12 / 100) * 100) })}
-                </p>
-
-                <button onClick={() => setShowBreakdown(v => !v)}
-                  className="w-full flex items-center justify-between py-2.5 px-3 rounded-xl bg-white/60 dark:bg-black/10 border border-emerald-500/15 mb-3">
-                  <span className="text-[11px] font-semibold text-foreground">{t('ins.health.memberBreakdown')}</span>
-                  {showBreakdown ? <ChevronUp size={14} className="text-muted-foreground" /> : <ChevronDown size={14} className="text-muted-foreground" />}
-                </button>
-                <AnimatePresence>
-                  {showBreakdown && (
-                    <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }}
-                      exit={{ height: 0, opacity: 0 }} className="overflow-hidden mb-3">
-                      <div className="space-y-1.5 p-3 rounded-xl bg-white/60 dark:bg-black/10 border border-border">
-                        {premiumData.members.map((m, i) => (
-                          <div key={i} className="flex items-center justify-between">
-                            <span className="text-[11px] text-muted-foreground">{m.label}</span>
-                            <span className="text-[11px] font-semibold text-foreground">{fmtRange(m.lo, m.hi)}</span>
-                          </div>
-                        ))}
-                        <div className="border-t border-border pt-1.5 flex items-center justify-between">
-                          <span className="text-[11px] text-muted-foreground">{t('ins.health.floaterDiscount')}</span>
-                          <span className="text-[11px] font-bold text-emerald-400">−{premiumData.floaterPct}%</span>
-                        </div>
-                        <div className="flex items-center justify-between">
-                          <span className="text-[11px] font-bold text-foreground">{t('ins.health.total')}</span>
-                          <span className="text-[11px] font-black text-foreground">{fmtRange(premiumData.lo, premiumData.hi)}</span>
-                        </div>
-                      </div>
-                    </motion.div>
-                  )}
-                </AnimatePresence>
-
-                {hasPreExisting && (
-                  <p className="text-[10px] text-amber-400 mb-3 flex items-center gap-1">
-                    <AlertTriangle size={11} /> {t('ins.health.preExistingLoading')}
-                  </p>
-                )}
-                <div className="p-3 rounded-xl bg-muted/30 border border-border">
-                  <p className="text-[10px] text-muted-foreground leading-relaxed">
-                    {t('ins.compare.premiumDisclaimer')}
-                  </p>
-                </div>
-              </div>
-
-              {/* ── 1. PLAN COMPARISON: Base + Top-Up vs Full ── */}
-              {sumInsured >= 10 && (
-                <div className="p-4 rounded-2xl bg-card border border-border">
-                  <div className="flex items-center gap-2 mb-3">
-                    <Shield size={15} className="text-blue-400" />
-                    <h3 className="text-sm font-bold text-foreground">{t('ins.cmp.planCompareTitle', 'Plan Comparison')}</h3>
-                  </div>
-                  <div className="grid grid-cols-2 gap-2 mb-3">
-                    <div className={`p-3 rounded-xl border ${planComparison.savings > 0 ? 'border-emerald-500/30 bg-emerald-500/5' : 'border-border'}`}>
-                      <p className="text-[9px] uppercase font-bold text-emerald-400 mb-1">{planComparison.planA.name}</p>
-                      <p className="text-xs text-muted-foreground mb-1">{fmtL(planComparison.baseSi)} + {fmtL(planComparison.topUpSi)} {t('ins.cmp.topUpLabel', 'top-up')}</p>
-                      <p className="text-lg font-black text-foreground">~{fmt(planComparison.planA.premium)}<span className="text-[9px] font-normal text-muted-foreground">/{t('ins.life.yr', 'yr')}</span></p>
-                      <p className="text-[9px] text-muted-foreground mt-1">{planComparison.planA.desc}</p>
-                    </div>
-                    <div className={`p-3 rounded-xl border ${planComparison.savings <= 0 ? 'border-emerald-500/30 bg-emerald-500/5' : 'border-border'}`}>
-                      <p className="text-[9px] uppercase font-bold text-blue-400 mb-1">{planComparison.planB.name}</p>
-                      <p className="text-xs text-muted-foreground mb-1">{fmtL(sumInsured)} {t('ins.cmp.singlePlan', 'single plan')}</p>
-                      <p className="text-lg font-black text-foreground">~{fmt(planComparison.planB.premium)}<span className="text-[9px] font-normal text-muted-foreground">/{t('ins.life.yr', 'yr')}</span></p>
-                      <p className="text-[9px] text-muted-foreground mt-1">{planComparison.planB.desc}</p>
-                    </div>
-                  </div>
-                  {planComparison.savings > 0 && (
-                    <p className="text-[10px] text-center font-semibold text-emerald-400">💡 {t('ins.cmp.planASaves', { amount: fmt(planComparison.savings), defaultValue: 'Base + Top-Up can save ~{{amount}}/yr with same total coverage' })}</p>
-                  )}
-                </div>
-              )}
-
-              {/* ── 3. TRADE-OFF EXPLANATIONS ── */}
-              <div className="p-4 rounded-2xl bg-card border border-border">
-                <div className="flex items-center gap-2 mb-3">
-                  <Info size={15} className="text-amber-400" />
-                  <h3 className="text-sm font-bold text-foreground">{t('ins.cmp.tradeoffTitle', 'Key Trade-Offs to Consider')}</h3>
-                </div>
-                <div className="space-y-3">
-                  {tradeOffs.map((tf, i) => (
-                    <div key={i} className="p-3 rounded-xl bg-muted/30 border border-border">
-                      <p className="text-xs font-bold text-foreground mb-2">{tf.title}</p>
-                      <div className="grid grid-cols-2 gap-2 mb-2">
-                        <p className="text-[10px] text-muted-foreground p-2 rounded-lg bg-blue-500/5">⚖️ {tf.choice1}</p>
-                        <p className="text-[10px] text-muted-foreground p-2 rounded-lg bg-emerald-500/5">⚖️ {tf.choice2}</p>
-                      </div>
-                      <p className="text-[10px] font-semibold text-emerald-400">→ {tf.verdict}</p>
-                    </div>
-                  ))}
-                </div>
-              </div>
-
-              {/* ── 5. REAL RISK CONTEXT — Hospital cost scenarios ── */}
-              <div className="p-4 rounded-2xl bg-card border border-border">
-                <div className="flex items-center gap-2 mb-3">
-                  <Heart size={15} className="text-red-400" />
-                  <h3 className="text-sm font-bold text-foreground">{t('ins.cmp.riskTitle', 'Will Your Cover Handle This?')}</h3>
-                </div>
-                <div className="space-y-1.5">
-                  {riskContext.scenarios.map((s, i) => (
-                    <div key={i} className={`flex items-center justify-between gap-3 p-2.5 rounded-xl ${s.covered ? 'bg-green-500/[0.03]' : 'bg-red-500/[0.04]'}`}>
-                      <span className="text-[11px] font-medium text-foreground min-w-0 break-words">{s.event}</span>
-                      <div className="text-right shrink-0">
-                        <span className={`text-[10px] font-bold ${s.covered ? 'text-emerald-400' : 'text-red-400'}`}>{fmt(s.cost)}</span>
-                        <p className={`text-[8px] ${s.covered ? 'text-green-500' : 'text-red-500'}`}>{s.covered ? '✅ ' + t('ins.cmp.covered', 'Covered') : '⚠ ' + t('ins.cmp.gap', 'Gap!')}</p>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-                {riskContext.hasGaps && (
-                  <p className="text-[10px] text-red-400 mt-2 font-semibold">{t('ins.cmp.gapWarning', { count: riskContext.gaps.length, defaultValue: '{{count}} scenario(s) exceed your coverage. Consider increasing sum insured.' })}</p>
-                )}
-              </div>
-
               {/* ── 4. FAMILY-BASED RECOMMENDATIONS ── */}
               {familyRecs.length > 0 && (
                 <div className="p-4 rounded-2xl bg-card border border-border">
@@ -897,33 +635,6 @@ export default function InsuranceCompare() {
                   </div>
                 </div>
               )}
-
-              {/* ── 6. COST OPTIMIZATION ── */}
-              <div className="p-4 rounded-2xl bg-card border border-border">
-                <div className="flex items-center gap-2 mb-3">
-                  <Shield size={15} className="text-emerald-400" />
-                  <h3 className="text-sm font-bold text-foreground">{t('ins.cmp.optimizeTitle', 'Best Value Coverage')}</h3>
-                </div>
-                <p className="text-[10px] text-muted-foreground mb-3">{t('ins.cmp.optimizeDesc', 'Coverage adequacy vs premium — find the sweet spot')}</p>
-                <div className="space-y-1.5">
-                  {costOptimization.options.filter(o => o.adequacy > 0).map(o => (
-                    <div key={o.siL} className={`flex items-center justify-between p-2.5 rounded-xl ${o.siL === costOptimization.best.siL ? 'bg-emerald-500/10 border border-emerald-500/25' : o.isCurrent ? 'bg-blue-500/5 border border-blue-500/20' : ''}`} style={o.siL !== costOptimization.best.siL && !o.isCurrent ? { border: '1px solid transparent' } : {}}>
-                      <div>
-                        <p className="text-xs font-bold text-foreground">{fmtL(o.siL)}</p>
-                        <p className="text-[9px] text-muted-foreground">~{fmt(o.premium)}/{t('ins.life.yr', 'yr')}</p>
-                      </div>
-                      <div className="flex items-center gap-2">
-                        <div className="w-16 h-2 rounded-full overflow-hidden bg-muted">
-                          <div className="h-full rounded-full" style={{ width: `${o.adequacy}%`, background: o.adequacy >= 75 ? 'var(--success-text)' : o.adequacy >= 50 ? 'var(--warning-text)' : 'var(--danger-text)' }} />
-                        </div>
-                        <span className="text-[10px] font-bold min-w-[2rem] text-right" style={{ color: o.adequacy >= 75 ? 'var(--success-text)' : o.adequacy >= 50 ? 'var(--warning-text)' : 'var(--danger-text)' }}>{o.adequacy}%</span>
-                        {o.siL === costOptimization.best.siL && <span className="text-[8px] px-1.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400 font-bold">{t('ins.cmp.bestValue', 'Best')}</span>}
-                        {o.isCurrent && o.siL !== costOptimization.best.siL && <span className="text-[8px] px-1.5 py-0.5 rounded-full bg-blue-500/20 text-blue-400 font-bold">{t('ins.cmp.yourPick', 'Yours')}</span>}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
 
               {/* ── 2. PRIORITY-BASED LOGIC — if priorities selected ── */}
               {priorityMapping.length > 0 && (
@@ -949,7 +660,7 @@ export default function InsuranceCompare() {
                 {!saved && (
                   <div>
                     <label className="text-[10px] uppercase font-bold tracking-wider text-muted-foreground mb-2 block">
-                      {t('common.investmentDate', 'Investment Date (optional)')}
+                      {t('ins.policyStartDate')}
                     </label>
                     <DateInput
                       value={policyStartDate}
@@ -958,7 +669,7 @@ export default function InsuranceCompare() {
                       className="w-full px-4 py-3 rounded-xl bg-background border border-border text-sm text-foreground text-left"
                     />
                     <p className="text-[10px] text-muted-foreground mt-1.5">
-                      {t('common.investmentDateHint', 'Used for tracking in My Loans')}
+                      {t('ins.policyStartDateHint')}
                     </p>
                   </div>
                 )}
@@ -968,10 +679,8 @@ export default function InsuranceCompare() {
                     anchorDate={policyStartDate}
                     headline={fmtL(sumInsured)}
                     headlineLabel={t('insCompare.cover', 'Compared Cover')}
-                    subtitle={t('insCompare.snapshotSubtitle', 'IRDAI-based premium range for {{members}} members', { members: allAges.length })}
+                    subtitle={t('insCompare.snapshotSubtitle', { members: allAges.length })}
                     metrics={[
-                      { label: t('insCompare.premiumLow', 'Min Premium'), value: fmt(premiumData.lo), tone: 'investment' },
-                      { label: t('insCompare.premiumHigh', 'Max Premium'), value: fmt(premiumData.hi), tone: 'expense' },
                       { label: t('insCompare.members', 'Members'), value: String(allAges.length), tone: 'neutral' },
                     ]}
                     notes={[
@@ -991,7 +700,7 @@ export default function InsuranceCompare() {
                       className="px-4 py-3 rounded-2xl text-sm font-bold flex items-center justify-center gap-2 bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 transition-all active:scale-95">
                       {t('common.viewInMyLoans', 'View')}
                     </button>
-                    <button onClick={handleRemoveCompare}
+                    <button onClick={handleRemoveCompare} aria-label={t('common.remove')}
                       className="px-4 py-3 rounded-2xl text-sm font-bold flex items-center justify-center gap-2 bg-red-500/10 text-red-500 border border-red-500/20 transition-all active:scale-95">
                       <Trash2 size={16} />
                     </button>
@@ -1063,9 +772,7 @@ export default function InsuranceCompare() {
                     </div>
                   ))}
                 </div>
-                <p className="text-[9px] text-muted-foreground mt-4 pt-3 border-t border-border leading-relaxed">
-                  {t('ins.compare.irdaiSource')}
-                </p>
+                <div className="mt-4 pt-3 border-t border-border"><OfficialSourceRow sources={CALCULATOR_SOURCES['/health-cover-check']} /></div>
               </div>
 
               {/* Card E — How to Buy */}

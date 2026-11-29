@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect } from 'react';
+import { useTranslation } from 'react-i18next';
 
 interface NumberInputProps {
     label: string;
@@ -13,8 +14,12 @@ interface NumberInputProps {
 }
 
 export default function NumberInput({ label, value, onChange, min, max, prefix, suffix, helperText, step = 1 }: NumberInputProps) {
+    const { t } = useTranslation();
     const [focused, setFocused] = useState(false);
     const [rawValue, setRawValue] = useState(value.toString());
+    const [note, setNote] = useState<string | null>(null);
+    // Decimal keyboard when the field takes fractions (12.5%, 8.75%); whole numbers keep the digit pad.
+    const decimal = step < 1 || !Number.isInteger(min) || !Number.isInteger(max);
     const inputRef = useRef<HTMLInputElement>(null);
 
     // Sync rawValue when value prop changes externally (e.g., slider or reset)
@@ -36,6 +41,13 @@ export default function NumberInput({ label, value, onChange, min, max, prefix, 
         const p = parseFloat(rawValue);
         let v = Number.isNaN(p) ? min : p;
         v = Math.max(min, Math.min(max, v));
+        // A value outside the limits (or a blank) is replaced: say so under the field, so the figures
+        // are never silently worked out from a number the user did not type.
+        const shown = `${prefix ?? ''}${formatDisplay(v)}${suffix ?? ''}`.trim();
+        setNote(Number.isNaN(p) ? t('numberInput.blankUsed', { value: shown })
+            : p < min ? t('numberInput.belowMin', { value: shown })
+            : p > max ? t('numberInput.aboveMax', { value: shown })
+            : null);
         setRawValue(v.toString());
         onChange(v);
     };
@@ -69,8 +81,8 @@ export default function NumberInput({ label, value, onChange, min, max, prefix, 
                 <input
                     ref={inputRef}
                     type="text"
-                    inputMode="numeric"
-                    pattern="[0-9]*"
+                    inputMode={decimal ? 'decimal' : 'numeric'}
+                    pattern={decimal ? undefined : '[0-9]*'}
                     value={displayValue}
                     onChange={handleChange}
                     onFocus={handleFocus}
@@ -90,6 +102,7 @@ export default function NumberInput({ label, value, onChange, min, max, prefix, 
                 {suffix && !focused && <span className="text-slate-600 dark:text-slate-400 text-lg font-semibold">{suffix}</span>}
             </div>
             {helperText && <p className="text-[11px] text-slate-400 dark:text-muted-foreground mt-1.5">{helperText}</p>}
+            {note && <p className="text-[11px] mt-1.5 break-words" style={{ color: 'var(--warning-text)' }} role="status" data-number-note>{note}</p>}
         </div>
     );
 }

@@ -114,10 +114,25 @@ export function gratuityCalc(salary: number, years: number, opts: { grossMonthly
     const isEligible = isFTE ? years >= 1 : years >= ELIGIBILITY_YEARS;
     const fullYears = Math.floor(years);
     const fraction = years - fullYears;
-    const payoutYears = fraction >= 0.5 ? fullYears + 1 : fullYears;
+    // s.53(2) of the Code: a part year counts only when it is MORE than six months (G1-35: the app's typed-years rule).
+    const payoutYears = fraction > 0.5 ? fullYears + 1 : fullYears;
     const formulaGratuity = isEligible ? (wageBase * 15 * payoutYears) / 26 : 0;
     const gratuity = Math.min(formulaGratuity, 2000000);
     return { gratuity, formulaGratuity, capped: formulaGratuity > 2000000, wageBase, floorApplied, isEligible, payoutYears };
+}
+
+/**
+ * Central Government retirement gratuity — src/pages/GratuityCalculator.tsx, Government branch (G1-39):
+ * ¼ of a month's Basic + DA for each completed six-month period, at most 16½ times Basic + DA and at most
+ * ₹25 lakh (CCS (Pension) Rules 2021; DoPPW OM of 30 May 2024); at least 5 years of qualifying service.
+ * No 50% wage floor (Basic + DA as drawn).
+ */
+export function govtGratuityCalc(salary: number, years: number, extraMonths = 0) {
+    const halfYears = Math.floor((years * 12 + extraMonths) / 6);
+    const isEligible = years + extraMonths / 12 >= 5;
+    const formulaGratuity = isEligible ? Math.min(salary * 0.25 * halfYears, salary * 16.5) : 0;
+    const gratuity = Math.min(formulaGratuity, 2500000);
+    return { gratuity, formulaGratuity, capped: formulaGratuity > 2500000, halfYears, isEligible };
 }
 
 /** Atal Pension Yojana pension slabs (₹ a month from 60). */

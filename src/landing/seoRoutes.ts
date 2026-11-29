@@ -78,6 +78,8 @@ export const APP_CANONICAL: Readonly<Record<string, string>> = {
     '/calculator/salary-hike': '/salary-hike',
     '/calculator/form16-tax': '/tax-refund',
     '/insurance-compare': '/health-insurance-claim-settlement-ratio',
+    // "Insurance Compare" renamed "Health Cover Check" (owner, 29 Nov 2026); the app's old route redirects to it.
+    '/health-cover-check': '/health-insurance-claim-settlement-ratio',
 };
 
 /**

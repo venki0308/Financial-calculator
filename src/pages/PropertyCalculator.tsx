@@ -17,6 +17,8 @@ type ExportFmt = 'pdf' | 'xlsx';
 const runExport = (cfg: ExportConfig, fmt: ExportFmt) =>
     fmt === 'xlsx' ? exportToExcel(cfg) : exportToPDF(cfg);
 import DisclaimerComponent from '../components/DisclaimerComponent';
+import { useSavedPrefill, savedNumber } from '../hooks/useSavedPrefill';
+import { OfficialLink } from '../components/OfficialSources';
 
 
 import {
@@ -29,12 +31,39 @@ const UNIT_SHORT_LABELS = UNIT_SHORT;
 
 type Mode = 'land' | 'flat' | 'villa' | 'convert';
 
+// GST on a flat bought from a builder (Notification 11/2017-CT(Rate) as amended by 03/2019; GST Council
+// real-estate FAQ): 1% on an affordable home, 5% on other homes, while under construction. None when the
+// whole price is paid after the completion certificate (CGST Act Schedule II para 5(b)), or on a resale.
+const FLAT_GST = [
+    { pct: '0', key: 'property.gstReady' },
+    { pct: '1', key: 'property.gstAffordable' },
+    { pct: '5', key: 'property.gstUnderConstruction' },
+] as const;
+const FLAT_GST_PCTS: readonly string[] = FLAT_GST.map((g) => g.pct);
+
+// How the Saved screen names each stored figure (the screen's own texts), per tab.
+const SAVED_LABELS: Record<'land' | 'flat' | 'villa', Record<string, string>> = {
+    land: { primary: 'property.estimatedLandValue', landArea: 'property.area', landPrice: 'property.pricePerUnit', cornerPremium: 'property.cornerPremium', roadPremium: 'property.roadPremium', approvalPremium: 'property.approvalPremium' },
+    flat: { primary: 'property.totalPropertyCost', builtUp: 'property.builtUpArea', carpet: 'property.carpetAreaOptional', ppsf: 'property.pricePerSqft', parking: 'property.parking', amenities: 'property.amenities', maint: 'property.maintenance', gstPct: 'property.gstRate' },
+    villa: { primary: 'property.totalConstructionCost', groundFloor: 'property.groundFloor', firstFloor: 'property.firstFloor', secondFloor: 'property.secondFloor', constRate: 'property.ratePerSqftEditable', wallPerimeter: 'property.perimeterFeet', wallRate: 'property.ratPerFt' },
+};
+const SAVED_UNITS: Record<'land' | 'flat' | 'villa', Record<string, 'inr' | 'pct' | 'number'>> = {
+    land: { landArea: 'number', landPrice: 'inr', cornerPremium: 'pct', roadPremium: 'pct', approvalPremium: 'pct' },
+    flat: { builtUp: 'number', carpet: 'number', ppsf: 'inr', parking: 'inr', amenities: 'inr', maint: 'inr', gstPct: 'pct' },
+    villa: { groundFloor: 'number', firstFloor: 'number', secondFloor: 'number', constRate: 'inr', wallPerimeter: 'number', wallRate: 'inr' },
+};
+const LEGACY_MODE: Record<string, 'land' | 'flat' | 'villa'> = { 'Land Value': 'land', 'Flat Price': 'flat', 'Villa Construction': 'villa' };
+/** A field's text from a stored value (older saves kept the field text, newer ones the number). */
+const fieldText = (v: unknown): string => (typeof v === 'number' && Number.isFinite(v) ? String(v) : typeof v === 'string' ? v : '');
+
 export default function PropertyCalculator() {
     useTrackCalculator();
     const { t } = useTranslation();
     const navigate = useNavigate();
     const addSaved = useCalculatorStore((s) => s.addSaved);
     const removeSaved = useCalculatorStore((s) => s.removeSaved);
+    const addHistory = useCalculatorStore((s) => s.addHistory);
+    const savedCalculations = useCalculatorStore((s) => s.savedCalculations);
     const addProfile = useLiveStatusStore((s) => s.addProfile);
     const removeProfile = useLiveStatusStore((s) => s.removeProfile);
     const [propertySaved, setPropertySaved] = useState(false);
@@ -61,7 +90,6 @@ export default function PropertyCalculator() {
     const handlePropertyRemove = () => {
         if (lastSavedId) {
             removeSaved(lastSavedId);
-            removeProfile(lastSavedId);
             setLastSavedId(null);
             setPropertySaved(false);
         }
@@ -96,7 +124,8 @@ export default function PropertyCalculator() {
     const [showPlotPremium, setShowPlotPremium] = useState(false);
     const [cornerPremium, setCornerPremium] = useState('');
     const [roadPremium, setRoadPremium] = useState('');
-    const [isDTCP, setIsDTCP] = useState(false);
+    // Approved-layout premium: the person's own %, empty to start (was a fixed +2.5% check box; owner, G5-30).
+    const [approvalPremium, setApprovalPremium] = useState('');
 
     // ── Villa / Independent House ────────────────────────────────────────────
     const [villaPlotArea, setVillaPlotArea] = useState('');
@@ -128,6 +157,9 @@ export default function PropertyCalculator() {
     const [sdStampPct, setSdStampPct] = useState(STATE_RATES.telangana.stamp.toString());
     const [sdRegPct, setSdRegPct] = useState(STATE_RATES.telangana.reg.toString());
     const [sdTransferPct, setSdTransferPct] = useState(STATE_RATES.telangana.transfer.toString());
+    // The most the registration fee can be (₹): the state's cap as the starting value (Maharashtra ₹30,000),
+    // empty where the state has none; the person can change it (owner, W3-07).
+    const [sdRegCap, setSdRegCap] = useState(STATE_RATES.telangana.regCap ? String(STATE_RATES.telangana.regCap) : '');
     const [sdResult, setSdResult] = useState<{
         stamp: number; reg: number; transfer: number; total: number;
     } | null>(null);
@@ -174,12 +206,15 @@ export default function PropertyCalculator() {
 
     // ── Persistence ────────────────────────────────────────────────────────
     useEffect(() => {
+        // A reopened saved item (?saved=<id>) brings its own inputs: the last-used fields must not overwrite
+        // them (in development React runs this effect twice, after the saved item was applied).
+        if (new URLSearchParams(window.location.search).get('saved')) return;
         const saved = localStorage.getItem('fincalix_property_data');
         if (saved) {
             try {
                 const d = JSON.parse(saved);
                 if (d.landArea) setLandArea(d.landArea); if (d.landUnit) setLandUnit(d.landUnit); if (d.landPrice) setLandPrice(d.landPrice);
-                if (d.builtUp) setBuiltUp(d.builtUp); if (d.ppsf) setPpsf(d.ppsf); if (d.gstPct) setGstPct(d.gstPct);
+                if (d.builtUp) setBuiltUp(d.builtUp); if (d.ppsf) setPpsf(d.ppsf); if (d.gstPct && FLAT_GST_PCTS.includes(d.gstPct)) setGstPct(d.gstPct);
                 if (d.villaPlotArea) setVillaPlotArea(d.villaPlotArea); if (d.groundFloor) setGroundFloor(d.groundFloor);
                 if (d.sdState) setSdState(d.sdState); if (d.loanRate) setLoanRate(d.loanRate);
             } catch (e) { console.error(e); }
@@ -213,8 +248,8 @@ export default function PropertyCalculator() {
         if (showPlotPremium) {
             const cp = Number(cornerPremium) || 0;
             const rp = Number(roadPremium) || 0;
-            const dtcpBonus = isDTCP ? 2.5 : 0;
-            const totalPremiumPct = cp + rp + dtcpBonus;
+            const ap = Number(approvalPremium) || 0;
+            const totalPremiumPct = cp + rp + ap;
             premiumValue = baseValue * (totalPremiumPct / 100);
         }
 
@@ -252,7 +287,8 @@ export default function PropertyCalculator() {
         const r = Number(sdRegPct) || 0;
         const t = Number(sdTransferPct) || 0;
         const stamp = val * (s / 100);
-        const reg = val * (r / 100);
+        const cap = Number(sdRegCap) || 0;
+        const reg = cap > 0 ? Math.min(val * (r / 100), cap) : val * (r / 100);
         const transfer = val * (t / 100);
         setSdResult({ stamp, reg, transfer, total: stamp + reg + transfer });
     };
@@ -322,6 +358,82 @@ export default function PropertyCalculator() {
         return fmtArea(sqft / UNIT_CONV[toUnit]);
     }, [convVal, fromUnit, toUnit]);
 
+    // ── Saved calculations ───────────────────────────────────────────────────
+    // Every input of the tab, with the tab: what history and Save store, and what reopening a saved item
+    // (?saved=<id>) puts back. Older saves have no mode (it is in their calculatorType) and kept fewer keys.
+    const num = (s: string) => (s === '' ? undefined : Number(s));
+    const savedTab: 'land' | 'flat' | 'villa' | null = mode === 'convert' ? null : mode;
+    const savedInputs = useMemo<Record<string, unknown> | null>(() => {
+        if (mode === 'land') return { mode, landArea: num(landArea), landUnit, landPrice: num(landPrice), ...(showPlotPremium ? { cornerPremium: num(cornerPremium), roadPremium: num(roadPremium), approvalPremium: num(approvalPremium) } : {}) };
+        if (mode === 'flat') return { mode, builtUp: num(builtUp), carpet: num(carpet), ppsf: num(ppsf), parking: num(parking), amenities: num(amenities), maint: num(maint), gstPct: Number(gstPct) };
+        if (mode === 'villa') return { mode, groundFloor: num(groundFloor), firstFloor: num(firstFloor), secondFloor: num(secondFloor), constGrade, constRate: num(constRate), wallPerimeter: num(wallPerimeter), wallRate: num(wallRate), ohElectrical, ohPlumbing, ohInterior, ohMisc };
+        return null;
+    }, [mode, landArea, landUnit, landPrice, showPlotPremium, cornerPremium, roadPremium, approvalPremium, builtUp, carpet, ppsf, parking, amenities, maint, gstPct, groundFloor, firstFloor, secondFloor, constGrade, constRate, wallPerimeter, wallRate, ohElectrical, ohPlumbing, ohInterior, ohMisc]);
+    const savedTotal = mode === 'land' ? landResult?.totalValue : mode === 'flat' ? flatResult?.totalCost : mode === 'villa' ? villaResult?.totalCost : undefined;
+
+    // A reopened entry fills its tab and shows its result again (the tabs calculate on a button press).
+    const [autoCalc, setAutoCalc] = useState<Mode | null>(null);
+    useSavedPrefill('property', (v, entry) => {
+        const m = (['land', 'flat', 'villa'] as const).find((x) => x === v.mode) ?? LEGACY_MODE[entry.calculatorType]
+            ?? (v.builtUp !== undefined ? 'flat' : v.groundFloor !== undefined ? 'villa' : 'land');
+        setMode(m);
+        setPropertySaved(false);
+        if (m === 'land') {
+            setLandArea(fieldText(v.landArea)); if (typeof v.landUnit === 'string' && UNIT_CONV[v.landUnit]) setLandUnit(v.landUnit); setLandPrice(fieldText(v.landPrice));
+            const premium = v.cornerPremium !== undefined || v.roadPremium !== undefined || v.approvalPremium !== undefined || v.isDTCP === true;
+            setShowPlotPremium(premium); setCornerPremium(fieldText(v.cornerPremium)); setRoadPremium(fieldText(v.roadPremium));
+            // Older saves had a check box worth a fixed 2.5%: it comes back as 2.5 in the field.
+            setApprovalPremium(v.approvalPremium !== undefined ? fieldText(v.approvalPremium) : v.isDTCP === true ? '2.5' : '');
+        } else if (m === 'flat') {
+            setBuiltUp(fieldText(v.builtUp)); setCarpet(fieldText(v.carpet)); setPpsf(fieldText(v.ppsf));
+            setParking(fieldText(v.parking)); setAmenities(fieldText(v.amenities)); setMaint(fieldText(v.maint));
+            const g = fieldText(v.gstPct); setGstPct(FLAT_GST_PCTS.includes(g) ? g : '5');
+        } else {
+            setGroundFloor(fieldText(v.groundFloor)); setFirstFloor(fieldText(v.firstFloor)); setSecondFloor(fieldText(v.secondFloor));
+            if (typeof v.constGrade === 'string') setConstGrade(v.constGrade);
+            if (fieldText(v.constRate)) setConstRate(fieldText(v.constRate));
+            setWallPerimeter(fieldText(v.wallPerimeter)); if (fieldText(v.wallRate)) setWallRate(fieldText(v.wallRate));
+            setOhElectrical(savedNumber(v.ohElectrical, ohElectrical)); setOhPlumbing(savedNumber(v.ohPlumbing, ohPlumbing));
+            setOhInterior(savedNumber(v.ohInterior, ohInterior)); setOhMisc(savedNumber(v.ohMisc, ohMisc));
+        }
+        setAutoCalc(m);
+    });
+
+    // A result belongs to the inputs it was worked out from: change an input and the old result goes
+    // (a Luxury grade kept showing the Standard total). Declared before the auto-calculation below.
+    useEffect(() => { setVillaResult(null); }, [groundFloor, firstFloor, secondFloor, constGrade, constRate, wallPerimeter, wallRate, ohElectrical, ohPlumbing, ohInterior, ohMisc]);
+    useEffect(() => { setFlatResult(null); }, [builtUp, carpet, ppsf, parking, amenities, maint, gstPct]);
+    useEffect(() => { setLandResult(null); }, [landArea, landUnit, landPrice, showPlotPremium, cornerPremium, roadPremium, approvalPremium]);
+    useEffect(() => {
+        if (!autoCalc) return;
+        if (autoCalc === 'land') calculateLand(); else if (autoCalc === 'flat') calculateFlat(); else if (autoCalc === 'villa') calculateVilla();
+        setAutoCalc(null);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [autoCalc]);
+
+    useEffect(() => {
+        if (!savedTab || !savedInputs || !(Number(savedTotal) > 0)) return;
+        const timer = setTimeout(() => addHistory({
+            id: 'Property_Calculator_hist', calculatorId: 'property', calculatorType: savedTab === 'land' ? 'Land Value' : savedTab === 'flat' ? 'Flat Price' : 'Villa Construction',
+            inputValues: savedInputs, resultValues: { primary: savedTotal }, labels: SAVED_LABELS[savedTab], units: SAVED_UNITS[savedTab], timestamp: Date.now(),
+        }), 800);
+        return () => clearTimeout(timer);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [savedTotal]);
+
+    const isAlreadySaved = useMemo(() => !!savedInputs && savedCalculations.some((s) =>
+        s.calculatorId === 'property' && JSON.stringify(s.inputValues) === JSON.stringify(savedInputs),
+    ), [savedCalculations, savedInputs]);
+
+    /** Save the result of the open tab, with every input of that tab. */
+    const saveProperty = (tab: 'land' | 'flat' | 'villa', total: number, name: string, area: number) => {
+        if (!savedInputs) return;
+        const id = Date.now().toString();
+        addSaved({ id, calculatorId: 'property', calculatorType: tab === 'land' ? 'Land Value' : tab === 'flat' ? 'Flat Price' : 'Villa Construction', inputValues: savedInputs, resultValues: { primary: total }, labels: SAVED_LABELS[tab], units: SAVED_UNITS[tab], timestamp: Date.now() });
+        // Saved calculations only (owner, G5-23): an estimate is not a loan, so it is not added to My Loans.
+        setPropertySaved(true); setLastSavedId(id);
+    };
+
     // ── PDF Export ────────────────────────────────────────────────────────────
     const handleExport = async (xFmt: ExportFmt = 'pdf') => {
         const dt = new Date();
@@ -331,7 +443,7 @@ export default function PropertyCalculator() {
                 title: t('property.pdfLandValueReport'),
                 inputs: [
                     { label: t('property.area'), value: `${landArea} ${UNIT_LABELS[landUnit]}` },
-                    { label: t('property.pricePerUnit'), value: fmt(Number(landPrice)) },
+                    { label: t('property.pricePerUnitOf', { unit: unitShortUI(landUnit) }), value: fmt(Number(landPrice)) },
                 ],
                 results: [
                     { label: t('property.baseLandValue'), value: fmt(landResult.baseValue) },
@@ -389,6 +501,7 @@ export default function PropertyCalculator() {
             results: [
                 { label: `${t('property.stampDuty')} (${sdStampPct}%)`, value: fmt(sdResult.stamp) },
                 { label: `${t('property.registrationCharges')} (${sdRegPct}%)`, value: fmt(sdResult.reg) },
+                ...(Number(sdRegCap) > 0 ? [{ label: t('property.regFeeCap'), value: fmt(Number(sdRegCap)) }] : []),
                 ...(sdResult.transfer > 0 ? [{ label: `${t('property.transferDuty')} (${sdTransferPct}%)`, value: fmt(sdResult.transfer) }] : []),
                 { label: t('property.totalRegistrationCost'), value: fmt(sdResult.total) },
                 { label: t('property.grandTotal'), value: fmt(Number(sdValue) + sdResult.total) },
@@ -548,7 +661,7 @@ export default function PropertyCalculator() {
             <div className="px-4 pt-14 pb-32">
                 {/* Header */}
                 <div className="flex items-center gap-3 mb-3">
-                    <button onClick={() => navigate(-1)} className="p-2 rounded-xl bg-card border border-border">
+                    <button onClick={() => navigate(-1)} aria-label={t('common.back')} className="p-2 rounded-xl bg-card border border-border">
                         <ArrowLeft size={18} className="text-muted-foreground" />
                     </button>
                     <div>
@@ -618,7 +731,8 @@ export default function PropertyCalculator() {
                                         </div>
                                     </div>
 
-                                    <Field label={t('property.pricePerUnit')} value={landPrice} onChange={setLandPrice} type="number" prefix="₹" placeholder={t('loanUi.eg', 'e.g. {{v}}', { v: '3000' })} />
+                                    {/* The price is per the unit picked above ("Price per Acre"), so a per sq.ft price is not typed in against Gunta. */}
+                                    <Field label={t('property.pricePerUnitOf', { unit: unitShortUI(landUnit) })} value={landPrice} onChange={setLandPrice} type="number" prefix="₹" placeholder={t('loanUi.eg', 'e.g. {{v}}', { v: '3000' })} />
                                     
                                     <div className="pt-2 border-t border-border/50">
                                         <button 
@@ -641,17 +755,8 @@ export default function PropertyCalculator() {
                                                         <Field label={t('property.cornerPremium')} value={cornerPremium} onChange={setCornerPremium} type="number" suffix="%" placeholder={t('loanUi.eg', 'e.g. {{v}}', { v: '5' })} />
                                                         <Field label={t('property.roadPremium')} value={roadPremium} onChange={setRoadPremium} type="number" suffix="%" placeholder={t('loanUi.eg', 'e.g. {{v}}', { v: '3' })} />
                                                     </div>
+                                                    <Field label={t('property.approvalPremium')} value={approvalPremium} onChange={setApprovalPremium} type="number" suffix="%" placeholder="0" />
                                                     <p className="text-[10px] text-muted-foreground">{t('property.premiumTip')}</p>
-                                                    <div className="flex items-center gap-3 py-1">
-                                                        <input 
-                                                            type="checkbox" 
-                                                            id="dtcp_rera" 
-                                                            checked={isDTCP} 
-                                                            onChange={e => setIsDTCP(e.target.checked)}
-                                                            className="w-5 h-5 rounded border-border bg-dark-bg accent-brand-green"
-                                                        />
-                                                        <label htmlFor="dtcp_rera" className="text-xs text-slate-600 dark:text-slate-300 font-medium select-none">{t('property.dtcpReraApproved')}</label>
-                                                    </div>
                                                 </motion.div>
                                             )}
                                         </AnimatePresence>
@@ -680,7 +785,7 @@ export default function PropertyCalculator() {
                                                 {fmt(landResult.totalValue)}
                                             </p>
                                             <p className="text-muted-foreground text-xs mt-2">
-                                                {landArea} {unitLabelUI(landUnit)} × {fmt(Number(landPrice))} {t('property.perUnit')}
+                                                {landArea} {unitLabelUI(landUnit)} × {fmt(Number(landPrice))} {t('property.perUnitOf', { unit: unitShortUI(landUnit) })}
                                             </p>
                                             {landResult.premiumValue > 0 && (
                                                 <div className="mt-2 text-[10px] text-emerald-400 flex flex-col items-center">
@@ -690,6 +795,7 @@ export default function PropertyCalculator() {
                                             )}
                                             <button 
                                                 onClick={() => copyResult(landResult.totalValue, t('property.landValue'))}
+                                                aria-label={t('common.copyResult')}
                                                 className="absolute top-2 right-2 p-1.5 rounded-lg bg-emerald-500/10 text-emerald-500 hover:bg-emerald-500/20 transition-colors"
                                             >
                                                 {copied === 'res-copy' ? <Check size={14} /> : <Copy size={14} />}
@@ -711,18 +817,18 @@ export default function PropertyCalculator() {
 
                                         {/* Actions */}
                                         <div className="grid grid-cols-2 gap-2">
-                                            {propertySaved ? (
+                                            {propertySaved || isAlreadySaved ? (
                                                 <div className="flex gap-1">
                                                     <div className="flex-1 py-3 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-500 text-xs font-bold flex items-center justify-center gap-1">
                                                         <Check size={14} /> {t('common.saved')}
                                                     </div>
-                                                    <button onClick={handlePropertyRemove} className="px-3 py-3 rounded-xl bg-red-500/10 border border-red-500/20 text-red-500 text-xs font-bold flex items-center justify-center active:scale-95">
+                                                    {lastSavedId && <button onClick={handlePropertyRemove} aria-label={t('common.remove')} className="px-3 py-3 rounded-xl bg-red-500/10 border border-red-500/20 text-red-500 text-xs font-bold flex items-center justify-center active:scale-95">
                                                         <Trash2 size={14} />
-                                                    </button>
+                                                    </button>}
                                                 </div>
                                             ) : (
                                                 <button
-                                                    onClick={() => { const id = Date.now().toString(); addSaved({ id, calculatorType: t('property.landValue'), inputValues: { landArea, landUnit, landPrice }, resultValues: { primary: landResult.totalValue }, timestamp: Date.now() }); trackProperty(id, `${t('property.landValue')} • ${landArea} ${UNIT_SHORT[landUnit] || landUnit}`, 'Land', landResult.totalValue, Number(landArea) || 0); setPropertySaved(true); setLastSavedId(id); }}
+                                                    onClick={() => saveProperty('land', landResult.totalValue, `${t('property.landValue')} • ${landArea} ${UNIT_SHORT[landUnit] || landUnit}`, Number(landArea) || 0)}
                                                     className="py-3 rounded-xl bg-brand-purple/20 border border-brand-purple/30 text-brand-purple text-xs font-bold"
                                                 >
                                                     {t('property.save')}
@@ -746,7 +852,7 @@ export default function PropertyCalculator() {
                                     sdState={sdState} setSdState={setSdState}
                                     sdStampPct={sdStampPct} setSdStampPct={setSdStampPct}
                                     sdRegPct={sdRegPct} setSdRegPct={setSdRegPct}
-                                    sdTransferPct={sdTransferPct} setSdTransferPct={setSdTransferPct}
+                                    sdTransferPct={sdTransferPct} setSdTransferPct={setSdTransferPct} sdRegCap={sdRegCap} setSdRegCap={setSdRegCap}
                                     sdResult={sdResult} calculateSD={calculateSD}
                                     onDownloadPDF={handleStampDutyPDF}
                                 />
@@ -774,21 +880,23 @@ export default function PropertyCalculator() {
                                     <Field label={t('property.builtUpArea')} value={builtUp} onChange={setBuiltUp} type="number" placeholder={t('loanUi.eg', 'e.g. {{v}}', { v: '1200' })} />
                                     <Field label={t('property.carpetAreaOptional')} value={carpet} onChange={setCarpet} type="number" placeholder={t('loanUi.eg', 'e.g. {{v}}', { v: '900' })} />
                                     <Field label={t('property.pricePerSqft')} value={ppsf} onChange={setPpsf} type="number" prefix="₹" placeholder={t('loanUi.eg', 'e.g. {{v}}', { v: '7000' })} />
-                                    <div className="grid grid-cols-3 gap-2">
+                                    <div className="grid grid-cols-2 gap-2">
                                         <Field label={t('property.parking')} value={parking} onChange={setParking} type="number" prefix="₹" placeholder="0" />
                                         <Field label={t('property.amenities')} value={amenities} onChange={setAmenities} type="number" prefix="₹" placeholder="0" />
-                                        <Field label={t('property.maintenance')} value={maint} onChange={setMaint} type="number" prefix="₹" placeholder="0" />
                                     </div>
+                                    {/* A one-time deposit to the society, added to the price and kept out of GST (not the monthly charge). */}
+                                    <Field label={t('property.maintenance')} value={maint} onChange={setMaint} type="number" prefix="₹" placeholder="0" />
                                     <div>
                                         <label className="text-xs text-muted-foreground mb-2 block">{t('property.gstRate')}</label>
-                                        <div className="flex gap-2">
-                                            {['5', '12', '18', '28'].map(g => (
-                                                <button key={g} onClick={() => setGstPct(g)}
-                                                    className={`flex-1 py-2 rounded-lg text-xs font-bold transition-all ${gstPct === g ? 'bg-brand-green text-black' : 'bg-dark-bg border border-border text-muted-foreground'}`}>
-                                                    {g}%
+                                        <div className="grid grid-cols-3 gap-2">
+                                            {FLAT_GST.map(g => (
+                                                <button key={g.pct} onClick={() => setGstPct(g.pct)} aria-pressed={gstPct === g.pct}
+                                                    className={`py-2 px-1 rounded-lg text-xs font-bold transition-all break-words ${gstPct === g.pct ? 'bg-brand-green text-black' : 'bg-dark-bg border border-border text-muted-foreground'}`}>
+                                                    {g.pct}% <span className="font-medium">({t(g.key)})</span>
                                                 </button>
                                             ))}
                                         </div>
+                                        <p className="text-[10px] text-muted-foreground mt-1.5 leading-relaxed">{t('property.flatGstNote')}</p>
                                     </div>
                                 </div>
 
@@ -818,6 +926,7 @@ export default function PropertyCalculator() {
                                             </div>
                                             <button 
                                                 onClick={() => copyResult(flatResult.totalCost, t('property.flatTotalPrice'))}
+                                                aria-label={t('common.copyResult')}
                                                 className="absolute top-2 right-2 p-1.5 rounded-lg bg-emerald-500/10 text-emerald-500 hover:bg-emerald-500/20 transition-colors"
                                             >
                                                 {copied === 'res-copy' ? <Check size={14} /> : <Copy size={14} />}
@@ -863,17 +972,17 @@ export default function PropertyCalculator() {
                                         )}
 
                                         <div className="grid grid-cols-2 gap-2">
-                                            {propertySaved ? (
+                                            {propertySaved || isAlreadySaved ? (
                                                 <div className="flex gap-1">
                                                     <div className="flex-1 py-3 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-500 text-xs font-bold flex items-center justify-center gap-1">
                                                         <Check size={14} /> {t('common.saved')}
                                                     </div>
-                                                    <button onClick={handlePropertyRemove} className="px-3 py-3 rounded-xl bg-red-500/10 border border-red-500/20 text-red-500 text-xs font-bold flex items-center justify-center active:scale-95">
+                                                    {lastSavedId && <button onClick={handlePropertyRemove} aria-label={t('common.remove')} className="px-3 py-3 rounded-xl bg-red-500/10 border border-red-500/20 text-red-500 text-xs font-bold flex items-center justify-center active:scale-95">
                                                         <Trash2 size={14} />
-                                                    </button>
+                                                    </button>}
                                                 </div>
                                             ) : (
-                                                <button onClick={() => { const id = Date.now().toString(); addSaved({ id, calculatorType: t('property.flatPrice'), inputValues: { builtUp, carpet, ppsf, parking, amenities, maint, gstPct }, resultValues: { primary: flatResult.totalCost }, timestamp: Date.now() }); trackProperty(id, `${t('property.flatPrice')} • ${builtUp} sqft`, 'Flat', flatResult.totalCost, Number(builtUp) || 0); setPropertySaved(true); setLastSavedId(id); }}
+                                                <button onClick={() => saveProperty('flat', flatResult.totalCost, `${t('property.flatPrice')} • ${builtUp} sqft`, Number(builtUp) || 0)}
                                                     className="py-3 rounded-xl bg-brand-purple/20 border border-brand-purple/30 text-brand-purple text-xs font-bold">{t('property.save')}</button>
                                             )}
                                             <div className="grid grid-cols-2 gap-1">
@@ -885,7 +994,7 @@ export default function PropertyCalculator() {
                                 )}
 
                                 {/* Stamp Duty + EMI on flat tab too */}
-                                <StampDutySection sdValue={sdValue} setSdValue={setSdValue} sdState={sdState} setSdState={setSdState} sdStampPct={sdStampPct} setSdStampPct={setSdStampPct} sdRegPct={sdRegPct} setSdRegPct={setSdRegPct} sdTransferPct={sdTransferPct} setSdTransferPct={setSdTransferPct} sdResult={sdResult} calculateSD={calculateSD} onDownloadPDF={handleStampDutyPDF} />
+                                <StampDutySection sdValue={sdValue} setSdValue={setSdValue} sdState={sdState} setSdState={setSdState} sdStampPct={sdStampPct} setSdStampPct={setSdStampPct} sdRegPct={sdRegPct} setSdRegPct={setSdRegPct} sdTransferPct={sdTransferPct} setSdTransferPct={setSdTransferPct} sdRegCap={sdRegCap} setSdRegCap={setSdRegCap} sdResult={sdResult} calculateSD={calculateSD} onDownloadPDF={handleStampDutyPDF} />
                                 <HomeLoanSection loanAmt={loanAmt} setLoanAmt={setLoanAmt} loanRate={loanRate} setLoanRate={setLoanRate} loanTenure={loanTenure} setLoanTenure={setLoanTenure} emiResult={emiResult} calculateEMI={calculateEMI} onDownloadPDF={handleHomeLoanPDF} showAmortization={showAmortization} setShowAmortization={setShowAmortization} getAmortization={getAmortizationSchedule} />
                             </div>
                         )}
@@ -897,16 +1006,7 @@ export default function PropertyCalculator() {
                                     <h3 className="text-foreground font-semibold text-sm flex items-center gap-2">
                                         <Landmark size={15} className="text-brand-green" /> {t('property.villaIndependentHouse')}
                                     </h3>
-                                    <div className="grid grid-cols-2 gap-3">
-                                        <Field label={t('property.plotArea')} value={villaPlotArea} onChange={setVillaPlotArea} type="number" placeholder={t('loanUi.eg', 'e.g. {{v}}', { v: '2400' })} />
-                                        <div>
-                                            <label className="text-xs text-muted-foreground mb-1 block">{t('property.plotUnit')}</label>
-                                            <select value={villaPlotUnit} onChange={e => setVillaPlotUnit(e.target.value)}
-                                                className="w-full bg-dark-bg border border-border rounded-xl py-3 px-3 text-foreground text-sm focus:outline-none focus:border-brand-green">
-                                                {['sqft', 'sqyard', 'sqm'].map((u: string) => <option key={u} value={u}>{unitShortUI(u)}</option>)}
-                                            </select>
-                                        </div>
-                                    </div>
+                                    {/* No plot fields: this tab gives the building cost only (owner, G5-28). */}
 
                                     <p className="text-muted-foreground text-[10px] uppercase font-bold tracking-wider mt-2">{t('property.builtUpAreaSqft')}</p>
                                     <div className="grid grid-cols-3 gap-2">
@@ -996,6 +1096,7 @@ export default function PropertyCalculator() {
                                             </div>
                                             <button 
                                                 onClick={() => copyResult(villaResult.totalCost, t('property.villaCost'))}
+                                                aria-label={t('common.copyResult')}
                                                 className="absolute top-2 right-2 p-1.5 rounded-lg bg-emerald-500/10 text-emerald-500 hover:bg-emerald-500/20 transition-colors"
                                             >
                                                 {copied === 'res-copy' ? <Check size={14} /> : <Copy size={14} />}
@@ -1003,17 +1104,17 @@ export default function PropertyCalculator() {
                                         </div>
 
                                         <div className="grid grid-cols-2 gap-2">
-                                            {propertySaved ? (
+                                            {propertySaved || isAlreadySaved ? (
                                                 <div className="flex gap-1">
                                                     <div className="flex-1 py-3 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-500 text-xs font-bold flex items-center justify-center gap-1">
                                                         <Check size={14} /> {t('common.saved')}
                                                     </div>
-                                                    <button onClick={handlePropertyRemove} className="px-3 py-3 rounded-xl bg-red-500/10 border border-red-500/20 text-red-500 text-xs font-bold flex items-center justify-center active:scale-95">
+                                                    {lastSavedId && <button onClick={handlePropertyRemove} aria-label={t('common.remove')} className="px-3 py-3 rounded-xl bg-red-500/10 border border-red-500/20 text-red-500 text-xs font-bold flex items-center justify-center active:scale-95">
                                                         <Trash2 size={14} />
-                                                    </button>
+                                                    </button>}
                                                 </div>
                                             ) : (
-                                                <button onClick={() => { const id = Date.now().toString(); addSaved({ id, calculatorType: t('property.villaConstruction'), inputValues: { groundFloor, firstFloor, secondFloor, constRate }, resultValues: { primary: villaResult.totalCost }, timestamp: Date.now() }); trackProperty(id, `${t('property.villaConstruction')} • ${(Number(groundFloor) || 0) + (Number(firstFloor) || 0) + (Number(secondFloor) || 0)} sqft`, 'Villa', villaResult.totalCost, (Number(groundFloor) || 0) + (Number(firstFloor) || 0) + (Number(secondFloor) || 0)); setPropertySaved(true); setLastSavedId(id); }}
+                                                <button onClick={() => saveProperty('villa', villaResult.totalCost, `${t('property.villaConstruction')} • ${(Number(groundFloor) || 0) + (Number(firstFloor) || 0) + (Number(secondFloor) || 0)} sqft`, (Number(groundFloor) || 0) + (Number(firstFloor) || 0) + (Number(secondFloor) || 0))}
                                                     className="py-3 rounded-xl bg-brand-purple/20 border border-brand-purple/30 text-brand-purple text-xs font-bold">{t('property.save')}</button>
                                             )}
                                             <div className="grid grid-cols-2 gap-1">
@@ -1025,7 +1126,7 @@ export default function PropertyCalculator() {
                                 )}
 
                                 {/* Stamp Duty + EMI on villa tab */}
-                                <StampDutySection sdValue={sdValue} setSdValue={setSdValue} sdState={sdState} setSdState={setSdState} sdStampPct={sdStampPct} setSdStampPct={setSdStampPct} sdRegPct={sdRegPct} setSdRegPct={setSdRegPct} sdTransferPct={sdTransferPct} setSdTransferPct={setSdTransferPct} sdResult={sdResult} calculateSD={calculateSD} onDownloadPDF={handleStampDutyPDF} />
+                                <StampDutySection sdValue={sdValue} setSdValue={setSdValue} sdState={sdState} setSdState={setSdState} sdStampPct={sdStampPct} setSdStampPct={setSdStampPct} sdRegPct={sdRegPct} setSdRegPct={setSdRegPct} sdTransferPct={sdTransferPct} setSdTransferPct={setSdTransferPct} sdRegCap={sdRegCap} setSdRegCap={setSdRegCap} sdResult={sdResult} calculateSD={calculateSD} onDownloadPDF={handleStampDutyPDF} />
                                 <HomeLoanSection loanAmt={loanAmt} setLoanAmt={setLoanAmt} loanRate={loanRate} setLoanRate={setLoanRate} loanTenure={loanTenure} setLoanTenure={setLoanTenure} emiResult={emiResult} calculateEMI={calculateEMI} onDownloadPDF={handleHomeLoanPDF} showAmortization={showAmortization} setShowAmortization={setShowAmortization} getAmortization={getAmortizationSchedule} />
                             </div>
                         )}
@@ -1249,7 +1350,8 @@ function RentVsBuySection() {
     const [price, setPrice] = useState('6000000');
     const [rent, setRent] = useState('18000');
     const [downPct, setDownPct] = useState('20');
-    const [rvbRate, setRvbRate] = useState('7.5');
+    // The same starting loan rate as the Home Loan EMI box on this screen (a plain starting number).
+    const [rvbRate, setRvbRate] = useState('8');
     const [rvbTenure, setRvbTenure] = useState('20');
     const [horizon, setHorizon] = useState('10');
     const [appn, setAppn] = useState('6.5');
@@ -1347,7 +1449,7 @@ function RentVsBuySection() {
                         </div>
                     </div>
                     <p className="text-[10px] text-muted-foreground leading-relaxed">
-                        {t('property.rvbAssumptions', 'The renter invests the down payment, buying costs and every month\'s (EMI − rent) difference at the investment return. Excludes owner maintenance/property tax and rental deposits — adjust the assumptions to your city (typical: appreciation 4-9%, rent rise ~5%, equity ~11-12%).')}
+                        {t('property.rvbAssumptions')}
                     </p>
                 </motion.div>
             )}
@@ -1361,6 +1463,7 @@ function StampDutySection({
     sdStampPct, setSdStampPct,
     sdRegPct, setSdRegPct,
     sdTransferPct, setSdTransferPct,
+    sdRegCap, setSdRegCap,
     sdResult, calculateSD, onDownloadPDF
 }: {
     sdValue: string; setSdValue: (v: string) => void;
@@ -1368,6 +1471,7 @@ function StampDutySection({
     sdStampPct: string; setSdStampPct: (v: string) => void;
     sdRegPct: string; setSdRegPct: (v: string) => void;
     sdTransferPct: string; setSdTransferPct: (v: string) => void;
+    sdRegCap: string; setSdRegCap: (v: string) => void;
     sdResult: { stamp: number; reg: number; transfer: number; total: number } | null;
     calculateSD: () => void;
     onDownloadPDF: () => void;
@@ -1383,6 +1487,7 @@ function StampDutySection({
         setSdStampPct(stamp.toString());
         setSdRegPct(r.reg.toString());
         setSdTransferPct(r.transfer.toString());
+        setSdRegCap(r.regCap ? String(r.regCap) : '');
     };
     const handleStateChange = (key: string) => {
         setSdState(key);
@@ -1438,7 +1543,7 @@ function StampDutySection({
                             : t('property.womanBuyerNone', 'No gender concession in {{state}}', { state: stateNameUI(STATE_RATES[sdState]?.name || '') })}
                     </p>
                 </div>
-                <button onClick={handleWomanToggle} className={`w-11 h-6 rounded-full p-0.5 transition-colors flex-shrink-0 ${isWoman ? 'bg-pink-500' : 'bg-muted-foreground/30'}`}>
+                <button onClick={handleWomanToggle} role="switch" aria-checked={isWoman} aria-label={t('property.womanBuyer', 'Woman buyer')} className={`w-11 h-6 rounded-full p-0.5 transition-colors flex-shrink-0 ${isWoman ? 'bg-pink-500' : 'bg-muted-foreground/30'}`}>
                     <div className={`w-5 h-5 rounded-full bg-white shadow transition-transform ${isWoman ? 'translate-x-5' : ''}`} />
                 </button>
             </div>
@@ -1470,6 +1575,13 @@ function StampDutySection({
                     </div>
                 </div>
             </div>
+            {/* The most the registration fee can be: the state's cap to start with (Maharashtra ₹30,000), editable. */}
+            <Field label={t('property.regFeeCap')} value={sdRegCap} onChange={setSdRegCap} type="number" prefix="₹" placeholder={t('property.regFeeCapNone')} />
+            {/* Every figure above is the state's starting value: the official site has today's fee. */}
+            <p className="text-[10px] text-muted-foreground leading-relaxed" data-state-fees-note>
+                {t('property.stateFeesChange')}
+                {STATE_RATES[sdState]?.site && (<>{' '}<OfficialLink url={STATE_RATES[sdState].site!}>{STATE_RATES[sdState].site!.replace(/^https?:\/\//, '').replace(/\/.*$/, '')}</OfficialLink></>)}
+            </p>
 
             <motion.button whileTap={{ scale: 0.97 }} onClick={calculateSD}
                 className="w-full py-3 bg-yellow-400 hover:bg-yellow-300 text-black font-bold rounded-xl text-sm">

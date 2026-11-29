@@ -4,6 +4,7 @@
  * Rules: seo/research/verified-facts-2026-11-17.md (slabs, standard deduction, rebate, surcharge).
  */
 import { compareSalaryTax } from '../../../utils/incomeTax';
+import { SALARY_SPLIT } from '../../../utils/salarySplit';
 import { salaryHike } from '../math-tax';
 import { amt, inr, pct, taxText } from '../fmt';
 import { DataTable, Rules, Scenarios, Section } from '../ui';
@@ -11,6 +12,7 @@ import type { FeatureDef } from '../types';
 
 const ACT = { label: 'Income-tax Act, 2025', url: 'https://egazette.gov.in/WriteReadData/2025/265620.pdf' };
 const FA26 = { label: 'Finance Act, 2026', url: 'https://egazette.gov.in/WriteReadData/2026/271439.pdf' };
+const NEW_ACT = { label: 'Income Tax Department: objective and scope of the new Act (FAQ 8 and 9)', url: 'https://www.incometax.gov.in/iec/foportal/help/all-topics/e-filing-services/objective-and-scope-new-act' };
 
 /** One hike: new salary, tax before and after (new regime), and what is left in hand. */
 function hike(current: number, pctHike: number) {
@@ -45,10 +47,10 @@ function Body() {
                 <ol className="steps">
                     <li><strong>Hike percentage</strong> = (new salary − current salary) ÷ current salary × 100.</li>
                     <li><strong>New salary</strong> = current salary × (1 + hike% ÷ 100). Use the same figure, gross salary or CTC, on both sides, and the same period, monthly or yearly.</li>
-                    <li><strong>In hand</strong>: the hike less the extra income tax it brings. Tax here is the new regime for FY 2026-27, after the {inr(75000)} standard deduction.</li>
+                    <li><strong>In hand</strong>: the hike less the extra income tax it brings. Tax here is the new regime for Tax Year 2026-27, after the {inr(75000)} standard deduction.</li>
                 </ol>
                 <DataTable
-                    caption={`A 10% hike on ${amt(1500000)}, new regime, FY 2026-27`}
+                    caption={`A 10% hike on ${amt(1500000)}, new regime, Tax Year 2026-27`}
                     head={['Step', 'Before', 'After']}
                     rows={[
                         ['Gross salary', inr(main.current), inr(main.newSalary)],
@@ -71,7 +73,7 @@ function Body() {
 
             <Section title="How much of a 10% hike you keep after tax">
                 <DataTable
-                    caption="New regime, FY 2026-27: extra tax and extra take-home from a 10% hike"
+                    caption="New regime, Tax Year 2026-27: extra tax and extra take-home from a 10% hike"
                     head={['Current salary', 'Hike a year', 'Extra tax', 'Extra take-home a month', 'Share of hike kept']}
                     rows={TAX_ROWS.map((s) => {
                         const x = hike(s, 10);
@@ -119,12 +121,16 @@ function Body() {
             <Section title="More in the app">
                 <p>
                     The salary hike calculator in the FinCalix app also splits a CTC into fixed and variable pay, estimates monthly
-                    take-home after PF and professional tax, and compares two job offers side by side. No login, and it works offline.
+                    take-home after PF, professional tax and new-regime income tax, and compares two job offers side by side. For the
+                    take-home it says what it assumes: basic is {Math.round(SALARY_SPLIT.basicShareOfFixed * 100)}% of fixed pay, PF is {Math.round(SALARY_SPLIT.pfRateOfBasic * 100)}% of
+                    that basic, and professional tax is {inr(SALARY_SPLIT.profTaxAnnual)} a year. An ESOP value you type is shown in the comparison but kept out of the totals, because it is not cash.
+                    The app measures your hike only against inflation (CPI), the official figure MoSPI releases each month. No login, and it works offline.
                 </p>
             </Section>
 
             <Rules checked="2026-11-17" items={[
-                { text: 'New regime slabs for tax year 2026-27 (section 202): nil to ₹4 lakh, then 5%, 10%, 15%, 20%, 25% for each ₹4 lakh, 30% above ₹24 lakh; standard deduction ₹75,000.', source: ACT },
+                { text: 'Tax Year 2026-27 is the year from 1 April 2026 to 31 March 2027 under the Income-tax Act, 2025, which has no assessment year.', source: NEW_ACT },
+                { text: 'New regime slabs for Tax Year 2026-27 (section 202): nil to ₹4 lakh, then 5%, 10%, 15%, 20%, 25% for each ₹4 lakh, 30% above ₹24 lakh; standard deduction ₹75,000.', source: ACT },
                 { text: 'Rebate up to ₹60,000 when taxable income is up to ₹12 lakh, with marginal relief just above (section 156).', source: ACT },
                 { text: 'Surcharge of 10% above ₹50 lakh (higher tiers above ₹1 crore and ₹2 crore, capped at 25% in the new regime) and 4% health and education cess.', source: FA26 },
             ]} />
@@ -135,16 +141,16 @@ function Body() {
 export const salaryHikePage: FeatureDef = {
     slug: 'salary-hike',
     title: 'Salary Hike Calculator: New Salary and In-Hand After Tax',
-    description: 'Salary hike calculator: hike percentage, new salary and how much of the raise you keep after new-regime tax in FY 2026-27, with tables by salary.',
+    description: 'Salary hike calculator: hike percentage, new salary and how much of the raise you keep after new-regime tax in Tax Year 2026-27 (FY 2026-27), with tables.',
     h1: 'Salary hike calculator: your new salary and what you keep after tax',
     crumb: 'Salary hike',
     category: 'tax',
-    updated: '2026-11-17',
+    updated: '2026-11-30',
     analyticsTitle: 'Website - Salary Hike',
-    eyebrow: 'Salary · appraisal · FY 2026-27',
+    eyebrow: 'Salary · appraisal · Tax Year 2026-27 (FY 2026-27)',
     answer: (
         <>
-            <p>A 10% hike on a {amt(1500000)} salary takes it to {inr(main.newSalary)}, {inr(main.hikeAmount)} more a year. Under the new regime for FY 2026-27, {inr(main.extraTax)} of that goes in extra income tax, so your take-home rises by about {inr(main.kept / 12)} a month.</p>
+            <p>A 10% hike on a {amt(1500000)} salary takes it to {inr(main.newSalary)}, {inr(main.hikeAmount)} more a year. Under the new regime for Tax Year 2026-27 (earlier called FY 2026-27 / AY 2027-28), {inr(main.extraTax)} of that goes in extra income tax, so your take-home rises by about {inr(main.kept / 12)} a month.</p>
             <p>Hike % = (new salary − old salary) ÷ old salary × 100. Tax uses the section 202 slabs of the Income-tax Act, 2025 with the {inr(75000)} standard deduction.</p>
         </>
     ),
@@ -174,7 +180,7 @@ export const salaryHikePage: FeatureDef = {
         },
     ],
     related: [
-        { href: '/income-tax', label: 'Income tax calculator FY 2026-27', note: 'Tax on your new salary, slab by slab' },
+        { href: '/income-tax', label: 'Income tax calculator for Tax Year 2026-27', note: 'Tax on your new salary, slab by slab' },
         { href: '/old-vs-new-tax-regime', label: 'Old vs new tax regime', note: 'Which regime suits your new pay' },
         { href: '/hra', label: 'HRA exemption calculator', note: 'Rent exemption if you choose the old regime' },
         { href: '/epf', label: 'EPF calculator', note: 'How your PF grows with a higher basic' },

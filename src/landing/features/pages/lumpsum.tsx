@@ -87,7 +87,7 @@ function Body() {
 
             <Rules checked="2026-11-17" items={[
                 { text: 'Selling equity-fund units: a gain on units held up to 12 months is taxed at 20%; after 12 months, long-term gains above ₹1.25 lakh in a year are taxed at 12.5%. The values above are before tax.', source: ACT },
-                { text: 'Mutual fund returns are not guaranteed, and a single investment is exposed to the market from its first day. Read the scheme information document before investing.', source: SEBI },
+                { text: 'The return you enter is an assumption. Markets can give more, less or a loss, and a single investment is exposed to the market from its first day. Read the scheme information document before investing.', source: SEBI },
             ]} />
         </>
     );
@@ -100,7 +100,7 @@ export const lumpsumPage: FeatureDef = {
     h1: 'Lumpsum calculator: what a one-time investment grows to',
     crumb: 'Lumpsum calculator',
     category: 'investments',
-    updated: '2026-11-17',
+    updated: '2026-11-30',
     analyticsTitle: 'Website - Lumpsum',
     eyebrow: 'Mutual funds · one-time investment',
     answer: (
@@ -116,7 +116,7 @@ export const lumpsumPage: FeatureDef = {
         { q: 'How is a lumpsum return calculated?', a: `By compounding once a year: value = amount × (1 + r)^years. ${inr(P)} at ${R}% for ${Y} years is ${inr(P)} × ${pow.toFixed(4)} = ${inr(main.fv)}.` },
         { q: 'What will ₹1 lakh become in 10 years?', a: `About ${inr(main.fv)} at an assumed ${R}% a year, or ${inr(lumpsumGrowth(P, 8, Y, INF).fv)} at 8%. At ${INF}% inflation, ${inr(main.fv)} is worth about ${inr(main.realValue)} in today’s money.` },
         { q: 'Is lumpsum better than SIP?', a: `With a steady return, yes: ${amt(pairs[0].total)} invested at once ends at ${amt(pairs[0].lump)} after 10 years against ${amt(pairs[0].sip)} from a ${inr(5000)} SIP. In real markets a lump sum also carries the risk of investing just before a fall, which a SIP spreads out.` },
-        { q: 'Should I invest a large amount all at once?', a: 'Only if you can sit through a fall soon after investing. Otherwise park it in a liquid or debt fund and move it in monthly with a systematic transfer plan.' },
+        { q: 'Should I invest a large amount all at once?', a: 'That is your choice, and no calculator can tell you how the market will move. If a fall soon after investing would worry you, a systematic transfer plan moves the money in over several months instead. It does not promise a better result.' },
         { q: 'Lump sum investment kaise kare?', a: `Poori rakam ek hi baar mein kisi mutual fund mein lagaiye — fund house ki website, app ya distributor ke zariye. 12% saalana maan kar ${inr(P)} 10 saal mein lagbhag ${inr(main.fv)} ho sakta hai. Bazaar girne ka darr ho to STP se dheere-dheere lagaiye.` },
     ],
     related: [

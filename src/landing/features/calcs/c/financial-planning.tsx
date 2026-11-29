@@ -14,9 +14,9 @@ export default function FinancialPlanningCalc(p: Record<string, unknown>) {
     const [emi, setEmi] = useState(Number(p.emi ?? 0));
     const s = smartPlan(Math.max(1, salary), age, expenses, savings, emi);
     return (
-        <Shell campaign={String(p.campaign)} eyebrow="Monthly figures, new tax regime FY 2026-27"
+        <Shell campaign={String(p.campaign)} eyebrow="Monthly figures, new tax regime, Tax Year 2026-27"
             inputs={<>
-                <Field label="Monthly salary (gross)" money prefix="₹" value={salary} min={10000} max={400000} step={1000} hint="Up to ₹4 lakh a month: the planner's tax estimate does not include surcharge." onChange={(v) => setSalary(Math.min(400000, Math.max(1, v)))} />
+                <Field label="Monthly salary (gross)" money prefix="₹" value={salary} min={10000} max={10000000} step={1000} hint="Income tax comes off first: the app's tax engine, new regime, surcharge included." onChange={(v) => setSalary(Math.min(10000000, Math.max(1, v)))} />
                 <Field label="Age" suffix=" years" value={age} min={18} max={70} step={1} onChange={(v) => setAge(Math.min(70, Math.max(18, Math.round(v))))} />
                 <Field label="Monthly expenses (without EMI)" money prefix="₹" value={expenses} min={0} max={400000} step={1000} onChange={setExpenses} />
                 <Field label="EMIs you pay a month" money prefix="₹" value={emi} min={0} max={300000} step={1000} onChange={setEmi} />
@@ -26,7 +26,8 @@ export default function FinancialPlanningCalc(p: Record<string, unknown>) {
             figure={`${s.score}/100`}
             words={`savings ${s.savingsPts}/30 · EMI ${s.emiPts}/25 · emergency fund ${s.emergencyPts}/25 · investing ${s.investPts}/20`}
             rows={[
-                { label: 'You save of gross salary', value: `${one(s.savingsRatio)}%`, tone: s.savingsRatio >= 20 ? 'money' : 'warn' },
+                { label: 'Money left after tax, expenses and EMIs', value: inr(s.monthlySavings), tone: s.monthlySavings >= 0 ? undefined : 'warn' },
+                { label: 'You save of take-home pay', value: `${one(s.savingsRatio)}%`, tone: s.savingsRatio >= 20 ? 'money' : 'warn' },
                 { label: 'EMIs as share of take-home', value: `${one(s.emiRatio)}%`, tone: s.emiRatio <= 40 ? undefined : 'warn' },
                 { label: 'Emergency fund covers', value: `${one(s.emergencyMonths)} months`, tone: s.emergencyMonths >= 6 ? 'money' : 'warn' },
                 { label: 'EMI ceiling (40% of take-home)', value: inr(s.maxEmiAllowed) },

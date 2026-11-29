@@ -3,15 +3,13 @@
  * Calculation engine for asset rebalancing.
  */
 
-import { ASSET_CLASSES, DIVERSIFICATION_FACTOR, type AssetKey } from '../constants/assetAllocation';
+import { ASSET_CLASSES, type AssetKey } from '../constants/assetAllocation';
 
 export interface PortfolioAsset {
     key: AssetKey;
     name: string;
     currentValue: number;
     targetPercent: number;
-    expectedReturn: number;
-    volatility: number;
     color: string;
 }
 
@@ -35,16 +33,21 @@ export interface PRAGResults {
     rebalancingActions: RebalancingAction[];
     portfolioHealthScore: number;
     healthGrade: string;
-    currentExpectedReturn: number;
-    targetExpectedReturn: number;
-    currentVolatility: number;
-    targetVolatility: number;
-    projections: Array<{ year: number; currentValue: number; targetValue: number }>;
+    // No expected return, volatility or growth projection (owner, 29 Nov 2026): they came from fixed,
+    // made-up asset returns. Neither the app screen nor the website shows them any more.
     smartInsights: Array<{ text: string; tone: 'info' | 'warning' | 'success'; key: string }>;
     newInvestmentPlan?: {
         monthlyAmount: number;
-        monthsToRebalance: number;
-        allocationPerMonth: Record<AssetKey, number>;
+        /** New money needed to reach the target split without selling: the total must grow until the most
+         *  over-weight class is at its target share. null when a class you hold has a target of 0%
+         *  (it can only reach 0% by selling). */
+        newMoneyNeeded: number | null;
+        /** ceil(newMoneyNeeded ÷ monthly amount), or null when not possible without selling. */
+        monthsWithoutSelling: number | null;
+        /** Each month's amount per class, in proportion to what each class must still be bought. */
+        allocationWithoutSelling: Record<AssetKey, number>;
+        /** What each class must be bought in all (₹), to reach the target at the grown total. */
+        buyWithoutSelling: Record<AssetKey, number>;
     };
 }
 
@@ -54,6 +57,7 @@ export interface PRAGInputs {
     rebalanceMode: 'full' | 'newInvestment' | 'partial';
     newMonthlyInvestment?: number;
     deviationThreshold?: number; // for partial mode
+    /** Ignored: the growth projection was removed (owner, 29 Nov 2026). Kept so older callers still type-check. */
     projectionYears?: number;
 }
 
@@ -62,7 +66,7 @@ function getAssetConfig(key: AssetKey) {
 }
 
 export function calculatePRAG(inputs: PRAGInputs): PRAGResults {
-    const { holdings, targetAllocation, rebalanceMode, newMonthlyInvestment, deviationThreshold = 5, projectionYears = 10 } = inputs;
+    const { holdings, targetAllocation, rebalanceMode, newMonthlyInvestment, deviationThreshold = 5 } = inputs;
 
     const totalValue = Object.values(holdings).reduce((s, v) => s + v, 0);
     if (totalValue === 0) {
@@ -111,57 +115,33 @@ export function calculatePRAG(inputs: PRAGInputs): PRAGResults {
         };
     });
 
-    // Portfolio risk/return
-    const calcWeightedMetrics = (allocation: Record<AssetKey, number>) => {
-        let ret = 0, vol = 0;
-        for (const asset of ASSET_CLASSES) {
-            const w = (allocation[asset.key] || 0) / 100;
-            ret += w * asset.expectedReturn;
-            vol += w * asset.volatility;
-        }
-        return { ret: Math.round(ret * 100) / 100, vol: Math.round(vol * DIVERSIFICATION_FACTOR * 100) / 100 };
-    };
-
-    const currentMetrics = calcWeightedMetrics(currentAllocation);
-    const targetMetrics = calcWeightedMetrics(targetAllocation);
-
     // Portfolio health score
     const healthScore = calculateHealthScore(currentAllocation, targetAllocation, holdings);
     const healthGradeKey = healthScore >= 80 ? 'prag.gradeExcellent' : healthScore >= 60 ? 'prag.gradeGood' : healthScore >= 40 ? 'prag.gradeFair' : 'prag.gradePoor';
     const healthGrade = healthGradeKey; // consumers should use t(healthGrade, fallback)
 
-    // 10-year projections
-    const projections = [];
-    for (let y = 1; y <= projectionYears; y++) {
-        projections.push({
-            year: y,
-            currentValue: Math.round(totalValue * Math.pow(1 + currentMetrics.ret / 100, y)),
-            targetValue: Math.round(totalValue * Math.pow(1 + targetMetrics.ret / 100, y)),
-        });
-    }
-
     // New investment plan (no-sell rebalancing)
     let newInvestmentPlan: PRAGResults['newInvestmentPlan'];
     if (rebalanceMode === 'newInvestment' && newMonthlyInvestment && newMonthlyInvestment > 0) {
-        const deficits: Record<AssetKey, number> = {} as Record<AssetKey, number>;
-        let totalDeficit = 0;
+        // Without selling, every holding stays; the total N must grow until each class is at most its
+        // target share: N = max over classes with a target of holding ÷ target share. A class held with a
+        // 0% target can never get there. Then each class is bought up to N × its share.
+        const held0 = ASSET_CLASSES.some(a => (holdings[a.key] || 0) > 0 && !((targetAllocation[a.key] || 0) > 0));
+        const grownTotal = ASSET_CLASSES.reduce((m, a) => {
+            const share = (targetAllocation[a.key] || 0) / 100;
+            return share > 0 ? Math.max(m, (holdings[a.key] || 0) / share) : m;
+        }, totalValue);
+        const buyWithoutSelling = {} as Record<AssetKey, number>;
+        const allocationWithoutSelling = {} as Record<AssetKey, number>;
+        const newMoneyNeeded = held0 ? null : Math.max(0, grownTotal - totalValue);
         for (const asset of ASSET_CLASSES) {
-            const targetVal = totalValue * (targetAllocation[asset.key] || 0) / 100;
-            const deficit = Math.max(0, targetVal - (holdings[asset.key] || 0));
-            deficits[asset.key] = deficit;
-            totalDeficit += deficit;
+            const buy = held0 ? 0 : Math.max(0, grownTotal * (targetAllocation[asset.key] || 0) / 100 - (holdings[asset.key] || 0));
+            buyWithoutSelling[asset.key] = Math.round(buy);
+            allocationWithoutSelling[asset.key] = newMoneyNeeded && newMoneyNeeded > 0 ? Math.round(newMonthlyInvestment * buy / newMoneyNeeded) : 0;
         }
+        const monthsWithoutSelling = newMoneyNeeded === null ? null : Math.ceil(Math.round(newMoneyNeeded) / newMonthlyInvestment);
 
-        const allocationPerMonth: Record<AssetKey, number> = {} as Record<AssetKey, number>;
-        for (const asset of ASSET_CLASSES) {
-            allocationPerMonth[asset.key] = totalDeficit > 0
-                ? Math.round(newMonthlyInvestment * deficits[asset.key] / totalDeficit)
-                : 0;
-        }
-
-        const monthsToRebalance = totalDeficit > 0 ? Math.ceil(totalDeficit / newMonthlyInvestment) : 0;
-
-        newInvestmentPlan = { monthlyAmount: newMonthlyInvestment, monthsToRebalance, allocationPerMonth };
+        newInvestmentPlan = { monthlyAmount: newMonthlyInvestment, newMoneyNeeded: newMoneyNeeded === null ? null : Math.round(newMoneyNeeded), monthsWithoutSelling, allocationWithoutSelling, buyWithoutSelling };
     }
 
     // Smart insights
@@ -174,11 +154,6 @@ export function calculatePRAG(inputs: PRAGInputs): PRAGResults {
         rebalancingActions: actions,
         portfolioHealthScore: healthScore,
         healthGrade,
-        currentExpectedReturn: currentMetrics.ret,
-        targetExpectedReturn: targetMetrics.ret,
-        currentVolatility: currentMetrics.vol,
-        targetVolatility: targetMetrics.vol,
-        projections,
         smartInsights,
         newInvestmentPlan,
     };
@@ -203,14 +178,14 @@ function calculateHealthScore(
     }
     score += Math.max(0, 40 - totalDeviation * 2);
 
-    // Rebalancing freshness: +20 (simulated — always give partial credit)
-    score += 15;
+    // (No fixed "freshness" credit: it gave every portfolio 15 points for nothing. Owner, 29 Nov 2026.)
 
     // Liquidity ratio: cash + debt >= 20% → +20
     const liquidityRatio = ((current.cash || 0) + (current.debt || 0));
     score += liquidityRatio >= 20 ? 20 : Math.round(liquidityRatio);
 
-    return Math.min(100, Math.max(0, score));
+    // The three parts above give at most 80 points: shown out of 100.
+    return Math.min(100, Math.max(0, Math.round(score * 100 / 80)));
 }
 
 function generateInsights(
@@ -221,18 +196,19 @@ function generateInsights(
 ): Array<{ text: string; tone: 'info' | 'warning' | 'success'; key: string }> {
     const insights: Array<{ text: string; tone: 'info' | 'warning' | 'success'; key: string }> = [];
 
+    // The insights describe the split only, never what to buy (owner, 29 Nov 2026).
     const equityDiff = (current.equity || 0) - (target.equity || 0);
     if (equityDiff > 10) {
-        insights.push({ key: 'prag.insightEquityHigh', text: 'Your equity has grown significantly. Consider using STP to shift equity gains to debt gradually.', tone: 'warning' });
+        insights.push({ key: 'prag.insightEquityHigh', text: 'Your equity share is more than 10 points above your target.', tone: 'warning' });
     }
-    if ((current.international || 0) < 1) {
-        insights.push({ key: 'prag.insightNoIntl', text: 'Adding 5-10% international allocation improves diversification. Consider international index funds or US equity funds.', tone: 'info' });
+    if ((current.international || 0) < 1 && (target.international || 0) > 0) {
+        insights.push({ key: 'prag.insightNoIntl', text: 'Your target has international assets, but you hold none yet.', tone: 'info' });
     }
-    if ((current.cash || 0) > 15) {
-        insights.push({ key: 'prag.insightHighCash', text: `You have idle cash. Consider deploying via SIP or STP into equity for better long-term returns.`, tone: 'warning' });
+    if ((current.cash || 0) > 15 && (current.cash || 0) > (target.cash || 0)) {
+        insights.push({ key: 'prag.insightHighCash', text: 'Cash is more than 15% of your portfolio and above your target.', tone: 'warning' });
     }
-    if ((current.debt || 0) < 5 && totalValue > 100000) {
-        insights.push({ key: 'prag.insightNoDebt', text: 'No debt allocation found. A minimum 10-15% in debt (liquid fund, PPF, FD) provides stability.', tone: 'warning' });
+    if ((current.debt || 0) < 5 && totalValue > 100000 && (target.debt || 0) > 0) {
+        insights.push({ key: 'prag.insightNoDebt', text: 'Debt is less than 5% of your portfolio.', tone: 'warning' });
     }
 
     const totalDeviation = Object.keys(current).reduce((s, k) => s + Math.abs((current[k as AssetKey] || 0) - (target[k as AssetKey] || 0)), 0);
@@ -252,11 +228,6 @@ function emptyResults(): PRAGResults {
         rebalancingActions: [],
         portfolioHealthScore: 0,
         healthGrade: 'prag.gradePoor',
-        currentExpectedReturn: 0,
-        targetExpectedReturn: 0,
-        currentVolatility: 0,
-        targetVolatility: 0,
-        projections: [],
         smartInsights: [],
     };
 }

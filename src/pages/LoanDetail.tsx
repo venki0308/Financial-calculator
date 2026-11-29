@@ -10,7 +10,7 @@ import { useAppColors } from '../theme/useAppColors';
 import { formatINR } from '../utils/calculations';
 import { useLiveStatusStore, type SavedLiveProfile } from '../store/useLiveStatusStore';
 import { getLoanById, deleteLoan as deleteLoanFromStorage } from '../utils/loanStorage';
-import { calculateLiveLoanStatus, type LoanProfile } from '../utils/loanStatusEngine';
+import { calculateLiveLoanStatus, positionAfterEmis, type LoanProfile } from '../utils/loanStatusEngine';
 import {
     calculateSipStatus, calculateFdStatus, calculateRdStatus,
     calculatePpfStatus, calculateSsyStatus, calculateNscStatus,
@@ -22,6 +22,7 @@ import { useLiveRates } from '../hooks/useLiveRates';
 import RatesAsOf from '../components/RatesAsOf';
 import { exportToPDF, exportToExcel, getEnglishT, type ExportConfig } from '../utils/exportReport';
 import { toLocalDateStr, todayStr, parseLocalDate } from '../utils/dateUtils';
+import { epfMonthlyIntoAccount, balanceAtSameMonthly } from '../utils/salarySplit';
 import { useBackClose } from '../utils/backStack';
 import { formatDateUI } from '../utils/uiLocale';
 import i18n from '../i18n';
@@ -330,45 +331,53 @@ export default function LoanDetail() {
     // Live loan status — recomputed every render exactly as the loan branch
     // used to do inline. Stays null for investment-type trackers.
     let loanStatus: ReturnType<typeof calculateLiveLoanStatus> | null = null;
-    if (isLoan) {
-        const loanProfile: LoanProfile = {
-            loanAmount: d.loanAmount, annualRate: d.annualRate, tenureMonths: d.tenureMonths,
-            emiAmount: d.emiAmount, disbursementDate: d.disbursementDate,
-            emiDueDay: d.emiDueDay || 5, loanType: d.loanType || 'floating',
-            method: d.method === 'flat' ? 'flat' : 'reducing',
-        };
-        loanStatus = calculateLiveLoanStatus(loanProfile);
-    }
+    // A gold loan repaid in one go at the end (bullet) or by monthly interest only has no EMI schedule.
+    const isGoldNoEmi = isLoan && !!d.isGoldLoan && (d.repaymentMode === 'bullet' || d.repaymentMode === 'interestOnly');
+    const loanProfile: LoanProfile | null = isLoan ? {
+        loanAmount: d.loanAmount, annualRate: d.annualRate, tenureMonths: d.tenureMonths,
+        emiAmount: d.emiAmount, disbursementDate: d.disbursementDate,
+        emiDueDay: d.emiDueDay || 5, loanType: d.loanType || 'floating',
+        method: d.method === 'flat' ? 'flat' : 'reducing',
+    } : null;
+    if (loanProfile) loanStatus = calculateLiveLoanStatus(loanProfile);
 
     // ─── Loan-branch hooks (guarded — cheap no-ops for investment trackers) ───
+    // The maturity date is the date of the last EMI (as the tracker card and the schedule say).
     const maturityDate = useMemo(() => {
         if (!isLoan) return '—';
-        // Parse YYYY-MM-DD locally so the maturity month doesn't shift a day
-        // back in negative-UTC timezones.
+        if (loanStatus?.closingDate) return fmtDateUI(loanStatus.closingDate);
         const dt = /^\d{4}-\d{2}-\d{2}$/.test(d.disbursementDate || '') ? parseLocalDate(d.disbursementDate) : new Date(d.disbursementDate);
         dt.setMonth(dt.getMonth() + d.tenureMonths);
         return fmtDateUI(toLocalDateStr(dt));
-    }, [isLoan, d]);
+    }, [isLoan, d, loanStatus?.closingDate]);
 
-    // Amortization schedule
+    // Amortization schedule: row k is the position after k EMIs by the live loan engine, so the payment
+    // history, the year table and the figures above agree for reducing-balance and flat-rate loans alike
+    // (and the month that clears the loan pays only what is left; nothing after it).
     const fullSchedule = useMemo(() => {
         const rows: { month: number; date: string; emi: number; interest: number; principal: number; balance: number; isPaid: boolean; isNext: boolean }[] = [];
-        if (!isLoan) return rows;
-        const r = d.annualRate / 12 / 100;
-        let bal = d.loanAmount;
+        if (!isLoan || !loanProfile || isGoldNoEmi) return rows;
         const disbDate = /^\d{4}-\d{2}-\d{2}$/.test(d.disbursementDate || '') ? parseLocalDate(d.disbursementDate) : new Date(d.disbursementDate);
         const now = new Date(); now.setHours(0, 0, 0, 0);
+        let prev = positionAfterEmis(loanProfile, 0);
         for (let m = 1; m <= d.tenureMonths; m++) {
-            const emiDate = new Date(disbDate.getFullYear(), disbDate.getMonth() + m, d.emiDueDay || 5);
-            const intPart = Math.round(bal * r);
-            const prinPart = Math.min(d.emiAmount - intPart, bal);
-            bal = Math.max(0, bal - prinPart);
+            // EMI dates as the engine counts them: the due day, kept inside short months (31 → 30 / 28).
+            const first = new Date(disbDate.getFullYear(), disbDate.getMonth() + m, 1);
+            const lastDay = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate();
+            const emiDate = new Date(first.getFullYear(), first.getMonth(), Math.min(d.emiDueDay || 5, lastDay));
+            const cur = positionAfterEmis(loanProfile, m);
             const isPaid = emiDate <= now;
             const isNext = !isPaid && (rows.length === 0 || rows[rows.length - 1].isPaid);
-            rows.push({ month: m, date: toLocalDateStr(emiDate), emi: d.emiAmount, interest: intPart, principal: prinPart, balance: bal, isPaid, isNext });
+            rows.push({
+                month: m, date: toLocalDateStr(emiDate), emi: cur.totalPaid - prev.totalPaid,
+                interest: cur.interestPaid - prev.interestPaid, principal: cur.principalPaid - prev.principalPaid,
+                balance: cur.outstanding, isPaid, isNext,
+            });
+            prev = cur;
         }
         return rows;
-    }, [isLoan, d]);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [isLoan, d, isGoldNoEmi]);
 
     const yearlySummary = useMemo(() => {
         const byYear: Record<number, { totalPaid: number; principal: number; interest: number; closingBal: number }> = {};
@@ -392,12 +401,16 @@ export default function LoanDetail() {
 
     // Prepayment simulator
     const prepayResult = useMemo(() => {
-        if (!isLoan || !loanStatus || prepayAmount <= 0) return null;
+        if (!isLoan || !loanStatus || !loanProfile || isGoldNoEmi || prepayAmount <= 0) return null;
         const r = d.annualRate / 12 / 100;
+        // The interest the remaining EMIs would still charge, by the schedule (the last EMI is smaller
+        // than the EMI, so "EMIs left × EMI − balance" overstates it).
+        const currentRemInt = Math.max(0, positionAfterEmis(loanProfile, d.tenureMonths).interestPaid - loanStatus.interestPaidSoFar);
         const newPrincipal = Math.max(0, loanStatus.principalOutstanding - prepayAmount);
-        if (newPrincipal <= 0) return { interestSaved: 0, monthsReduced: loanStatus.emisRemaining, newClosureDate: tl('Today') };
+        // Paying the whole balance saves all the interest that was still to come.
+        if (newPrincipal <= 0) return { interestSaved: Math.round(currentRemInt), monthsReduced: loanStatus.emisRemaining, newClosureDate: tl('Today') };
         let bal = newPrincipal, newMonths = 0, newInterest = 0;
-        while (bal > 0 && newMonths < d.tenureMonths) {
+        while (bal > 0.5 && newMonths < d.tenureMonths) {
             const intPart = bal * r;
             const prinPart = d.emiAmount - intPart;
             if (prinPart <= 0) break;
@@ -405,7 +418,6 @@ export default function LoanDetail() {
             newInterest += intPart;
             newMonths++;
         }
-        const currentRemInt = (loanStatus.emisRemaining * d.emiAmount) - loanStatus.principalOutstanding;
         const closureDate = new Date();
         closureDate.setMonth(closureDate.getMonth() + newMonths);
         return { interestSaved: Math.round(Math.max(0, currentRemInt - newInterest)), monthsReduced: Math.max(0, loanStatus.emisRemaining - newMonths), newClosureDate: fmtDateUI(toLocalDateStr(closureDate)) };
@@ -557,7 +569,7 @@ export default function LoanDetail() {
         if (!profile || isLoan) return empty;
         try {
             if (mt('sip', 'sip calculator')) {
-                const s = calculateSipStatus({ monthlySip: d.monthlySip || d.monthlyAmount || 0, annualReturn: d.annualReturn || 12, startDate: d.startDate });
+                const s = calculateSipStatus({ monthlySip: d.monthlySip || d.monthlyAmount || 0, annualReturn: d.annualReturn || 12, stepUpPct: d.stepUpPct, startDate: d.startDate });
                 return { cards: [{ label: tl('Invested'), value: formatINR(s.totalInvested), color: c.info }, { label: tl('Value Today'), value: formatINR(s.currentValue), color: c.success }, { label: tl('Gain'), value: formatINR(s.wealthGained), color: c.warning }], rows: [[tl('Months Invested'), String(s.monthsInvested)], [tl('Return %'), `${s.returnPercent.toFixed(2)}%`], [tl('Running Since'), `${s.sipRunningYears}${t('liveStatus.yShort', 'Y')} ${s.sipRunningMonths}${t('liveStatus.mShort', 'M')}`], [tl('Monthly SIP'), formatINR(d.monthlySip || d.monthlyAmount || 0)], [tl('Expected Return'), `${d.annualReturn || 12}% p.a.`]], progress: Math.min(100, s.monthsInvested * 0.8), statusText: `${s.sipRunningYears}${t('liveStatus.yShort', 'Y')} ${s.sipRunningMonths}${t('liveStatus.mShort', 'M')}`, headline: formatINR(s.currentValue), headlineLabel: tl('Current Value') };
             }
             if (mt('fd', 'fd calculator', 'potd', 'post office td')) {
@@ -570,7 +582,7 @@ export default function LoanDetail() {
             }
             if (mt('ppf', 'ppf calculator')) {
                 const s = calculatePpfStatus({ yearlyDeposit: d.yearlyDeposit || 0, rate: d.rate || d.annualRate || 7.1, openingDate: d.openingDate || d.startDate });
-                return { cards: [{ label: tl('Deposited'), value: formatINR(s.totalDeposited), color: c.info }, { label: tl('Balance'), value: formatINR(s.balanceToday), color: c.success }, { label: tl('Interest'), value: formatINR(s.interestEarned), color: c.warning }], rows: [[tl('Year'), t('loanUi.xOfY', '{{x}} of {{y}}', { x: s.currentYear, y: 15 })], [tl('Yearly Deposit'), formatINR(d.yearlyDeposit || 0)], [tl('Rate'), `${d.rate || d.annualRate || 7.1}% p.a.`], [tl('Maturity Date'), fmtDateUI(s.maturityDate)], [tl('Maturity Value'), formatINR(s.maturityValue || 0)], [tl('Loan Eligible'), s.loanEligible ? t('loanUi.yesUpTo', 'Yes, up to {{amount}}', { amount: formatINR(s.loanAmount) }) : t('loanUi.ppfLoanNo', 'No (available in years 3 to 6)')], [tl('Withdrawal Eligible'), s.withdrawalEligible ? t('loanUi.yesUpTo', 'Yes, up to {{amount}}', { amount: formatINR(s.withdrawalAmount) }) : t('loanUi.ppfWithdrawNo', 'No (available after year 7)')]], progress: Math.min(100, (s.yearsCompleted / 15) * 100), statusText: t('loanUi.yearNofM', 'Year {{n}}/{{total}}', { n: s.currentYear, total: 15 }), headline: formatINR(s.balanceToday), headlineLabel: tl('Current Balance') };
+                return { cards: [{ label: tl('Deposited'), value: formatINR(s.totalDeposited), color: c.info }, { label: tl('Balance'), value: formatINR(s.balanceToday), color: c.success }, { label: tl('Interest'), value: formatINR(s.interestEarned), color: c.warning }], rows: [[tl('Year'), t('loanUi.xOfY', '{{x}} of {{y}}', { x: s.currentYear, y: s.totalYears })], [tl('Yearly Deposit'), formatINR(d.yearlyDeposit || 0)], [tl('Rate'), `${d.rate || d.annualRate || 7.1}% p.a.`], [tl('Maturity Date'), fmtDateUI(s.maturityDate)], [tl('Maturity Value'), formatINR(s.maturityValue || 0)], [tl('Loan Eligible'), s.loanEligible ? t('loanUi.yesUpTo', 'Yes, up to {{amount}}', { amount: formatINR(s.loanAmount) }) : t('loanUi.ppfLoanNo', 'No (available in years 3 to 6)')], [tl('Withdrawal Eligible'), s.withdrawalEligible ? t('loanUi.yesUpTo', 'Yes, up to {{amount}}', { amount: formatINR(s.withdrawalAmount) }) : t('loanUi.ppfWithdrawNo', 'No (available from year 7)')]], progress: Math.min(100, (s.yearsCompleted / s.totalYears) * 100), statusText: t('loanUi.yearNofM', 'Year {{n}}/{{total}}', { n: s.currentYear, total: s.totalYears }), headline: formatINR(s.balanceToday), headlineLabel: tl('Current Balance') };
             }
             if (mt('ssy', 'ssy calculator')) {
                 const s = calculateSsyStatus({ yearlyDeposit: d.yearlyDeposit || 0, rate: d.rate || d.annualRate || 8.2, openingDate: d.openingDate || d.startDate, girlDob: d.girlDob || d.openingDate || d.startDate });
@@ -843,16 +855,14 @@ export default function LoanDetail() {
                 let corpusToday: number;
                 let progress: number;
                 let statusText: string;
+                let estimated = false;
                 if (elapsedY > 0 && basic > 0) {
-                    const monthlyContrib = basic * (empPct / 100) * 2;
-                    const elapsedMonths = Math.floor(elapsedY * 12);
-                    const r = rate / 12 / 100;
-                    let bal = 0;
-                    for (let i = 0; i < elapsedMonths; i++) {
-                        bal = bal * (1 + r) + monthlyContrib;
-                    }
-                    investedSoFar = monthlyContrib * elapsedMonths;
-                    corpusToday = bal;
+                    // An estimate at the saved basic for every month (past salaries are not known), counting only
+                    // what reaches the EPF account (employee share + employer 12% less the EPS pension part).
+                    const est = balanceAtSameMonthly(epfMonthlyIntoAccount(basic, empPct), rate, Math.floor(elapsedY * 12));
+                    investedSoFar = est.paidIn;
+                    corpusToday = est.balance;
+                    estimated = true;
                     progress = totalYears > 0 ? Math.min(100, (elapsedY / totalYears) * 100) : 100;
                     statusText = t('loanUi.yOfY', '{{x}}Y of {{y}}Y', { x: elapsedY.toFixed(1), y: totalYears });
                 } else {
@@ -864,8 +874,8 @@ export default function LoanDetail() {
                 const interestEarned = corpusToday - investedSoFar;
                 return {
                     cards: [
-                        { label: tl('Invested'), value: formatINR(investedSoFar), color: c.info },
-                        { label: tl('Corpus Today'), value: formatINR(corpusToday), color: c.success },
+                        { label: estimated ? t('myLoans.metricPaidInTodayPay') : tl('Invested'), value: formatINR(investedSoFar), color: c.info },
+                        { label: estimated ? t('myLoans.metricBalanceTodayPay') : tl('Corpus Today'), value: formatINR(corpusToday), color: c.success },
                         { label: tl('Interest'), value: formatINR(interestEarned), color: c.warning },
                     ],
                     rows: [
@@ -877,7 +887,7 @@ export default function LoanDetail() {
                     ],
                     progress, statusText,
                     headline: formatINR(corpusToday),
-                    headlineLabel: tl('Corpus Today'),
+                    headlineLabel: estimated ? t('myLoans.metricBalanceTodayPay') : tl('Corpus Today'),
                 };
             }
             // ── NPS (live month-by-month accumulation) ──
@@ -890,15 +900,13 @@ export default function LoanDetail() {
                 let corpusToday: number;
                 let progress: number;
                 let statusText: string;
+                let estimated = false;
                 if (elapsedY > 0 && monthly > 0) {
-                    const elapsedMonths = Math.floor(elapsedY * 12);
-                    const r = rate / 12 / 100;
-                    let bal = 0;
-                    for (let i = 0; i < elapsedMonths; i++) {
-                        bal = bal * (1 + r) + monthly;
-                    }
-                    investedSoFar = monthly * elapsedMonths;
-                    corpusToday = bal;
+                    // An estimate: the saved monthly contribution for every month since the start.
+                    const est = balanceAtSameMonthly(monthly, rate, Math.floor(elapsedY * 12));
+                    investedSoFar = est.paidIn;
+                    corpusToday = est.balance;
+                    estimated = true;
                     progress = totalYears > 0 ? Math.min(100, (elapsedY / totalYears) * 100) : 100;
                     statusText = t('loanUi.yOfY', '{{x}}Y of {{y}}Y', { x: elapsedY.toFixed(1), y: totalYears });
                 } else {
@@ -909,8 +917,8 @@ export default function LoanDetail() {
                 }
                 return {
                     cards: [
-                        { label: tl('Invested'), value: formatINR(investedSoFar), color: c.info },
-                        { label: tl('Corpus Today'), value: formatINR(corpusToday), color: c.success },
+                        { label: estimated ? t('myLoans.metricPaidInSameMonthly') : tl('Invested'), value: formatINR(investedSoFar), color: c.info },
+                        { label: estimated ? t('myLoans.metricBalanceSameMonthly') : tl('Corpus Today'), value: formatINR(corpusToday), color: c.success },
                         { label: tl('Pension'), value: formatINR(d.monthlyPension || 0), color: c.warning },
                     ],
                     rows: [
@@ -922,7 +930,7 @@ export default function LoanDetail() {
                     ],
                     progress, statusText,
                     headline: formatINR(corpusToday),
-                    headlineLabel: tl('Corpus Today'),
+                    headlineLabel: estimated ? t('myLoans.metricBalanceSameMonthly') : tl('Corpus Today'),
                 };
             }
             // ── GRATUITY (snapshot — payout is one-time at retirement) ──
@@ -991,14 +999,14 @@ export default function LoanDetail() {
             }
             if (mt('insurance')) {
                 const sumInsured = d.sumInsured || 0;
-                const premiumMin = d.premiumMin || 0;
-                const premiumMax = d.premiumMax || premiumMin;
+                // Owner, 29 Nov 2026: no premium estimates. New profiles store the yearly premium the user typed
+                // in both fields; older builds stored an estimated range (min ≠ max), which is not shown.
+                const premium = d.premiumMin > 0 && d.premiumMin === d.premiumMax ? d.premiumMin : 0;
                 const isLife = d.tab === 'life';
                 return {
                     cards: [
                         { label: isLife ? tl('Cover') : tl('Sum Insured'), value: formatINR(sumInsured), color: c.success },
-                        { label: tl('Premium (min)'), value: formatINR(premiumMin), color: c.info },
-                        { label: tl('Premium (max)'), value: formatINR(premiumMax), color: c.warning },
+                        { label: t('ins.health.yourPremium'), value: premium ? formatINR(premium) : t('expenses.notSet'), color: c.info },
                     ],
                     rows: [
                         [tl('Type'), isLife ? t('liveStatus.termLife', 'Term Life Insurance') : t('liveStatus.healthInsurance', 'Health Insurance')],
@@ -1024,7 +1032,7 @@ export default function LoanDetail() {
                     rows: [
                         [tl('Days Utilized'), String(d.days || 0)],
                         [tl('Rate'), `${d.rate || 0}% p.a.`],
-                        [tl('Mode'), d.odType === 'business' ? t('od.typeBusiness', 'Business OD') : t('od.typePersonal', 'Personal OD')],
+                        [tl('Mode'), d.odType === 'flexi' ? t('loanUi.odTypeFlexi', 'Flexi / Dropline') : t('od.typeStandard', 'Overdraft')],
                     ],
                     progress: 100,
                     statusText: `${d.days || 0}${t('age.daysAbbr', 'd')} @ ${d.rate || 0}%`,
@@ -1111,6 +1119,66 @@ export default function LoanDetail() {
     // ═══════════════════════════════════════════════════════════════
     // LOAN DETAIL
     // ═══════════════════════════════════════════════════════════════
+    // ═══════════════════════════════════════════════════════════════
+    // GOLD LOAN WITHOUT EMIs (bullet / interest only)
+    // ═══════════════════════════════════════════════════════════════
+    // No EMI status, schedule or prepayment simulator: what is due, and when.
+    if (isGoldNoEmi) {
+        const bullet = d.repaymentMode === 'bullet';
+        const principal = Number(d.loanAmount) || 0;
+        const totalInterest = Number(d.totalInterest) || 0;
+        const finalPay = Number(d.finalPayment) || (bullet ? principal + totalInterest : principal + (Number(d.monthlyPayment) || 0));
+        const start = /^\d{4}-\d{2}-\d{2}$/.test(d.disbursementDate || d.startDate || '') ? parseLocalDate(d.disbursementDate || d.startDate) : null;
+        const dueDate = start ? new Date(start.getFullYear(), start.getMonth() + (Number(d.tenureMonths) || 0), start.getDate()) : null;
+        const row = (label: string, value: string) => (
+            <div className="flex justify-between gap-3 py-2.5 border-b text-xs" style={{ borderColor: `${c.border}50` }}>
+                <span style={{ color: c.textSecondary }}>{label}</span>
+                <span className="font-bold text-right" style={{ color: c.text }}>{value}</span>
+            </div>
+        );
+        return (
+            <div className="min-h-dvh" style={{ backgroundColor: c.bg }}>
+                <div className="sticky top-0 z-10 px-4 pt-14 pb-3 border-b" style={{ backgroundColor: c.bg, borderColor: c.border }}>
+                    <div className="flex items-center gap-3">
+                        <button onClick={goBack} aria-label={t('common.back')} className="p-2 rounded-xl border" style={{ backgroundColor: c.card, borderColor: c.border }}>
+                            <ArrowLeft size={18} style={{ color: c.textSecondary }} />
+                        </button>
+                        <div className="min-w-0">
+                            <h1 className="text-base font-bold break-words" style={{ color: c.text }}>{profile.name}</h1>
+                            <p className="text-[10px]" style={{ color: c.textSecondary }}>{t('cibil.goldLoan')} · {bullet ? t('goldLoan.modeBullet') : t('goldLoan.modeInterestOnly')}</p>
+                        </div>
+                    </div>
+                </div>
+                <div className="px-4 pb-28 pt-4 space-y-4">
+                    <div className="p-5 rounded-2xl border-2 shadow-sm" style={{ backgroundColor: c.card, borderColor: c.accent }}>
+                        <h3 className="text-sm font-bold mb-2" style={{ color: c.text }}>{bullet ? t('goldLoan.dueAtEnd') : t('goldLoan.monthlyInterest')}</h3>
+                        <p className="text-2xl font-black mb-2" style={{ color: c.text }}>{formatINR(bullet ? finalPay : (Number(d.monthlyPayment) || 0))}</p>
+                        <p className="text-xs leading-relaxed" style={{ color: c.textSecondary }}>
+                            {bullet
+                                ? t('goldLoan.bulletDueNote', { principal: formatINR(principal), interest: formatINR(totalInterest) })
+                                : t('goldLoan.interestOnlyFinalNote', { final: formatINR(finalPay), principal: formatINR(principal) })}
+                        </p>
+                    </div>
+                    <div className="p-4 rounded-2xl border shadow-sm" style={{ backgroundColor: c.card, borderColor: c.border }}>
+                        <div className="flex items-center gap-2 mb-3">
+                            <Info className="w-4 h-4 text-blue-500" />
+                            <h3 className="text-sm font-bold" style={{ color: c.text }}>{t('myLoans.loanInfo')}</h3>
+                        </div>
+                        {row(t('myLoans.disbursementDate'), start ? fmtDateUI(toLocalDateStr(start)) : '—')}
+                        {row(t('myLoans.maturityDateLabel'), dueDate ? fmtDateUI(toLocalDateStr(dueDate)) : '—')}
+                        {row(t('myLoans.loanAmountLabel'), formatINR(principal))}
+                        {row(t('myLoans.interestRateLabel'), `${d.annualRate}% ${t('myLoans.pdfPa')}`)}
+                        {row(t('myLoans.tenureLabel'), `${d.tenureMonths} ${t('myLoans.pdfMonths')}`)}
+                        {row(t('emi.totalInterest'), formatINR(totalInterest))}
+                    </div>
+                    <button onClick={() => setAskDelete(true)} className="w-full flex items-center justify-center gap-2 py-3 rounded-xl text-sm font-bold bg-red-500/10 text-red-500 border border-red-500/20"><Trash2 size={16} /> {t('myLoans.deleteTracker')}</button>
+                    <DisclaimerComponent module="emi" />
+                </div>
+                {deleteSheet}
+            </div>
+        );
+    }
+
     if (isLoan) {
         // loanStatus is always non-null when isLoan (computed above, before
         // any early return, so the hooks above run unconditionally).
@@ -1165,7 +1233,7 @@ export default function LoanDetail() {
                 <div className="sticky top-0 z-10 px-4 pt-14 pb-3 border-b" style={{ backgroundColor: c.bg, borderColor: c.border }}>
                     <div className="flex items-center justify-between">
                         <div className="flex items-center gap-3">
-                            <button onClick={goBack} className="p-2 rounded-xl border" style={{ backgroundColor: c.card, borderColor: c.border }}>
+                            <button onClick={goBack} aria-label={t('common.back')} className="p-2 rounded-xl border" style={{ backgroundColor: c.card, borderColor: c.border }}>
                                 <ArrowLeft size={18} style={{ color: c.textSecondary }} />
                             </button>
                             <div>
@@ -1198,12 +1266,13 @@ export default function LoanDetail() {
 
                     {/* Close Today */}
                     {!status.loanNotStarted && !status.loanFullyPaid && (
-                        <div className="p-5 rounded-2xl border-2 shadow-sm" style={{ backgroundColor: c.card, borderColor: c.success }}>
+                        // The amount to pay to close the loan: a cost, so not in the gain colour.
+                        <div className="p-5 rounded-2xl border-2 shadow-sm" style={{ backgroundColor: c.card, borderColor: c.accent }}>
                             <div className="flex items-center gap-2 mb-3">
-                                <IndianRupee className="w-5 h-5 text-emerald-500" />
+                                <IndianRupee className="w-5 h-5" style={{ color: c.accent }} />
                                 <h3 className="text-sm font-bold" style={{ color: c.text }}>{t('liveStatus.closeThisLoanToday')}</h3>
                             </div>
-                            <p className="text-2xl font-black text-emerald-500 mb-3">{formatINR(status.totalSettlementToday)}</p>
+                            <p className="text-2xl font-black mb-3" style={{ color: c.text }}>{formatINR(status.totalSettlementToday)}</p>
                             <div className="space-y-1.5 text-xs">
                                 <div className="flex justify-between"><span style={{ color: c.textSecondary }}>{t('liveStatus.principalOutstanding')}</span><span className="font-medium" style={{ color: c.text }}>{formatINR(status.principalOutstanding)}</span></div>
                                 <div className="flex justify-between"><span style={{ color: c.textSecondary }}>{t('liveStatus.interestAccruedDays', { days: status.daysSinceLastEmi, rate: d.annualRate })}</span><span className="font-medium text-amber-500">+{formatINR(status.interestAccruedToday)}</span></div>

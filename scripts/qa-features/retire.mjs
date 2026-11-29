@@ -73,6 +73,16 @@ export default async function ({ check, load, inr, page }) {
         const floor = m.gratuityCalc(25000, 10, { grossMonthly: 80000 });
         check('gratuityCalc: 50% wages rule raises ₹25,000 basic in ₹80,000 pay to ₹40,000', floor.wageBase === 40000 && Math.abs(floor.gratuity - 40000 * 150 / 26) < 1);
         check('gratuityCalc: fixed-term employee eligible at 1 year', m.gratuityCalc(20000, 1, { isFTE: true }).isEligible === true);
+        // s.53(2): a part year counts only when it is MORE than six months (exactly half a year adds nothing).
+        check('gratuityCalc: 7.5 years counts 7, 7.6 counts 8', m.gratuityCalc(30000, 7.5).payoutYears === 7 && m.gratuityCalc(30000, 7.6).payoutYears === 8);
+        // Central Government (DoPPW, CCS (Pension) Rules 2021): ¼ month's Basic + DA per completed half-year,
+        // at most 16.5 months and ₹25 lakh, 5 years minimum. Independent: add a quarter month for each half-year.
+        const govtInd = (w, months) => { if (months < 60) return 0; let g = 0; for (let h = 6; h <= months; h += 6) g += w / 4; return Math.min(g, 16.5 * w, 2500000); };
+        let gw = 0; let gn = 0;
+        for (const w of [20000, 50000, 120000, 200000]) for (const [y, mo] of [[4, 11], [5, 0], [10, 7], [20, 5], [33, 0], [40, 0]]) {
+            gw = Math.max(gw, Math.abs(m.govtGratuityCalc(w, y, mo).gratuity - govtInd(w, y * 12 + mo))); gn++;
+        }
+        check(`govtGratuityCalc: ${gn} cases match a half-year count (16½ months, ₹25 lakh)`, gw <= 0.5, `worst ₹${gw}`);
     }
 
     // ── APY: copied chart = official Annex-1, cell by cell ──
@@ -93,6 +103,7 @@ export default async function ({ check, load, inr, page }) {
         check('/nps shows the ₹5,000/month corpus and its 20% annuity pension', nps.includes(inr(fv)) && nps.includes(inr(fv * 0.2 * 0.06 / 12)));
         const gr = html('gratuity');
         check('/gratuity shows ₹50,000 × 15 ÷ 26 × 10', gr.includes(inr(50000 * 15 / 26 * 10)));
+        check('/gratuity shows the Central Government example: ₹50,000 × ¼ × 21 half-years', gr.includes(inr(50000 / 4 * 21)));
         const apy = html('atal-pension');
         check('/atal-pension shows ₹577 a month and ₹2,07,720 in total for joining at 30', apy.includes(inr(577)) && apy.includes(inr(577 * 360)));
     }

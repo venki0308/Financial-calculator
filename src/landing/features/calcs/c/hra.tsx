@@ -21,7 +21,7 @@ export default function HraCalc(p: Record<string, unknown>) {
     const saved = without.oldTax.totalTax - withHra.oldTax.totalTax;
     const limits = ['the HRA you receive', `${city === 'metro' ? '50%' : '40%'} of basic + DA`, 'rent minus 10% of basic + DA'];
     return (
-        <Shell campaign={String(p.campaign)} eyebrow="HRA exemption · old regime · tax year 2026-27"
+        <Shell campaign={String(p.campaign)} eyebrow="HRA exemption · old regime · Tax Year 2026-27"
             inputs={<>
                 <Field label="Basic + DA per month" money prefix="₹" value={basic} min={5000} max={300000} step={1000} onChange={setBasic} />
                 <Field label="HRA received per month" money prefix="₹" value={hra} min={0} max={150000} step={500} onChange={setHra} />

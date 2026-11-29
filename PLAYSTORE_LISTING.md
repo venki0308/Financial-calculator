@@ -9,7 +9,7 @@ FinCalix: EMI, Tax & SIP Calculator App India 2026
 
 ## Short Description (80 chars max)
 ```
-Free Financial Calculator India: Income Tax FY 2026-27, EMI, SIP, FD, PPF & GST
+Income tax for Tax Year 2026-27 (FY 2026-27), EMI, SIP, FD, PPF, GST: free
 ```
 
 ## Full Description (4000 chars max)
@@ -17,7 +17,7 @@ Free Financial Calculator India: Income Tax FY 2026-27, EMI, SIP, FD, PPF & GST
 ```
 🇮🇳 Financial calculators for India — EMI, income tax, SIP, savings schemes and more
 
-Every salaried employee, business owner, and investor in India needs a reliable financial calculator. FinCalix gives you 45+ calculators, trackers and planners — updated for Budget 2026 (FY 2026-27) — in one fast app. No login required. No ads. 100% free.
+Every salaried employee, business owner, and investor in India needs a reliable financial calculator. FinCalix gives you 45+ calculators, trackers and planners — updated for Budget 2026 and Tax Year 2026-27 (earlier called FY 2026-27 / AY 2027-28) — in one fast app. No login required. No ads. 100% free.
 
 ℹ️ FinCalix is not a government app and does not represent any government entity. Rules, rates and scheme details come from official sources:
 • Income tax: https://www.incometax.gov.in
@@ -34,7 +34,7 @@ Every salaried employee, business owner, and investor in India needs a reliable 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 ✅ New Regime vs Old Regime — side-by-side comparison
 ✅ Zero tax up to ₹12 Lakh under New Regime — calculate your exact savings
-✅ FY 2026-27 & FY 2025-26 both supported
+✅ Tax Year 2026-27 & FY 2025-26 both supported
 ✅ Surcharge calculation for income above ₹50 Lakh
 ✅ Section 87A rebate, HRA exemption, 80C/80D/80CCD(1B) deductions
 ✅ Monthly salary, Annual salary, CTC & Payslip input modes
@@ -88,7 +88,7 @@ Every salaried employee, business owner, and investor in India needs a reliable 
 • Scientific Calculator
 • Smart Planner — rule-based tips from your own numbers
 • Compare Calculators side-by-side
-• Budget Tracker & Goal Planner
+• Expense Tracker with a monthly Budget, and the Goal Planner
 • Export results as PDF
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -104,7 +104,7 @@ Every salaried employee, business owner, and investor in India needs a reliable 
 ✨ WHY FINCALIX?
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 ✅ 100% Free — no hidden charges, no subscription, no premium tier
-✅ Updated for Budget 2026 — FY 2026-27 tax rules, checked against the Income-tax Act, 2025
+✅ Updated for Budget 2026 — Tax Year 2026-27 tax rules, checked against the Income-tax Act, 2025
 ✅ CA Disclaimer included — for responsible financial guidance
 ✅ Multi-language — English, Hindi, Telugu, Tamil, Kannada, Malayalam
 ✅ Built in India by Sri Moksha Software Developers 🇮🇳

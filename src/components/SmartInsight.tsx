@@ -126,37 +126,26 @@ function getInsights(type: string, inputs: Record<string, number>, results: Reco
             const rate = inputs.rate || 0;
             const years = inputs.years || 0;
             const principal = inputs.principal || 0;
-            const inflation = 6;
-            const realReturn = rate - inflation;
-            if (realReturn < 1) {
-                insights.push({ type: 'warning', text: t('insight.fdLowReal', { realReturn: realReturn.toFixed(1) }) });
-            } else {
-                insights.push({ type: 'info', text: t('insight.fdRealReturn', { realReturn: realReturn.toFixed(1) }) });
-            }
+            // The screen's own inflation and compounding (the old fixed 6% and "rate − inflation" gave a
+            // second, different real return next to the screen's figure). Real return a year =
+            // (1 + the yield a year after compounding) / (1 + inflation) − 1.
+            const n = inputs.compounding || 4;
+            const inflation = typeof inputs.inflation === 'number' ? inputs.inflation : 5;
+            const yieldPa = Math.pow(1 + rate / (100 * n), n) - 1;
+            const realReturn = ((1 + yieldPa) / (1 + inflation / 100) - 1) * 100;
+            insights.push({ type: realReturn < 0 ? 'warning' : 'info', text: t('insight.fdRealReturn', { realReturn: realReturn.toFixed(1), inflation }) });
 
             // What-if: increase tenure by 2 years
             if (principal > 0 && years > 0 && years <= 18) {
-                const currentMat = principal * Math.pow(1 + rate / 400, years * 4);
-                const extraMat = principal * Math.pow(1 + rate / 400, (years + 2) * 4);
+                const currentMat = principal * Math.pow(1 + rate / (100 * n), years * n);
+                const extraMat = principal * Math.pow(1 + rate / (100 * n), (years + 2) * n);
                 const extraInterest = (extraMat - principal) - (currentMat - principal);
                 if (extraInterest > 1000) {
                     insights.push({ type: 'tip', text: t('insight.fdTenureIncrease', { amount: formatINR(Math.round(extraInterest)) }) });
                 }
             }
-
-            if (principal >= 1500000) {
-                insights.push({ type: 'tip', text: t('insight.fdTaxSaving') });
-            }
-
-            // Best option: monthly compounding
-            if (principal > 0 && years > 0) {
-                const qMat = principal * Math.pow(1 + rate / 400, years * 4);
-                const mMat = principal * Math.pow(1 + rate / 1200, years * 12);
-                const extra = mMat - qMat;
-                if (extra > 100) {
-                    insights.push({ type: 'best', text: t('insight.fdBestMonthly', { amount: formatINR(Math.round(extra)) }) });
-                }
-            }
+            // (No "split your FD across banks" or "choose monthly compounding" lines: TDS depends on the
+            // year's interest, not the FD size, and the depositor does not pick the compounding.)
             break;
         }
         case 'tax': {
@@ -206,8 +195,11 @@ function getInsights(type: string, inputs: Record<string, number>, results: Reco
         case 'nps': {
             const monthly = inputs.monthly || 0;
             const years = inputs.years || 0;
+            // PFRDA exit rules (amended 16 Dec 2025): the split is the one chosen on the screen; up to 60%
+            // of the closure payment is tax-free (Income-tax Act 2025, Schedule II Sl. 6).
+            const annuityPct = Math.min(100, Math.max(0, inputs.annuityPct ?? 40));
             insights.push({ type: 'tip', text: t('insight.npsTaxDeduction') });
-            insights.push({ type: 'info', text: t('insight.npsCorpusSplit') });
+            insights.push({ type: 'info', text: t('insight.npsCorpusSplit', { annuityPct, lumpPct: 100 - annuityPct }) });
 
             // What-if: increase monthly by 2000
             if (monthly > 0 && years > 0) {
@@ -218,8 +210,6 @@ function getInsights(type: string, inputs: Record<string, number>, results: Reco
                     insights.push({ type: 'tip', text: t('insight.npsIncrease', { amount: formatINR(Math.round(extra)) }) });
                 }
             }
-
-            insights.push({ type: 'best', text: t('insight.npsBest') });
             break;
         }
         case 'lumpsum': {
@@ -304,7 +294,7 @@ function getInsights(type: string, inputs: Record<string, number>, results: Reco
             if (rate >= 8.0) {
                 insights.push({ type: 'positive', text: t('insight.scssHighRate', { rate }) });
             }
-            insights.push({ type: 'best', text: t('insight.scssBest') });
+            // No "Best option" advice line (owner's decision, G5-35): the app shows figures, not what to buy.
             break;
         }
         default:

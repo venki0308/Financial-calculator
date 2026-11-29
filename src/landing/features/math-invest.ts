@@ -13,9 +13,10 @@ import { compareSalaryTax } from '../../utils/incomeTax';
 
 /**
  * SIP in today's money — src/pages/SIPCalculator.tsx, "Inflation-adjusted Insight":
- * value ÷ 1.06^years (the screen assumes 6% inflation).
+ * value ÷ (1 + inflation)^years, with the screen's editable "Inflation (% a year)" field at its
+ * starting value of 5% (G3-06: it was a hidden 6% before 1.3.3).
  */
-export const SIP_INFLATION = 6;
+export const SIP_INFLATION = 5;
 export function sipTodaysMoney(futureValue: number, years: number): number {
     return futureValue / Math.pow(1 + SIP_INFLATION / 100, years);
 }
@@ -63,18 +64,23 @@ export function swpPlan(principal: number, withdrawal: number, ratePct: number, 
         const interestForMonth = currentBalance * r;
         currentYearInterest += interestForMonth;
         currentBalance += interestForMonth;
+        // G3-28 (1.3.3): half a rupee of rounding still counts as a full withdrawal; the money ran out only when a
+        // withdrawal could not be paid in full, or nothing is left before the last month.
         let paid: number;
-        if (currentBalance >= withdrawal) {
-            currentBalance -= withdrawal;
-            paid = withdrawal;
+        let partial = false;
+        if (currentBalance >= withdrawal - 0.5) {
+            paid = Math.min(withdrawal, currentBalance);
+            currentBalance -= paid;
+            if (currentBalance < 0.5) currentBalance = 0;
         } else {
+            partial = true;
             paid = currentBalance;
             currentBalance = 0;
         }
         totalWithdrawn += paid;
         currentYearWithdrawn += paid;
         monthly.push({ month: i, open, interest: interestForMonth, withdrawn: paid, close: currentBalance });
-        if (currentBalance <= 0 && depletionMonth === null) depletionMonth = i;
+        if (depletionMonth === null && (partial || (currentBalance <= 0 && i < n))) depletionMonth = i;
         if (i % 12 === 0 || i === n || currentBalance === 0) {
             const yearNum = Math.ceil(i / 12);
             if (yearlySchedule.length === 0 || yearlySchedule[yearlySchedule.length - 1].year !== yearNum) {
@@ -94,7 +100,7 @@ export function swpPlan(principal: number, withdrawal: number, ratePct: number, 
         let bal = principal;
         for (let m = 1; m <= 1200; m++) {
             bal = bal * (1 + r) - withdrawal;
-            if (bal <= 0) { longevityMonths = m; break; }
+            if (bal <= 0.5) { longevityMonths = m; break; }
         }
     }
     const maxSustainableWithdrawal = n > 0 ? (r > 0 ? principal * r / (1 - Math.pow(1 + r, -n)) : principal / n) : 0;

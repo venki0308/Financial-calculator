@@ -6,6 +6,7 @@
  * seo/research/verified-facts-retire.md.
  */
 import { epfMonthlySplit, epfProjection } from '../math-retire';
+import { BUILT_IN_RATES } from '../../../data/liveRates';
 import { amt, inr } from '../fmt';
 import { DataTable, Rules, Scenarios, Section } from '../ui';
 import type { FeatureDef } from '../types';
@@ -18,7 +19,8 @@ const WC_PIB = { label: 'PIB, 23 Sep 2026: ceiling raised to ₹25,000', url: 'h
 const EPFO_FAQ = { label: 'EPFO FAQs', url: 'https://www.epfo.gov.in/faq-epfo/' };
 const MOLE_FAQ = { label: 'Labour Ministry: FAQs on the Labour Codes (25 Oct 2026)', url: 'https://www.labour.gov.in/static/uploads/2026/11/da640b1558a315e81e22ce5ac12f463f.pdf' };
 
-const RATE = 8.25;
+/** The EPF rate the app uses: public/config.json → rates.epf (G4-X-19), the EPF calculator's starting value. */
+const RATE = BUILT_IN_RATES.epf.rate;
 const BASIC = 25000;
 const AGE = 25;
 const RETIRE = 58;
@@ -49,6 +51,10 @@ function Body() {
                     <li>That total × {RATE}% ÷ 12 = {inr(y1.interest)} of interest, credited at the end of the year. The year closes at {inr(y1.closingBal)}, and next year’s interest is earned on that.</li>
                     <li>Repeat for every year to {RETIRE}, with pay rising {HIKE}% a year: the balance reaches {amt(main.corpus)}. Without any raise it would be {amt(flat.corpus)}.</li>
                 </ol>
+                <p>
+                    The FinCalix EPF calculator starts at {RATE}%, the EPFO rate for FY {BUILT_IN_RATES.epf.fy}, and you can change it.
+                    It also takes the EPF balance you already have, from your passbook, and grows it at the same rate.
+                </p>
             </Section>
 
             <Section title="EPF corpus at 58 by basic pay and years of service">
@@ -118,7 +124,7 @@ export const epf: FeatureDef = {
     h1: 'EPF calculator: provident fund balance at retirement',
     crumb: 'EPF',
     category: 'retire',
-    updated: '2026-11-17',
+    updated: '2026-11-30',
     analyticsTitle: 'Website - EPF',
     eyebrow: `Provident fund · ${RATE}% · ₹25,000 ceiling`,
     answer: (

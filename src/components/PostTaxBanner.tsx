@@ -22,13 +22,22 @@ interface Props {
     grossMaturity: number;
     /** Indian-currency formatter. Allows the parent to override if needed. */
     fmt?: (n: number) => string;
+    /** The rule shown first. 'interest' = interest on a deposit (income from other sources, slab rate). */
+    defaultAssetClass?: AssetClass;
+    /** The choices offered (default: equity fund and debt fund). One choice shows no toggle. */
+    classes?: AssetClass[];
 }
 
-type AssetClass = 'equity' | 'debt';
+type AssetClass = 'equity' | 'debt' | 'interest';
 
-export default function PostTaxBanner({ invested, grossMaturity, fmt }: Props) {
+// Health and Education Cess: 4% on the income tax (incometax.gov.in, "Tax Slabs for AY 2026-27":
+// "Health & Education cess @ 4% to be paid on the amount of income tax plus Surcharge (if any) in both
+// the regimes."). Surcharge is left out (it applies only above ₹50 lakh of income).
+const CESS = 0.04;
+
+export default function PostTaxBanner({ invested, grossMaturity, fmt, defaultAssetClass = 'equity', classes = ['equity', 'debt'] }: Props) {
     const { t } = useTranslation();
-    const [assetClass, setAssetClass] = useState<AssetClass>('equity');
+    const [assetClass, setAssetClass] = useState<AssetClass>(defaultAssetClass);
     const [slab, setSlab] = useState(20); // marginal tax rate for debt path
     const [expanded, setExpanded] = useState(false);
 
@@ -41,13 +50,16 @@ export default function PostTaxBanner({ invested, grossMaturity, fmt }: Props) {
     const EQUITY_LTCG_EXEMPT = 125000;
     const EQUITY_LTCG_RATE = 0.125;
     const equityTaxableGain = Math.max(0, gain - EQUITY_LTCG_EXEMPT);
-    const equityTax = equityTaxableGain * EQUITY_LTCG_RATE;
+    const equityTax = equityTaxableGain * EQUITY_LTCG_RATE * (1 + CESS);
     const equityPostTax = grossMaturity - equityTax;
 
     // ── Debt path ────────────────────────────────────────────────────────────
     // Post Apr 2023, debt fund gains are taxed at user's slab rate, no
     // indexation, regardless of holding period.
-    const debtTax = gain * (slab / 100);
+    // ── Interest path ────────────────────────────────────────────────────────
+    // Interest on a deposit is income from "Other sources (Interest, ...)" (incometax.gov.in, ITR-1),
+    // taxed with the rest of the income at the slab rate: the same sum as the debt path, its own label.
+    const debtTax = gain * (slab / 100) * (1 + CESS);
     const debtPostTax = grossMaturity - debtTax;
 
     const postTax = assetClass === 'equity' ? equityPostTax : debtPostTax;
@@ -69,7 +81,7 @@ export default function PostTaxBanner({ invested, grossMaturity, fmt }: Props) {
                         <p className="text-sm font-black text-foreground">
                             {format(postTax)}
                             <span className="text-[10px] text-muted-foreground font-normal ml-1.5">
-                                ({assetClass === 'equity' ? t('common.equityLtcg', 'Equity LTCG') : t('common.debtSlab', 'Debt @ {{slab}}%', { slab })})
+                                ({assetClass === 'equity' ? t('common.equityLtcg', 'Equity LTCG') : assetClass === 'interest' ? t('common.interestSlab', { slab }) : t('common.debtSlab', 'Debt @ {{slab}}%', { slab })})
                             </span>
                         </p>
                     </div>
@@ -81,9 +93,9 @@ export default function PostTaxBanner({ invested, grossMaturity, fmt }: Props) {
 
             {expanded && (
                 <div className="mt-4 space-y-3">
-                    {/* Asset class toggle */}
-                    <div className="flex gap-1 bg-white dark:bg-card border border-border rounded-xl p-1">
-                        {(['equity', 'debt'] as const).map(ac => (
+                    {/* Asset class toggle (only when there is a choice) */}
+                    {classes.length > 1 && <div className="flex gap-1 bg-white dark:bg-card border border-border rounded-xl p-1">
+                        {classes.map(ac => (
                             <button
                                 key={ac}
                                 onClick={() => setAssetClass(ac)}
@@ -91,13 +103,14 @@ export default function PostTaxBanner({ invested, grossMaturity, fmt }: Props) {
                             >
                                 {ac === 'equity'
                                     ? t('common.equityFund', '📈 Equity fund')
+                                    : ac === 'interest' ? t('common.interestIncome')
                                     : t('common.debtFund', '🏦 Debt fund')}
                             </button>
                         ))}
-                    </div>
+                    </div>}
 
-                    {/* Debt slab picker */}
-                    {assetClass === 'debt' && (
+                    {/* Slab picker (debt fund gains and interest) */}
+                    {assetClass !== 'equity' && (
                         <div>
                             <label className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground mb-1.5 block">
                                 {t('common.yourSlab', 'Your tax slab')}
@@ -139,7 +152,9 @@ export default function PostTaxBanner({ invested, grossMaturity, fmt }: Props) {
                     <p className="text-[10px] text-muted-foreground leading-snug">
                         {assetClass === 'equity'
                             ? t('common.equityTaxNote', 'Equity LTCG @ 12.5% on gains above ₹1.25L for holdings ≥ 12 months (rule effective 23 Jul 2024). PPF, EPF, ULIP are tax-free at maturity and not covered here.')
+                            : assetClass === 'interest' ? t('common.interestTaxNote')
                             : t('common.debtTaxNote', 'Post April 2023, all debt fund gains are taxed at your slab rate with no indexation, regardless of holding period.')}
+                        {' '}{t('common.cessNote')}
                         {' '}{t('common.taxDrag', 'Tax drag: {{pct}}% of corpus.', { pct: drag.toFixed(2) })}
                     </p>
                 </div>

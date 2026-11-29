@@ -126,7 +126,7 @@ function appText(key: string): string {
 }
 /** Page disclaimers. SIP and SSY are the app's own texts; the rest are written for the website. */
 const DISCLAIMER_TEXT: Record<DisclaimerKey, () => string> = {
-    tax: () => 'Tax figures are estimates for a resident salaried individual below 60, using the slabs, rebate, surcharge and cess for FY 2026-27 (tax year 2026-27 under the Income-tax Act, 2025). Deductions must be supported by proof. Your employer and the Income Tax Department compute the final tax. FinCalix is not a tax advisor; consult a Chartered Accountant for your return.',
+    tax: () => 'Tax figures are estimates for a resident salaried individual below 60, using the slabs, rebate, surcharge and cess for Tax Year 2026-27 under the Income-tax Act, 2025. Deductions must be supported by proof. Your employer and the Income Tax Department compute the final tax. FinCalix is not a tax advisor; consult a Chartered Accountant for your return.',
     invest: () => appText('sip'),
     ssy: () => appText('ssy'),
     loan: () => 'Loan figures use the standard reducing-balance method on the inputs you enter. Your lender’s statement, rate resets, fees and charges decide the actual amounts. FinCalix is not a bank, NBFC or lender.',

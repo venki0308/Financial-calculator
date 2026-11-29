@@ -131,7 +131,7 @@ export function MiniCalc() {
                         <Field label="Time period" suffix=" years" value={s.sip.years} min={1} max={40} step={1} onChange={(v) => set('sip', { years: Math.max(1, Math.round(v)) })} />
                     </>)}
                     {s.tab === 'tax' && (<>
-                        <p className="eyebrow">Salaried, FY 2026-27</p>
+                        <p className="eyebrow">Salaried, Tax Year 2026-27</p>
                         <Field label="Yearly salary (gross)" money prefix="₹" value={s.tax.salary} min={0} max={10000000} step={25000} onChange={(v) => set('tax', { salary: v })} />
                         <Field label="Old Regime deductions" money prefix="₹" value={s.tax.deductions} min={0} max={1000000} step={5000}
                             hint="80C, 80D, home-loan interest, HRA and similar. The standard deduction is added for you."

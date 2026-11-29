@@ -488,9 +488,12 @@ function AnnualSummaryCard({ summary, theme, t }: AnnualSummaryCardProps) {
             <span className="text-[11px] font-bold block" style={{ color: theme.textPrimary }}>
               {t('expenses.annualSavingsRate')}
             </span>
+            {/* No income this year: no rate and no rating (nothing to judge). */}
+            {summary.totalIncome > 0 && (
             <span className="text-[9px] font-semibold" style={{ color: readableOn(rating.color, ratingSurface, 5.2) }}>
               {t(rating.labelKey)}
             </span>
+            )}
           </div>
         </div>
         <span
@@ -500,7 +503,7 @@ function AnnualSummaryCard({ summary, theme, t }: AnnualSummaryCardProps) {
             color: readableOn(rating.color, ratingSurface, 5.2, 0.14),
           }}
         >
-          {fmtPct(summary.savingsRate)}
+          {summary.totalIncome > 0 ? fmtPct(summary.savingsRate) : t('expenses.notAvailable')}
         </span>
       </div>
     </motion.div>

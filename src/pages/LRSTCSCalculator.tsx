@@ -1,4 +1,4 @@
-import { useState, useMemo, useEffect } from 'react';
+import { useState, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { ArrowLeft, BrainCircuit, Globe, Info } from 'lucide-react';
@@ -6,6 +6,7 @@ import { formatINR, computeLrsTcs, LRS_TCS_THRESHOLD, type LrsPurpose } from '..
 import NumberInput from '../components/NumberInput';
 import DisclaimerComponent from '../components/DisclaimerComponent';
 import { useHistoryTracker } from '../hooks/useHistoryTracker';
+import { useSavedPrefill, savedNumber } from '../hooks/useSavedPrefill';
 
 const fmtINR = (v: number) => formatINR(Math.round(v));
 
@@ -25,16 +26,32 @@ export default function LRSTCSCalculator() {
     const [already, setAlready] = useState(0);
 
     const r = useMemo(() => computeLrsTcs(purpose, amount, already), [purpose, amount, already]);
-    useHistoryTracker('LRS TCS', { purpose, amount, already }, { tcs: r.tcs, rate: r.rate }, r.tcs);
+    // Every input of the purpose picked (the purpose is the mode): stored with the history entry and put back
+    // when it is reopened (?saved=<id>). Tour packages and loan-funded education have no earlier-remittance field.
+    const usesThreshold = purpose !== 'tour' && purpose !== 'eduLoan';
+    const savedInputs = useMemo<Record<string, unknown>>(() => ({ mode: purpose, amount, ...(usesThreshold ? { already } : {}) }), [purpose, amount, already, usesThreshold]);
+    useSavedPrefill('lrs-tcs', (v) => {
+        // Entries from before 29 Nov 2026 stored the purpose as "purpose".
+        const p = PURPOSES.find((x) => x.id === (v.mode ?? v.purpose))?.id;
+        if (p) setPurpose(p);
+        setAmount(savedNumber(v.amount, amount));
+        setAlready(savedNumber(v.already, 0));
+    });
+    useHistoryTracker('LRS TCS', savedInputs, { totalOutflow: r.totalOutflow }, r.tcs, {
+        calculatorId: 'lrs-tcs',
+        labels: { amount: 'lrs.amount', already: 'lrs.already', totalOutflow: 'lrs.totalOutflow' },
+    });
 
+    // Why there is no TCS: for education paid from a loan it is the loan (s.394(4)(b) of the Income-tax Act
+    // 2025), not the ₹10 lakh threshold, which that remittance does not use at all.
     const insight = r.tcs === 0
-        ? t('lrs.insightNoTcs')
+        ? (purpose === 'eduLoan' ? t('lrs.insightNoTcsLoan') : t('lrs.insightNoTcs'))
         : (r.taxableAmount < amount ? t('lrs.insightSplit', { amount: fmtINR(r.taxableAmount) }) : t('lrs.creditNote'));
 
     return (
         <div className="px-5 pt-14 pb-28 animate-fade-in max-w-md mx-auto">
             <div className="flex items-center gap-3 mb-6">
-                <button onClick={() => navigate(-1)} className="p-2 rounded-xl bg-card border border-border text-foreground"><ArrowLeft size={18} /></button>
+                <button onClick={() => navigate(-1)} aria-label={t('common.back')} className="p-2 rounded-xl bg-card border border-border text-foreground"><ArrowLeft size={18} /></button>
                 <div>
                     <h1 className="text-lg font-bold text-foreground leading-tight">{t('lrs.title')}</h1>
                     <p className="text-muted-foreground text-[10px] uppercase font-bold tracking-wider">{t('lrs.subtitle')}</p>
@@ -55,7 +72,7 @@ export default function LRSTCSCalculator() {
                 </div>
 
                 <NumberInput label={t('lrs.amount')} value={amount} onChange={setAmount} min={0} max={250000000} prefix="₹" step={10000} />
-                {purpose !== 'tour' && purpose !== 'eduLoan' && (
+                {usesThreshold && (
                     <NumberInput label={t('lrs.already')} value={already} onChange={setAlready} min={0} max={250000000} prefix="₹" step={10000} helperText={t('lrs.thresholdLeft') + ': ' + fmtINR(r.thresholdLeft)} />
                 )}
 
@@ -68,7 +85,8 @@ export default function LRSTCSCalculator() {
                     {/* Two tiles side by side while both amounts fit; one under the other at a large font size. */}
                     <div className="flex flex-wrap gap-3">
                         <div className="flex-1 basis-[calc(50%-0.375rem)] bg-background/50 p-3 rounded-xl border border-border/50">
-                            <p className="text-foreground/70 text-[10px] uppercase font-bold break-words">{t('lrs.taxablePortion')}</p>
+                            {/* A tour package has no threshold: TCS applies to the whole amount. */}
+                            <p className="text-foreground/70 text-[10px] uppercase font-bold break-words">{usesThreshold ? t('lrs.taxablePortion') : t('lrs.amountTcsAppliesTo')}</p>
                             <p className="text-foreground font-bold text-lg">{fmtINR(r.taxableAmount)}</p>
                         </div>
                         <div className="flex-1 basis-[calc(50%-0.375rem)] bg-background/50 p-3 rounded-xl border border-border/50">

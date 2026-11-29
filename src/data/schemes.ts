@@ -1,3 +1,5 @@
+import { SMALL_SAVINGS } from './rateEnvironment';
+
 export type ApplicationType =
     | 'Online Application'
     | 'Bank Application'
@@ -715,10 +717,11 @@ export const schemes: Scheme[] = [
         officialWebsite: 'https://www.nsiindia.gov.in',
         applicationType: 'Bank Application' as ApplicationType,
         benefitAmount: '₹250 – ₹1.5 lakh/year deposit',
-        interestRate: '8.2% p.a.',
+        // The built-in rate (public/config.json); the app shows the live one (useTranslatedScheme).
+        interestRate: `${SMALL_SAVINGS.rates.ssy}% p.a.`,
         taxBenefit: 'EEE – Fully exempt under Sec 80C / Sec 123 (ITA 2025)',
         eligibility: ['Girl child below age 10', 'Max 2 accounts per family', 'Indian resident'],
-        benefits: ['Interest rate notified quarterly by Government of India (current ~8.2% p.a., Q3 2026-27 (Oct–Dec 2026))', 'Full EEE tax exemption', 'Partial withdrawal at 18 for education', 'Full maturity at 21'],
+        benefits: ['Interest rate set by the Government every quarter. See the current rate on the SSY calculator.', 'Full EEE tax exemption', 'Partial withdrawal at 18 for education', 'Full maturity at 21'],
         documents: ['Birth certificate of girl', 'Aadhaar of parent/guardian', 'Address proof'],
         howToApply: ['Open account at post office or authorised bank', 'Fill SSY form', 'Min deposit ₹250/year'],
         launchYear: 2015, lastVerified: '2026-11-23', verifiedSource: 'nsiindia.gov.in', isActive: true,
@@ -773,15 +776,16 @@ export const schemes: Scheme[] = [
         id: 'c-scss', name: 'Senior Citizen Savings Scheme', governmentLevel: 'central',
         category: 'Senior Citizens', schemeCategory: 'Pension Scheme',
         tags: ['Popular', 'Verified'], popular: true,
-        description: 'Government-backed quarterly-income savings scheme for senior citizens at 8.2% p.a. with max deposit ₹30 lakh.',
+        description: 'Government-backed savings scheme for senior citizens that pays interest every quarter, with a maximum deposit of ₹30 lakh.',
         ministry: 'Ministry of Finance',
         officialWebsite: 'https://www.nsiindia.gov.in',
         applicationType: 'Bank Application' as ApplicationType,
-        interestRate: '8.2% p.a.',
+        // The built-in rate (public/config.json); the app shows the live one (useTranslatedScheme).
+        interestRate: `${SMALL_SAVINGS.rates.scss}% p.a.`,
         maxAmount: '₹30 lakh',
         taxBenefit: 'Sec 80C / Sec 123 (ITA 2025); interest taxable',
         eligibility: ['Age 60+', 'VRS/Superannuation retirees aged 55+', 'NRIs not eligible'],
-        benefits: ['Interest rate notified quarterly by Government of India (current ~8.2% p.a., Q3 2026-27 (Oct–Dec 2026))', 'Maximum deposit ₹30 lakh', '5-year tenure extendable by 3 years'],
+        benefits: ['Interest rate set by the Government every quarter. See the current rate on the SCSS calculator.', 'Maximum deposit ₹30 lakh', '5-year tenure extendable by 3 years'],
         documents: ['Aadhaar Card', 'Age proof', 'Bank account'],
         howToApply: ['Visit post office or authorised bank', 'Fill SCSS opening form', 'Submit age proof and initial deposit'],
         launchYear: 2004, lastVerified: '2026-11-23', verifiedSource: 'nsiindia.gov.in', isActive: true,

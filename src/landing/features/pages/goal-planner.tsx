@@ -86,7 +86,7 @@ export const goalPlannerPage: FeatureDef = {
     h1: 'Child education planning calculator: future cost and monthly SIP',
     crumb: 'Goal planner',
     category: 'goals',
-    updated: '2026-11-17',
+    updated: '2026-11-30',
     analyticsTitle: 'Website - Goal Planner',
     eyebrow: 'Goal planning · child’s education',
     answer: (

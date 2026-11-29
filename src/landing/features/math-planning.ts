@@ -8,6 +8,8 @@
  * Business Tracker totals come from the app's exported calcBizTotals (src/utils/businessStorage.ts).
  */
 
+import { compareSalaryTax } from '../../utils/incomeTax';
+
 // ─── Break-even ─────────────────────────────────────────────────────────────
 
 /** Break-even — src/pages/BreakEvenCalculator.tsx, `result` useMemo (units rounded up; projection 0 → 2× break-even). */
@@ -37,6 +39,18 @@ export function profitAt(units: number, fixed: number, price: number, variable: 
 // ─── Property ───────────────────────────────────────────────────────────────
 
 /** Years the app's appreciation forecast shows — src/pages/PropertyCalculator.tsx, calculateAppreciation. */
+/**
+ * Stamp duty, registration and transfer — src/pages/PropertyCalculator.tsx, `calculateSD` (W3-07): each a
+ * percentage of the value; the registration fee is held to the limit when one is entered (Maharashtra
+ * ₹30,000, the app's starting value from STATE_RATES.regCap); 0 or blank = no limit.
+ */
+export function stampDutyCost(value: number, stampPct: number, regPct: number, transferPct: number, regCap = 0) {
+    const stamp = value * (stampPct / 100);
+    const reg = regCap > 0 ? Math.min(value * (regPct / 100), regCap) : value * (regPct / 100);
+    const transfer = value * (transferPct / 100);
+    return { stamp, reg, transfer, total: stamp + reg + transfer };
+}
+
 export const APPRECIATION_YEARS = [5, 10, 15, 20] as const;
 
 /** Value after `years` — src/pages/PropertyCalculator.tsx, calculateAppreciation: cv × (1 + r/100)^y. */
@@ -66,22 +80,22 @@ export function bizMargin(income: number, net: number): number | null {
 
 // ─── Life cover (Insurance Calculator, Life tab) ────────────────────────────
 
+/** One amount per child who still needs school or college fees — src/pages/InsuranceCalculator.tsx, CHILD_EDUCATION. */
+export const CHILD_EDUCATION = 2500000;
+
 /**
- * Recommended life cover — src/pages/InsuranceCalculator.tsx, `coverRec` and `lifeCoverDetailed`:
- * minimum = income × 15, recommended = income × 20, with loans = income × 15 + loans; the needs
- * breakdown adds income × 15, loans, ₹25 lakh per child (₹20 lakh per dependent when no children
- * are entered) and one year's income as an emergency fund.
+ * Life cover you need — src/pages/InsuranceCalculator.tsx, `lifeCoverNeed` and `lifeCoverDetailed`
+ * (owner decision 29 Nov 2026: ONE need, the breakdown total): income × 15 + loans + ₹25 lakh for each
+ * child who still needs school or college fees + one year of income. `rule15` / `rule20` are the screen's
+ * "Quick rules of thumb" (`coverRec.minimum` / `coverRec.recommended`: yearly income × 15 and × 20).
  */
-export function lifeCover(annualIncome: number, outstandingLoans: number, dependents: number, children = 0) {
-    const minimum = annualIncome * 15;
-    const recommended = annualIncome * 20;
-    const withLoans = annualIncome * 15 + outstandingLoans;
+export function lifeCover(annualIncome: number, outstandingLoans: number, kidsInStudy: number) {
     const incomeReplace = annualIncome * 15;
     const loanCover = outstandingLoans;
-    const childEducation = children > 0 ? children * 2500000 : dependents * 2000000;
+    const childEducation = kidsInStudy * CHILD_EDUCATION;
     const emergencyFund = annualIncome;
     const total = incomeReplace + loanCover + childEducation + emergencyFund;
-    return { minimum, recommended, withLoans, incomeReplace, loanCover, childEducation, emergencyFund, total };
+    return { total, incomeReplace, loanCover, childEducation, emergencyFund, rule15: annualIncome * 15, rule20: annualIncome * 20 };
 }
 
 // ─── 50/30/20 ───────────────────────────────────────────────────────────────
@@ -97,26 +111,13 @@ export const WANTS_CATEGORIES = ['food_dining', 'shopping', 'entertainment', 'tr
 
 // ─── Smart Planner (/financial-advisor) ─────────────────────────────────────
 
-/** Tax estimate the Smart Planner uses — src/pages/AIFinancialAssistant.tsx, estimateAnnualTax (new regime, no surcharge). */
+/**
+ * Tax the Smart Planner uses — src/pages/AIFinancialAssistant.tsx, `plan` (G7-17): the app's own engine,
+ * compareSalaryTax(gross, 0, '2026-27').newTax.totalTax (new regime, salaried, below 60: standard deduction,
+ * slabs, rebate with marginal relief, surcharge above ₹50 lakh with marginal relief, 4% cess).
+ */
 export function plannerAnnualTax(gross: number): number {
-    const taxable = Math.max(0, gross - 75000);
-    const slabs = [
-        { upto: 400000, rate: 0 },
-        { upto: 800000, rate: 0.05 },
-        { upto: 1200000, rate: 0.10 },
-        { upto: 1600000, rate: 0.15 },
-        { upto: 2000000, rate: 0.20 },
-        { upto: 2400000, rate: 0.25 },
-        { upto: Infinity, rate: 0.30 },
-    ];
-    let tax = 0; let prev = 0;
-    for (const slab of slabs) {
-        if (taxable <= prev) break;
-        tax += (Math.min(taxable, slab.upto) - prev) * slab.rate;
-        prev = slab.upto;
-    }
-    tax = taxable <= 1200000 ? 0 : Math.min(tax, taxable - 1200000);
-    return Math.round(tax * 1.04);
+    return Math.round(compareSalaryTax(gross, 0, '2026-27').newTax.totalTax);
 }
 
 /** SIP needed for a corpus — src/pages/AIFinancialAssistant.tsx, sipForCorpus (monthly, start-of-month, default 12%). */
@@ -131,14 +132,16 @@ export function plannerSipForCorpus(corpus: number, years: number, rate = 12): n
  * The Smart Planner's numbers — src/pages/AIFinancialAssistant.tsx, `plan` useMemo: post-tax income,
  * savings and EMI ratios, emergency-fund months, the 100-point score (four parts), 50/30/20 on
  * post-tax income, the 40% EMI ceiling, the 6-month emergency target, and the retirement and child
- * education goals. Inputs are monthly except `savings` (money already saved).
+ * education goals. Inputs are monthly except `savings` (money already saved). Since 1.3.3 (G7-19) the money
+ * left is take-home − expenses − EMIs and the savings rate is a share of take-home; the retirement need is
+ * grown by the inflation rate the user enters (G7-20, starting value 5%).
  */
-export function smartPlan(salary: number, age: number, expenses: number, savings: number, emi: number) {
+export function smartPlan(salary: number, age: number, expenses: number, savings: number, emi: number, inflation = 5) {
     const annualGross = salary * 12;
     const annualTax = plannerAnnualTax(annualGross);
     const postTaxMonthly = Math.round((annualGross - annualTax) / 12);
-    const monthlySavings = salary - expenses - emi;
-    const savingsRatio = monthlySavings / salary * 100;
+    const monthlySavings = postTaxMonthly - expenses - emi;
+    const savingsRatio = postTaxMonthly > 0 ? monthlySavings / postTaxMonthly * 100 : 0;
     const emiRatio = postTaxMonthly > 0 ? (emi / postTaxMonthly) * 100 : 0;
     const maxEmiAllowed = Math.round(postTaxMonthly * 0.40);
     const maxAdditionalEmi = Math.max(0, maxEmiAllowed - emi);
@@ -151,15 +154,16 @@ export function smartPlan(salary: number, age: number, expenses: number, savings
     const emiPts = emiRatio <= 20 ? 25 : emiRatio <= 30 ? 18 : emiRatio <= 40 ? 10 : 3;
     const emergencyPts = emergencyMonths >= 6 ? 25 : emergencyMonths >= 3 ? 15 : 5;
     const idealInvestPct = Math.min(100 - age, 80);
-    const investPts = Math.min(20, Math.round(savingsRatio / idealInvestPct * 20));
+    const investPts = Math.max(0, Math.min(20, Math.round(savingsRatio / idealInvestPct * 20)));
     const score = Math.min(100, savingsPts + emiPts + emergencyPts + investPts);
 
     const emergencyTarget = expenses * 6;
 
-    // Retirement goal: monthly need = expenses × 1.5, corpus = 25 years of it, SIP at 12% to age 60.
+    // Retirement goal: monthly need = expenses × 1.5 grown by inflation to the retirement year, corpus = 25
+    // years of it (4% withdrawal rate), SIP at 12% to age 60.
     const retireAge = Math.max(60, age + 1);
     const yearsToRetire = Math.max(1, retireAge - age);
-    const retireMonthly = expenses * 1.5;
+    const retireMonthly = expenses * 1.5 * Math.pow(1 + inflation / 100, yearsToRetire);
     const retireCorpus = retireMonthly * 12 * 25;
     const retireSip = Math.round(plannerSipForCorpus(retireCorpus, yearsToRetire));
 
@@ -172,7 +176,7 @@ export function smartPlan(salary: number, age: number, expenses: number, savings
         annualTax, postTaxMonthly, monthlySavings, savingsRatio, emiRatio, maxEmiAllowed, maxAdditionalEmi,
         emergencyMonths, emergencyTarget, needs50, wants30, savings20,
         savingsPts, emiPts, emergencyPts, investPts, idealInvestPct, score,
-        retireAge, yearsToRetire, retireMonthly, retireCorpus, retireSip,
+        retireAge, yearsToRetire, retireMonthly, retireCorpus, retireSip, inflation,
         yearsToEducation, educationCost, educationSip,
     };
 }

@@ -60,7 +60,7 @@ Still a human job: read the Hindi and Telugu copy, and look at the contact sheet
 
 ## Rules the copy follows
 
-- Only claims that are true of the build: 45+ calculators, no login, no ads, works offline, PDF and Excel export, 6 languages, light and dark themes, FY 2026-27 tax rules.
+- Only claims that are true of the build: 45+ calculators, no login, no ads, works offline, PDF and Excel export, 6 languages, light and dark themes, Tax Year 2026-27 (earlier called FY 2026-27 / AY 2027-28) tax rules.
 - Privacy wording is limited to: "Your financial data stays on your device", "No login", "No ads", "Works offline". Never "zero data collection" or "no tracking": the app has optional usage analytics.
 - Play Store assets: no "best", "#1", "top", "free", prices, calls to action, store badges or device frames (Google lists device imagery as inappropriate for screenshots), and the tagline stays under 20% of the image.
 - Tax images carry "For estimation only — consult a CA".

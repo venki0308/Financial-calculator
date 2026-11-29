@@ -67,6 +67,13 @@ function Body() {
                 <p>
                     The FinCalix app’s two-wheeler calculator builds the on-road price the same way (ex-showroom, RTO, insurance, handling,
                     accessories), lets you set the down payment and processing fee, and shows the EMI at nearby rates and a year-by-year schedule.
+                    The processing fee starts at 0, so enter the one in your loan offer.
+                </p>
+                <p>
+                    For petrol against electric running costs, the app uses only the figures you type: petrol price, electricity price,
+                    mileage, service and insurance a year. The first year’s insurance is already in the on-road price, so the cost of
+                    owning counts insurance only from the second year. An electric vehicle subsidy is taken off only if you enter one,
+                    because state subsidies differ and change. Check your state’s EV policy page.
                 </p>
             </Section>
 
@@ -119,7 +126,7 @@ export const twoWheelerLoan: FeatureDef = {
     h1: 'Two wheeler loan EMI calculator for bikes and scooters',
     crumb: 'Two-wheeler loan EMI',
     category: 'loans',
-    updated: '2026-11-27',
+    updated: '2026-11-30',
     analyticsTitle: 'Website - Two Wheeler Loan EMI',
     eyebrow: 'Bike and scooter loans',
     answer: (

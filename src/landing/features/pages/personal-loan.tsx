@@ -171,7 +171,8 @@ export const personalLoan: FeatureDef = {
         </>
     ),
     sources: [GST_EXEMPT, GST_RATE, RBI_RBC, RBI_CIC],
-    calc: { key: 'personal-loan', props: { amount: P, rate: R, years: Y, feePct: FEE } },
+    // The calculator's fee starts at 0, like the app's fee fields (owner, 29 Nov 2026, G2-37): the 2% above is a worked example.
+    calc: { key: 'personal-loan', props: { amount: P, rate: R, years: Y, feePct: 0 } },
     Body,
     faqs: [
         { q: 'What is the EMI on a ₹5 lakh personal loan for 5 years?', a: `${inr(main.emi)} a month at ${R}%, or ${inr(emi(P, TABLE_RATE, 5).emi)} at ${TABLE_RATE}%. At ${R}% you repay ${inr(main.totalPayment)} in all.` },

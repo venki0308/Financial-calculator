@@ -1,0 +1,17 @@
+[
+  {
+    "id": "budget-2027",
+    "due": "2027-02-01",
+    "reviewedOn": null,
+    "what": "Union Budget 2027 (1 Feb 2027): income tax slabs, rebate, standard deduction and surcharge for Tax Year 2027-28 (earlier called FY 2027-28 / AY 2028-29); the Cost Inflation Index for 2027-28 (CBDT notification, usually June to July: check again then); the Form 16, ITR and belated / revised return dates for Tax Year 2026-27.",
+    "files": [
+      "src/utils/incomeTax.ts",
+      "src/utils/calculations.ts (CII table)",
+      "src/utils/jobSwitchTax.ts (Form 16: due dates, 234A/B/C, 234F)",
+      "src/pages/Form16TaxCalculator.tsx",
+      "src/pages/IncomeTaxCalculator.tsx",
+      "src/landing/features (tax pages) and seo/research/verified-facts-tax.md"
+    ],
+    "how": "Check each rule on incometax.gov.in and the Finance Act 2027, update the code and scripts/qa-calculators.mjs (2V) and scripts/qa-meaning/income-tax*.mjs, then set reviewedOn to the date of the review and add the next entry (Budget 2028, due 2028-02-01)."
+  }
+]

@@ -15,6 +15,7 @@ import type { FeatureDef } from '../types';
 const RBI_DEP = { label: 'RBI Interest Rate on Deposits Directions, 2025 (paras 9, 18)', url: 'https://www.rbi.org.in/Scripts/BS_ViewMasDirections.aspx?id=13157' };
 const NSTD = { label: 'National Savings Time Deposit Scheme, 2019', url: 'https://www.indiapost.gov.in/documents/offerings/schemesandservices/posb/NationalSavingsTimeDepositScheme2019English.pdf' };
 const NSI = { label: 'NSI: small savings interest rates', url: 'https://www.nsiindia.gov.in/InternalPage.aspx?Id_Pk=132' };
+const SLABS = { label: 'Income Tax Department: tax slabs and cess', url: 'https://www.incometax.gov.in/iec/foportal/help/individual/return-applicable-1' };
 
 const P = 100000, R = 8, Y = 5;
 const q = calculateCompoundInterest(P, R, Y, 4);
@@ -90,6 +91,7 @@ function Body() {
                 { text: 'Savings account interest is calculated on a daily product basis (each day’s closing balance) and credited at quarterly or shorter intervals.', source: RBI_DEP },
                 { text: 'A Post Office Time Deposit earns interest compounded quarterly, paid out every year; interest left unwithdrawn earns no further interest.', source: NSTD },
                 { text: `Post Office TD rates for October–December 2026: 1 year ${TD1}%, 2 years ${TD.td2y}%, 3 years ${TD.td3y}%, 5 years ${TD.td5y}%.`, source: NSI },
+                { text: 'Interest is income from other sources. It is taxed at your slab rate, plus 4% health and education cess. The app’s after-tax preview for compound interest works it out this way.', source: SLABS },
             ]} />
         </>
     );
@@ -102,7 +104,7 @@ export const compoundInterest: FeatureDef = {
     h1: 'Compound interest calculator: formula, frequency and growth tables',
     crumb: 'Compound interest',
     category: 'investments',
-    updated: '2026-11-17',
+    updated: '2026-11-30',
     analyticsTitle: 'Website - Compound Interest',
     eyebrow: 'Interest · chakravridhi byaj',
     answer: (

@@ -3,7 +3,7 @@ import { useState, useMemo, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useTrackCalculator } from '../hooks/useTrackCalculator';
-import { ArrowLeft, Info, Share2, TrendingUp, AlertCircle, Trash2 } from 'lucide-react';
+import { ArrowLeft, Info, Share2, TrendingUp, Trash2 } from 'lucide-react';
 import { motion } from 'framer-motion';
 import NumberInput from '../components/NumberInput';
 import DisclaimerComponent from '../components/DisclaimerComponent';
@@ -13,48 +13,38 @@ import { Save, Check } from 'lucide-react';
 import { exportToPDF, exportToExcel, ExportConfig } from '../utils/exportReport';
 import CalculatorInfoModal from '../components/CalculatorInfoModal';
 import { nativeShare } from '../utils/nativeShare';
+import { useLiveRates, useLiveDefault } from '../hooks/useLiveRates';
+import { formatDateUI } from '../utils/uiLocale';
+import { useSavedPrefill, savedNumber } from '../hooks/useSavedPrefill';
+import { taxForRegime, NEW_REGIME_2026_27 } from '../utils/incomeTax';
+import { fixedPayDeductions } from '../utils/salarySplit';
+import RemoveSavedSheet from '../components/RemoveSavedSheet';
 
-// India FY 2026-27 industry avg hike benchmarks (Source: Aon Salary Survey 2026, EY Future of Pay 2026)
-const INDUSTRY_BENCHMARKS: { name: string; i18nKey: string; avg: number; top: number }[] = [
-    { name: 'IT / Software', i18nKey: 'industryItSoftware', avg: 11.0, top: 18 },
-    { name: 'AI / ML / Cybersecurity', i18nKey: 'industryAiMlCyber', avg: 15.0, top: 25 },
-    { name: 'GCC / Global Captives', i18nKey: 'industryGcc', avg: 10.4, top: 18 },
-    { name: 'BFSI', i18nKey: 'industryBfsi', avg: 10.0, top: 17 },
-    { name: 'Pharma / Life Sciences', i18nKey: 'industryPharma', avg: 9.7, top: 16 },
-    { name: 'Manufacturing / Auto', i18nKey: 'industryManufacturing', avg: 9.5, top: 15 },
-    { name: 'E-Commerce / Retail', i18nKey: 'industryEcommerce', avg: 9.9, top: 17 },
-    { name: 'FMCG / Consumer', i18nKey: 'industryFmcg', avg: 9.0, top: 15 },
-    { name: 'Startups', i18nKey: 'industryStartups', avg: 12.0, top: 25 },
-    { name: 'Consulting', i18nKey: 'industryConsulting', avg: 10.0, top: 20 },
-    { name: 'India Overall Avg', i18nKey: 'industryIndiaOverall', avg: 9.1, top: 18 },
-];
-const INDIA_INFLATION = 4.8; // CPI FY 2026-27 estimate (RBI)
+// Inflation is the user's own figure, starting at the all-India CPI inflation MoSPI last published
+// (public/config.json → rates.inflation, via useLiveRates). No survey or industry hike figures: they
+// go stale and come from private firms (owner's decision, 29 Nov 2026).
 
-// Simple tax slab function — new regime FY 2026-27
+// Income tax on a taxable income in the new regime, FY 2026-27: the shared engine of the Income Tax
+// Calculator (slabs, 87A rebate with marginal relief, surcharge above ₹50 lakh with marginal relief, 4% cess).
+// The local copy used before had no surcharge, so every salary above ₹50 lakh was under-taxed.
 function estimateTaxOnIncome(annual: number): number {
-    if (annual <= 400000) return 0;
-    let tax = 0;
-    const slabs = [
-        { upto: 800000, rate: 0.05 },
-        { upto: 1200000, rate: 0.10 },
-        { upto: 1600000, rate: 0.15 },
-        { upto: 2000000, rate: 0.20 },
-        { upto: 2400000, rate: 0.25 },
-        { upto: Infinity, rate: 0.30 },
-    ];
-    let prev = 400000;
-    for (const slab of slabs) {
-        if (annual <= prev) break;
-        const taxable = Math.min(annual, slab.upto) - prev;
-        tax += taxable * slab.rate;
-        prev = slab.upto;
-    }
-    // Rebate u/s 87A: nil ≤ ₹12L taxable; marginal relief just above caps the
-    // tax at the income exceeding ₹12L (prevents the ₹0→₹63K cliff at the limit).
-    if (annual <= 1200000) return 0;
-    tax = Math.min(tax, annual - 1200000);
-    return tax * 1.04; // + 4% cess
+    if (annual <= 0) return 0;
+    return taxForRegime(annual, 'new', NEW_REGIME_2026_27, '2026-27').totalTax;
 }
+
+// i18n label of each stored input and result, so the Saved and History screens name them as this screen does.
+const SAVED_LABELS: Record<string, string> = {
+    currentSalary: 'sh.currentAnnualSalary', hikePct: 'sh.expectedHikePct', newSalaryInput: 'sh.newSalary',
+    period: 'sh.projectionPeriod', inflation: 'sh.inflation',
+    ctcAmount: 'sh.currentTotalCTC', variablePct: 'sh.variablePayComponent', achievementPct: 'sh.achievementVsTarget',
+    fixedHikePct: 'sh.hikePctOnFixed', variableHikePct: 'sh.hikePctOnVariable',
+    offerA_salary: 'sh.offerAFixed', offerA_variable: 'sh.offerAVariable', offerA_joining: 'sh.offerAJoining', offerA_esop: 'sh.offerAEsop',
+    offerB_salary: 'sh.offerBFixed', offerB_variable: 'sh.offerBVariable', offerB_joining: 'sh.offerBJoining', offerB_esop: 'sh.offerBEsop',
+    newSalary: 'sh.salaryAfterHike', hikeAmount: 'sh.hikeAmountAnnual', newMonthly: 'sh.newMonthlySalary', hikePctComputed: 'sh.hikePercentage',
+    netTakeHomeIncrease: 'sh.netTakeHomeIncrease',
+    newCTC: 'sh.newTotalCTC', newFixed: 'sh.newFixedPayAnnual', estimatedTakeHomeMonthly: 'sh.estTakeHomeMonthly',
+    offerATotalCTC: 'sh.offerATotalCTC', offerBTotalCTC: 'sh.offerBTotalCTC', offerAYear1: 'sh.offerAYear1', offerBYear1: 'sh.offerBYear1',
+};
 
 export default function SalaryHikeCalculator() {
     const { t } = useTranslation();
@@ -69,11 +59,18 @@ export default function SalaryHikeCalculator() {
     const [hikePct, setHikePct] = useState(10);
     const [period, setPeriod] = useState(1);
     const [periodUnit, setPeriodUnit] = useState<'months' | 'years'>('years');
-    const [selectedIndustry, setSelectedIndustry] = useState('India Overall Avg');
     const [isSaved, setIsSaved] = useState(false);
     const [lastSavedId, setLastSavedId] = useState<string | null>(null);
+    const [askRemove, setAskRemove] = useState(false);
     const { addHistory, addSaved, removeSaved, savedCalculations } = useCalculatorStore();
     const [showInfo, setShowInfo] = useState(false);
+    // Inflation (CPI): starts at the official figure in the live rates, then it is the user's own.
+    const liveRates = useLiveRates();
+    const [inflation, setInflation] = useLiveDefault(liveRates.inflation.cpi);
+    const inflationMonth = useMemo(() => {
+        const [y, m] = liveRates.inflation.month.split('-').map(Number);
+        return formatDateUI(new Date(y, m - 1, 1), { month: 'short', year: 'numeric' });
+    }, [liveRates.inflation.month]);
 
     // CTC Breakdown inputs
     const [ctcAmount, setCtcAmount] = useState(1500000);
@@ -113,22 +110,14 @@ export default function SalaryHikeCalculator() {
         const hikeMonthly = hikeAmount / 12;
 
         // Real (inflation-adjusted) hike
-        const realHikePct = ((1 + computedHikePct / 100) / (1 + INDIA_INFLATION / 100) - 1) * 100;
-        const beatsInflation = computedHikePct > INDIA_INFLATION;
+        const realHikePct = ((1 + computedHikePct / 100) / (1 + inflation / 100) - 1) * 100;
+        const beatsInflation = computedHikePct > inflation;
 
         // Tax impact
         const currentTax = estimateTaxOnIncome(currentSalary - 75000); // after std ded
         const newTax = estimateTaxOnIncome(computedNewSalary - 75000);
         const additionalTax = Math.max(0, newTax - currentTax);
         const netTakeHomeIncrease = hikeAmount - additionalTax;
-
-        // Industry benchmark
-        const bench = INDUSTRY_BENCHMARKS.find(b => b.name === selectedIndustry) || INDUSTRY_BENCHMARKS[INDUSTRY_BENCHMARKS.length - 1];
-        let benchStatus = '';
-        if (computedHikePct >= bench.top * 0.8) benchStatus = t('sh.benchExcellent');
-        else if (computedHikePct >= bench.avg) benchStatus = t('sh.benchAboveAvg');
-        else if (computedHikePct >= bench.avg * 0.7) benchStatus = t('sh.benchBelowAvg');
-        else benchStatus = t('sh.benchSignificantlyBelow');
 
         // Projection covers EXACTLY the selected period, starting from the
         // hiked (new) salary in month 1 and compounding the same hike once a
@@ -153,7 +142,17 @@ export default function SalaryHikeCalculator() {
             });
         }
 
+        // The same projection a year at a time, for the screen: the yearly salary and what has been earned by the
+        // end of that year (or of the period, for a last part-year).
+        const yearRows: { year: number; annual: number; months: number; earned: number }[] = [];
+        for (const p of projection) {
+            const last = yearRows[yearRows.length - 1];
+            if (!last || last.year !== p.year) yearRows.push({ year: p.year, annual: Math.round(computedNewSalary * Math.pow(1 + computedHikePct / 100, p.year - 1)), months: 1, earned: p.cumulative });
+            else { last.months++; last.earned = p.cumulative; }
+        }
+
         return {
+            yearRows,
             hikeAmount,
             hikeMonthly,
             hikePctComputed: computedHikePct,
@@ -169,11 +168,9 @@ export default function SalaryHikeCalculator() {
             newTax,
             additionalTax,
             netTakeHomeIncrease,
-            bench,
-            benchStatus,
             projection,
         };
-    }, [currentSalary, newSalaryInput, hikePct, period, periodUnit, mode, selectedIndustry, t]);
+    }, [currentSalary, newSalaryInput, hikePct, period, periodUnit, mode, inflation]);
 
     // CTC Breakdown computation
     const ctcResult = useMemo(() => {
@@ -188,26 +185,27 @@ export default function SalaryHikeCalculator() {
         const newFixed = currentFixed * (1 + fixedHikePct / 100);
         const fixedHikeAmount = newFixed - currentFixed;
 
-        const newCTC = newFixed / (1 - varPct);
-        const newVariableTarget = newCTC * varPct;
+        // The variable target grows by its own hike when one is set ("Use a different hike % for variable
+        // pay"), else by the fixed-pay hike; the new CTC is the two parts together (as the year table does).
+        const newVariableTarget = currentVariableTarget * (1 + effVariableHike / 100);
+        const newCTC = newFixed + newVariableTarget;
         const newVariableActual = newVariableTarget * achPct;
 
-        const basic = newFixed * 0.5;
-        const pfAnnual = basic * 0.12;
-        const profTaxAnnual = 200 * 12;
+        const { basic, pf: pfAnnual, profTax: profTaxAnnual } = fixedPayDeductions(newFixed);
         // Monthly take-home is fixed pay only (variable is paid out separately), but the
         // in-hand % of CTC must tax fixed + expected variable together — variable pay is
         // taxed at the marginal slab, so taxing only the fixed part overstated in-hand %.
         const taxOnFixed = estimateTaxOnIncome(Math.max(0, newFixed - 75000));
-        const taxOnTotal = estimateTaxOnIncome(Math.max(0, newFixed + newVariableActual - 75000));
         const estimatedTakeHomeAnnual = newFixed - pfAnnual - profTaxAnnual - taxOnFixed;
         const estimatedTakeHomeMonthly = estimatedTakeHomeAnnual / 12;
-        const totalInHandAnnual = newFixed + newVariableActual - pfAnnual - profTaxAnnual - taxOnTotal;
-        const inHandPct = newCTC > 0 ? (totalInHandAnnual / newCTC) * 100 : 0;
+        // The in-hand share is worked on the same money as the take-home above it (fixed pay after PF,
+        // professional tax and income tax), as a share of the new CTC.
+        const inHandPct = newCTC > 0 ? (estimatedTakeHomeAnnual / newCTC) * 100 : 0;
 
-        const varAt80 = currentVariableTarget * 0.8;
-        const varAt100 = currentVariableTarget;
-        const varAt120 = currentVariableTarget * 1.2;
+        // Achievement scenarios for the NEW variable target (the card sits under the new CTC).
+        const varAt80 = newVariableTarget * 0.8;
+        const varAt100 = newVariableTarget;
+        const varAt120 = newVariableTarget * 1.2;
 
         // Exactly the selected number of years (was period + 1, so "2 years"
         // rendered 3 rows). Year 1 = CTC after THIS hike; later years compound
@@ -225,7 +223,7 @@ export default function SalaryHikeCalculator() {
         return {
             currentFixed, currentVariableTarget, currentVariableActual,
             newFixed, fixedHikeAmount, newVariableTarget, newVariableActual, newCTC,
-            basic, pfAnnual, profTaxAnnual, estimatedTakeHomeAnnual, estimatedTakeHomeMonthly,
+            basic, pfAnnual, profTaxAnnual, taxOnFixed, estimatedTakeHomeAnnual, estimatedTakeHomeMonthly,
             inHandPct, varAt80, varAt100, varAt120, ctcProjection, effVariableHike,
         };
     }, [ctcAmount, variablePct, achievementPct, fixedHikePct, variableHikePct, useCustomVariableHike, period, periodUnit]);
@@ -235,9 +233,7 @@ export default function SalaryHikeCalculator() {
         const calcOffer = (fixed: number, varPct: number, joining: number, esop: number) => {
             const varTarget = fixed * (varPct / 100);
             const totalCTC = fixed + varTarget;
-            const basic = fixed * 0.5;
-            const pf = basic * 0.12;
-            const profTax = 2400;
+            const { basic, pf, profTax } = fixedPayDeductions(fixed);
             // Income tax (new regime, ₹75k std deduction) — without it a higher-slab offer looked better than it is
             const taxOnFixed = estimateTaxOnIncome(Math.max(0, fixed - 75000));
             const taxOnAll = estimateTaxOnIncome(Math.max(0, fixed + varTarget + joining - 75000));
@@ -301,6 +297,8 @@ export default function SalaryHikeCalculator() {
                     { label: 'Offer A Variable %', value: `${offerA_variable}%` },
                     { label: 'Offer B Fixed CTC', value: `₹${Math.round(b.fixed).toLocaleString('en-IN')}` },
                     { label: 'Offer B Variable %', value: `${offerB_variable}%` },
+                    { label: 'Offer A ESOP value (not cash, not in totals)', value: `₹${Math.round(a.esop).toLocaleString('en-IN')}` },
+                    { label: 'Offer B ESOP value (not cash, not in totals)', value: `₹${Math.round(b.esop).toLocaleString('en-IN')}` },
                 ],
                 results: [
                     { label: 'Offer A Total CTC', value: `₹${Math.round(a.totalCTC).toLocaleString('en-IN')}` },
@@ -324,6 +322,7 @@ export default function SalaryHikeCalculator() {
                 { label: 'Current Salary (Annual)', value: `₹${Math.round(result.currentAnnual).toLocaleString('en-IN')}` },
                 { label: 'Hike Percentage', value: `${result.hikePctComputed.toFixed(1)}%` },
                 { label: 'Period', value: `${period} ${periodUnit}` },
+                { label: 'Inflation (CPI) used', value: `${inflation}%` },
             ],
             results: [
                 { label: 'New Annual CTC', value: `₹${Math.round(result.newAnnual).toLocaleString('en-IN')}` },
@@ -400,7 +399,8 @@ export default function SalaryHikeCalculator() {
                     ['Total CTC', `₹${Math.round(a.totalCTC).toLocaleString('en-IN')}`, `₹${Math.round(b.totalCTC).toLocaleString('en-IN')}`],
                     ['Est. Take-Home (Monthly)', `₹${Math.round(a.takeHomeMonthly).toLocaleString('en-IN')}`, `₹${Math.round(b.takeHomeMonthly).toLocaleString('en-IN')}`],
                     ['Joining Bonus', `₹${Math.round(a.joining).toLocaleString('en-IN')}`, `₹${Math.round(b.joining).toLocaleString('en-IN')}`],
-                    ['Total Year 1 Value', `₹${Math.round(a.totalYear1).toLocaleString('en-IN')}`, `₹${Math.round(b.totalYear1).toLocaleString('en-IN')}`],
+                    ['Year 1 in hand (after tax and PF)', `₹${Math.round(a.totalYear1).toLocaleString('en-IN')}`, `₹${Math.round(b.totalYear1).toLocaleString('en-IN')}`],
+                    ['ESOP value (not cash, not in totals)', `₹${Math.round(a.esop).toLocaleString('en-IN')}`, `₹${Math.round(b.esop).toLocaleString('en-IN')}`],
                 ],
                 filename: `FinCalix_OfferComparison_${tag}`,
             };
@@ -413,6 +413,7 @@ export default function SalaryHikeCalculator() {
             inputs: [
                 { label: 'Current Annual Salary', value: `₹${Math.round(result.currentAnnual).toLocaleString('en-IN')}` },
                 { label: 'Hike Percentage', value: `${result.hikePctComputed.toFixed(1)}%` },
+                { label: 'Inflation (CPI) used', value: `${inflation}%` },
             ],
             results: [
                 { label: 'New Annual CTC', value: `₹${Math.round(result.newAnnual).toLocaleString('en-IN')}` },
@@ -432,26 +433,73 @@ export default function SalaryHikeCalculator() {
         await exportToExcel(config);
     };
 
+    // Every input of the current mode, with the mode itself: what history and Save store, and what
+    // reopening a saved item (?saved=<id>) puts back. Keys stay stable; older saves are read below.
+    const savedInputs = useMemo<Record<string, unknown>>(() => (
+        mode === 'ctcBreakdown'
+            ? { mode, ctcAmount, variablePct, achievementPct, fixedHikePct, variableHikePct, useCustomVariableHike, period, periodUnit }
+            : mode === 'compare'
+                ? { mode, offerA_salary, offerA_variable, offerA_joining, offerA_esop, offerB_salary, offerB_variable, offerB_joining, offerB_esop }
+                : mode === 'findHike'
+                    ? { mode, currentSalary, newSalaryInput, period, periodUnit, inflation }
+                    : { mode, currentSalary, hikePct, period, periodUnit, inflation }
+    ), [mode, ctcAmount, variablePct, achievementPct, fixedHikePct, variableHikePct, useCustomVariableHike, period, periodUnit, offerA_salary, offerA_variable, offerA_joining, offerA_esop, offerB_salary, offerB_variable, offerB_joining, offerB_esop, currentSalary, newSalaryInput, hikePct, inflation]);
+
+    useSavedPrefill('salary-hike', (v) => {
+        // Saves from before 29 Nov 2026 carry no mode: their keys tell which mode they came from.
+        const m = (['findSalary', 'findHike', 'ctcBreakdown', 'compare'] as const).find((x) => x === v.mode)
+            ?? (v.ctcAmount !== undefined ? 'ctcBreakdown' : v.offerA_salary !== undefined ? 'compare' : 'findSalary');
+        setMode(m);
+        setIsSaved(false);
+        if (m === 'ctcBreakdown') {
+            setCtcAmount(savedNumber(v.ctcAmount, ctcAmount)); setVariablePct(savedNumber(v.variablePct, variablePct));
+            setAchievementPct(savedNumber(v.achievementPct, achievementPct)); setFixedHikePct(savedNumber(v.fixedHikePct, fixedHikePct));
+            setVariableHikePct(savedNumber(v.variableHikePct, variableHikePct)); setUseCustomVariableHike(v.useCustomVariableHike === true);
+        } else if (m === 'compare') {
+            setOfferA_salary(savedNumber(v.offerA_salary, offerA_salary)); setOfferA_variable(savedNumber(v.offerA_variable, offerA_variable));
+            setOfferA_joining(savedNumber(v.offerA_joining, offerA_joining)); setOfferA_esop(savedNumber(v.offerA_esop, offerA_esop));
+            setOfferB_salary(savedNumber(v.offerB_salary, offerB_salary)); setOfferB_variable(savedNumber(v.offerB_variable, offerB_variable));
+            setOfferB_joining(savedNumber(v.offerB_joining, offerB_joining)); setOfferB_esop(savedNumber(v.offerB_esop, offerB_esop));
+        } else {
+            const cur = savedNumber(v.currentSalary, currentSalary);
+            setCurrentSalary(cur);
+            if (m === 'findHike') setNewSalaryInput(savedNumber(v.newSalaryInput, cur * (1 + savedNumber(v.hikePct, 0) / 100)));
+            else setHikePct(savedNumber(v.hikePct, hikePct));
+            if (typeof v.inflation === 'number') setInflation(v.inflation);
+        }
+        if (typeof v.period === 'number') setPeriod(v.period);
+        if (v.periodUnit === 'months' || v.periodUnit === 'years') setPeriodUnit(v.periodUnit);
+    });
+
+    // The results stored with an entry: a few named figures per mode, each with its label (SAVED_LABELS), so
+    // the Saved card names every figure as this screen does (a comparison stores both offers).
+    const savedResults = useMemo<Record<string, number | undefined>>(() => (
+        mode === 'ctcBreakdown'
+            ? { primary: ctcResult.newCTC, newCTC: ctcResult.newCTC, newFixed: ctcResult.newFixed, estimatedTakeHomeMonthly: ctcResult.estimatedTakeHomeMonthly }
+            : mode === 'compare'
+                ? { primary: compareResult.a.totalCTC, offerATotalCTC: compareResult.a.totalCTC, offerBTotalCTC: compareResult.b.totalCTC, offerAYear1: compareResult.a.totalYear1, offerBYear1: compareResult.b.totalYear1 }
+                : mode === 'findHike'
+                    ? { primary: result.hikePctComputed, hikeAmount: result.hikeAmount, newMonthly: result.newMonthly, netTakeHomeIncrease: result.netTakeHomeIncrease }
+                    : { primary: result.newSalary, newSalary: result.newSalary, hikeAmount: result.hikeAmount, newMonthly: result.newMonthly, netTakeHomeIncrease: result.netTakeHomeIncrease }
+    ), [mode, ctcResult, compareResult, result]);
+    // Find Hike % gives a percentage: the Saved and History cards write the headline as one.
+    const savedMeta = { calculatorId: 'salary-hike', labels: SAVED_LABELS, ...(mode === 'findHike' ? { primaryFormat: 'pct' as const } : {}) };
+
     useEffect(() => {
         const timer = setTimeout(() => {
             addHistory({
                 id: `SalaryHike-${Date.now()}`,
+                ...savedMeta,
                 calculatorType: 'Salary Hike Calculator',
-                inputValues: mode === 'ctcBreakdown'
-                    ? { ctcAmount, variablePct, achievementPct, fixedHikePct, mode }
-                    : mode === 'compare'
-                        ? { offerA_salary, offerB_salary, mode }
-                        : { currentSalary, hikePct: mode === 'findHike' ? result.hikePctComputed : hikePct, period, periodUnit, mode },
-                resultValues: mode === 'ctcBreakdown'
-                    ? { primary: ctcResult.newCTC, ...ctcResult }
-                    : mode === 'compare'
-                        ? { primary: compareResult.a.totalCTC }
-                        : { primary: result.newSalary, ...result },
+                inputValues: savedInputs,
+                resultValues: savedResults,
                 timestamp: Date.now(),
             });
         }, 1000);
         return () => clearTimeout(timer);
-    }, [currentSalary, hikePct, newSalaryInput, period, periodUnit, mode, result.newSalary, ctcAmount, variablePct, achievementPct, fixedHikePct, ctcResult.newCTC, offerA_salary, offerB_salary, compareResult.a.totalCTC, addHistory]);
+        // savedMeta follows the mode, which is in savedInputs
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [savedInputs, savedResults, addHistory]);
 
     useEffect(() => {
         try {
@@ -466,17 +514,10 @@ export default function SalaryHikeCalculator() {
         const calcId = `SalaryHike-Save-${Date.now()}`;
         addSaved({
             id: calcId,
+            ...savedMeta,
             calculatorType: 'Salary Hike Calculator',
-            inputValues: mode === 'ctcBreakdown'
-                ? { ctcAmount, variablePct, achievementPct, fixedHikePct, mode }
-                : mode === 'compare'
-                    ? { offerA_salary, offerB_salary, mode }
-                    : { currentSalary, hikePct: mode === 'findHike' ? result.hikePctComputed : hikePct, period, periodUnit },
-            resultValues: mode === 'ctcBreakdown'
-                ? { primary: ctcResult.newCTC, ...ctcResult }
-                : mode === 'compare'
-                    ? { primary: compareResult.a.totalCTC }
-                    : { primary: result.newSalary, ...result },
+            inputValues: savedInputs,
+            resultValues: savedResults,
             timestamp: Date.now(),
         });
         setIsSaved(true);
@@ -484,21 +525,19 @@ export default function SalaryHikeCalculator() {
     };
 
     const handleRemove = () => {
-        if (lastSavedId) {
-            removeSaved(lastSavedId);
+        // The save made just now, or an earlier save with exactly these inputs (the screen then also shows "Saved").
+        const id = lastSavedId ?? savedCalculations.find((s) =>
+            (s.calculatorId === 'salary-hike' || s.calculatorType === 'Salary Hike Calculator') && JSON.stringify(s.inputValues) === JSON.stringify(savedInputs))?.id;
+        if (id) {
+            removeSaved(id);
             setLastSavedId(null);
             setIsSaved(false);
         }
     };
 
-    const isAlreadySaved = useMemo(() => {
-        const key = mode === 'ctcBreakdown'
-            ? { ctcAmount, variablePct, achievementPct, fixedHikePct, mode }
-            : mode === 'compare'
-                ? { offerA_salary, offerB_salary, mode }
-                : { currentSalary, hikePct: mode === 'findHike' ? result.hikePctComputed : hikePct, period, periodUnit };
-        return savedCalculations.some(s => s.calculatorType === 'Salary Hike Calculator' && JSON.stringify(s.inputValues) === JSON.stringify(key));
-    }, [savedCalculations, currentSalary, hikePct, period, periodUnit, mode, result.hikePctComputed, ctcAmount, variablePct, achievementPct, fixedHikePct, offerA_salary, offerB_salary]);
+    const isAlreadySaved = useMemo(() => savedCalculations.some((s) =>
+        (s.calculatorId === 'salary-hike' || s.calculatorType === 'Salary Hike Calculator') && JSON.stringify(s.inputValues) === JSON.stringify(savedInputs),
+    ), [savedCalculations, savedInputs]);
 
     const modeOptions: { key: 'findHike' | 'findSalary' | 'ctcBreakdown' | 'compare'; label: string }[] = [
         { key: 'findSalary', label: t('sh.findNewSalary') },
@@ -507,19 +546,13 @@ export default function SalaryHikeCalculator() {
         { key: 'compare', label: t('sh.compareOffers') },
     ];
 
-    const benchmarkItem = INDUSTRY_BENCHMARKS.find(b => b.name === selectedIndustry) || INDUSTRY_BENCHMARKS[INDUSTRY_BENCHMARKS.length - 1];
-    const benchColor =
-        result.hikePctComputed >= benchmarkItem.top * 0.8 ? 'text-brand-green' :
-        result.hikePctComputed >= benchmarkItem.avg ? 'text-brand-blue' :
-        result.hikePctComputed >= benchmarkItem.avg * 0.7 ? 'text-amber-500' : 'text-red-400';
-
     return (
         <div className="min-h-dvh bg-white dark:bg-background animate-fade-in">
             {/* Header */}
             <div className="sticky top-0 z-10 bg-white dark:bg-background px-4 pt-14 pb-3 border-b border-slate-200 dark:border-border">
                 <div className="flex items-center justify-between">
                     <div className="flex items-center gap-3">
-                        <button onClick={() => navigate(-1)} className="p-2 rounded-xl bg-slate-100 dark:bg-card border border-slate-200 dark:border-border">
+                        <button onClick={() => navigate(-1)} aria-label={t('common.back')} className="p-2 rounded-xl bg-slate-100 dark:bg-card border border-slate-200 dark:border-border">
                             <ArrowLeft size={18} className="text-muted-foreground dark:text-muted-foreground" />
                         </button>
                         <div>
@@ -528,10 +561,11 @@ export default function SalaryHikeCalculator() {
                         </div>
                     </div>
                     <div className="flex gap-2">
-                        <button onClick={() => setShowInfo(true)} className="p-2 rounded-xl bg-slate-100 dark:bg-card border border-slate-200 dark:border-border">
+                        <button onClick={() => setShowInfo(true)} aria-label={t('sh.aboutCalculator')} className="p-2 rounded-xl bg-slate-100 dark:bg-card border border-slate-200 dark:border-border">
                             <Info size={16} className="text-muted-foreground" />
                         </button>
                         <button
+                            aria-label={t('common.share')}
                             className="p-2 rounded-xl bg-slate-100 dark:bg-card border border-slate-200 dark:border-border"
                             onClick={() => nativeShare(t('sh.title'), t('sh.shareText', { hikePct: result.hikePctComputed.toFixed(1), newSalary: formatINR(result.newSalary) }))}
                         >
@@ -597,22 +631,6 @@ export default function SalaryHikeCalculator() {
                                     helperText={t('sh.hikePctRange')}
                                 />
                             )}
-
-                            {/* Industry selector */}
-                            <div className="rounded-2xl bg-white dark:bg-card border border-slate-200 dark:border-border p-4">
-                                <p className="text-xs font-semibold text-muted-foreground mb-2">{t('sh.yourIndustry')}</p>
-                                <div className="flex flex-wrap gap-1.5">
-                                    {INDUSTRY_BENCHMARKS.map(b => (
-                                        <button
-                                            key={b.name}
-                                            onClick={() => setSelectedIndustry(b.name)}
-                                            className={`px-2.5 py-1 rounded-full text-[10px] font-semibold transition-all ${selectedIndustry === b.name ? 'bg-brand-green text-white' : 'bg-slate-100 dark:bg-slate-800 text-muted-foreground'}`}
-                                        >
-                                            {t(`sh.${b.i18nKey}`)}
-                                        </button>
-                                    ))}
-                                </div>
-                            </div>
 
                             <div>
                                 <div className="flex rounded-xl bg-slate-100 dark:bg-card border border-slate-200 dark:border-border p-1 mb-2">
@@ -702,11 +720,63 @@ export default function SalaryHikeCalculator() {
                             </div>
                         </motion.div>
 
+                        {/* Projection over the period asked for above: the same hike once a year. */}
+                        <div className="rounded-2xl bg-white dark:bg-card border border-slate-200 dark:border-border mb-4 overflow-hidden">
+                            <div className="px-4 py-3 border-b border-slate-100 dark:border-border">
+                                <p className="text-sm font-bold text-slate-900 dark:text-foreground">{t('sh.salaryProjectionTitle')}</p>
+                                <p className="text-[10px] text-muted-foreground mt-0.5">{t('sh.salaryProjectionNote', { pct: result.hikePctComputed.toFixed(2) })}</p>
+                            </div>
+                            {result.yearRows.length > 0 && (
+                                <div className="px-4 pt-3 flex items-center justify-between gap-3">
+                                    <span className="text-muted-foreground text-xs">{t('sh.salaryInYear', { n: result.yearRows[result.yearRows.length - 1].year })}</span>
+                                    <span className="font-bold text-sm text-brand-blue">{formatINR(result.yearRows[result.yearRows.length - 1].annual)}</span>
+                                </div>
+                            )}
+                            {result.yearRows.length > 0 && (
+                                <div className="px-4 pb-3 pt-2 flex items-center justify-between gap-3 border-b border-slate-100 dark:border-border">
+                                    <span className="text-muted-foreground text-xs">{t('sh.totalEarnedPeriod')}</span>
+                                    <span className="font-bold text-sm text-slate-900 dark:text-foreground">{formatINR(result.yearRows[result.yearRows.length - 1].earned)}</span>
+                                </div>
+                            )}
+                            <div className="overflow-x-auto">
+                                <table className="w-full text-xs">
+                                    <thead>
+                                        <tr className="bg-slate-50 dark:bg-slate-800/50">
+                                            {[t('sh.year'), t('sh.annualSalaryCol'), t('sh.earnedSoFar')].map((h, idx) => (
+                                                <th key={h} className={`px-3 py-2 ${idx === 0 ? 'text-left' : 'text-right'} text-muted-foreground font-semibold`}>{h}</th>
+                                            ))}
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {result.yearRows.map((row) => (
+                                            <tr key={row.year} className="border-t border-slate-50 dark:border-slate-800">
+                                                <td className="px-3 py-2 font-semibold text-slate-700 dark:text-foreground">{t('sh.yr')} {row.year}{row.months < 12 ? ` (${row.months} ${t('sh.months')})` : ''}</td>
+                                                <td className="px-3 py-2 text-right text-slate-600 dark:text-slate-300">{formatINR(row.annual)}</td>
+                                                <td className="px-3 py-2 text-right text-slate-700 dark:text-foreground font-medium">{formatINR(row.earned)}</td>
+                                            </tr>
+                                        ))}
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+
                         {/* Real Hike vs Inflation */}
                         <div className={`rounded-2xl border mb-4 p-4 ${result.beatsInflation ? 'bg-brand-green/5 border-brand-green/20' : 'bg-amber-500/5 border-amber-500/20'}`}>
                             <div className="flex items-center gap-2 mb-2">
                                 <TrendingUp size={15} className={result.beatsInflation ? 'text-brand-green' : 'text-amber-500'} />
                                 <p className="text-xs font-bold text-slate-700 dark:text-foreground">{t('sh.realHikeVsInflation')}</p>
+                            </div>
+                            <div className="mb-3">
+                                <NumberInput
+                                    label={t('sh.inflationCpiAsOf', { date: inflationMonth })}
+                                    value={inflation}
+                                    onChange={setInflation}
+                                    min={-5}
+                                    max={30}
+                                    suffix="%"
+                                    step={0.1}
+                                    helperText={t('sh.inflationSource')}
+                                />
                             </div>
                             <div className="grid grid-cols-3 gap-2 mb-2">
                                 <div className="text-center">
@@ -714,8 +784,8 @@ export default function SalaryHikeCalculator() {
                                     <p className="font-bold text-sm text-slate-800 dark:text-foreground">{result.hikePctComputed.toFixed(1)}%</p>
                                 </div>
                                 <div className="text-center">
-                                    <p className="text-[10px] text-muted-foreground">{t('sh.indiaInflation')}</p>
-                                    <p className="font-bold text-sm text-amber-500">{INDIA_INFLATION}%</p>
+                                    <p className="text-[10px] text-muted-foreground">{t('sh.inflation')}</p>
+                                    <p className="font-bold text-sm text-amber-500">{inflation}%</p>
                                 </div>
                                 <div className="text-center">
                                     <p className="text-[10px] text-muted-foreground">{t('sh.realHike')}</p>
@@ -724,39 +794,9 @@ export default function SalaryHikeCalculator() {
                             </div>
                             <p className="text-[10px] text-muted-foreground">
                                 {result.beatsInflation
-                                    ? `✓ ${t('sh.hikeBeatsInflation', { diff: (result.hikePctComputed - INDIA_INFLATION).toFixed(1) })}`
-                                    : `⚠ ${t('sh.hikeBelowInflation', { inflation: INDIA_INFLATION })}`}
+                                    ? `✓ ${t('sh.hikeBeatsInflation', { diff: (result.hikePctComputed - inflation).toFixed(1) })}`
+                                    : `⚠ ${t('sh.hikeBelowInflation', { inflation })}`}
                             </p>
-                        </div>
-
-                        {/* Industry Benchmark */}
-                        <div className="rounded-2xl bg-white dark:bg-card border border-slate-200 dark:border-border mb-4 p-4">
-                            <div className="flex items-center gap-2 mb-3">
-                                <AlertCircle size={15} className="text-brand-blue" />
-                                <p className="text-xs font-bold text-slate-700 dark:text-foreground">{t('sh.industryBenchmark')} — {t(`sh.${benchmarkItem.i18nKey}`)}</p>
-                            </div>
-                            <div className="grid grid-cols-3 gap-2 mb-3">
-                                <div className="text-center bg-slate-50 dark:bg-slate-800/50 rounded-xl p-2">
-                                    <p className="text-[10px] text-muted-foreground">{t('sh.yourHike')}</p>
-                                    <p className={`font-bold text-sm ${benchColor}`}>{result.hikePctComputed.toFixed(1)}%</p>
-                                </div>
-                                <div className="text-center bg-slate-50 dark:bg-slate-800/50 rounded-xl p-2">
-                                    <p className="text-[10px] text-muted-foreground">{t('sh.avgHike')}</p>
-                                    <p className="font-bold text-sm text-slate-700 dark:text-foreground">{benchmarkItem.avg}%</p>
-                                </div>
-                                <div className="text-center bg-slate-50 dark:bg-slate-800/50 rounded-xl p-2">
-                                    <p className="text-[10px] text-muted-foreground">{t('sh.topPerformer')}</p>
-                                    <p className="font-bold text-sm text-brand-blue">{benchmarkItem.top}%</p>
-                                </div>
-                            </div>
-                            <div className={`px-3 py-2 rounded-xl text-center text-xs font-semibold ${
-                                result.hikePctComputed >= benchmarkItem.top * 0.8 ? 'bg-brand-green/10 text-brand-green' :
-                                result.hikePctComputed >= benchmarkItem.avg ? 'bg-brand-blue/10 text-brand-blue' :
-                                'bg-amber-500/10 text-amber-600'
-                            }`}>
-                                {result.benchStatus}
-                            </div>
-                            <p className="text-[10px] text-muted-foreground mt-2">{t('sh.benchmarkSource')}</p>
                         </div>
 
                         {/* Tax Impact */}
@@ -935,6 +975,10 @@ export default function SalaryHikeCalculator() {
                                         <span className="text-muted-foreground text-xs">{t('sh.professionalTax')}</span>
                                         <span className="font-semibold text-sm text-red-400">-{formatINR(ctcResult.profTaxAnnual)}/{t('sh.yr')}</span>
                                     </div>
+                                    <div className="flex items-center justify-between">
+                                        <span className="text-muted-foreground text-xs">{t('sh.incomeTaxNewRegime')}</span>
+                                        <span className="font-semibold text-sm text-red-400">-{formatINR(ctcResult.taxOnFixed)}/{t('sh.yr')}</span>
+                                    </div>
                                     <div className="flex items-center justify-between border-t border-slate-100 dark:border-border pt-2 mt-1">
                                         <span className="text-slate-700 dark:text-foreground text-xs font-bold">{t('sh.estTakeHomeAnnual')}</span>
                                         <span className="font-bold text-sm text-brand-green">{formatINR(ctcResult.estimatedTakeHomeAnnual)}</span>
@@ -944,13 +988,14 @@ export default function SalaryHikeCalculator() {
                                         <span className="font-bold text-sm text-brand-green">{formatINR(ctcResult.estimatedTakeHomeMonthly)}</span>
                                     </div>
                                 </div>
-                                <p className="text-[10px] text-muted-foreground mt-2 italic">{t('sh.takeHomeDisclaimer')}</p>
+                                <p className="text-[10px] text-muted-foreground mt-2" data-split-assumption>{t('sh.splitAssumption')}</p>
+                                <p className="text-[10px] text-muted-foreground mt-1 italic">{t('sh.takeHomeDisclaimer')}</p>
                             </div>
 
                             <div className="px-5 pt-4 pb-4">
                                 <p className="text-xs font-bold text-slate-500 dark:text-muted-foreground uppercase tracking-wider mb-2.5">{t('sh.variablePayAchievementScenarios')}</p>
                                 <div className="p-3 rounded-xl bg-brand-blue/5 border border-brand-blue/15 text-xs text-muted-foreground leading-relaxed mb-3">
-                                    {t('sh.varPayTargetIs')} <span className="font-semibold text-slate-800 dark:text-foreground">{formatINR(ctcResult.currentVariableTarget)}/{t('sh.yearUnit')}</span>.{' '}
+                                    {t('sh.newVarPayTargetIs')} <span className="font-semibold text-slate-800 dark:text-foreground">{formatINR(ctcResult.newVariableTarget)}/{t('sh.yearUnit')}</span>.{' '}
                                     {t('sh.at')} <span className="text-amber-500 font-semibold">80%</span> {t('sh.youReceive')} <span className="font-semibold text-slate-800 dark:text-foreground">{formatINR(ctcResult.varAt80)}</span>.{' '}
                                     {t('sh.at')} <span className="text-brand-green font-semibold">100%</span> {t('sh.youReceive')} <span className="font-semibold text-slate-800 dark:text-foreground">{formatINR(ctcResult.varAt100)}</span>.{' '}
                                     {t('sh.at')} <span className="text-brand-blue font-semibold">{t('sh.stretchPct', { pct: '120' })}</span> {t('sh.youReceive')} <span className="font-semibold text-slate-800 dark:text-foreground">{formatINR(ctcResult.varAt120)}</span>.
@@ -1044,16 +1089,18 @@ export default function SalaryHikeCalculator() {
                                             { label: t('sh.estTakeHomePerMo'), a: compareResult.a.takeHomeMonthly, b: compareResult.b.takeHomeMonthly },
                                             { label: t('sh.joiningBonus'), a: compareResult.a.joining, b: compareResult.b.joining },
                                             { label: t('sh.totalYear1Value'), a: compareResult.a.totalYear1, b: compareResult.b.totalYear1, bold: true },
-                                        ].map(row => {
-                                            const aWins = row.a >= row.b;
+                                            // ESOPs are shown for reference only: not cash, not in any total or verdict.
+                                            { label: t('sh.esopRow'), a: compareResult.a.esop, b: compareResult.b.esop, noWinner: true },
+                                        ].map((row: { label: string; a: number; b: number; bold?: boolean; noWinner?: boolean }) => {
+                                            const aWins = row.noWinner ? false : row.a >= row.b;
                                             return (
                                                 <tr key={row.label} className="border-t border-slate-50 dark:border-slate-800">
                                                     <td className={`px-3 py-2.5 text-muted-foreground ${row.bold ? 'font-bold text-slate-700 dark:text-foreground' : ''}`}>{row.label}</td>
                                                     <td className={`px-3 py-2.5 text-right font-${row.bold ? 'bold' : 'semibold'} ${aWins ? 'text-brand-green' : 'text-slate-500 dark:text-slate-400'}`}>
                                                         {formatINR(row.a)}{aWins && row.a !== row.b ? ' ✓' : ''}
                                                     </td>
-                                                    <td className={`px-3 py-2.5 text-right font-${row.bold ? 'bold' : 'semibold'} ${!aWins ? 'text-brand-blue' : 'text-slate-500 dark:text-slate-400'}`}>
-                                                        {formatINR(row.b)}{!aWins && row.a !== row.b ? ' ✓' : ''}
+                                                    <td className={`px-3 py-2.5 text-right font-${row.bold ? 'bold' : 'semibold'} ${!aWins && !row.noWinner ? 'text-brand-blue' : 'text-slate-500 dark:text-slate-400'}`}>
+                                                        {formatINR(row.b)}{!aWins && !row.noWinner && row.a !== row.b ? ' ✓' : ''}
                                                     </td>
                                                 </tr>
                                             );
@@ -1078,7 +1125,8 @@ export default function SalaryHikeCalculator() {
                                     </div>
                                 ))}
                             </div>
-                            <p className="text-[10px] text-muted-foreground mt-3 italic">{t('sh.compareDisclaimer')}</p>
+                            <p className="text-[10px] text-muted-foreground mt-3" data-split-assumption>{t('sh.splitAssumption')}</p>
+                            <p className="text-[10px] text-muted-foreground mt-1 italic">{t('sh.compareDisclaimer')}</p>
                         </div>
                     </>
                 )}
@@ -1089,7 +1137,7 @@ export default function SalaryHikeCalculator() {
                         <div className="flex-1 py-3 rounded-2xl text-sm font-bold flex items-center justify-center gap-2 bg-emerald-500/10 text-emerald-500 border border-emerald-500/20">
                             <Check size={16} /> {t('sh.saved')}
                         </div>
-                        <button onClick={handleRemove}
+                        <button onClick={() => setAskRemove(true)} aria-label={t('common.remove')}
                             className="px-4 py-3 rounded-2xl text-sm font-bold flex items-center justify-center gap-2 bg-red-500/10 text-red-500 border border-red-500/20 transition-all active:scale-95">
                             <Trash2 size={16} />
                         </button>
@@ -1120,6 +1168,8 @@ export default function SalaryHikeCalculator() {
                 </div>
 
                 <CalculatorInfoModal isOpen={showInfo} onClose={() => setShowInfo(false)} calculatorTitle={t('sh.title')} />
+                {/* The bin removes a saved calculation: it asks first, Cancel keeps it. */}
+                <RemoveSavedSheet open={askRemove} name={t('sh.title')} onConfirm={() => { setAskRemove(false); handleRemove(); }} onCancel={() => setAskRemove(false)} />
 
                 <div className="mt-8">
                     <DisclaimerComponent module="general" />

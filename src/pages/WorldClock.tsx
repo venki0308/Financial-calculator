@@ -3,12 +3,12 @@ import { useCalculatedEvent } from '../lib/analytics';
 import { useState, useEffect, useMemo, useRef, memo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { ArrowLeft, Plus, X, Search, ChevronLeft, Sun, Sunrise, MapPin, DollarSign, Globe, ArrowRightLeft, Clock } from 'lucide-react';
+import { ArrowLeft, Plus, X, Search, ChevronLeft, MapPin, DollarSign, Globe, ArrowRightLeft, Clock } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import BottomSheet from '../components/BottomSheet';
 import DisclaimerComponent from '../components/DisclaimerComponent';
 
-import { getCountryMeta, getSunTimes } from '../data/countryData';
+import { getCountryMeta } from '../data/countryData';
 import { WORLD_TIMEZONES, POPULAR_IANA, TimezoneInfo } from '../data/timezones';
 import { getWorldClockExtras } from '../data/worldClockCurrencies';
 import { uiLocale } from '../utils/uiLocale';
@@ -524,7 +524,7 @@ function CompareView() {
                                 <div className="flex-1 flex flex-col items-center bg-muted/40 rounded-2xl p-3 border border-border">
                                     <span className="text-[9px] text-muted-foreground font-bold uppercase tracking-wider mb-1">{t('worldClock.hour')}</span>
                                     <div className="flex items-center gap-1">
-                                        <button onClick={() => setInputHour(h => (h - 1 + 24) % 24)}
+                                        <button onClick={() => setInputHour(h => (h - 1 + 24) % 24)} aria-label={t('worldClock.hourDown')}
                                             className="w-7 h-7 rounded-lg bg-muted flex items-center justify-center text-muted-foreground font-bold text-lg hover:bg-muted/70 transition-colors">−</button>
                                         <input
                                             type="number"
@@ -532,7 +532,7 @@ function CompareView() {
                                             onChange={e => setInputHour(Math.max(0, Math.min(23, parseInt(e.target.value) || 0)))}
                                             className="w-16 text-center bg-transparent text-3xl font-mono text-foreground font-black outline-none"
                                         />
-                                        <button onClick={() => setInputHour(h => (h + 1) % 24)}
+                                        <button onClick={() => setInputHour(h => (h + 1) % 24)} aria-label={t('worldClock.hourUp')}
                                             className="w-7 h-7 rounded-lg bg-muted flex items-center justify-center text-muted-foreground font-bold text-lg hover:bg-muted/70 transition-colors">+</button>
                                     </div>
                                 </div>
@@ -540,7 +540,7 @@ function CompareView() {
                                 <div className="flex-1 flex flex-col items-center bg-muted/40 rounded-2xl p-3 border border-border">
                                     <span className="text-[9px] text-muted-foreground font-bold uppercase tracking-wider mb-1">{t('worldClock.minute')}</span>
                                     <div className="flex items-center gap-1">
-                                        <button onClick={() => setInputMin(m => (m - 1 + 60) % 60)}
+                                        <button onClick={() => setInputMin(m => (m - 1 + 60) % 60)} aria-label={t('worldClock.minDown')}
                                             className="w-7 h-7 rounded-lg bg-muted flex items-center justify-center text-muted-foreground font-bold text-lg hover:bg-muted/70 transition-colors">−</button>
                                         <input
                                             type="number"
@@ -548,7 +548,7 @@ function CompareView() {
                                             onChange={e => setInputMin(Math.max(0, Math.min(59, parseInt(e.target.value) || 0)))}
                                             className="w-16 text-center bg-transparent text-3xl font-mono text-foreground font-black outline-none"
                                         />
-                                        <button onClick={() => setInputMin(m => (m + 1) % 60)}
+                                        <button onClick={() => setInputMin(m => (m + 1) % 60)} aria-label={t('worldClock.minUp')}
                                             className="w-7 h-7 rounded-lg bg-muted flex items-center justify-center text-muted-foreground font-bold text-lg hover:bg-muted/70 transition-colors">+</button>
                                     </div>
                                 </div>
@@ -641,12 +641,13 @@ function CompareView() {
                                         <span className="text-emerald-100 text-[11px] font-bold">{formatUtcOffset(res.dst.offset)}</span>
                                         <button
                                             onClick={() => { setEditingTargetIdx(idx); setShowTgtPicker(true); }}
+                                            aria-label={t('worldClock.changeCity')}
                                             className="p-1 rounded-lg bg-white/10 hover:bg-white/20 transition-colors"
                                         >
                                             <Search size={10} className="text-white" />
                                         </button>
                                         {targetTZs.length > 1 && (
-                                            <button onClick={() => removeTarget(idx)}
+                                            <button onClick={() => removeTarget(idx)} aria-label={t('worldClock.removeCity')}
                                                 className="p-1 rounded-lg bg-white/10 hover:bg-red-500/40 transition-colors">
                                                 <X size={10} className="text-white" />
                                             </button>
@@ -965,7 +966,6 @@ function CityDetailView({ clock, onBack }: { clock: SavedClock; onBack: () => vo
     const now = useSharedTime();
     const td = getTimeData(clock.timezone, now);
     const meta = getCountryMeta(clock.timezone);
-    const sun = getSunTimes(clock.timezone, now);
     const extras = getWorldClockExtras(meta.countryCode);
     const offsetLabel = formatUtcOffset(td.offsetStr);
     const deviceLabel = getDeviceZoneLabel(now);
@@ -985,7 +985,7 @@ function CityDetailView({ clock, onBack }: { clock: SavedClock; onBack: () => vo
         >
             <div className="sticky top-0 z-10 bg-background  px-4 pt-14 pb-3 border-b border-border">
                 <div className="flex items-center gap-3">
-                    <button onClick={onBack} className="p-2 rounded-xl bg-card border border-border text-muted-foreground">
+                    <button onClick={onBack} aria-label={t('common.back')} className="p-2 rounded-xl bg-card border border-border text-muted-foreground">
                         <ChevronLeft size={18} />
                     </button>
                     <h2 className="text-base font-bold text-foreground">{t('worldClock.details')}</h2>
@@ -1022,23 +1022,8 @@ function CityDetailView({ clock, onBack }: { clock: SavedClock; onBack: () => vo
                     </div>
                 </div>
 
-                {/* Sunrise/Sunset */}
-                <div className="grid grid-cols-2 gap-3">
-                    <div className="rounded-2xl bg-amber-500/10 border border-amber-500/20 p-4">
-                        <div className="flex items-center gap-2 mb-1">
-                            <Sunrise size={14} className="text-amber-500" />
-                            <p className="text-amber-600 dark:text-amber-400 text-[10px] font-bold uppercase">{t('worldClock.sunrise')}</p>
-                        </div>
-                        <p className="text-foreground font-bold text-lg">{sun.sunrise}</p>
-                    </div>
-                    <div className="rounded-2xl bg-orange-500/10 border border-orange-500/20 p-4">
-                        <div className="flex items-center gap-2 mb-1">
-                            <Sun size={14} className="text-orange-500" />
-                            <p className="text-orange-600 dark:text-orange-400 text-[10px] font-bold uppercase">{t('worldClock.sunset')}</p>
-                        </div>
-                        <p className="text-foreground font-bold text-lg">{sun.sunset}</p>
-                    </div>
-                </div>
+                {/* No sunrise/sunset cards: the app knows a city's time zone, not where the city is, and one
+                    zone covers cities far apart (Kolkata / Mumbai / Delhi), so any time shown would be a guess. */}
 
                 {/* Economic Info — currency card with symbol + name + ISO code,
                     plus a graceful fallback when no data is available. */}
@@ -1222,6 +1207,9 @@ const LiveClockCard = memo(function LiveClockCard({ clock, index, onDetail, onRe
             transition={{ delay: index * 0.04 }}
             className="relative rounded-2xl overflow-hidden shadow-md cursor-pointer active:scale-[0.98] transition-transform select-none border border-border bg-card"
             onClick={onDetail}
+            role="button"
+            tabIndex={0}
+            onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onDetail(); } }}
         >
             {/* Day / dawn-dusk / night accent strip on the left edge. */}
             <div className="absolute left-0 top-0 bottom-0 w-1" style={{ backgroundColor: accentColor }} />
@@ -1267,6 +1255,7 @@ const LiveClockCard = memo(function LiveClockCard({ clock, index, onDetail, onRe
                     {!clock.isPinned && (
                         <button
                             onClick={(e) => { e.stopPropagation(); onRemove(); }}
+                            aria-label={t('worldClock.removeCity')}
                             className="mt-1 p-1 rounded-lg bg-card border border-border hover:bg-muted transition-colors"
                         >
                             <X size={12} className="text-muted-foreground" />
@@ -1471,6 +1460,7 @@ export default function WorldClock() {
                 <div className="flex items-center gap-3 mb-3">
                     <button
                         onClick={() => view === 'compare' ? setView('clocks') : navigate(-1)}
+                        aria-label={t('common.back')}
                         className="p-2 rounded-xl bg-card border border-border text-muted-foreground"
                     >
                         <ArrowLeft size={18} />
@@ -1575,7 +1565,7 @@ export default function WorldClock() {
                                             : t('worldClock.countriesAvailable', { count: WORLD_TIMEZONES.length })}
                                     </p>
                                 </div>
-                                <button onClick={() => { setShowAddPanel(false); setSearchQuery(''); }}
+                                <button onClick={() => { setShowAddPanel(false); setSearchQuery(''); }} aria-label={t('common.close')}
                                     className="p-2 rounded-xl bg-muted text-muted-foreground">
                                     <X size={18} />
                                 </button>
@@ -1593,7 +1583,7 @@ export default function WorldClock() {
                                         className="w-full bg-background border border-border rounded-xl py-3 pl-11 pr-10 text-sm text-foreground outline-none focus:border-primary transition-colors"
                                     />
                                     {searchQuery && (
-                                        <button onClick={() => setSearchQuery('')} className="absolute inset-y-0 my-auto right-4 text-muted-foreground">
+                                        <button onClick={() => setSearchQuery('')} aria-label={t('common.clear')} className="absolute inset-y-0 my-auto right-4 text-muted-foreground">
                                             <X size={14} />
                                         </button>
                                     )}

@@ -5,6 +5,7 @@
  * 2019 paras 8 and 10 to that schedule. Rate history: NSI table. Facts: verified-facts-deposits.md.
  */
 import { SMALL_SAVINGS } from '../../../data/rateEnvironment';
+import { calculatePpfStatus } from '../../../utils/investmentStatusEngine';
 import { ppfSchedule } from '../math-deposits';
 import { ssyProjection } from '../math';
 import { amt, inr } from '../fmt';
@@ -21,6 +22,14 @@ const RATE = SMALL_SAVINGS.rates.ppf;          // 7.1
 const MAX = 150000;
 const full = ppfSchedule(MAX, 1, RATE, 15);
 const maturity = full[14].closing;
+/** Maturity date by the app's PPF tracker rule (G4-N1): 1 April after 15 full financial years after the year of opening. */
+const fmtDay = (iso: string) => new Date(`${iso}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+const OPEN_JUNE = '2024-06-01', OPEN_MARCH = '2025-03-15';
+const matJune = fmtDay(calculatePpfStatus({ yearlyDeposit: MAX, rate: RATE, openingDate: OPEN_JUNE }).maturityDate);
+const matMarch = fmtDay(calculatePpfStatus({ yearlyDeposit: MAX, rate: RATE, openingDate: OPEN_MARCH }).maturityDate);
+const FY_COUNT = calculatePpfStatus({ yearlyDeposit: MAX, rate: RATE, openingDate: OPEN_JUNE }).totalYears;
+/** Opened by 5 April and paid in every one of those financial years. */
+const all16 = ppfSchedule(MAX, 1, RATE, FY_COUNT)[FY_COUNT - 1].closing;
 
 function Body() {
     const yearlyAmounts = [12000, 25000, 50000, 100000, 150000];
@@ -42,6 +51,19 @@ function Body() {
                     ])}
                     note="Year 1 is the financial year you open the account. A loan (years 3–6) is up to 25% of the balance at the end of the second year before; a withdrawal (from year 7, once a year) is up to 50% of the lower of the balance four years earlier or last year."
                 />
+            </Section>
+
+            <Section title="When the account matures">
+                <p>
+                    PPF counts financial years, April to March. The account matures on 1 April after 15 full financial years that follow
+                    the year you open it. So the year of opening comes on top: an account opened on {fmtDay(OPEN_JUNE)} matures on {matJune},
+                    and one opened on {fmtDay(OPEN_MARCH)} matures on {matMarch}. That is {FY_COUNT} financial years, with a deposit allowed in each.
+                </p>
+                <p>
+                    The tables on this page count 15 yearly deposits, as the FinCalix PPF calculator does. Open the account by 5 April and pay
+                    {' '}{inr(MAX)} in every one of the {FY_COUNT} financial years, and the balance on maturity is {inr(all16)} at {RATE}%. With the date
+                    you opened your account, the app’s PPF tracker shows the maturity date and counts all {FY_COUNT} years.
+                </p>
             </Section>
 
             <Section title="Maturity for different yearly amounts">
@@ -118,7 +140,7 @@ function Body() {
                 { text: `Interest for October–December 2026: ${RATE}% a year (unchanged since 1 April 2020), on the lowest balance between the 5th and month end, credited on 31 March.`, source: DEA },
                 { text: 'Loan from the 3rd to the 6th year, up to 25% of the balance at the end of the second preceding year, repayable in 36 months at 1% interest (6% if not repaid in time). One loan a year.', source: RULES },
                 { text: 'Withdrawal once a year from the 7th year, up to 50% of the lower of the balance at the end of the 4th preceding year or the preceding year.', source: RULES },
-                { text: 'Matures after 15 full financial years; can be extended with deposits in 5-year blocks or kept without deposits. Early closure after 5 years only for serious illness, higher education or change of residency, at 1% less interest.', source: RULES },
+                { text: '“Year” means the financial year. The account matures on the expiry of 15 years from the end of the year in which it was opened, so on 1 April; it can be extended with deposits in 5-year blocks or kept without deposits. Early closure after 5 years only for serious illness, higher education or change of residency, at 1% less interest.', source: RULES },
                 { text: 'Deposits count towards the ₹1.5 lakh deduction under section 123 (old regime only). NSI states that PPF interest is free from income tax.', source: SCH15 },
                 { text: 'Rate history from the National Savings Institute.', source: RATES },
             ]} />
@@ -133,7 +155,7 @@ export const ppf: FeatureDef = {
     h1: 'PPF calculator: maturity, yearly balance and withdrawal limits',
     crumb: 'PPF calculator',
     category: 'retire',
-    updated: '2026-11-17',
+    updated: '2026-11-30',
     analyticsTitle: 'Website - PPF',
     eyebrow: `Public Provident Fund · ${RATE}% for Oct–Dec 2026`,
     answer: (
@@ -149,6 +171,7 @@ export const ppf: FeatureDef = {
         { q: 'What is the PPF interest rate in 2026?', a: `${RATE}% a year for October–December 2026, the same since 1 April 2020. The Government reviews it every quarter.` },
         { q: 'How much will ₹1.5 lakh a year in PPF give after 15 years?', a: `About ${amt(maturity)} if each deposit is made by 5 April and the rate stays at ${RATE}%. You put in ${amt(MAX * 15)}.` },
         { q: 'When should I deposit in PPF to earn the most interest?', a: 'By the 5th of the month — ideally by 5 April for the whole year. Interest is paid on the lowest balance after the 5th, so money that comes in on the 6th waits a month to start earning.' },
+        { q: 'When does a PPF account mature?', a: `On 1 April after 15 full financial years that follow the year of opening. An account opened on ${fmtDay(OPEN_JUNE)} matures on ${matJune}, so it runs ${FY_COUNT} financial years in all.` },
         { q: 'Can I withdraw money from PPF before 15 years?', a: 'Partly, from the 7th financial year: once a year, up to half of the lower of the balance four years earlier or at the end of the previous year. From the 3rd to the 6th year you can take a loan instead.' },
         { q: 'Can a PPF account be extended after 15 years?', a: 'Yes, in blocks of 5 years with deposits (apply within a year of maturity), or you can simply leave the balance in without deposits and it keeps earning interest.' },
         { q: 'Is PPF tax-free?', a: 'Deposits count towards the section 123 deduction only in the old regime, and NSI states that the interest is free from income tax. In the new regime there is no deduction for the deposit.' },

@@ -111,6 +111,8 @@ export default function DailyTab() {
   });
   const [subTab, setSubTab] = useState<SubTab>('all');
   const [showSheet, setShowSheet] = useState(false);
+  // The quick-add chip that opened the sheet: the new expense starts in that category.
+  const [quickCategory, setQuickCategory] = useState<string | undefined>(undefined);
   // When set, the shared AddEntrySheet opens in EDIT mode pre-filled with this entry
   const [editingEntry, setEditingEntry] = useState<Entry | null>(null);
   const [deleteConfirm, setDeleteConfirm] = useState<string | null>(null);
@@ -128,6 +130,7 @@ export default function DailyTab() {
   const handleSheetClose = useCallback(() => {
     setShowSheet(false);
     setEditingEntry(null);
+    setQuickCategory(undefined);
   }, []);
 
   const dayEntries = useMemo(() => {
@@ -179,6 +182,7 @@ export default function DailyTab() {
     refresh();
     setShowSheet(false);
     setEditingEntry(null);
+    setQuickCategory(undefined);
   };
 
   const goPrev = () => setSelectedDate(d => shiftDay(d, -1));
@@ -521,7 +525,7 @@ export default function DailyTab() {
             {QUICK_ADD_CATS.map(cat => (
               <button
                 key={cat.id}
-                onClick={() => setShowSheet(true)}
+                onClick={() => { setQuickCategory(cat.id); setShowSheet(true); }}
                 className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-full transition-colors"
                 style={{
                   backgroundColor: cat.color + '15',
@@ -766,6 +770,7 @@ export default function DailyTab() {
             <SharedAddEntrySheet
               defaultDate={selectedDate}
               editEntry={editingEntry}
+              defaultCategory={quickCategory}
               onSave={handleSaved}
               onClose={handleSheetClose}
             />

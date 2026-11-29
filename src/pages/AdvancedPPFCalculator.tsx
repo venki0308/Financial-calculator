@@ -9,10 +9,10 @@ import TrackerStartCard, { TrackerFullSection } from '../components/TrackerStart
 import LiveStatusCard from '../components/LiveStatusCard';
 import DisclaimerComponent from '../components/DisclaimerComponent';
 import { calculatePpfStatus, type PpfStatusInput } from '../utils/investmentStatusEngine';
-import { todayStr } from '../utils/dateUtils';
+import { todayStr, parseLocalDate } from '../utils/dateUtils';
 
 import { formatINR } from '../utils/calculations';
-import { amountInWords } from '../utils/uiLocale';
+import { amountInWords, formatDateUI } from '../utils/uiLocale';
 import { useLiveDefault, useLiveRates } from '../hooks/useLiveRates';
 import RatesAsOf from '../components/RatesAsOf';
 import { smallSavingsQuarterLabel } from '../utils/saveUiLabels';
@@ -22,6 +22,7 @@ import { lightColors } from '../theme/colors';
 import ShareableCard from '../components/ShareableCard';
 import CalculatorInfoModal from '../components/CalculatorInfoModal';
 import { useTrackCalculator } from '../hooks/useTrackCalculator';
+import { useSavedPrefill, savedNumber } from '../hooks/useSavedPrefill';
 
 type Frequency = 'monthly' | 'quarterly' | 'half-yearly' | 'yearly';
 const FREQ_OPTIONS: { key: Frequency; labelKey: string; factor: number }[] = [
@@ -31,8 +32,12 @@ const FREQ_OPTIONS: { key: Frequency; labelKey: string; factor: number }[] = [
     { key: 'yearly', labelKey: 'ppf.yearly', factor: 1 },
 ];
 
+// PPF Scheme 2019 (G.S.R. 915(E)) para 4(1): ₹500 to ₹1,50,000 in a financial year, in multiples of ₹50;
+// para 5(1): after the first ₹500, any sum in multiples of ₹50. So the least per instalment is the ₹500
+// spread over the year's instalments, rounded up to ₹50 (₹50 a month, ₹150 a quarter, ₹250 a half-year).
 const PPF_MIN_INVEST = 500;
 const PPF_MAX_INVEST = 150000;
+const minPerPeriod = (factor: number) => Math.ceil(PPF_MIN_INVEST / factor / 50) * 50;
 const PPF_LOCK_IN_YEARS = 15;
 const PPF_EXTENSION_YEARS = 5;
 const PPF_LOAN_START_YEAR = 3;
@@ -83,7 +88,7 @@ export default function AdvancedPPFCalculator() {
     const [lastSavedId, setLastSavedId] = useState<string | null>(null);
     const [ppfOpenDate, setPpfOpenDate] = useState('');
 
-    const { addHistory, addSaved, removeSaved } = useCalculatorStore();
+    const { addHistory, addSaved, removeSaved, savedCalculations } = useCalculatorStore();
 
     // Reset save state when inputs change
     useEffect(() => {
@@ -91,6 +96,25 @@ export default function AdvancedPPFCalculator() {
     }, [frequency, amountPerPeriod, rate, years]);
 
     const freqFactor = FREQ_OPTIONS.find(f => f.key === frequency)?.factor || 1;
+    const minPer = minPerPeriod(freqFactor);
+    const periodWord = frequency === 'yearly' ? t('ppf.year') : frequency === 'half-yearly' ? t('ppf.halfYear') : frequency === 'quarterly' ? t('ppf.quarter') : t('ppf.month');
+
+    // Every input, with the deposit frequency as the mode: what history and Save store, and what reopening
+    // a saved item (?saved=<id>) puts back. Saves before 29 Nov 2026 stored { annualContribution, rate, years, frequency }.
+    const savedInputs = useMemo<Record<string, unknown>>(() => ({ mode: frequency, deposit: amountPerPeriod, rate, years }), [frequency, amountPerPeriod, rate, years]);
+    const savedLabels = { deposit: 'ppf.amountPerPeriod', rate: 'ppf.interestRate', years: 'ppf.investmentPeriod', primary: 'ppf.maturityValue', totalInvested: 'ppf.totalInvested', totalInterest: 'ppf.interestEarned' };
+
+    useSavedPrefill('ppf', (v) => {
+        const f = FREQ_OPTIONS.find((o) => o.key === (v.mode ?? v.frequency)) ?? FREQ_OPTIONS[3];
+        setFrequency(f.key);
+        const per = typeof v.deposit === 'number' ? v.deposit
+            : typeof v.annualContribution === 'number' ? v.annualContribution / f.factor
+            : amountPerPeriod;
+        setAmountPerPeriod(Math.min(Math.floor(PPF_MAX_INVEST / f.factor), Math.max(minPerPeriod(f.factor), Math.round(per))));
+        setRate(savedNumber(v.rate, rate));
+        setYears(savedNumber(v.years, years));
+        setIsSaved(false);
+    });
     const annualContribution = useMemo(() => {
         return Math.min(amountPerPeriod * freqFactor, PPF_MAX_INVEST);
     }, [amountPerPeriod, freqFactor]);
@@ -114,27 +138,37 @@ export default function AdvancedPPFCalculator() {
         const timer = setTimeout(() => {
             addHistory({
                 id: `PPF-${Date.now()}`,
+                calculatorId: 'ppf',
                 calculatorType: 'PPF Calculator',
-                inputValues: { annualContribution, rate, years, frequency },
+                labels: savedLabels,
+                inputValues: savedInputs,
                 resultValues: { primary: maturityValue, totalInvested, totalInterest },
                 timestamp: Date.now()
             });
         }, 1000);
         return () => clearTimeout(timer);
-    }, [annualContribution, rate, years]);
+        // savedLabels is a constant list of keys
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [savedInputs, maturityValue, addHistory]);
 
     const handleSave = () => {
         const calcId = `PPF-Save-${Date.now()}`;
         addSaved({
             id: calcId,
+            calculatorId: 'ppf',
             calculatorType: 'PPF Calculator',
-            inputValues: { annualContribution, rate, years, frequency },
+            labels: savedLabels,
+            inputValues: savedInputs,
             resultValues: { primary: maturityValue, totalInvested, totalInterest },
             timestamp: Date.now()
         });
         setIsSaved(true);
         setLastSavedId(calcId);
     };
+
+    const isAlreadySaved = useMemo(() => savedCalculations.some((s) =>
+        s.calculatorId === 'ppf' && JSON.stringify(s.inputValues) === JSON.stringify(savedInputs),
+    ), [savedCalculations, savedInputs]);
 
     const handleRemove = () => {
         if (lastSavedId) {
@@ -184,12 +218,12 @@ export default function AdvancedPPFCalculator() {
                     title: `Live Status (as of ${new Date().toLocaleDateString('en-IN')})`,
                     columns: ['Metric', 'Value'],
                     rows: [
-                        ['Account Age (years)', String(ppfStatus.yearsCompleted)],
-                        ['Current Year (of 15)', String(ppfStatus.currentYear)],
+                        ['Financial Years Completed', String(ppfStatus.yearsCompleted)],
+                        [`Current Year (of ${ppfStatus.totalYears}, year 1 = year of opening)`, String(ppfStatus.currentYear)],
                         ['Balance Today', formatINR(ppfStatus.balanceToday)],
                         ['Total Deposited', formatINR(ppfStatus.totalDeposited)],
                         ['Interest Earned', formatINR(ppfStatus.interestEarned)],
-                        ['Maturity Date', ppfStatus.maturityDate],
+                        ['Maturity Date', parseLocalDate(ppfStatus.maturityDate).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })],
                         ['Loan Eligible', ppfStatus.loanEligible ? 'Yes' : 'No'],
                         ['Withdrawal Eligible', ppfStatus.withdrawalEligible ? 'Yes' : 'No'],
                     ] as Array<Array<string | number>>,
@@ -206,6 +240,8 @@ export default function AdvancedPPFCalculator() {
         await exportToExcel({
             title: 'PPF Investment Report',
             inputs: [
+                { label: 'Contribution Frequency', value: frequency === 'monthly' ? 'Monthly' : frequency === 'quarterly' ? 'Quarterly' : frequency === 'half-yearly' ? 'Half-Yearly' : 'Yearly' },
+                { label: 'Amount per Period', value: `INR ${Math.round(amountPerPeriod).toLocaleString('en-IN')}` },
                 { label: 'Interest Rate (%)', value: `${rate}%` },
                 { label: 'Investment Period', value: `${years} Years` },
             ],
@@ -222,12 +258,12 @@ export default function AdvancedPPFCalculator() {
                     title: `Live Status (as of ${new Date().toLocaleDateString('en-IN')})`,
                     columns: ['Metric', 'Value'],
                     rows: [
-                        ['Account Age (years)', String(ppfStatus.yearsCompleted)],
-                        ['Current Year (of 15)', String(ppfStatus.currentYear)],
+                        ['Financial Years Completed', String(ppfStatus.yearsCompleted)],
+                        [`Current Year (of ${ppfStatus.totalYears}, year 1 = year of opening)`, String(ppfStatus.currentYear)],
                         ['Balance Today', formatINR(ppfStatus.balanceToday)],
                         ['Total Deposited', formatINR(ppfStatus.totalDeposited)],
                         ['Interest Earned', formatINR(ppfStatus.interestEarned)],
-                        ['Maturity Date', ppfStatus.maturityDate],
+                        ['Maturity Date', parseLocalDate(ppfStatus.maturityDate).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })],
                         ['Loan Eligible', ppfStatus.loanEligible ? 'Yes' : 'No'],
                         ['Withdrawal Eligible', ppfStatus.withdrawalEligible ? 'Yes' : 'No'],
                     ] as Array<Array<string | number>>,
@@ -242,7 +278,7 @@ export default function AdvancedPPFCalculator() {
             <div className="sticky top-0 z-10 bg-white dark:bg-background  px-4 pt-14 pb-3">
                 <div className="flex items-center justify-between">
                     <div className="flex items-center gap-3">
-                        <button onClick={() => navigate(-1)} className="p-2 rounded-xl bg-slate-100 dark:bg-card border border-slate-200 dark:border-border">
+                        <button onClick={() => navigate(-1)} aria-label={t('common.back')} className="p-2 rounded-xl bg-slate-100 dark:bg-card border border-slate-200 dark:border-border">
                             <ArrowLeft size={18} className="text-slate-600 dark:text-muted-foreground" />
                         </button>
                         <div>
@@ -251,10 +287,10 @@ export default function AdvancedPPFCalculator() {
                         </div>
                     </div>
                     <div className="flex gap-2">
-                        <button onClick={() => setShowInfo(true)} className="p-2 rounded-xl bg-slate-100 dark:bg-card border border-slate-200 dark:border-border">
+                        <button onClick={() => setShowInfo(true)} aria-label={t('calcInfo.aboutTitle')} className="p-2 rounded-xl bg-slate-100 dark:bg-card border border-slate-200 dark:border-border">
                             <Info size={16} className="text-slate-600 dark:text-muted-foreground" />
                         </button>
-                        <button className="p-2 rounded-xl bg-slate-100 dark:bg-card border border-slate-200 dark:border-border"
+                        <button aria-label={t('common.share')} className="p-2 rounded-xl bg-slate-100 dark:bg-card border border-slate-200 dark:border-border"
                             onClick={() => nativeShare(t('ppf.title'), t('ppf.shareText'), window.location.href)}>
                             <Share2 size={16} className="text-slate-600 dark:text-muted-foreground" />
                         </button>
@@ -271,7 +307,7 @@ export default function AdvancedPPFCalculator() {
                     {FREQ_OPTIONS.map(f => (
                         <button key={f.key} onClick={() => {
                             setFrequency(f.key);
-                            setAmountPerPeriod(Math.min(amountPerPeriod, Math.floor(PPF_MAX_INVEST / f.factor)));
+                            setAmountPerPeriod(Math.max(minPerPeriod(f.factor), Math.min(amountPerPeriod, Math.floor(PPF_MAX_INVEST / f.factor))));
                         }}
                             className={`px-4 py-2.5 rounded-xl text-xs font-semibold whitespace-nowrap transition-all ${frequency === f.key
                                 ? 'bg-gradient-to-r from-emerald-600 to-teal-600 text-white shadow-lg shadow-emerald-500/20'
@@ -284,10 +320,10 @@ export default function AdvancedPPFCalculator() {
 
                 {/* Inputs */}
                 <div className="space-y-3 mb-5">
-                    <NumberInput label={t('ppf.investmentPer', { period: frequency === 'yearly' ? t('ppf.year') : frequency === 'half-yearly' ? t('ppf.halfYear') : frequency === 'quarterly' ? t('ppf.quarter') : t('ppf.month') })}
+                    <NumberInput label={t('ppf.investmentPer', { period: periodWord })}
                         value={amountPerPeriod} onChange={setAmountPerPeriod}
-                        min={PPF_MIN_INVEST} max={maxPerPeriod} prefix="₹"
-                        helperText={`₹${PPF_MIN_INVEST.toLocaleString()} - ₹${maxPerPeriod.toLocaleString()} (${t('ppf.annualMax')})`} />
+                        min={minPer} max={maxPerPeriod} prefix="₹"
+                        helperText={t('ppf.amountRangeHelper', { min: formatINR(minPer), max: formatINR(maxPerPeriod) })} />
                     <NumberInput label={t('ppf.interestRate')} value={rate} onChange={setRate}
                         min={1} max={15} suffix="%" step={0.1} helperText={t('ppf.currentGovtRate', { rate: liveRates.smallSavings.rates.ppf, quarter: smallSavingsQuarterLabel() })} />
                         <RatesAsOf className="text-muted-foreground text-[10px] mt-1 mb-2" />
@@ -306,6 +342,7 @@ export default function AdvancedPPFCalculator() {
                             { label: t('ppf.deposited'), value: formatINR(ppfStatus.totalDeposited) },
                             { label: t('tracker.valueToday', "Today's value"), value: formatINR(ppfStatus.balanceToday), tone: 'good' },
                             { label: t('ppf.interestLabel'), value: formatINR(ppfStatus.interestEarned), tone: 'good' },
+                            { label: t('liveStatus.maturityDate'), value: formatDateUI(parseLocalDate(ppfStatus.maturityDate), { day: 'numeric', month: 'short', year: 'numeric' }) },
                         ] : undefined}
                         detailsId="tracker-full"
                     />
@@ -429,12 +466,12 @@ export default function AdvancedPPFCalculator() {
                             <Download size={16} /> {t('ppf.excel')}
                         </motion.button>
                     </div>
-                    {isSaved ? (
+                    {isSaved || isAlreadySaved ? (
                         <div className="flex gap-2">
                             <div className="flex-1 py-3 rounded-2xl text-sm font-bold flex items-center justify-center gap-2 bg-emerald-500/10 text-emerald-500 border border-emerald-500/20">
                                 <Check size={16} /> {t('common.saved')}
                             </div>
-                            <button onClick={handleRemove}
+                            <button onClick={handleRemove} aria-label={t('common.remove')}
                                 className="px-4 py-3 rounded-2xl text-sm font-bold flex items-center justify-center gap-2 bg-red-500/10 text-red-500 border border-red-500/20 transition-all active:scale-95">
                                 <Trash2 size={16} />
                             </button>
@@ -468,23 +505,23 @@ export default function AdvancedPPFCalculator() {
                             calculatorType="PPF"
                             profileData={{ yearlyDeposit: annualContribution, rate, openingDate: ppfOpenDate }}
                             title={t('ppf.ppfLiveStatus')}
-                            subtitle={t('ppf.yearXOf15', { year: ppfStatus.currentYear })}
+                            subtitle={t('ppf.yearXOfTotal', { year: ppfStatus.currentYear, total: ppfStatus.totalYears })}
                             startDate={ppfOpenDate}
                             metrics={[
                                 { label: t('ppf.deposited'), value: formatINR(ppfStatus.totalDeposited) },
                                 { label: t('ppf.interestLabel'), value: formatINR(ppfStatus.interestEarned), color: 'amber' },
                                 { label: t('ppf.balanceLabel'), value: formatINR(ppfStatus.balanceToday), color: 'green' },
                             ]}
-                            progressPercent={(ppfStatus.yearsCompleted / 15) * 100}
-                            progressLabel={`${t('ppf.yearXOf15Completed', { year: ppfStatus.yearsCompleted })}${ppfStatus.daysToMaturity > 0 ? ` — ${t('ppf.daysToMaturity', { days: ppfStatus.daysToMaturity })}` : ''}`}
-                            warningText={ppfStatus.yearsCompleted < 3 ? t('ppf.noWithdrawalOrLoanYet') : undefined}
+                            progressPercent={(ppfStatus.yearsCompleted / ppfStatus.totalYears) * 100}
+                            progressLabel={`${t('ppf.maturesOnFy', { date: formatDateUI(parseLocalDate(ppfStatus.maturityDate), { day: 'numeric', month: 'short', year: 'numeric' }) })}${ppfStatus.daysToMaturity > 0 ? ` ${t('ppf.daysToMaturity', { days: ppfStatus.daysToMaturity })}` : ''}`}
+                            warningText={ppfStatus.currentYear < PPF_LOAN_START_YEAR ? t('ppf.noWithdrawalOrLoanYet') : undefined}
                             insightText={
-                                ppfStatus.yearsCompleted >= 15
+                                ppfStatus.matured
                                     ? t('ppf.ppfMaturedInsight', { maturityValue: formatINR(ppfStatus.maturityValue) })
-                                    : ppfStatus.yearsCompleted >= 7
-                                        ? t('ppf.partialWithdrawalInsight', { amount: formatINR(ppfStatus.withdrawalAmount) })
-                                        : ppfStatus.yearsCompleted >= 3
-                                            ? t('ppf.loanFacilityInsight', { amount: formatINR(ppfStatus.loanAmount) })
+                                    : ppfStatus.withdrawalEligible
+                                        ? t('ppf.partialWithdrawalInsight', { amount: formatINR(ppfStatus.withdrawalAmount), year: ppfStatus.withdrawalFromYear })
+                                        : ppfStatus.loanEligible
+                                            ? t('ppf.loanFacilityInsight', { amount: formatINR(ppfStatus.loanAmount), year: ppfStatus.loanFromYear })
                                             : undefined
                             }
                         />
@@ -494,7 +531,7 @@ export default function AdvancedPPFCalculator() {
                 </div>
 
                 <DisclaimerComponent module="ppf" />
-                <CalculatorInfoModal isOpen={showInfo} onClose={() => setShowInfo(false)} calculatorTitle={t('ppf.title')} />
+                <CalculatorInfoModal isOpen={showInfo} onClose={() => setShowInfo(false)} calculatorTitle="PPF Calculator" />
             </div>
         </div>
     );

@@ -6,6 +6,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import NumberInput from '../components/NumberInput';
 import DisclaimerComponent from '../components/DisclaimerComponent';
 import { formatINR } from '../utils/calculations';
+import { compareSalaryTax } from '../utils/incomeTax';
 import { exportToPDF as exportToPDFNew, dateTag, type ExportConfig } from '../utils/exportReport';
 import { nativeShare } from '../utils/nativeShare';
 import { useAppColors } from '../theme/useAppColors';
@@ -23,6 +24,8 @@ interface GoalPlan {
     timeline: string;
     monthlySIP: number;
     targetCorpus: number;
+    /** A calculator that works out what this card cannot (the car loan EMI with the user's own rate). */
+    link?: { label: string; route: string };
 }
 
 interface FinancialPlan {
@@ -63,6 +66,8 @@ export default function AIFinancialAssistant() {
     const [expenses, setExpenses] = useState(25000);
     const [savings, setSavings] = useState(100000);
     const [emi, setEmi] = useState(0);
+    // Price rise a year, for the retirement goal (a plain starting number, as in the Goal Planner).
+    const [inflation, setInflation] = useState(5);
     const [selectedGoals, setSelectedGoals] = useState<string[]>([]);
     const [showResults, setShowResults] = useState(false);
     const [expandedGoal, setExpandedGoal] = useState<string | null>(null);
@@ -76,36 +81,16 @@ export default function AIFinancialAssistant() {
     const plan = useMemo((): FinancialPlan | null => {
         if (!showResults || selectedGoals.length === 0) return null;
 
-        // ── Rough India income-tax estimate (new regime, FY 2025-26 onwards) ──
+        // ── Income tax: the app's own engine (new regime, salaried, below 60): standard deduction,
+        // slabs, 87A rebate with marginal relief, surcharge above ₹50 lakh with marginal relief, 4% cess.
         const annualGross = salary * 12;
-        const estimateAnnualTax = (gross: number): number => {
-            const taxable = Math.max(0, gross - 75000); // standard deduction u/s 16(ia)
-            const slabs = [
-                { upto: 400000, rate: 0 },
-                { upto: 800000, rate: 0.05 },
-                { upto: 1200000, rate: 0.10 },
-                { upto: 1600000, rate: 0.15 },
-                { upto: 2000000, rate: 0.20 },
-                { upto: 2400000, rate: 0.25 },
-                { upto: Infinity, rate: 0.30 },
-            ];
-            let tax = 0; let prev = 0;
-            for (const slab of slabs) {
-                if (taxable <= prev) break;
-                tax += (Math.min(taxable, slab.upto) - prev) * slab.rate;
-                prev = slab.upto;
-            }
-            // Rebate u/s 87A: nil tax up to ₹12L taxable, marginal relief above
-            tax = taxable <= 1200000 ? 0 : Math.min(tax, taxable - 1200000);
-            // Add 4% cess
-            return Math.round(tax * 1.04);
-        };
-        const annualTax = estimateAnnualTax(annualGross);
+        const annualTax = Math.round(compareSalaryTax(annualGross, 0, '2026-27').newTax.totalTax);
         const postTaxAnnual = annualGross - annualTax;
         const postTaxMonthly = Math.round(postTaxAnnual / 12);
 
-        const monthlySavings = salary - expenses - emi;
-        const savingsRatio = monthlySavings / salary * 100;
+        // Money left each month after tax, expenses and EMIs, and that as a share of take-home pay.
+        const monthlySavings = postTaxMonthly - expenses - emi;
+        const savingsRatio = postTaxMonthly > 0 ? monthlySavings / postTaxMonthly * 100 : 0;
         // EMI-to-NMI ratio uses post-tax monthly (industry standard)
         const emiRatio = postTaxMonthly > 0 ? (emi / postTaxMonthly) * 100 : 0;
         // Max eligible additional EMI at 40% of post-tax monthly
@@ -125,7 +110,7 @@ export default function AIFinancialAssistant() {
         if (emiRatio <= 20) score += 25; else if (emiRatio <= 30) score += 18; else if (emiRatio <= 40) score += 10; else score += 3;
         if (emergencyMonths >= 6) score += 25; else if (emergencyMonths >= 3) score += 15; else score += 5;
         const idealInvestPct = Math.min(100 - age, 80);
-        score += Math.min(20, Math.round(savingsRatio / idealInvestPct * 20));
+        score += Math.max(0, Math.min(20, Math.round(savingsRatio / idealInvestPct * 20)));
         score = Math.min(100, score);
 
         // Helper to compute SIP future value
@@ -149,6 +134,7 @@ export default function AIFinancialAssistant() {
             let timeline = '';
             let monthlySIP = 0;
             let targetCorpus = 0;
+            let link: GoalPlan['link'];
 
             switch (gId) {
                 case 'house': {
@@ -191,7 +177,9 @@ export default function AIFinancialAssistant() {
                     // solve. Clamp to a minimum 1-year horizon.
                     const retireAge = Math.max(60, age + 1);
                     const yearsToRetire = Math.max(1, retireAge - age);
-                    const monthlyCorpus = expenses * 1.5;
+                    // 1.5 x today's spending, grown by the inflation rate the user enters to the retirement
+                    // year (owner, 29 Nov 2026: G7-20), then 25 years of it (4% withdrawal rate).
+                    const monthlyCorpus = expenses * 1.5 * Math.pow(1 + inflation / 100, yearsToRetire);
                     const corpusNeeded = monthlyCorpus * 12 * 25;
                     monthlySIP = Math.round(sipForCorpus(corpusNeeded, yearsToRetire));
                     targetCorpus = corpusNeeded;
@@ -199,13 +187,12 @@ export default function AIFinancialAssistant() {
                     recs.push(
                         { icon: Umbrella, title: t('advisor.rec.retirementCorpus'), value: formatINR(corpusNeeded), detail: t('advisor.rec.comfortableLifeAfterAge', { age: retireAge }), color: 'accent' },
                         { icon: TrendingUp, title: t('advisor.rec.monthlySIPRequired'), value: formatINR(monthlySIP) + '/mo', detail: t('advisor.rec.yearsOfInvesting', { years: yearsToRetire }), color: 'success' },
-                        { icon: Shield, title: t('advisor.rec.monthlyPension'), value: formatINR(monthlyCorpus) + '/mo', detail: t('advisor.rec.withdrawalRate', { pct: 4 }), color: 'warning' },
+                        { icon: Shield, title: t('advisor.rec.monthlyPension'), value: formatINR(monthlyCorpus) + '/mo', detail: t('advisor.rec.withdrawalRateFuture', { pct: 4, rate: inflation, years: yearsToRetire }), color: 'warning' },
                     );
                     break;
                 }
                 case 'car': {
                     const carBudget = Math.round(salary * 15);
-                    const carEMI = Math.round(carBudget * 0.8 / 60);
                     const downPay = Math.round(carBudget * 0.2);
                     const saveMonths = monthlySavings > 0 ? Math.ceil(downPay / (monthlySavings * 0.3)) : 60;
                     monthlySIP = Math.round(downPay / Math.max(saveMonths, 1));
@@ -214,12 +201,14 @@ export default function AIFinancialAssistant() {
                     recs.push(
                         { icon: Car, title: t('advisor.rec.affordableCarBudget'), value: formatINR(carBudget), detail: t('advisor.rec.monthsSalary', { months: 15 }), color: 'warning' },
                         { icon: PiggyBank, title: t('advisor.rec.downPayment20'), value: formatINR(downPay), detail: t('advisor.rec.savePerMonthForMonths', { amount: formatINR(monthlySIP), months: saveMonths }), color: 'info' },
-                        { icon: Shield, title: t('advisor.rec.estimatedCarEMI'), value: formatINR(carEMI) + '/mo', detail: t('advisor.rec.financedOverYears', { pct: 80, years: 5 }), color: 'success' },
                     );
+                    // No EMI here (owner, 29 Nov 2026): it needs the user's own loan rate, so the card links
+                    // to the Car Loan EMI calculator instead of a figure without interest.
+                    link = { label: t('advisor.rec.carEmiLink'), route: '/calculator/car-loan' };
                     break;
                 }
                 case 'wealth': {
-                    const idealSIP = Math.round(monthlySavings * 0.5);
+                    const idealSIP = Math.max(0, Math.round(monthlySavings * 0.5));
                     const fv5 = sipFV(idealSIP, 5);
                     const fv10 = sipFV(idealSIP, 10);
                     const fv20 = sipFV(idealSIP, 20);
@@ -249,7 +238,7 @@ export default function AIFinancialAssistant() {
                 }
             }
 
-            return { goalId: gId, goalLabel: goalData.label, icon: goalData.icon, gradient: goalData.gradient, recommendations: recs, timeline, monthlySIP, targetCorpus };
+            return { goalId: gId, goalLabel: goalData.label, icon: goalData.icon, gradient: goalData.gradient, recommendations: recs, timeline, monthlySIP, targetCorpus, link };
         });
 
         const totalMonthlySIP = goalPlans.reduce((sum, gp) => sum + gp.monthlySIP, 0);
@@ -263,12 +252,13 @@ export default function AIFinancialAssistant() {
         if (emiRatio > 40) alerts.push({ type: 'warning', text: t('advisor.alert.emiAboveLimit', { pct: emiRatio.toFixed(0), limit: 40 }) });
         else if (emiRatio > 30) alerts.push({ type: 'warning', text: t('advisor.alert.emiWarning', { pct: emiRatio.toFixed(0), limit: 40 }) });
         if (savingsRatio < 15) alerts.push({ type: 'warning', text: t('advisor.alert.lowSavings', { pct: savingsRatio.toFixed(0), target: 20 }) });
-        if (emergencyMonths < 3) alerts.push({ type: 'warning', text: t('advisor.alert.emergencyLow', { months: emergencyMonths.toFixed(1) }) });
-        else if (emergencyMonths < 6) alerts.push({ type: 'warning', text: t('advisor.alert.emergencyBelow6', { months: emergencyMonths.toFixed(1), target: formatINR(expenses * 6) }) });
+        // Without expenses there is no "months covered" figure: no emergency alerts (the card asks for the expenses).
+        if (expenses > 0 && emergencyMonths < 3) alerts.push({ type: 'warning', text: t('advisor.alert.emergencyLow', { months: emergencyMonths.toFixed(1) }) });
+        else if (expenses > 0 && emergencyMonths < 6) alerts.push({ type: 'warning', text: t('advisor.alert.emergencyBelow6', { months: emergencyMonths.toFixed(1), target: formatINR(expenses * 6) }) });
         if (totalMonthlySIP > monthlySavings * 0.9) alerts.push({ type: 'warning', text: t('advisor.alert.sipExceedsSurplus', { sip: formatINR(totalMonthlySIP) }) });
         if (savingsRatio >= 25) alerts.push({ type: 'positive', text: t('advisor.alert.greatSavings', { pct: savingsRatio.toFixed(0) }) });
         if (emiRatio <= 15 && emi > 0) alerts.push({ type: 'positive', text: t('advisor.alert.debtWellManaged', { pct: emiRatio.toFixed(0) }) });
-        if (emergencyMonths >= 6) alerts.push({ type: 'positive', text: t('advisor.alert.solidEmergencyFund', { months: emergencyMonths.toFixed(1) }) });
+        if (expenses > 0 && emergencyMonths >= 6) alerts.push({ type: 'positive', text: t('advisor.alert.solidEmergencyFund', { months: emergencyMonths.toFixed(1) }) });
 
         const monthlyBudget = {
             savings: monthlySavings,
@@ -283,7 +273,7 @@ export default function AIFinancialAssistant() {
             needs50, wants30, savings20,
             maxEmiAllowed, maxAdditionalEmi, emiRatio,
         };
-    }, [showResults, salary, age, expenses, savings, emi, selectedGoals]);
+    }, [showResults, salary, age, expenses, savings, emi, selectedGoals, inflation]);
 
     const handleDownloadPDF = async () => {
         if (!plan) return;
@@ -296,11 +286,12 @@ export default function AIFinancialAssistant() {
             { label: t('advisor.export.existingSavings'), value: formatINR(savings) },
             { label: t('advisor.export.existingEMI'), value: formatINR(emi) },
             { label: t('advisor.export.selectedGoals'), value: selectedGoals.map(g => goals.find(gl => gl.id === g)?.label).join(', ') },
+            ...(selectedGoals.includes('retirement') ? [{ label: t('goalPlanner.inflationRate'), value: `${inflation}%` }] : []),
         ];
 
         const results: ExportConfig['results'] = [
             { label: t('advisor.export.financialHealthScore'), value: `${plan.score}/100` },
-            { label: t('advisor.export.monthlySurplus'), value: formatINR(salary - expenses - emi) },
+            { label: t('advisor.export.monthlySurplus'), value: formatINR(plan.monthlyBudget.savings) },
             { label: t('advisor.export.totalMonthlySIP'), value: formatINR(plan.totalMonthlySIP) },
             { label: t('advisor.export.needs50'), value: formatINR(plan.needs50) },
             { label: t('advisor.export.wants30'), value: formatINR(plan.wants30) },
@@ -335,7 +326,7 @@ export default function AIFinancialAssistant() {
                     { label: t('advisor.chart.expenses'), value: expenses, color: lightColors.chart5 },
                     { label: t('advisor.chart.emi'), value: emi || 1, color: lightColors.chartInterest },
                     { label: t('advisor.chart.investmentsSIP'), value: plan.totalMonthlySIP, color: lightColors.chartReturns },
-                    { label: t('advisor.chart.remaining'), value: Math.max(0, salary - expenses - emi - plan.totalMonthlySIP), color: lightColors.chartPrincipal },
+                    { label: t('advisor.chart.remaining'), value: Math.max(0, plan.monthlyBudget.savings - plan.totalMonthlySIP), color: lightColors.chartPrincipal },
                 ],
             },
             projectionTitle: t('advisor.export.projectionTitle'),
@@ -357,7 +348,7 @@ export default function AIFinancialAssistant() {
             {/* Header */}
             <div className="sticky top-0 z-10 bg-background  px-4 pt-14 pb-3 border-b border-border">
                 <div className="flex items-center gap-3">
-                    <button onClick={() => navigate(-1)} className="p-2 rounded-xl bg-card border border-border">
+                    <button onClick={() => navigate(-1)} aria-label={t('common.back')} className="p-2 rounded-xl bg-card border border-border">
                         <ArrowLeft size={18} className="text-muted-foreground" />
                     </button>
                     <div className="flex items-center gap-2">
@@ -383,9 +374,12 @@ export default function AIFinancialAssistant() {
                                 <div className="space-y-3">
                                     <NumberInput label={t('advisor.monthlyIncome')} value={salary} onChange={setSalary} min={5000} max={10000000} prefix="₹" />
                                     <NumberInput label={t('advisor.age')} value={age} onChange={setAge} min={18} max={70} suffix={` ${t('advisor.export.years')}`} />
-                                    <NumberInput label={t('advisor.monthlyExpenses')} value={expenses} onChange={setExpenses} min={0} max={salary} prefix="₹" />
+                                    {/* Expenses and EMIs are kept as typed even when they are more than the income; a line says so. */}
+                                    <NumberInput label={t('advisor.monthlyExpenses')} value={expenses} onChange={setExpenses} min={0} max={10000000} prefix="₹"
+                                        helperText={expenses > salary ? t('advisor.expensesAboveIncome') : undefined} />
                                     <NumberInput label={t('advisor.existingSavings')} value={savings} onChange={setSavings} min={0} max={100000000} prefix="₹" />
-                                    <NumberInput label={t('advisor.existingEMI')} value={emi} onChange={setEmi} min={0} max={salary} prefix="₹" />
+                                    <NumberInput label={t('advisor.existingEMI')} value={emi} onChange={setEmi} min={0} max={10000000} prefix="₹"
+                                        helperText={expenses <= salary && expenses + emi > salary ? t('advisor.emiAboveIncome') : undefined} />
                                 </div>
                             </div>
 
@@ -422,6 +416,12 @@ export default function AIFinancialAssistant() {
                                         );
                                     })}
                                 </div>
+                                {selectedGoals.includes('retirement') && (
+                                    <div className="mt-3">
+                                        <NumberInput label={t('goalPlanner.inflationRate')} value={inflation} onChange={setInflation} min={0} max={20} suffix="%" step={0.5}
+                                            helperText={t('advisor.inflationHelper')} />
+                                    </div>
+                                )}
                                 {selectedGoals.length > 0 && (
                                     <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="text-xs text-brand-purple font-bold mt-3 text-center">
                                         {t('advisor.goalsSelected', { count: selectedGoals.length })}
@@ -488,10 +488,14 @@ export default function AIFinancialAssistant() {
                                 <div className="mt-3 p-3 rounded-xl bg-amber-500/5 border border-amber-500/20">
                                     <div className="flex justify-between items-center">
                                         <span className="text-xs text-muted-foreground">{t('advisor.totalSIPNeeded')}</span>
-                                        <span className={`text-sm font-bold ${plan.totalMonthlySIP > (salary - expenses - emi) * 0.9 ? 'text-red-500' : 'text-brand-green'}`}>
+                                        <span className={`text-sm font-bold ${plan.totalMonthlySIP > plan.monthlyBudget.savings * 0.9 ? 'text-red-500' : 'text-foreground'}`}>
                                             {formatINR(plan.totalMonthlySIP)}/mo
                                         </span>
                                     </div>
+                                </div>
+                                <div className="mt-2 flex justify-between items-center gap-2 px-1">
+                                    <span className="text-xs text-muted-foreground min-w-0 break-words">{t('advisor.export.monthlySurplus')}</span>
+                                    <span className={`text-sm font-bold shrink-0 ${plan.monthlyBudget.savings < 0 ? 'text-red-500' : 'text-foreground'}`}>{formatINR(plan.monthlyBudget.savings)}</span>
                                 </div>
                             </div>
 
@@ -650,6 +654,12 @@ export default function AIFinancialAssistant() {
                                                                         </div>
                                                                     );
                                                                 })}
+                                                                {gp.link && (
+                                                                    <button type="button" onClick={() => navigate(gp.link!.route)}
+                                                                        className="w-full flex items-center justify-center gap-2 py-3 rounded-xl bg-muted border border-border text-foreground font-bold text-xs break-words">
+                                                                        <Car size={14} className="shrink-0" /> <span className="min-w-0">{gp.link.label}</span>
+                                                                    </button>
+                                                                )}
                                                             </div>
                                                         </motion.div>
                                                     )}
@@ -666,8 +676,14 @@ export default function AIFinancialAssistant() {
                                     <Shield size={20} className="text-amber-500" />
                                     <div>
                                         <p className="text-xs text-muted-foreground uppercase font-bold">{t('advisor.emergencyFund')}</p>
-                                        <p className="text-foreground font-bold">{formatINR(expenses * 6)}</p>
-                                        <p className="text-xs text-muted-foreground">{t('advisor.emergencyFundDetail', { target: 6, saved: (savings / expenses).toFixed(1) })}</p>
+                                        {expenses > 0 ? (
+                                            <>
+                                                <p className="text-foreground font-bold">{formatINR(expenses * 6)}</p>
+                                                <p className="text-xs text-muted-foreground">{t('advisor.emergencyFundDetail', { target: 6, saved: (savings / expenses).toFixed(1) })}</p>
+                                            </>
+                                        ) : (
+                                            <p className="text-xs text-muted-foreground break-words">{t('advisor.emergencyNeedsExpenses')}</p>
+                                        )}
                                     </div>
                                 </div>
                             </div>

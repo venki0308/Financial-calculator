@@ -83,10 +83,9 @@ export default function CibilAdvisoryCard({ score }: Props) {
                                     <div key={tip.id} className="p-3 rounded-xl border" style={{ borderColor: c.border }}>
                                         <div className="flex items-center justify-between mb-1">
                                             <p className="text-xs font-bold" style={{ color: c.text }}>{t(tip.titleKey)}</p>
-                                            <span className={`text-[8px] px-1.5 py-0.5 rounded-full font-bold ${tip.impact === 'High' ? 'bg-emerald-500/15 text-emerald-500' : 'bg-amber-500/15 text-amber-500'}`}>{cibilTipText(tip.impact)} · {cibilTipText(tip.points)} {t('cibil.pts')}</span>
+                                            <span className={`text-[8px] px-1.5 py-0.5 rounded-full font-bold ${tip.impact === 'High' ? 'bg-emerald-500/15 text-emerald-500' : 'bg-amber-500/15 text-amber-500'}`}>{cibilTipText(tip.impact)}</span>
                                         </div>
                                         <p className="text-[10px]" style={{ color: c.textSecondary }}>{t(tip.descKey)}</p>
-                                        <p className="text-[9px] mt-1 font-medium" style={{ color: c.textSecondary }}>⏱ {cibilTipText(tip.time)}</p>
                                     </div>
                                 ))}
                             </div>

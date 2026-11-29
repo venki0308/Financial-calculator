@@ -22,7 +22,7 @@ export async function runDevModeProof({ base, shotsDir, extraHeaders = {}, check
     try {
         const ctx = await browser.newContext({ viewport: { width: 412, height: 860 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, extraHTTPHeaders: extraHeaders });
         // The owner has accepted the first-launch disclaimer before; keep the screenshots on the screens.
-        await ctx.addInitScript(() => { try { localStorage.setItem('fincalix_disclaimer_accepted_v4', 'true'); } catch { /* */ } });
+        await ctx.addInitScript(() => { try { localStorage.setItem('fincalix_disclaimer_accepted_v5', 'true'); } catch { /* */ } });
         const page = await ctx.newPage();
         page.on('request', (r) => {
             const u = new URL(r.url());

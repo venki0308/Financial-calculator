@@ -6,13 +6,13 @@
  * public/config.json → rates.gold, the same value the app uses (verified-facts-2026-11-17.md for the rules).
  */
 import { calculateReducingEMI, goldLtvForLoan, goldValueForLoan } from '../../../utils/calculations';
-import { GOLD_PURITY, goldLoanEligibility, type GoldPurity } from '../math';
+import { GOLD_PURITY, goldBulletDue, goldBulletMaxPrincipal, goldLoanEligibility, type GoldPurity } from '../math';
 import { amt, inr } from '../fmt';
 import { DataTable, Rules, Scenarios, Section } from '../ui';
 import type { FeatureDef } from '../types';
 import { BUILT_IN_RATES } from '../../../data/liveRates';
 
-const RBI_GOLD = { label: 'RBI Lending Against Gold and Silver Collateral Directions, 2025', url: 'https://www.rbi.org.in/scripts/FS_Notification.aspx?Id=12859' };
+const RBI_GOLD = { label: 'RBI Lending Against Gold and Silver Collateral Directions, 2025', url: 'https://www.rbi.org.in/Scripts/BS_ViewMasDirections.aspx?id=12859' };
 const IBJA = { label: 'IBJA gold rates', url: 'https://ibjarates.com/' };
 
 const GOLD = BUILT_IN_RATES.gold;
@@ -22,9 +22,10 @@ const g50 = goldLoanEligibility(50, RATE24, '22K');
 const g10 = goldLoanEligibility(10, RATE24, '22K');
 const g20 = goldLoanEligibility(20, RATE24, '22K');
 const g100 = goldLoanEligibility(100, RATE24, '22K');
-/** Bullet loan: the LTV applies to principal plus interest due at maturity. Illustration at 10% simple interest for 12 months. */
+/** Bullet loan: the LTV applies to the amount due at maturity (the app's rule, G2-N1). Illustration at 10% for 12 months, interest added monthly. */
 const BULLET_RATE = 10;
-const bulletMax = Math.floor(g50.maxLoan / (1 + BULLET_RATE / 100));
+const bulletMax = goldBulletMaxPrincipal(g50.maxLoan, BULLET_RATE, 12);
+const bulletDue = goldBulletDue(bulletMax, BULLET_RATE, 12);
 const emi12 = calculateReducingEMI(g50.maxLoan, BULLET_RATE, 12);
 /** Loans either side of the ₹2.5 lakh and ₹5 lakh limits, and the gold-value ranges that get exactly the limit. */
 const EDGE_LOANS = [249000, 250000, 251000, 499000, 500000, 501000];
@@ -88,10 +89,10 @@ function Body() {
                 <Scenarios items={[
                     { title: '10 g of 22K jewellery', body: <>Valued at {inr(g10.value)}; the loan stays within ₹2.5 lakh, so 85% applies: up to {inr(g10.maxLoan)}, or {inr(g10.perGram)} a gram.</> },
                     { title: '20 g of 22K jewellery', body: <>Valued at {inr(g20.value)}; up to {inr(g20.maxLoan)} at {g20.ltv}%.</> },
-                    { title: `50 g as a 12-month bullet loan at ${BULLET_RATE}%`, body: <>The limit of {inr(g50.maxLoan)} covers principal plus interest, so at {BULLET_RATE}% simple interest for a year the most you can borrow is about {inr(bulletMax)}. As an EMI loan over 12 months instead, {inr(g50.maxLoan)} at {BULLET_RATE}% costs {inr(emi12.emi)} a month.</> },
+                    { title: `50 g as a 12-month bullet loan at ${BULLET_RATE}%`, body: <>The limit of {inr(g50.maxLoan)} covers what you repay at the end. At {BULLET_RATE}% a year with interest added every month, the most you can borrow for 12 months is {inr(bulletMax)}, and {inr(bulletDue)} is due at maturity. As an EMI loan over 12 months instead, {inr(g50.maxLoan)} at {BULLET_RATE}% costs {inr(emi12.emi)} a month.</> },
                     { title: '100 g of 22K gold', body: <>Valued at {amt(g100.value)}; the loan is above ₹5 lakh, so 75% applies: up to {amt(g100.maxLoan)}, or {inr(g100.perGram)} a gram.</> },
                 ]} />
-                <p>The {BULLET_RATE}% rate is only an illustration; check your lender’s rate and charges.</p>
+                <p>The {BULLET_RATE}% rate is only an illustration; check your lender’s rate and charges. In the FinCalix app the processing fee, valuation and storage charges start at 0, so enter the ones in your loan offer.</p>
             </Section>
 
             <Rules checked="2026-11-17" items={[
@@ -111,7 +112,7 @@ export const goldLoanCalculator: FeatureDef = {
     h1: 'Gold loan calculator: how much loan per gram of gold',
     crumb: 'Gold loan',
     category: 'loans',
-    updated: '2026-11-24',
+    updated: '2026-11-30',
     analyticsTitle: 'Website - Gold Loan',
     eyebrow: `Gold loans · IBJA rate ${RATE_DATE}`,
     answer: (
@@ -128,7 +129,7 @@ export const goldLoanCalculator: FeatureDef = {
         { q: 'What is the maximum loan-to-value for a gold loan?', a: '85% of the gold’s value for loans up to ₹2.5 lakh, 80% for loans above ₹2.5 lakh up to ₹5 lakh, and 75% above ₹5 lakh, under RBI’s 2025 Directions.' },
         { q: 'Which gold rate do banks use for a gold loan?', a: 'The lower of the average closing price of the last 30 days or the previous day’s closing price for that purity, from IBJA or a SEBI-regulated commodity exchange.' },
         { q: 'Are stones counted in a gold loan?', a: 'No. Only the gold is valued; stones and other metals are left out, so the net weight the lender uses can be lower than the jewellery’s gross weight.' },
-        { q: 'How long can a bullet gold loan run?', a: `Up to 12 months, and the loan-to-value limit applies to the total payable at maturity, principal plus interest. That lowers the amount you can borrow: about ${inr(bulletMax)} instead of ${inr(g50.maxLoan)} on 50 g of 22K at ${BULLET_RATE}% for a year.` },
+        { q: 'How long can a bullet gold loan run?', a: `Up to 12 months, and the loan-to-value limit applies to the total payable at maturity, principal plus interest. That lowers the amount you can borrow: ${inr(bulletMax)} instead of ${inr(g50.maxLoan)} on 50 g of 22K at ${BULLET_RATE}% for a year, with interest added every month.` },
         { q: 'Gold loan per gram kitna milta hai?', a: `${RATE_DATE} ke IBJA rate par 22 carat sone par ₹2.5 lakh tak ke loan mein lagbhag ${inr(RATE24 * GOLD_PURITY['22K'] * 0.85)} prati gram (85%) milta hai; bade loan par 80% ya 75%. Bank pichhle 30 din ke average aur kal ke bhav mein jo kam ho, us par sone ki keemat lagata hai.` },
     ],
     related: [

@@ -536,7 +536,8 @@ export function calculateAdvancedMortgage(principal: number, annualRate: number,
     const taxBenefits = calculateTaxBenefits(schedule);
 
     return {
-        emi: originalEmi,
+        // The EMI in force at the end: lower than originalEmi after a lump sum in reduce_emi mode.
+        emi: currentEmi,
         originalEmi,
         totalInterest: Math.round(totalInterest),
         totalPayment: Math.round(totalPayment),
@@ -547,11 +548,12 @@ export function calculateAdvancedMortgage(principal: number, annualRate: number,
     };
 }
 
-export function calculateTaxBenefits(schedule: AmortizationRow[]): TaxBenefitResult {
-    // 80C Max: 1.5L
-    // Section 24 Max: 2L
-    const MAX_80C = 150000;
-    const MAX_24 = 200000;
+export function calculateTaxBenefits(schedule: AmortizationRow[], purpose: 'home' | 'plot' | 'renovation' = 'home'): TaxBenefitResult {
+    // Old regime, a house you live in. Buying or building: 80C up to 1.5L of principal and Sec 24(b)
+    // up to 2L of interest a year. Repair or renovation: no 80C, 24(b) up to 30,000 a year. A plot
+    // alone: nothing until a house is built on it.
+    const MAX_80C = purpose === 'home' ? 150000 : 0;
+    const MAX_24 = purpose === 'home' ? 200000 : purpose === 'renovation' ? 30000 : 0;
 
     let total80C = 0;
     let total24 = 0;
@@ -628,7 +630,11 @@ export function fyOfDate(iso: string): string {
     return `${start}-${String((start + 1) % 100).padStart(2, '0')}`;
 }
 
-export type CgAssetType = 'equity' | 'debtMF' | 'property' | 'gold';
+// 'listed': listed securities that are not equity-taxed (gold ETFs, listed bonds and debentures). Income-tax
+// Act 2025 s.2(101)(b)(i): a "security listed in a recognised stock exchange in India" is long-term after
+// 12 months ("security" as in SCRA 1956 s.2(h), which includes mutual fund units); LTCG 12.5% under s.197
+// (no ₹1.25 lakh exemption, that is s.198 for equity); short-term at the slab rate.
+export type CgAssetType = 'equity' | 'debtMF' | 'property' | 'gold' | 'listed';
 export interface CgInput {
     asset: CgAssetType;
     purchaseDate: string; // YYYY-MM-DD
@@ -668,7 +674,7 @@ export function computeCapitalGains(i: CgInput): CgResult {
     const purchaseFY = fyOfDate(i.purchaseDate); const saleFY = fyOfDate(i.saleDate);
     const ciiP = CII[purchaseFY] ?? 100; const ciiS = CII[saleFY] ?? CII[CII_LATEST_FY];
     const holdingMonths = valid ? monthsBetween(p, s) : 0;
-    const longThresholdMonths = i.asset === 'equity' ? 12 : 24;
+    const longThresholdMonths = i.asset === 'equity' || i.asset === 'listed' ? 12 : 24;
     const isLongByDate = valid && s > addMonths(p, longThresholdMonths);
     const specifiedMF = i.asset === 'debtMF' && valid && p >= SPECIFIED_MF_FROM;
     const isLong = specifiedMF ? false : isLongByDate;

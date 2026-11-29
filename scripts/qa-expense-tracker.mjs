@@ -126,9 +126,11 @@ function calculateFinancialHealth(summary, monthlyEmiTotal = 0, liquidAssets = 0
     : Math.max(0, Math.round(5 - ((debtToIncomeRatio - 50) / 50) * 5));
 
   const investmentScore = Math.min(25, Math.round((Math.max(0, investmentRate) / 20) * 25));
-  const budgetScore = 12; // neutral default
+  // No budget in this mirror: since 29 Nov 2026 (owner, G7-09) the budget part is "Not set" and the
+  // total is the other three parts scaled to 100 (before: a fixed 12/25 was added).
+  const budgetScore = 0;
 
-  const overall = savingsScore + debtScore + investmentScore + budgetScore;
+  const overall = Math.round((savingsScore + debtScore + investmentScore) / 75 * 100);
   const emergencyFundMonths = totalExpenses > 0 ? liquidAssets / totalExpenses : 0;
 
   const grade = overall >= 90 ? 'A+' : overall >= 80 ? 'A' : overall >= 70 ? 'B+' :

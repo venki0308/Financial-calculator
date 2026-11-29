@@ -51,6 +51,7 @@ function Body() {
                     <li>It is paid in four parts, on the first working day of April, July, October and January: {inr(top.quarterlyIncome)} each time.</li>
                     <li>The first payment covers only the days from your deposit to the end of that quarter, worked out as days held ÷ days in the quarter × the quarter's interest.</li>
                     <li>Interest is paid out, not added to the deposit, so it does not compound — over 5 years you receive {inr(top.totalInterest)}.</li>
+                    <li>At maturity you get the deposit back: {inr(SCSS_MAX)}. Together with the interest that is {inr(SCSS_MAX + top.totalInterest)}, the figure the FinCalix app calls “Total received (deposit + interest)”.</li>
                 </ol>
             </Section>
 
@@ -83,7 +84,7 @@ function Body() {
                     caption={`What happens to a ${amt(SCSS_MAX)} deposit`}
                     head={['When you close it', 'Rule', 'Cost on this deposit']}
                     rows={[
-                        ['Within the first year', 'Interest already paid is taken back', 'All interest received so far'],
+                        ['Within the first year', 'Allowed, but no interest: any interest already paid is taken back from the deposit', 'All interest received so far'],
                         ['After 1 year, before 2', '1.5% of the deposit deducted', inr(top.penaltyAfter1Yr)],
                         ['After 2 years, before 5', '1% of the deposit deducted', inr(top.penaltyAfter2Yrs)],
                         ['Within a year of an extension', '1% of the deposit deducted', inr(top.penaltyAfter2Yrs)],
@@ -150,7 +151,7 @@ export const scss: FeatureDef = {
     h1: 'Senior Citizen Savings Scheme calculator: quarterly interest and rules',
     crumb: 'SCSS calculator',
     category: 'retire',
-    updated: '2026-11-17',
+    updated: '2026-11-30',
     analyticsTitle: 'Website - SCSS',
     eyebrow: `Senior Citizens' Savings Scheme · ${RATE}% for Oct–Dec 2026`,
     answer: (
@@ -167,8 +168,8 @@ export const scss: FeatureDef = {
         { q: 'How much interest will ₹30 lakh earn in SCSS?', a: `${inr(top.quarterlyIncome)} a quarter, or ${inr(top.annualInterest)} a year, at ${RATE}%. Over the 5-year term that is ${inr(top.totalInterest)}.` },
         { q: 'What is the maximum amount in SCSS?', a: '₹30 lakh across all your SCSS accounts, since the 2023 amendment. A husband and wife who are both eligible can each hold up to ₹30 lakh.' },
         { q: 'Who is eligible for the Senior Citizens\' Savings Scheme?', a: 'Anyone 60 or older; retirees aged 55–60 who open the account within three months of receiving their retirement benefits; retired defence personnel from 50; and the spouse of a government employee who died in harness at 50 or above.' },
-        { q: 'Is TDS deducted on SCSS interest?', a: 'Yes, at 10% once the interest paid to you in a tax year goes above ₹1 lakh, under section 393 of the Income-tax Act, 2025. If your total tax for the year will be nil, a declaration in Form No. 121 stops the deduction.' },
-        { q: 'Can I close SCSS before 5 years?', a: 'Yes, at any time. In the first year the interest already paid is taken back; between one and two years 1.5% of the deposit is deducted, and after two years 1%.' },
+        { q: 'Is TDS deducted on SCSS interest?', a: 'Yes, at 10% once the interest paid to you in a tax year goes above ₹1 lakh, under section 393 of the Income-tax Act, 2025. If your total tax for the year will be nil, a declaration in Form No. 121 (earlier Form 15H) at the post office stops the deduction.' },
+        { q: 'Can I close SCSS before 5 years?', a: 'Yes, at any time. In the first year you get no interest: any interest already paid is taken back from the deposit; between one and two years 1.5% of the deposit is deducted, and after two years 1%.' },
         { q: 'Can SCSS be extended after 5 years?', a: 'Yes, in blocks of 3 years, as many times as you like, by applying within a year of maturity. The extension earns the rate in force on the maturity date.' },
     ],
     related: [

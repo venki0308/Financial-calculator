@@ -955,6 +955,8 @@ export interface FinancialHealthScore {
     budgetAdherence: number;
     emergencyFundMonths: number;
     monthlyEmiTotal: number;
+    /** A budget with planned spending exists; without one the budget part is "Not set" and left out of the total. */
+    budgetSet: boolean;
   };
 }
 
@@ -997,9 +999,15 @@ export const calculateFinancialHealth = (
   const savingsScore = Math.min(25, Math.round((Math.max(0, savingsRate) / 30) * 25));
 
   // 2. Debt Score (0–25) — EMI-to-income ratio (lower = better)
-  const monthlyEmiTotal = loans
+  // Saved loans first; an EMI planned in the budget's fixed expenses counts too (the larger of the
+  // two, so the same loan entered in both places is not counted twice).
+  const savedLoanEmi = loans
     .filter(l => l.isActive)
     .reduce((s, l) => s + l.emiAmount, 0);
+  const budgetEmi = (budget?.fixedExpenses ?? [])
+    .filter(f => f.category === 'emi_loan' && f.amount > 0)
+    .reduce((s, f) => s + f.amount, 0);
+  const monthlyEmiTotal = Math.max(savedLoanEmi, budgetEmi);
   const debtToIncomeRatio = totalIncome > 0 ? (monthlyEmiTotal / totalIncome) * 100 : 0;
   // <30% is ideal, >50% is dangerous
   const debtScore = debtToIncomeRatio <= 0
@@ -1014,7 +1022,10 @@ export const calculateFinancialHealth = (
   const investmentScore = Math.min(25, Math.round((Math.max(0, investmentRate) / 20) * 25));
 
   // 4. Budget Adherence Score (0–25)
-  let budgetScore = 12; // neutral default if no budget
+  // Without a budget the part cannot be measured (owner, 29 Nov 2026): it shows "Not set" and the total
+  // is the other three parts scaled to 100, instead of a fixed 12/25 that judged a plan nobody made.
+  let budgetScore = 0;
+  let budgetSet = false;
   if (budget && budget.monthlyIncome > 0) {
     const budgetedExpenses = budget.categoryLimits.reduce((s, l) => s + l.monthlyLimit, 0)
       + budget.fixedExpenses.reduce((s, f) => s + f.amount, 0);
@@ -1023,10 +1034,12 @@ export const calculateFinancialHealth = (
         ? 100
         : Math.max(0, 100 - ((totalExpenses - budgetedExpenses) / budgetedExpenses) * 100);
       budgetScore = Math.round((adherence / 100) * 25);
+      budgetSet = true;
     }
   }
 
-  const overall = savingsScore + debtScore + investmentScore + budgetScore;
+  const measured = savingsScore + debtScore + investmentScore;
+  const overall = budgetSet ? measured + budgetScore : Math.round(measured / 75 * 100);
 
   // Emergency fund = liquid assets / monthly expenses
   const liquidAssets = accounts
@@ -1053,6 +1066,7 @@ export const calculateFinancialHealth = (
       budgetAdherence: budgetScore * 4, // scale to 0-100
       emergencyFundMonths,
       monthlyEmiTotal,
+      budgetSet,
     },
   };
 };

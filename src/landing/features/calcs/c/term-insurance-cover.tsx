@@ -1,29 +1,31 @@
-/** /term-insurance-cover calculator: the app's life-cover recommendation (src/pages/InsuranceCalculator.tsx, Life tab, via math-planning.lifeCover). */
+/** /term-insurance-cover calculator: the app's "Life cover you need" (src/pages/InsuranceCalculator.tsx, Life tab, via math-planning.lifeCover). */
 import { useState } from 'react';
 import { Field } from '../../../Field';
 import { Shell, inr } from '../Shell';
-import { lifeCover } from '../../math-planning';
+import { CHILD_EDUCATION, lifeCover } from '../../math-planning';
 
 export default function TermInsuranceCoverCalc(p: Record<string, unknown>) {
     const [income, setIncome] = useState(Number(p.income ?? 1200000));
-    const [dependents, setDependents] = useState(Number(p.dependents ?? 2));
+    const [kids, setKids] = useState(Number(p.kids ?? 2));
     const [loans, setLoans] = useState(Number(p.loans ?? 0));
-    const c = lifeCover(income, loans, dependents);
+    const c = lifeCover(income, loans, kids);
     return (
-        <Shell campaign={String(p.campaign)} eyebrow="Life cover from income, loans and dependents"
+        <Shell campaign={String(p.campaign)} eyebrow="Life cover from income, loans and children's fees"
             inputs={<>
-                <Field label="Yearly income (gross)" money prefix="₹" value={income} min={100000} max={10000000} step={50000} onChange={setIncome} />
-                <Field label="Dependents" value={dependents} min={0} max={4} step={1} hint="Spouse, children or parents who rely on your income (4 means 4 or more)." onChange={(v) => setDependents(Math.min(4, Math.max(0, Math.round(v))))} />
-                <Field label="Loans outstanding" money prefix="₹" value={loans} min={0} max={20000000} step={50000} hint="Home, car, personal and other loans together." onChange={setLoans} />
+                <Field label="Yearly income" money prefix="₹" value={income} min={100000} max={10000000} step={50000} onChange={setIncome} />
+                <Field label="Children who still need school or college fees" value={kids} min={0} max={4} step={1} onChange={(v) => setKids(Math.min(4, Math.max(0, Math.round(v))))} />
+                <Field label="Loans you still owe" money prefix="₹" value={loans} min={0} max={20000000} step={50000} hint="Home, car, personal and other loans together." onChange={setLoans} />
             </>}
-            label="Recommended cover (20 × income)"
-            figure={inr(c.recommended)}
-            words={`at least ${inr(c.minimum)} (15 × income)`}
+            label="Life cover you need"
+            figure={inr(c.total)}
+            words="15 years of income + loans + children's fees + 1 year of income"
             rows={[
-                { label: '15 × income + loans', value: inr(c.withLoans) },
-                { label: 'Needs-based total', value: inr(c.total), tone: 'money' },
-                { label: 'of which education fund', value: inr(c.childEducation) },
+                { label: '15 years of income', value: inr(c.incomeReplace) },
+                { label: 'Loans', value: inr(c.loanCover) },
+                { label: `School and college fees (${kids} × ${inr(CHILD_EDUCATION)})`, value: inr(c.childEducation) },
+                { label: 'One year of income', value: inr(c.emergencyFund) },
+                { label: 'Quick rules of thumb: income × 15 / × 20', value: `${inr(c.rule15)} / ${inr(c.rule20)}` },
             ]}
-            note="Same rules as the app's insurance calculator. Premiums depend on the insurer's underwriting; get quotes from IRDAI-registered insurers." />
+            note="Same breakdown as the app's insurance calculator. FinCalix shows no premiums: each insurer sets its own price." />
     );
 }

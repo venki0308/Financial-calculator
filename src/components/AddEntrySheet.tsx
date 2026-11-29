@@ -88,11 +88,17 @@ interface Props {
   /** When set, the sheet opens in EDIT mode and pre-fills all fields from this entry.
    *  Save calls saveEntry() with the SAME id, which storage treats as an update. */
   editEntry?: Entry | null;
+  /** A new expense opens with this category chosen (the quick-add chip the user tapped). */
+  defaultCategory?: string;
   onSave: () => void;
   onClose: () => void;
 }
 
-export default function AddEntrySheet({ defaultDate, editEntry, onSave, onClose }: Props) {
+/** Save button, payment heading and description hint name the entry type being added. */
+const SAVE_KEY: Record<EntryType, string> = { expense: 'expenses.saveExpense', income: 'expenses.saveIncome', investment: 'expenses.saveInvestment', transfer: 'expenses.saveTransfer' };
+const DESC_HINT_KEY: Record<EntryType, string> = { expense: 'expenses.descriptionPlaceholder', income: 'expenses.descriptionPlaceholderIncome', investment: 'expenses.descriptionPlaceholderInvestment', transfer: 'expenses.descriptionPlaceholderTransfer' };
+
+export default function AddEntrySheet({ defaultDate, editEntry, defaultCategory, onSave, onClose }: Props) {
   const { t } = useTranslation();
   const et = useExpenseTheme();
   const transferColor = useAppColors().info;
@@ -154,7 +160,8 @@ export default function AddEntrySheet({ defaultDate, editEntry, onSave, onClose 
   // default with the storage default. Sticky smart defaults (last-used
   // category per type) take precedence when creating a new entry.
   const [categoryId, setCategoryId] = useState(
-    () => editEntry?.category ?? stickyCategoryFor('expense'),
+    () => editEntry?.category
+      ?? (defaultCategory && categories.some(c => c.id === defaultCategory && c.type === 'expense' && c.isActive) ? defaultCategory : stickyCategoryFor('expense')),
   );
   // For transfers, `description` holds only the USER note — the
   // "From → To" prefix is composed at save time / stripped on edit.
@@ -566,7 +573,7 @@ export default function AddEntrySheet({ defaultDate, editEntry, onSave, onClose 
                 type="text"
                 value={description}
                 onChange={e => setDescription(e.target.value)}
-                placeholder={t('expenses.descriptionPlaceholder', 'e.g. Lunch at restaurant')}
+                placeholder={t(DESC_HINT_KEY[entryType] as any)}
                 className="w-full px-4 py-2.5 rounded-xl text-sm focus:outline-none border-[1.5px] border-border"
                 style={{ backgroundColor: et.bgCard, color: et.textPrimary }}
               />
@@ -600,7 +607,7 @@ export default function AddEntrySheet({ defaultDate, editEntry, onSave, onClose 
             {!isTransfer && (
             <div>
               <label className="text-[11px] font-semibold mb-1.5 block" style={{ color: et.textMuted }}>
-                {t('expenses.paymentMethodLabel', 'Payment Method')}
+                {entryType === 'income' ? t('expenses.receivedIn') : t('expenses.paymentMethodLabel', 'Payment Method')}
               </label>
               <div className="flex gap-2 flex-wrap">
                 {PM_LIST.map(pm => {
@@ -665,7 +672,7 @@ export default function AddEntrySheet({ defaultDate, editEntry, onSave, onClose 
             >
               {isEditMode
                 ? t('expenses.updateEntry', 'Update Entry')
-                : t('expenses.saveExpense', 'Save Entry')}
+                : t(SAVE_KEY[entryType] as any)}
             </motion.button>
           </div>
         </div>

@@ -218,7 +218,7 @@ async function main() {
         // ── 2. Offline: events are queued, then sent when back online
         console.log('\n2. Offline queue');
         {
-            const { context, page, events } = await freshProfile(browser, { fincalix_dev_access: 'true', fincalix_disclaimer_accepted_v4: 'true' });
+            const { context, page, events } = await freshProfile(browser, { fincalix_dev_access: 'true', fincalix_disclaimer_accepted_v5: 'true' });
             await page.goto(base + '/', { waitUntil: 'load' }); // dev mode: the app's Home
             await go(page, '/calculator/fixed-deposit');
             await go(page, '/schemes', 6000);
@@ -242,7 +242,7 @@ async function main() {
         // ── 3. No switch in Settings; events keep flowing
         console.log('\n3. Settings: no analytics switch, analytics keep running');
         {
-            const { context, page, events } = await freshProfile(browser, { fincalix_dev_access: 'true', fincalix_disclaimer_accepted_v4: 'true' });
+            const { context, page, events } = await freshProfile(browser, { fincalix_dev_access: 'true', fincalix_disclaimer_accepted_v5: 'true' });
             await page.goto(base + '/', { waitUntil: 'load' }); // dev mode: the app's Home
             await wait(page, 3000); // let Home appear (a screen left before it appears is not counted)
             await go(page, '/settings', 3000);
@@ -263,7 +263,7 @@ async function main() {
         // ── 3b. A test device that switched analytics off in an earlier test build
         console.log('\n3b. Old stored "denied" from an earlier test build (no public user has it)');
         {
-            const { context, page, events, requests } = await freshProfile(browser, { fincalix_dev_access: 'true', fincalix_disclaimer_accepted_v4: 'true', fincalix_analytics_consent: 'denied' });
+            const { context, page, events, requests } = await freshProfile(browser, { fincalix_dev_access: 'true', fincalix_disclaimer_accepted_v5: 'true', fincalix_analytics_consent: 'denied' });
             await page.goto(base + '/', { waitUntil: 'load' });
             await go(page, '/calculator/sip', 3000);
             await context.setOffline(true);
@@ -280,7 +280,7 @@ async function main() {
         // ── 3c. The tracker card: one event with the calculator's id, nothing else
         console.log('\n3c. Tracker card ("Already paying this loan?")');
         {
-            const { context, page, events } = await freshProfile(browser, { fincalix_dev_access: 'true', fincalix_disclaimer_accepted_v4: 'true' });
+            const { context, page, events } = await freshProfile(browser, { fincalix_dev_access: 'true', fincalix_disclaimer_accepted_v5: 'true' });
             await page.goto(base + '/', { waitUntil: 'load' });
             await wait(page, 3000);
             await go(page, '/calculator/home-loan', 5000);

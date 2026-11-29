@@ -15,6 +15,7 @@ import type { FeatureDef } from '../types';
 
 const ACT = { label: 'Income-tax Act, 2025 (ss. 22, 109, 123, 202)', url: 'https://egazette.gov.in/WriteReadData/2025/265620.pdf' };
 const FA26 = { label: 'Finance Act, 2026 (s. 38: amends s. 22(2))', url: 'https://egazette.gov.in/WriteReadData/2026/271439.pdf' };
+const NEW_ACT = { label: 'Income Tax Department: objective and scope of the new Act (FAQ 8 and 9)', url: 'https://www.incometax.gov.in/iec/foportal/help/all-topics/e-filing-services/objective-and-scope-new-act' };
 const RBI_RBC = { label: 'RBI Responsible Business Conduct Directions, 2025 (paras 349, 352–353)', url: 'https://www.rbi.org.in/Scripts/BS_ViewMasDirections.aspx?id=13140' };
 
 const emi = (p: number, r: number, years: number) => calculateReducingEMI(p, r, years * 12);
@@ -83,14 +84,14 @@ function Body() {
 
             <Section title="Tax on a home loan under the Income-tax Act, 2025">
                 <p>
-                    From tax year 2026-27 the Income-tax Act, 2025 replaces the 1961 Act, so the familiar section numbers changed. The rules
+                    From Tax Year 2026-27 (earlier called FY 2026-27 / AY 2027-28) the Income-tax Act, 2025 replaces the 1961 Act, so the familiar section numbers changed. The rules
                     for a home loan depend on your regime and on whether you live in the house or rent it out.
                 </p>
                 <ul>
                     <li><strong>House you live in, old regime.</strong> Interest is deductible under section 22(1)(b) (the old section 24(b)) up to {inr(200000)} a year in all for up to two such houses, provided the purchase or construction is completed within five years from the end of the tax year in which you borrowed and the lender certifies the interest. If that condition fails, the cap is {inr(30000)}. Principal repaid to a bank, housing finance company or other listed lender counts towards the {inr(150000)} limit of section 123 (the old 80C), together with your other Schedule XV items such as PPF or life insurance.</li>
                     <li><strong>House you live in, new regime.</strong> Section 202(2) removes both: no interest deduction for a self-occupied house and no section 123 deduction.</li>
                     <li><strong>Let-out house.</strong> The interest is deducted from the rent in either regime, with no cap. In the old regime a resulting loss can reduce other income by up to {inr(200000)} a year (section 109) and the rest is carried forward for up to eight years against house-property income (section 110). In the new regime the loss cannot be set off against salary or other heads.</li>
-                    <li><strong>Interest before you get possession.</strong> Interest for the years before the house is bought or built is allowed in five equal yearly instalments from the year of completion (section 22(1)(c)); from tax year 2026-27 these instalments count within the same {inr(200000)} cap for a self-occupied house.</li>
+                    <li><strong>Interest before you get possession.</strong> Interest for the years before the house is bought or built is allowed in five equal yearly instalments from the year of completion (section 22(1)(c)); from Tax Year 2026-27 these instalments count within the same {inr(200000)} cap for a self-occupied house.</li>
                 </ul>
                 <DataTable
                     caption={`${amt(P)} at ${R}% for ${Y} years: interest and principal in the first five years`}
@@ -120,8 +121,9 @@ function Body() {
 
             <Section title="How much home loan an income can carry">
                 <p>
-                    The FinCalix app shows a warning when the EMI goes above 40% of the monthly income you enter. Lenders apply their own limits,
-                    so treat the table as a starting point, not an eligibility check:
+                    The FinCalix app tells you what share of the monthly income you enter the EMI takes, and says so plainly when it is more
+                    than 40% or 50%. That is a fact about your own numbers, not a limit: lenders apply their own. The table takes an EMI of 40%
+                    of take-home pay only as an example, so treat it as a starting point, not an eligibility check:
                 </p>
                 <DataTable
                     caption={`Loan whose EMI is 40% of take-home pay, at ${R}%`}
@@ -150,6 +152,7 @@ function Body() {
                 { text: 'Principal repaid on a loan from a bank, the Central or a State Government, the National Housing Bank, a housing finance company, certain employers or another lender the section lists counts under section 123 (limit ₹1,50,000 with other Schedule XV items), as do stamp duty and registration fees.', source: ACT },
                 { text: 'New regime (section 202(2)): no deduction for interest on a self-occupied house, no Chapter VIII deductions such as section 123, and no set-off of a house-property loss against other income.', source: ACT },
                 { text: 'Old regime: a house-property loss is set off against other income up to ₹2,00,000 a year (section 109); the rest is carried forward for up to eight tax years (section 110).', source: ACT },
+                { text: 'These section numbers apply from Tax Year 2026-27 (1 April 2026 to 31 March 2027), the year the new Act takes effect.', source: NEW_ACT },
                 { text: 'Floating-rate home loans to individuals carry no pre-payment charge, in part or in full, from any source of funds and without a lock-in; at a rate reset you may choose a higher EMI, a longer tenure or both.', source: RBI_RBC },
             ]} />
         </>
@@ -158,12 +161,12 @@ function Body() {
 
 export const homeLoan: FeatureDef = {
     slug: 'home-loan',
-    title: 'Home Loan EMI Calculator: EMI Table and Tax Rules 2026-27',
+    title: 'Home Loan EMI and Tax Rules, Tax Year 2026-27 (FY 2026-27)',
     description: 'Home loan EMI for ₹20 lakh to ₹1 crore over 15–30 years, the income-tax rules for home loans under the 2025 Act, and what a rate rise does.',
-    h1: 'Home loan EMI calculator with tax rules for 2026-27',
+    h1: 'Home loan EMI calculator with tax rules for Tax Year 2026-27 (FY 2026-27)',
     crumb: 'Home loan EMI',
     category: 'loans',
-    updated: '2026-11-27',
+    updated: '2026-11-30',
     analyticsTitle: 'Website - Home Loan EMI',
     eyebrow: 'Home loan · EMI and tax',
     answer: (
@@ -178,9 +181,9 @@ export const homeLoan: FeatureDef = {
     faqs: [
         { q: 'What is the EMI on a ₹30 lakh home loan?', a: `${inr(emi(3000000, R, 20).emi)} a month at ${R}% for 20 years, or ${inr(emi(3000000, R, 30).emi)} over 30 years. Total interest is ${inr(emi(3000000, R, 20).totalInterest)} and ${inr(emi(3000000, R, 30).totalInterest)} respectively.` },
         { q: 'What is the EMI for a ₹1 crore home loan?', a: `${inr(emi(10000000, R, 25).emi)} a month at ${R}% over 25 years, and ${inr(emi(10000000, R, 30).emi)} over 30 years.` },
-        { q: 'How much home loan can I get on a ₹50,000 salary?', a: `About ${amt(loanForEmi(20000, R, 240))} over 20 years or ${amt(loanForEmi(20000, R, 360))} over 30 years at ${R}%, if the EMI is kept to 40% of take-home pay (₹20,000). Lenders decide the actual limit from your income, other EMIs and credit record.` },
+        { q: 'How much home loan can I get on a ₹50,000 salary?', a: `About ${amt(loanForEmi(20000, R, 240))} over 20 years or ${amt(loanForEmi(20000, R, 360))} over 30 years at ${R}%, taking an EMI of 40% of take-home pay (₹20,000) as an example. Lenders decide the actual limit from your income, other EMIs and credit record.` },
         { q: 'Can I claim home loan interest in the new tax regime?', a: 'Not for a house you live in. Section 202(2) of the Income-tax Act, 2025 excludes the self-occupied interest deduction and section 123 in the new regime; interest on a let-out house is still deducted from its rent, but a resulting loss cannot reduce your salary income.' },
-        { q: 'Which section replaces 24(b) and 80C for home loans?', a: 'Section 22 replaces 24(b) for interest (₹2 lakh cap for a self-occupied house) and section 123 with Schedule XV replaces 80C for principal (₹1.5 lakh overall), from tax year 2026-27. Both apply only in the old regime for a self-occupied house.' },
+        { q: 'Which section replaces 24(b) and 80C for home loans?', a: 'Section 22 replaces 24(b) for interest (₹2 lakh cap for a self-occupied house) and section 123 with Schedule XV replaces 80C for principal (₹1.5 lakh overall), from Tax Year 2026-27. Both apply only in the old regime for a self-occupied house.' },
         { q: 'Is interest paid before possession deductible?', a: 'Yes, in five equal yearly instalments starting from the year the house is bought or built (section 22(1)(c)). For a self-occupied house the instalments share the ₹2 lakh yearly cap with the current year’s interest.' },
         { q: 'Home loan EMI kitna hota hai?', a: `Loan amount, rate aur saal par depend karta hai. ${R}% par ${amt(P)} ka loan 25 saal ke liye lein to EMI ${inr(main.emi)} hota hai, aur ${amt(3000000)} ka 20 saal ke liye ${inr(emi(3000000, R, 20).emi)}. Upar ki table mein ₹20 lakh se ₹1 crore tak sab diya hai.` },
     ],

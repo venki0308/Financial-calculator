@@ -6,6 +6,9 @@ interface CalculatorInfoModalProps {
     isOpen: boolean;
     onClose: () => void;
     calculatorTitle: string;
+    /** The description's i18n key (e.g. 'calcInfo.sipDesc'). Preferred: the title is translated, so a
+     *  lookup by title finds the description only in English. */
+    infoKey?: string;
 }
 
 const infoKeyMap: Record<string, string> = {
@@ -45,10 +48,10 @@ const infoKeyMap: Record<string, string> = {
     'POTD Calculator': 'calcInfo.potdDesc',
 };
 
-export default function CalculatorInfoModal({ isOpen, onClose, calculatorTitle }: CalculatorInfoModalProps) {
+export default function CalculatorInfoModal({ isOpen, onClose, calculatorTitle, infoKey: fixedKey }: CalculatorInfoModalProps) {
     const { t } = useTranslation();
-    // Find exact match or default
-    const infoKey = infoKeyMap[calculatorTitle];
+    // The fixed key first (works in every language), else an English title match, else the default.
+    const infoKey = fixedKey ?? infoKeyMap[calculatorTitle];
     const infoText = infoKey ? t(infoKey) : t('calcInfo.defaultDesc');
 
     return (

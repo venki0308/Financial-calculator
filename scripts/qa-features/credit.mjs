@@ -17,6 +17,8 @@ export default async function ({ check, load, inr, page }) {
     // ── 1. Multi-card payoff (avalanche / snowball / minimum only) ─────────────────────────
     // Independent simulation: per month, every open card grows by bal × apr/1200 × 1.18; each pays
     // max(5% of bal, bal × apr/1200 + 1% of bal) rounded up, at least ₹200, capped at the balance;
+    // the month never pays more than the budget: when the minimums add up to more, each card gets
+    // budget × its minimum / all minimums (minimum-only runs pay the minimums in full);
     // the rest of the budget goes to cards in priority order; a card at ≤ ₹1 is closed.
     const minDue = (b, apr) => b <= 0 ? 0 : Math.min(Math.max(Math.ceil(Math.max(b * 0.05, b * apr / 1200 + b * 0.01)), 200), Math.ceil(b));
     const simulate = (cards, budget, key, minOnly = false) => {
@@ -28,7 +30,10 @@ export default async function ({ check, load, inr, page }) {
             month++;
             let left = budget;
             for (const c of open) if (c.bal > 0) { const i = c.bal * c.apr / 1200 * 1.18; c.bal += i; interest += i; }
-            for (const c of open) if (c.bal > 0) { const m = Math.min(minDue(c.bal, c.apr), c.bal); c.bal -= m; left -= m; }
+            const due = open.map((c) => (c.bal > 0 ? Math.min(minDue(c.bal, c.apr), c.bal) : 0));
+            const dueAll = due.reduce((s, v) => s + v, 0);
+            const share = minOnly || dueAll <= budget ? 1 : budget / dueAll;
+            open.forEach((c, k) => { if (c.bal > 0) { const m = due[k] * share; c.bal -= m; left -= m; } });
             if (!minOnly) for (const p of prio) { const c = open.find((x) => x.id === p.id); if (c.bal > 0 && left > 0.005) { const x = Math.min(left, c.bal); c.bal -= x; left -= x; } }
             for (const c of open) if (c.bal > 0 && c.bal <= 1) { c.bal = 0; order.push([c.id, month]); } else if (c.bal === 0 && !order.some((o) => o[0] === c.id)) order.push([c.id, month]);
         }
@@ -122,6 +127,69 @@ export default async function ({ check, load, inr, page }) {
         check('credit: getUtilization = balance ÷ limit to 0.1%', ok);
         const owed = (45 - 30) * 100;
         check(`/cibil-score: ₹100 × (45 − 30) = ${inr(owed)} in the page`, pg('cibil-score').includes(inr(owed)));
+
+        // "What usually moves a score" (owner decision 29 Nov 2026): the copy in math-credit must be the
+        // screen's list word for word (texts from en.json), direction only, and the page must carry no
+        // predicted score, points or weights.
+        const en = JSON.parse(fs.readFileSync('src/locales/en.json', 'utf8')).cibil;
+        const expect = (usage) => {
+            const rows = [['simPayOnTime', 'helps', 'simPayOnTimeWhy'], ['simMissPayment', 'hurts', 'simMissPaymentWhy']];
+            if (usage !== null) {
+                const hi = usage >= 30;
+                rows.push(['simLowerUsage', hi ? 'helps' : 'little', hi ? 'simLowerUsageHighWhy' : 'simLowerUsageLowWhy']);
+                rows.push(['simKeepUsage', hi ? 'hurts' : 'little', hi ? 'simKeepUsageHighWhy' : 'simKeepUsageLowWhy']);
+            }
+            rows.push(['simManyApplications', 'hurts', 'simManyApplicationsWhy'], ['simCloseOld', 'hurts', 'simCloseOldWhy'], ['simCheckOwn', 'little', 'simCheckOwnWhy']);
+            return rows.map(([a, d, w]) => `${en[a]}|${en['dir_' + d]}|${en[w]}`).join('\n');
+        };
+        const got = (usage) => mc.scoreMoves(usage).map((r) => `${r.action}|${mc.SCORE_DIR_TEXT[r.dir]}|${r.why}`).join('\n');
+        check('credit: scoreMoves = the CIBIL screen’s list with en.json texts (usage none, 0, 10, 29, 30, 80, 100)', [null, 0, 10, 29, 30, 80, 100].every((u) => got(u) === expect(u)));
+        check('credit: CibilScoreCalculator.tsx still has the direction-only list math-credit copied',
+            has('src/pages/CibilScoreCalculator.tsx', "const usageHigh = usageNow !== null && usageNow >= 30;", "{ key: 'simPayOnTime', dir: 'helps', why: 'simPayOnTimeWhy' }", "{ key: 'simCheckOwn', dir: 'little', why: 'simCheckOwnWhy' }"));
+        const c = pg('cibil-score');
+        check('/cibil-score: "What usually moves a score" and "Only CIBIL can tell you your actual score." in the page', c.includes(en.movesTitle) && c.includes(en.onlyCibil));
+        check('/cibil-score: no predicted score, points, weights or simulator in the page', !/\d+\s*(?:points?|pts)\b|[Pp]redicted (?:score (?:of|is)|\d)|[Ss]imulator|what-if|35%|below 30%|\d+\s*(?:to|-)\s*\d+\s*months? to/.test(c));
+    }
+
+    // ── 4b. Minimum-due trap (CC Interest screen, up to 1,200 months) ─────────────────────
+    {
+        // Independent: the same month (interest + 18% GST, then the minimum on the new balance) written
+        // with the minimum rule inline; and, below 600 months, the app's own minimum-only engine.
+        const trap = (bal, apr) => {
+            let b = bal, charged = 0;
+            for (let m = 1; m <= 1200; m++) {
+                const add = b * apr / 1200 * 1.18;
+                charged += add; b += add;
+                const due = Math.min(Math.max(Math.ceil(Math.max(b * 0.05, b * apr / 1200 + b * 0.01)), 200), Math.ceil(b), b);
+                b -= due;
+                if (b <= 1) return { months: m, interest: Math.round(charged) };
+            }
+            return { months: Infinity, interest: Infinity };
+        };
+        let bad = [];
+        for (const bal of [5000, 20000, 50000, 120000, 300000, 1000000]) for (const apr of [18, 30, 36, 42, 45, 48]) {
+            const a = mc.minimumDueTrap(bal, apr), b = trap(bal, apr);
+            const engine = cc.calculateMinimumOnly([{ id: 'x', name: 'x', balance: bal, apr, minDue: cc.getMinimumDue(bal, apr) }]);
+            // Months exact; interest within ₹2 or 0.001% (rounding order: the screen adds interest and GST separately,
+            // and one ceil() of a minimum can differ by ₹1 and compound over hundreds of months).
+            const ok = a.months === b.months && Math.abs(a.totalInterest - b.interest) <= Math.max(2, b.interest * 1e-5)
+                && (a.months > 600 || (engine.totalMonths === a.months && Math.abs(engine.totalInterest - a.totalInterest) <= Math.max(2, b.interest * 1e-5)));
+            if (!ok) bad.push(`${bal}@${apr}: ${a.months}/${a.totalInterest} vs ${b.months}/${b.interest} engine ${engine.totalMonths}/${engine.totalInterest}`);
+        }
+        check('credit: minimumDueTrap = independent month loop and the app’s minimum-only engine (36 cases)', bad.length === 0, bad.slice(0, 3).join(' | '));
+        check('credit: CreditCardInterestCalculator.tsx still runs the trap to 1,200 months with getMinimumDue on the new balance',
+            has('src/pages/CreditCardInterestCalculator.tsx', 'while (bal > 1 && m < 1200) {', 'const payment = Math.min(getMinimumDue(bal, rate), bal);'));
+        const t = trap(50000, 42);
+        check(`/credit-card-interest: minimum-due trap ${inr(t.interest)} for ₹50,000 at 3.5% a month in the page`, pg('credit-card-interest').includes(inr(t.interest)));
+    }
+
+    // ── 4c. Payoff on a budget below this month's minimum (G6-01) ────────────────────────────
+    {
+        const one = [{ id: 'o', name: 'o', balance: 50000, apr: 42, minDue: cc.getMinimumDue(50000, 42) }];
+        const s = simulate(one, one[0].minDue, (a, b) => b.apr - a.apr);
+        const a = cc.calculateAvalanche(one, one[0].minDue);
+        check('credit: ₹50,000 at 42%, budget = first minimum: engine pays only the budget (independent run)', a.totalMonths === s.months && Math.abs(a.totalInterest - s.interest) <= 2 && a.schedule[0].totalPaid === one[0].minDue, `${a.totalMonths}/${a.totalInterest} vs ${s.months}/${s.interest}`);
+        check(`/credit-card-payoff: tight-budget case ${inr(s.interest)} in the page`, pg('credit-card-payoff').includes(inr(s.interest)));
     }
 
     // ── 5. Overdraft (formula copied from OverdraftCalculator.tsx) ──────────────────────────

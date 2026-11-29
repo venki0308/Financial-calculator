@@ -5,6 +5,22 @@
 - fincalix.com becomes a marketing site whose only call to action is the Google Play badge. The web app is no longer public: app routes 308 to their static page or to "/". The owner opens it with `?dev=true` (cookie `fincalix_dev`; `?dev=false` clears it).
 - **To revisit: middleware runtime.** `middleware.ts` runs on Vercel's edge runtime. Vercel's build log calls edge "deprecated"; the Node.js runtime was tried on 17 Nov 2026 and returned HTTP 500 on every route (module load error), so edge stays. If Vercel announces removal of the edge runtime, move the gate to the Node.js runtime and re-run `node scripts/qa-landing.mjs` and `node scripts/landing/dev-mode-proof.mjs <preview URL>` before deploying.
 
+## 1.3.3 (build 25), prepared 30 Nov 2026
+
+1.3.2 (24) is in Play Console, so this is 1.3.3 (25). `latestVersion` in `public/config.json` stays 1.2.9. Full detail: `MEANING_AUDIT_REPORT.md`.
+
+- **Meaning audit of every screen.** Does every label, input and result mean what it says? 521 findings (101 high, 261 medium, 159 low) from three fresh-eyes walkthroughs on the emulator, seven code reviews with independent recalculation, and a leftovers sweep. Every high and medium finding is fixed or was decided by the owner; 1 decision is open (Education Loan study period, W1-45). Every calculation fix has a before → after and an independently computed case.
+- **Rules checked on the official source first.** Income tax, Form 121 (earlier 15G/15H), gratuity rounding ("in excess of six months"), the EPF wage ceiling of ₹25,000, PPF financial years, SSY ₹50 multiples, SCSS, MIS, KVP, the gold loan bullet limit on the amount due at maturity, credit card rules, GST rates, the Maharashtra registration fee limit, MoSPI CPI.
+- **Owner decisions applied.** No premium estimates, no predicted CIBIL score (a "What usually moves a score" list instead: usually helps, usually hurts, little effect), users' own card fee and reward rate, no market figures or advice badges, "Insurance Compare" renamed Health Cover Check (old address kept), the Budget Tracker folded into the expense tracker's Budget tab, fees that start at 0. Removed features are listed in the report.
+- **Salary Hike.** The swapped mode names are fixed; the industry benchmark and every survey firm are gone; inflation is an editable field, "Inflation (CPI), as of Oct 2026", from MoSPI through `public/config.json` → `rates.inflation`. The name audit now also fails on survey firms and subscription brands.
+- **Saved calculations reopen with their inputs.** A fixed tool id on every entry, `?saved=<id>` on every calculator, the mode shown on the Saved and History screens, and a start-up migration for names saved in all six languages by older builds. Remove and Clear all ask first.
+- **Tax Year 2026-27.** "Tax Year 2026-27 (earlier called FY 2026-27 / AY 2027-28)" in the app, on the website and in the store listing (incometax.gov.in FAQ on the new Act).
+- **Texts.** Language triage of every text in five languages (fixed only where the meaning was wrong, swapped, missing, misleading or left in English); the first-launch consent, global disclaimer, data safety and every calculator disclaimer now carry exactly the English clauses; "If there is any difference, the English version applies" in the consent. The acceptance moved to v5, so everyone sees the corrected consent once.
+- **Reminders.** The monthly SIP reminder is back: once a month for each saved SIP, opening that SIP.
+- **Website.** 33 pages rewritten to match the app, the Tax Year wording on the tax pages, two dated /updates entries. No URL removed, redirected or noindexed.
+- **New checks in `npm run qa`:** `qa-meaning` (mode names and independent results on every calculator), `qa-locales`, `qa-saved`, `qa-rule-reviews` (fails from 1 Feb 2027 until the Budget 2027 review is marked done).
+- All new text in English, Hindi, Telugu, Tamil, Kannada and Malayalam.
+
 ## 1.3.2 (build 24) — prepared 27 Nov 2026
 
 Makes the live loan tracker easy to find. The number is 1.3.2 (24) because it could not be confirmed from here whether build 23 was uploaded to Play Console; if it was not, 24 is still fine to upload (a skipped number does no harm). `latestVersion` in `public/config.json` stays 1.2.9.

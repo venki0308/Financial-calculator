@@ -106,7 +106,7 @@ const isValidBizEntry = (e: unknown): e is Record<string, unknown> => {
 };
 
 // Recurring transaction rules (recurringStorage.ts) — RecurringRule shape.
-// Required: id, type ('expense'|'income'), finite amount, nextDueDate
+// Required: id, type ('expense'|'income'|'investment'), finite amount, nextDueDate
 // 'YYYY-MM-DD' (the materializer string-compares it against today), and a
 // string createdAt. Other fields are tolerated loose; the materializer
 // guards them individually.
@@ -115,7 +115,7 @@ const isValidRecurringRule = (r: unknown): r is Record<string, unknown> => {
     const x = r as Record<string, unknown>;
     return (
         typeof x.id === 'string' &&
-        ['expense', 'income'].includes(x.type as string) &&
+        ['expense', 'income', 'investment'].includes(x.type as string) &&
         typeof x.amount === 'number' && Number.isFinite(x.amount) && x.amount >= 0 &&
         typeof x.nextDueDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(x.nextDueDate) &&
         typeof x.createdAt === 'string'

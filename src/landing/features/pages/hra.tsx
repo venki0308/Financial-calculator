@@ -11,6 +11,7 @@ import type { FeatureDef } from '../types';
 
 const ACT = { label: 'Income-tax Act, 2025', url: 'https://egazette.gov.in/WriteReadData/2025/265620.pdf' };
 const RULES = { label: 'Income-tax Rules, 2026', url: 'https://www.incometax.gov.in/iec/foportal/sites/default/files/2026-03/En-Notified-IT-Rules-2026-20-03-2026.pdf' };
+const NEW_ACT = { label: 'Income Tax Department: objective and scope of the new Act (FAQ 8 and 9)', url: 'https://www.incometax.gov.in/iec/foportal/help/all-topics/e-filing-services/objective-and-scope-new-act' };
 
 /** The eight places in rule 279 (Table, Sl. No. 1), in the Rules' order. */
 const METROS = ['Mumbai', 'Kolkata', 'Delhi', 'Chennai', 'Hyderabad', 'Pune', 'Ahmedabad', 'Bengaluru'];
@@ -100,7 +101,7 @@ function Body() {
                     city and claim another {inr(STRUCT_OTHER)} of deductions (section 123, the old 80C, plus health insurance).
                 </p>
                 <DataTable
-                    caption="Old regime with HRA against the new regime, FY 2026-27 (tax year 2026-27)"
+                    caption="Old regime with HRA against the new regime, Tax Year 2026-27 (earlier called FY 2026-27 / AY 2027-28)"
                     head={['Gross salary', 'Exempt HRA', 'Old regime tax', 'New regime tax', 'Cheaper']}
                     rows={STRUCT.map((r) => [amt(r.gross), inr(r.exempt), inr(r.oldTax), inr(r.newTax), r.oldTax < r.newTax ? `Old by ${inr(r.newTax - r.oldTax)}` : `New by ${inr(r.oldTax - r.newTax)}`])}
                     note="Tax includes rebate, surcharge and 4% cess for a resident below 60, from the app's tax code. Home-loan interest or your own NPS would add to the old-regime deductions."
@@ -145,6 +146,7 @@ function Body() {
                 { text: 'Exempt amount = least of HRA received, rent paid minus 10% of salary, and 50% of salary (Mumbai, Kolkata, Delhi, Chennai, Hyderabad, Pune, Ahmedabad, Bengaluru) or 40% (any other place), for the period you rented; salary = basic + DA if the terms of employment provide for it: rule 279.', source: RULES },
                 { text: 'The new regime does not allow the HRA exemption: section 202(2)(a).', source: ACT },
                 { text: 'Rent details go to the employer in Form No. 124, with the landlord’s PAN when rent for the year exceeds ₹1,00,000 (rule 205); Form No. 130 is due by 15 June (rule 215).', source: RULES },
+                { text: 'The HRA figures are for Tax Year 2026-27, the name the new Act gives to the year from 1 April 2026 to 31 March 2027. There is no assessment year under it.', source: NEW_ACT },
             ]} />
         </>
     );
@@ -152,14 +154,14 @@ function Body() {
 
 export const hraPage: FeatureDef = {
     slug: 'hra',
-    title: 'HRA Exemption Calculator FY 2026-27 (Old Regime)',
+    title: 'HRA Exemption Calculator Tax Year 2026-27 (FY 2026-27)',
     description: 'HRA exemption calculator: the three limits under rule 279, the 8 cities that get 50%, exempt HRA at every rent, and tax saved in the old regime.',
     h1: 'HRA exemption calculator: how much of your HRA is tax-free',
     crumb: 'HRA exemption',
     category: 'tax',
-    updated: '2026-11-17',
+    updated: '2026-11-30',
     analyticsTitle: 'Website - HRA Exemption',
-    eyebrow: 'Salary · old regime · tax year 2026-27',
+    eyebrow: 'Salary · old regime · Tax Year 2026-27 (FY 2026-27)',
     answer: (
         <>
             <p>With basic pay of {inr(50000)} a month, HRA of {inr(25000)} and rent of {inr(22000)} in a metro city, {inr(main.exempt)} of your HRA is tax-free for the year; the other {inr(main.taxable)} is taxed.</p>
@@ -175,7 +177,7 @@ export const hraPage: FeatureDef = {
             a: 'No. Section 202(2)(a) of the Income-tax Act, 2025 takes away the HRA exemption in the new regime, so all HRA is taxed there. You get it only if you opt for the old regime.',
         },
         {
-            q: 'Which are the metro cities for HRA in 2026-27?',
+            q: 'Which are the metro cities for HRA in Tax Year 2026-27?',
             a: `Eight places get the 50% limit under rule 279 of the Income-tax Rules, 2026: ${METROS.join(', ')}. Anywhere else the limit is 40% of basic plus DA.`,
         },
         {
@@ -201,7 +203,7 @@ export const hraPage: FeatureDef = {
     ],
     related: [
         { href: '/old-vs-new-tax-regime', label: 'Old vs new tax regime', note: 'Whether HRA and other deductions make the old regime cheaper' },
-        { href: '/income-tax', label: 'Income tax calculator FY 2026-27', note: 'Your new-regime tax, slab by slab' },
+        { href: '/income-tax', label: 'Income tax calculator for Tax Year 2026-27', note: 'Your new-regime tax, slab by slab' },
         { href: '/tax-refund', label: 'Income tax refund calculator', note: 'TDS against your actual tax: refund or balance due' },
         { href: '/salary-hike', label: 'Salary hike calculator', note: 'New salary and in-hand change after tax' },
         { href: '/home-loan', label: 'Home loan EMI calculator', note: 'Rent or buy: the EMI on a home loan' },

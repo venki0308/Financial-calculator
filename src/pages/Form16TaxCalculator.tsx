@@ -18,14 +18,34 @@ import {
     STD_DEDUCTION_OLD,
     round288B,
     calculateLateFiling,
+    filingDueDate,
+    belatedReturnLastDate,
 } from '../utils/jobSwitchTax';
 import { formatDateUI } from '../utils/uiLocale';
+import { useSavedPrefill } from '../hooks/useSavedPrefill';
 
 // Statutory (non-audit) ITR due date: 31 July of the assessment year
 const DUE_DATES: Record<FY, string> = { '2025-26': '31 Jul 2026', '2026-27': '31 Jul 2027' };
+// Last date for a late (belated) return, with the 234F fee: 31 December after the year.
+const BELATED_DATES: Record<FY, string> = { '2025-26': '31 Dec 2026', '2026-27': '31 Dec 2027' };
 const AY_MAP: Record<FY, string> = { '2025-26': '2026-27', '2026-27': '2027-28' };
 // The same due date for on-screen text, with the month name in the user's language (exports keep DUE_DATES).
 const dueDateUI = (f: FY) => formatDateUI(new Date(f === '2025-26' ? 2026 : 2027, 6, 31), { day: 'numeric', month: 'short', year: 'numeric' });
+const belatedDateUI = (f: FY) => formatDateUI(new Date(f === '2025-26' ? 2026 : 2027, 11, 31), { day: 'numeric', month: 'short', year: 'numeric' });
+// ITR-1 (Sahaj) is only for total income up to ₹50 lakh; above it a salaried person files ITR-2
+// (incometax.gov.in, "Senior Citizens and Super Senior Citizens for AY 2026-2027": ITR-1 cannot be used by a
+// person who "has total income exceeding Rs. 50 lakhs").
+const ITR1_LIMIT = 5000000;
+
+// Stored with a history entry and put back on reopening (?saved=<id>). The name and PAN for the report are
+// never stored.
+const EMPLOYER_KEYS = ['grossSalary', 'gratuityExempt', 'leaveEncashmentExempt', 'hraExempt', 'otherExempt', 'professionalTax', 'tdsDeducted'] as const;
+const SAVED_LABELS: Record<string, string> = {
+    savingsInterest: 'jobTax.savingsInterest', otherInterest: 'jobTax.otherInterest', otherSources: 'jobTax.otherSources',
+    tdsOther: 'jobTax.tdsOther', advanceTax: 'jobTax.advanceTax', sec80C: 'tax.sec80C', sec80D: 'tax.sec80D',
+    sec80CCD1B: 'jobTax.sec80CCD1B', housePropLoss: 'jobTax.housePropLoss',
+    totalIncome: 'jobTax.totalIncomeShort', totalTDS: 'jobTax.tdsShort', balancePayable: 'jobTax.balancePayable', refundDue: 'jobTax.refundDue',
+};
 
 const todayISO = () => new Date().toISOString().slice(0, 10);
 
@@ -115,6 +135,7 @@ export default function Form16TaxCalculator() {
     ]);
     const [savingsInterest, setSavingsInterest] = useState('');
     const [otherInterest, setOtherInterest] = useState('');
+    const [otherSources, setOtherSources] = useState('');
     const [tdsOther, setTdsOther] = useState('');
     const [advanceTax, setAdvanceTax] = useState('');
     const [sec80C, setSec80C] = useState('');
@@ -153,12 +174,12 @@ export default function Form16TaxCalculator() {
 
     const baseParams = useMemo(() => ({
         employers: employers.map(toEngineInput),
-        otherIncome: { savingsInterest: n(savingsInterest), otherInterest: n(otherInterest), tdsOtherIncome: n(tdsOther) },
+        otherIncome: { savingsInterest: n(savingsInterest), otherInterest: n(otherInterest), otherSources: n(otherSources), tdsOtherIncome: n(tdsOther) },
         fy,
         ageCategory,
         oldDeductions: { section80C: n(sec80C), section80D: n(sec80D), section80CCD1B: n(sec80CCD1B), housePropertyLoss: n(housePropLoss) },
         advanceTaxPaid: n(advanceTax),
-    }), [employers, toEngineInput, savingsInterest, otherInterest, tdsOther, fy, ageCategory, sec80C, sec80D, sec80CCD1B, housePropLoss, advanceTax]);
+    }), [employers, toEngineInput, savingsInterest, otherInterest, otherSources, tdsOther, fy, ageCategory, sec80C, sec80D, sec80CCD1B, housePropLoss, advanceTax]);
 
     const newResult = useMemo(() => calculateJobSwitchTax({ ...baseParams, regime: 'new' }), [baseParams]);
     const oldResult = useMemo(() => calculateJobSwitchTax({ ...baseParams, regime: 'old' }), [baseParams]);
@@ -180,20 +201,64 @@ export default function Form16TaxCalculator() {
         filingDate,
     }), [fy, regime, ageCategory, result, advanceTax, paymentDate, filingDate]);
 
-    useHistoryTracker('Form 16 Tax Calculator', { regime, fy, employers: employers.length }, { totalIncome: result.totalIncomeRounded }, result.totalTaxLiability);
+    // The due date of the chosen year may already be gone (the default FY 2025-26 from 1 Aug 2026): then the
+    // steps say so and give the last date for a late return, with its 234F fee.
+    const today = todayISO();
+    const duePassed = today > filingDueDate(fy);
+    const belatedPassed = today > belatedReturnLastDate(fy);
+    const itrForm = result.totalIncomeRounded > ITR1_LIMIT ? 'ITR-2' : 'ITR-1 (Sahaj)';
+    const lateDates = { due: dueDateUI(fy), last: belatedDateUI(fy) };
+
+    // Every input (blank amounts left out), stored with the history entry and put back on reopening.
+    const savedInputs = useMemo<Record<string, unknown>>(() => {
+        const v: Record<string, unknown> = {
+            regime, fy, ageCategory,
+            employers: employers.map((e) => Object.fromEntries([['name', e.name], ...EMPLOYER_KEYS.map((k) => [k, n(e[k])])])),
+        };
+        const amounts: Record<string, string> = { savingsInterest, otherInterest, otherSources, tdsOther, advanceTax, sec80C, sec80D, sec80CCD1B, housePropLoss };
+        for (const [k, s] of Object.entries(amounts)) if (n(s)) v[k] = n(s);
+        v.paymentDate = paymentDate; v.filingDate = filingDate;
+        return v;
+    }, [regime, fy, ageCategory, employers, savingsInterest, otherInterest, otherSources, tdsOther, advanceTax, sec80C, sec80D, sec80CCD1B, housePropLoss, paymentDate, filingDate]);
+
+    useSavedPrefill('form16-tax', (v) => {
+        const str = (x: unknown) => (typeof x === 'number' && Number.isFinite(x) && x !== 0 ? String(x) : '');
+        if (v.regime === 'old' || v.regime === 'new') setRegime(v.regime);
+        if (v.fy === '2025-26' || v.fy === '2026-27') setFy(v.fy);
+        if (v.ageCategory === 'below_60' || v.ageCategory === 'senior' || v.ageCategory === 'super_senior') setAgeCategory(v.ageCategory);
+        if (Array.isArray(v.employers) && v.employers.length) {
+            setEmployers(v.employers.slice(0, 5).map((e: Record<string, unknown>, i: number) => ({
+                ...emptyEmployer(typeof e?.name === 'string' && e.name ? e.name : t('jobTax.form16N', 'Form 16 #{{n}}', { n: i + 1 })),
+                ...Object.fromEntries(EMPLOYER_KEYS.map((k) => [k, str(e?.[k])])),
+            })));
+        }
+        setSavingsInterest(str(v.savingsInterest)); setOtherInterest(str(v.otherInterest)); setOtherSources(str(v.otherSources));
+        setTdsOther(str(v.tdsOther)); setAdvanceTax(str(v.advanceTax)); setSec80C(str(v.sec80C)); setSec80D(str(v.sec80D));
+        setSec80CCD1B(str(v.sec80CCD1B)); setHousePropLoss(str(v.housePropLoss));
+        if (typeof v.paymentDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v.paymentDate)) setPaymentDate(v.paymentDate);
+        if (typeof v.filingDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v.filingDate)) setFilingDate(v.filingDate);
+    });
+
+    useHistoryTracker('Form 16 Tax Calculator', savedInputs, {
+        totalIncome: result.totalIncomeRounded, totalTDS: result.totalTDS,
+        ...(result.balancePayable >= 0 ? { balancePayable: result.balancePayable } : { refundDue: -result.balancePayable }),
+    }, result.totalTaxLiability, { calculatorId: 'form16-tax', labels: SAVED_LABELS });
 
     // ─── Export (PDF labels stay English — jsPDF font limitation) ─────────────
     const buildExportConfig = (): ExportConfig => {
         const dt = new Date();
         const tag = `${String(dt.getDate()).padStart(2, '0')}${String(dt.getMonth() + 1).padStart(2, '0')}${dt.getFullYear()}`;
         return {
-            title: `Statement of Income — FY ${fy} (AY ${AY_MAP[fy]})`,
+            // Tax Year wording (owner, 29 Nov 2026; incometax.gov.in "objective and scope of the new Act" FAQ 8, 9).
+            title: fy === '2026-27' ? 'Statement of Income, Tax Year 2026-27 (earlier called FY 2026-27 / AY 2027-28)' : `Statement of Income, FY ${fy} (AY ${AY_MAP[fy]})`,
             subtitle: `${reportName ? `${reportName}${reportPan ? ` · PAN ${reportPan}` : ''} — ` : ''}${regime === 'new' ? 'New Regime u/s 115BAC' : 'Old Regime'} · Individual, Resident`,
             inputs: [
                 ...(reportName ? [{ label: 'Name of Assessee', value: reportName }] : []),
                 ...(reportPan ? [{ label: 'PAN', value: reportPan }] : []),
                 { label: 'Status', value: 'Individual — Resident' },
-                { label: 'Previous Year / Assessment Year', value: `FY ${fy} / AY ${AY_MAP[fy]}` },
+                fy === '2026-27'
+                    ? { label: 'Tax Year', value: 'Tax Year 2026-27' }
+                    : { label: 'Previous Year / Assessment Year', value: `FY ${fy} / AY ${AY_MAP[fy]}` },
                 { label: 'Tax Regime', value: regime === 'new' ? 'New Regime (u/s 115BAC)' : 'Old Regime' },
                 { label: 'Form 16s combined', value: String(employers.length) },
                 { label: 'Income from other sources', value: fmt(result.otherIncomeTotal) },
@@ -204,7 +269,10 @@ export default function Form16TaxCalculator() {
                 { label: 'Standard deduction u/s 16(ia) — applied ONCE', value: `-${fmt(result.standardDeduction)}` },
                 ...(result.professionalTaxDeduction > 0 ? [{ label: 'Professional tax u/s 16(iii)', value: `-${fmt(result.professionalTaxDeduction)}` }] : []),
                 { label: 'Income chargeable under "Salaries"', value: fmt(result.salaryIncome) },
-                ...(result.chapterVIA > 0 ? [{ label: 'Chapter VI-A deductions', value: `-${fmt(result.chapterVIA)}` }] : []),
+                ...(result.otherIncomeTotal > 0 ? [{ label: 'Add: Income from other sources', value: fmt(result.otherIncomeTotal) }] : []),
+                ...(result.housePropertySetOff > 0 ? [{ label: 'Less: Loss from house property (set off, max Rs 2 lakh)', value: `-${fmt(result.housePropertySetOff)}` }] : []),
+                { label: 'Gross total income', value: fmt(result.grossTotalIncome) },
+                ...(result.chapterVIA > 0 ? [{ label: `Chapter VI-A deductions${result.deduction80TTB > 0 ? ' (incl. 80TTB)' : ''}`, value: `-${fmt(result.chapterVIA)}` }] : []),
                 { label: 'Total income (rounded u/s 288A)', value: fmt(result.totalIncomeRounded) },
                 { label: 'Tax on total income', value: fmt(result.taxOnIncome) },
                 { label: 'Rebate u/s 87A', value: `-${fmt(result.rebate87A)}` },
@@ -222,7 +290,11 @@ export default function Form16TaxCalculator() {
                     { label: 'TOTAL PAYABLE (tax + interest + fee)', value: fmt(lateResult.totalPayableWithInterest) },
                 ] : []),
                 { label: 'Regime comparison', value: `Old ${fmt(oldResult.totalTaxLiability)} vs New ${fmt(newResult.totalTaxLiability)} — ${betterRegime === 'new' ? 'New' : 'Old'} regime saves ${fmt(regimeSaving)}` },
-                { label: `File ITR-1 by`, value: DUE_DATES[fy] },
+                { label: `File ${result.totalIncomeRounded > ITR1_LIMIT ? 'ITR-2' : 'ITR-1'} by`, value: duePassed ? `${BELATED_DATES[fy]} (late return with the 234F fee; the due date ${DUE_DATES[fy]} has passed)` : DUE_DATES[fy] },
+                ...(duePassed && result.balancePayable < 0 && lateResult.fee234F > 0 ? [
+                    { label: 'Late-filing fee u/s 234F', value: fmt(lateResult.fee234F) },
+                    { label: 'Refund after the late fee', value: fmt(Math.max(0, -result.balancePayable - lateResult.fee234F)) },
+                ] : []),
             ],
             projectionTitle: 'Employer-wise Form 16 Summary',
             projectionColumns: ['Employer', 'Gross Salary', 'Exempt u/s 10', 'Taxable Salary', 'TDS Deducted'],
@@ -277,8 +349,8 @@ export default function Form16TaxCalculator() {
                         ['1. Computerised estimate generated by FinCalix from figures entered by you. It is NOT a certificate, professional tax advice, or a document of the Income Tax Department.'],
                         ['2. Verify every salary and TDS figure against Form 26AS and AIS on the e-filing portal before filing — TDS credit is granted strictly as per Form 26AS.'],
                         ['3. Scope: salaried income within ITR-1. Capital gains beyond Sec 112A limits, business/professional income, foreign assets, or tax notices need a qualified professional.'],
-                        ...(fy === '2026-27' ? [['4. FY 2026-27 falls under the Income-tax Act, 2025 — rates unchanged; section numbers differ (87A→156, 234A/B/C→423/424/425, 288A/288B→516).']] : []),
-                        [`${fy === '2026-27' ? '5' : '4'}. Slab rates and rebates verified for FY ${fy} (post Budget 2026). Computation performed entirely on your device — no data is uploaded.`],
+                        ...(fy === '2026-27' ? [['4. Tax Year 2026-27 falls under the Income-tax Act, 2025. Rates are unchanged; section numbers differ (87A→156, 234A/B/C→423/424/425, 288A/288B→516).']] : []),
+                        [`${fy === '2026-27' ? '5' : '4'}. Slab rates and rebates verified for ${fy === '2026-27' ? 'Tax Year 2026-27' : `FY ${fy}`} (post Budget 2026). Computation performed entirely on your device; no data is uploaded.`],
                     ] as Array<Array<string | number>>,
                 },
             ],
@@ -295,6 +367,8 @@ export default function Form16TaxCalculator() {
         ...(result.professionalTaxDeduction > 0 ? [{ label: t('jobTax.rowProfTax', 'Less: Professional tax u/s 16(iii)'), val: -result.professionalTaxDeduction, color: 'text-blue-400' }] : []),
         { label: t('jobTax.rowSalaryIncome', 'Income under "Salaries"'), val: result.salaryIncome, color: 'text-brand-purple', bold: true },
         ...(result.otherIncomeTotal > 0 ? [{ label: t('jobTax.rowOtherIncome', 'Add: Income from other sources'), val: result.otherIncomeTotal, color: 'text-brand-green' }] : []),
+        // The home-loan (house property) loss set off against the salary: without its own line the statement did not add up.
+        ...(result.housePropertySetOff > 0 ? [{ label: t('jobTax.rowHouseProperty'), val: -result.housePropertySetOff, color: 'text-blue-400' }] : []),
         ...(result.chapterVIA > 0 ? [{ label: t('jobTax.rowChapterVIA', 'Less: Chapter VI-A (80C/80D/80TTA…)'), val: -result.chapterVIA, color: 'text-blue-400' }] : []),
         { label: t('jobTax.rowTotalIncome', 'Total income (rounded u/s 288A)'), val: result.totalIncomeRounded, color: 'text-brand-purple', bold: true },
         { label: t('jobTax.rowTaxOnIncome', 'Tax on total income'), val: result.taxOnIncome, color: 'text-muted-foreground' },
@@ -310,7 +384,7 @@ export default function Form16TaxCalculator() {
         <div className="min-h-dvh bg-slate-50 dark:bg-background">
             {/* Header */}
             <div className="sticky top-0 z-30 bg-slate-50/95 dark:bg-background border-b border-slate-200 dark:border-white/10 pt-14 px-4 py-3 flex items-center gap-3">
-                <button onClick={() => navigate(-1)} className="p-2 rounded-xl bg-white dark:bg-white/5 border border-slate-200 dark:border-white/10">
+                <button onClick={() => navigate(-1)} aria-label={t('common.back')} className="p-2 rounded-xl bg-white dark:bg-white/5 border border-slate-200 dark:border-white/10">
                     <ArrowLeft size={18} className="text-slate-700 dark:text-foreground" />
                 </button>
                 <div className="flex-1">
@@ -347,7 +421,7 @@ export default function Form16TaxCalculator() {
                     {(['2025-26', '2026-27'] as const).map((y) => (
                         <button key={y} onClick={() => setFy(y)}
                             className={`flex-1 py-2.5 text-xs font-bold rounded-lg transition-all ${fy === y ? 'bg-emerald-500 text-white shadow-lg shadow-emerald-500/30' : 'text-muted-foreground'}`}>
-                            FY {y}
+                            {y === '2026-27' ? t('tax.taxYearShort', { fy: y }) : `FY ${y}`}
                         </button>
                     ))}
                 </div>
@@ -357,7 +431,7 @@ export default function Form16TaxCalculator() {
                     <div className="p-3 rounded-2xl bg-blue-50 dark:bg-blue-900/15 border border-blue-200 dark:border-blue-700/30 flex items-start gap-2">
                         <Info size={14} className="text-blue-500 flex-shrink-0 mt-0.5" />
                         <p className="text-blue-700 dark:text-blue-400/90 text-[10px] leading-relaxed">
-                            {t('jobTax.newActNote', 'FY 2026-27 falls under the new Income-tax Act, 2025 ("Tax Year 2026-27"). Rates are unchanged — only section numbers change: 87A→156, 234A/B/C→423/424/425, 288A/288B→516. Every figure here stays identical.')}
+                            {t('jobTax.newActNote')}
                         </p>
                     </div>
                 )}
@@ -403,9 +477,10 @@ export default function Form16TaxCalculator() {
                                 onChange={(e) => setEmp(i, 'name', e.target.value)}
                                 className="flex-1 bg-transparent text-slate-900 dark:text-foreground text-sm font-bold outline-none border-b border-border focus:border-brand-purple min-w-0"
                                 placeholder={t('jobTax.employerName', 'Employer name (top of your Form 16)')}
+                                aria-label={t('jobTax.employerName', 'Employer name (top of your Form 16)')}
                             />
                             {employers.length > 1 && (
-                                <button onClick={() => removeEmployer(i)} className="p-1.5 rounded-lg text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20">
+                                <button onClick={() => removeEmployer(i)} aria-label={t('jobTax.removeForm16', { name: emp.name })} className="p-1.5 rounded-lg text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20">
                                     <Trash2 size={14} />
                                 </button>
                             )}
@@ -453,8 +528,10 @@ export default function Form16TaxCalculator() {
                 <div className="bg-white dark:bg-white/5 border border-slate-200 dark:border-white/10 rounded-2xl p-4 space-y-3">
                     <h3 className="font-bold text-slate-900 dark:text-foreground text-sm">{t('jobTax.otherIncomeTitle', 'Income from Other Sources')}</h3>
                     <p className="text-muted-foreground text-[10px] -mt-1.5 leading-relaxed">{t('jobTax.aisHint', 'Tip: open AIS on the e-filing portal — it already lists your savings/FD interest and dividends. Copy the amounts from there so nothing is missed.')}</p>
-                    <InputRow label={t('jobTax.savingsInterest', 'Savings account interest')} value={savingsInterest} onChange={setSavingsInterest} hint={regime === 'old' ? t('jobTax.savingsInterestHint', '80TTA deduction up to ₹10,000 applied automatically') : undefined} />
-                    <InputRow label={t('jobTax.otherInterest', 'FD/RD interest & other income')} value={otherInterest} onChange={setOtherInterest} />
+                    <InputRow label={t('jobTax.savingsInterest', 'Savings account interest')} value={savingsInterest} onChange={setSavingsInterest}
+                        hint={regime === 'old' ? (ageCategory === 'below_60' ? t('jobTax.savingsInterestHint') : t('jobTax.interestHintSenior')) : undefined} />
+                    <InputRow label={t('jobTax.otherInterest')} value={otherInterest} onChange={setOtherInterest} />
+                    <InputRow label={t('jobTax.otherSources')} value={otherSources} onChange={setOtherSources} />
                     <InputRow
                         label={t('jobTax.tdsOther', 'TDS on interest — deducted by bank')}
                         value={tdsOther}
@@ -550,16 +627,22 @@ export default function Form16TaxCalculator() {
                             </h3>
                             <ul className="space-y-1.5">
                                 {(result.balancePayable < 0 ? [
-                                    t('jobTax.refundStep1', 'File your ITR by {{due}} and e-verify it — the refund is processed only after filing.', { due: dueDateUI(fy) }),
+                                    belatedPassed ? t('jobTax.belatedPassed', lateDates)
+                                        : duePassed ? t('jobTax.refundStep1Late', lateDates)
+                                        : t('jobTax.refundStep1', 'File your ITR by {{due}} and e-verify it — the refund is processed only after filing.', { due: dueDateUI(fy) }),
                                     t('jobTax.refundStep2', 'Pre-validate and nominate your bank account on the e-filing portal (My Profile). Refunds are paid only into a pre-validated account, usually within 15 days of the 143(1) intimation.'),
                                     t('jobTax.refundStep3', 'Keep PAN linked with Aadhaar — refunds are withheld for inoperative PANs (rule 114AAA).'),
                                     t('jobTax.refundStep4', 'Interest u/s 244A (0.5% per month) is added automatically when the refund is 10% or more of your total tax.'),
                                 ] : result.balancePayable > 0 ? [
                                     t('jobTax.payStep1', 'Pay BEFORE filing: e-filing portal → e-Pay Tax → challan ITNS 280 → "Self-Assessment Tax (300)".'),
                                     t('jobTax.payStep2', 'Enter the challan details (BSR code + serial no.) in the "Taxes Paid" section of your ITR so the payment is credited.'),
-                                    t('jobTax.payStep3', 'Pay and file by {{due}} to avoid interest u/s 234A/B/C and the ₹5,000 late-filing fee u/s 234F (₹1,000 if income ≤ ₹5L).', { due: dueDateUI(fy) }),
+                                    belatedPassed ? t('jobTax.belatedPassed', lateDates)
+                                        : duePassed ? t('jobTax.payStep3Late', lateDates)
+                                        : t('jobTax.payStep3', 'Pay and file by {{due}} to avoid interest u/s 234A/B/C and the ₹5,000 late-filing fee u/s 234F (₹1,000 if income ≤ ₹5L).', { due: dueDateUI(fy) }),
                                 ] : [
-                                    t('jobTax.nilStep1', 'Your TDS exactly covers the liability — but you must still file the ITR by {{due}}. Not filing attracts the 234F fee even with zero balance.', { due: dueDateUI(fy) }),
+                                    belatedPassed ? t('jobTax.belatedPassed', lateDates)
+                                        : duePassed ? t('jobTax.nilStep1Late', lateDates)
+                                        : t('jobTax.nilStep1', 'Your TDS exactly covers the liability — but you must still file the ITR by {{due}}. Not filing attracts the 234F fee even with zero balance.', { due: dueDateUI(fy) }),
                                 ]).map((step, i) => (
                                     <li key={i} className="flex items-start gap-2">
                                         <span className="text-brand-purple font-bold text-xs mt-0.5">{i + 1}.</span>
@@ -567,6 +650,28 @@ export default function Form16TaxCalculator() {
                                     </li>
                                 ))}
                             </ul>
+                            {/* Refund after the due date: a late return pays the 234F fee first, so the refund that
+                                reaches the bank is smaller by it (the balance-payable box below does the same for a payment). */}
+                            {result.balancePayable < 0 && duePassed && !belatedPassed && (
+                                <div className="mt-3 p-3 rounded-xl bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-700/40 space-y-2">
+                                    <div className="space-y-1">
+                                        <label className="text-muted-foreground text-xs font-semibold">{t('jobTax.filingDate', 'I will file ITR on')}</label>
+                                        <DateInput value={filingDate} onChange={setFilingDate}
+                                            className="w-full bg-slate-50 dark:bg-card border border-border rounded-xl px-3 py-2.5 text-slate-900 dark:text-foreground text-sm font-semibold outline-none focus:border-brand-purple" />
+                                    </div>
+                                    <div className="flex justify-between items-center gap-3">
+                                        <span className="text-muted-foreground text-xs">{t('jobTax.fee234F', 'Late-filing fee u/s 234F')}</span>
+                                        <span className="font-bold text-sm text-amber-600 dark:text-amber-400">{fmt(lateResult.fee234F)}</span>
+                                    </div>
+                                    <div className="flex justify-between items-center gap-3 pt-1 border-t border-amber-200/60 dark:border-amber-700/30">
+                                        <span className="text-xs font-bold text-slate-800 dark:text-foreground">{t('jobTax.refundAfterFee')}</span>
+                                        <span className="font-extrabold text-sm text-slate-800 dark:text-foreground">{fmt(Math.max(0, -result.balancePayable - lateResult.fee234F))}</span>
+                                    </div>
+                                    {lateResult.fee234F > -result.balancePayable && (
+                                        <p className="text-[11px] text-amber-700 dark:text-amber-400">{t('jobTax.feeMoreThanRefund', { amount: fmt(lateResult.fee234F + result.balancePayable) })}</p>
+                                    )}
+                                </div>
+                            )}
                             {/* Sec 234-I — new line item on AY 2026-27 intimations
                                 (fee for furnishing a revised return); window till 31 Mar. */}
                             <p className="text-[10px] text-muted-foreground/80 mt-2.5 pt-2 border-t border-slate-100 dark:border-white/5 leading-relaxed">
@@ -692,8 +797,10 @@ export default function Form16TaxCalculator() {
                                         detail: t('jobTax.roadmapStep1Detail', 'e-Filing portal → e-Pay Tax → Challan ITNS 280, type "(300) Self-Assessment Tax". Do this BEFORE filing to avoid interest u/s 234B/234C.'),
                                     }] : []),
                                     {
-                                        step: t('jobTax.roadmapStep2', 'File ITR-1 (Sahaj) by {{due}}', { due: dueDateUI(fy) }),
-                                        detail: t('jobTax.roadmapStep2Detail', 'ITR-1 covers salary + one house property + other sources up to ₹50L total income. Filing late costs up to ₹5,000 u/s 234F (₹1,000 if income ≤ ₹5L).'),
+                                        step: t('jobTax.roadmapStep2', { form: itrForm, due: duePassed ? lateDates.last : lateDates.due }),
+                                        detail: result.totalIncomeRounded > ITR1_LIMIT
+                                            ? t('jobTax.roadmapStep2DetailItr2')
+                                            : t('jobTax.roadmapStep2Detail', 'ITR-1 covers salary + one house property + other sources up to ₹50L total income. Filing late costs up to ₹5,000 u/s 234F (₹1,000 if income ≤ ₹5L).'),
                                     },
                                     {
                                         step: t('jobTax.roadmapStep3', 'Declare BOTH employers in Schedule Salary'),
@@ -769,10 +876,10 @@ export default function Form16TaxCalculator() {
                         {/* CA fee saved */}
                         <div className="rounded-2xl p-4 bg-gradient-to-br from-emerald-500/10 to-teal-500/10 border border-emerald-500/25">
                             <p className="text-emerald-600 dark:text-emerald-400 text-sm font-extrabold">
-                                {t('jobTax.caFeeSavedTitle', 'You just did a CA’s job — for free 🎉')}
+                                {t('jobTax.caFeeSavedTitle')}
                             </p>
                             <p className="text-muted-foreground text-[11px] mt-1 leading-relaxed">
-                                {t('jobTax.caFeeSavedDesc', 'CAs typically charge ₹1,500–₹3,000 for a multi-employer computation like this, and refund agents take up to 10% of your refund. FinCalix computed your Statement of Income, TDS reconciliation, and interest check at ₹0 — and your data never left this device.')}
+                                {t('jobTax.caFeeSavedDesc')}
                             </p>
                         </div>
 

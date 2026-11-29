@@ -15,6 +15,7 @@ const FA26 = { label: 'Finance Act, 2026 (section 85)', url: 'https://egazette.g
 const MEMO = { label: 'Memorandum to the Finance Bill 2026', url: 'https://www.indiabudget.gov.in/doc/memo.pdf' };
 const RBI = { label: 'RBI: LRS FAQ', url: 'https://www.rbi.org.in/commonman/english/Scripts/FAQs.aspx?Id=1834' };
 const RULES = { label: 'Income-tax Rules, 2026', url: 'https://www.incometax.gov.in/iec/foportal/sites/default/files/2026-03/En-Notified-IT-Rules-2026-20-03-2026.pdf' };
+const NEW_ACT = { label: 'Income Tax Department: objective and scope of the new Act (FAQ 8 and 9)', url: 'https://www.incometax.gov.in/iec/foportal/help/all-topics/e-filing-services/objective-and-scope-new-act' };
 
 const fees = computeLrsTcs('eduMedical', 1500000, 0);
 const invest = computeLrsTcs('other', 1500000, 0);
@@ -116,6 +117,7 @@ function Body() {
                 { text: 'TCS on LRS remittances above ₹10 lakh (amount or aggregate): education or medical treatment 2% (was 5%), other purposes 20%; overseas tour packages 2% on any amount (was 5% / 20%).', source: FA26 },
                 { text: 'No TCS on a remittance that is a loan from a financial institution for education, or on an amount on which the tour seller has already collected TCS: section 394(4). TCS counts as tax paid on your behalf: section 390(5).', source: ACT },
                 { text: 'The rate cuts and the removal of the tour-package threshold take effect from 1 April 2026.', source: MEMO },
+                { text: 'In the new Act, 1 April 2026 to 31 March 2027 is Tax Year 2026-27; "tax year" takes the place of "previous year".', source: NEW_ACT },
                 { text: 'TCS certificate Form No. 133 (rule 215); TCS details to the employer in Form No. 122 (rule 204); Annual Information Statement Form No. 168 (rule 245).', source: RULES },
                 { text: 'LRS limit USD 2,50,000 per financial year per resident individual; PAN mandatory.', source: RBI },
             ]} />
@@ -125,17 +127,17 @@ function Body() {
 
 export const lrsTcsPage: FeatureDef = {
     slug: 'lrs-tcs',
-    title: 'TCS on Foreign Remittance FY 2026-27: LRS TCS Calculator',
+    title: 'TCS on Foreign Remittance, Tax Year 2026-27 (FY 2026-27)',
     description: 'TCS on foreign remittance from 1 April 2026: 2% above ₹10 lakh for education or medical, 20% for other LRS, 2% on tour packages, nil on education loans.',
-    h1: 'TCS on foreign remittance in 2026-27: what your bank will collect',
+    h1: 'TCS on foreign remittance in Tax Year 2026-27 (FY 2026-27): what your bank will collect',
     crumb: 'TCS on remittance',
     category: 'tax',
-    updated: '2026-11-17',
+    updated: '2026-11-30',
     analyticsTitle: 'Website - LRS TCS',
-    eyebrow: 'Income tax · LRS remittances · tax year 2026-27',
+    eyebrow: 'Income tax · LRS remittances · Tax Year 2026-27 (FY 2026-27)',
     answer: (
         <>
-            <p>Sending {amt(1500000)} abroad for education from your own money in FY 2026-27 attracts TCS of {inr(fees.tcs)}: nothing on the first {amt(LRS_TCS_THRESHOLD)} and {fees.rate}% on the {inr(fees.taxableAmount)} above it, under section 394 of the Income-tax Act, 2025 as amended from 1 April 2026.</p>
+            <p>Sending {amt(1500000)} abroad for education from your own money in Tax Year 2026-27 (earlier called FY 2026-27 / AY 2027-28) attracts TCS of {inr(fees.tcs)}: nothing on the first {amt(LRS_TCS_THRESHOLD)} and {fees.rate}% on the {inr(fees.taxableAmount)} above it, under section 394 of the Income-tax Act, 2025 as amended from 1 April 2026.</p>
             <p>For investments or gifts the rate above {amt(LRS_TCS_THRESHOLD)} is {invest.rate}% ({inr(invest.tcs)} on the same amount); money from an education loan carries no TCS.</p>
         </>
     ),
@@ -144,7 +146,7 @@ export const lrsTcsPage: FeatureDef = {
     Body,
     faqs: [
         {
-            q: 'What is the TCS rate on foreign remittance for education in FY 2026-27?',
+            q: 'What is the TCS rate on foreign remittance for education in Tax Year 2026-27?',
             a: `2% on the amount above ${amt(LRS_TCS_THRESHOLD)} in the year when you pay from your own money, down from 5% before 1 April 2026. A ${amt(1500000)} fee payment carries ${inr(fees.tcs)}. If the money is an education loan from a bank or notified financial institution, there is no TCS.`,
         },
         {
@@ -171,7 +173,7 @@ export const lrsTcsPage: FeatureDef = {
     related: [
         { href: '/tax-refund', label: 'Income tax refund calculator', note: 'Claim TCS and excess TDS back in your return' },
         { href: '/education-loan', label: 'Education loan EMI calculator', note: 'EMI on a loan for studies abroad' },
-        { href: '/income-tax', label: 'Income tax calculator FY 2026-27', note: 'The tax your TCS is set off against' },
+        { href: '/income-tax', label: 'Income tax calculator for Tax Year 2026-27', note: 'The tax your TCS is set off against' },
         { href: '/income-tax-due-dates', label: 'Income tax due dates', note: 'When to file the return that claims TCS' },
         { href: '/goal-planner', label: 'Goal planner', note: 'Plan savings for a child’s education abroad' },
     ],

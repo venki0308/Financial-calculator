@@ -340,7 +340,7 @@ export function NotFoundView({ footer }: { footer: FooterGroup[] }) {
                 <li><a className="text-link" href="/">FinCalix home <span aria-hidden="true">→</span></a></li>
                 <li><a className="text-link" href="/calculators">All calculators <span aria-hidden="true">→</span></a></li>
                 <li><a className="text-link" href="/schemes">Government schemes <span aria-hidden="true">→</span></a></li>
-                <li><a className="text-link" href="/income-tax">Income tax for FY 2026-27 <span aria-hidden="true">→</span></a></li>
+                <li><a className="text-link" href="/income-tax">Income tax for Tax Year 2026-27 (FY 2026-27) <span aria-hidden="true">→</span></a></li>
             </ul>
         </Page>
     );

@@ -17,6 +17,7 @@ import LiveInvestmentTracker from '../components/LiveInvestmentTracker';
 import SaveNameDialog from '../components/SaveNameDialog';
 import PostTaxBanner from '../components/PostTaxBanner';
 import { useHistoryTracker } from '../hooks/useHistoryTracker';
+import { useSavedPrefill, savedNumber } from '../hooks/useSavedPrefill';
 
 const fmtINR = (v: number) => formatINR(Math.round(v));
 
@@ -54,7 +55,19 @@ export default function CompoundInterestCalculator() {
     const result = useMemo(() => calculateCompoundInterest(principal, rate, years, freq), [principal, rate, years, freq]);
     const interestPct = result.amount > 0 ? (result.interest / result.amount) * 100 : 0;
 
-    useHistoryTracker('Compound Interest Calculator', { principal, rate, years, freq }, { interest: result.interest }, result.amount);
+    // Every input, as history and Save store it and as reopening a saved item (?saved=<id>) puts it back.
+    // `compounding` is the times a year (older saves called it `freq`).
+    const savedInputs = useMemo(() => ({ principal, rate, years, compounding: freq, inflation }), [principal, rate, years, freq, inflation]);
+    const savedLabels = { primary: 'ci.maturityValue', principal: 'ci.principalAmount', rate: 'ci.annualRate', years: 'ci.timeYears', compounding: 'ci.compoundingFrequency', inflation: 'ci.assumedInflation', invested: 'ci.totalInvested', returns: 'ci.interestEarned' };
+    useSavedPrefill('compound-interest', (v) => {
+        setPrincipal(savedNumber(v.principal, principal)); setRate(savedNumber(v.rate, rate)); setYears(savedNumber(v.years, years));
+        const f = savedNumber(v.compounding ?? v.freq, freq);
+        if ([1, 2, 4, 12].includes(f)) setFreq(f);
+        if (typeof v.inflation === 'number') setInflation(v.inflation);
+        setSaved(false);
+    });
+
+    useHistoryTracker('Compound Interest Calculator', savedInputs, { invested: principal, returns: result.interest }, result.amount, { calculatorId: 'compound-interest', labels: savedLabels });
 
     // Advanced computations
     const advanced = useMemo(() => {
@@ -64,12 +77,14 @@ export default function CompoundInterestCalculator() {
         // Effective Annual Rate calculation
         const ear = (Math.pow(1 + rDecimal / freq, freq) - 1) * 100;
         
-        // Rule of 72
+        // Rule of 72 (no doubling at 0% or below: shown as "never")
         const rule72 = rate > 0 ? 72 / rate : 0;
-        
-        // Inflation Adjusted (Real Return = ((1+r)/(1+i)) - 1)
-        const realRate = ((1 + rDecimal) / (1 + iDecimal)) - 1;
-        const realMaturity = principal * Math.pow(1 + realRate, years);
+
+        // The rate that, added every month, gives the same year as this compounding: (1 + EAR)^(1/12) − 1.
+        const monthlyRate = (Math.pow(1 + ear / 100, 1 / 12) - 1) * 100;
+
+        // Maturity in today's money: the maturity value (at this compounding) ÷ (1 + inflation)^years.
+        const realMaturity = calculateCompoundInterest(principal, rate, years, freq).amount / Math.pow(1 + iDecimal, years);
         const realGain = realMaturity - principal;
 
         // Table Generation
@@ -82,7 +97,7 @@ export default function CompoundInterestCalculator() {
             balance = closing;
         }
 
-        return { ear, rule72, realMaturity, realGain, table };
+        return { ear, rule72, monthlyRate, realMaturity, realGain, table };
     }, [principal, rate, years, freq, inflation]);
 
     // What-If Calculation
@@ -91,6 +106,7 @@ export default function CompoundInterestCalculator() {
 
     // Smart Insights Engine
     const insight = useMemo(() => {
+        if (!(principal > 0)) return { msg: t('ci.enterPrincipal'), type: 'warn' };
         if (rate <= inflation) return { msg: t('ci.insightInflationWarn', { rate, inflation }), type: 'warn' };
         if (years > 10) return { msg: t('ci.insightLongTerm', { multiplier: (result.amount / principal).toFixed(1) }), type: 'success' };
         if (rate > 15) return { msg: t('ci.insightHighRate'), type: 'warn' };
@@ -103,9 +119,11 @@ export default function CompoundInterestCalculator() {
         const calcId = `ci-${Date.now()}`;
         addSaved({
             id: calcId,
+            calculatorId: 'compound-interest',
             calculatorType: 'ci',
-            inputValues: { principal, rate, years, freq, name: customName },
-            resultValues: { primary: result.amount, label: t('ci.maturityValue'), invested: principal, returns: result.interest },
+            labels: savedLabels,
+            inputValues: { ...savedInputs, name: customName },
+            resultValues: { primary: result.amount, invested: principal, returns: result.interest },
             timestamp: Date.now(),
         });
         // Also save to live tracker store so it appears in My Loans
@@ -155,9 +173,9 @@ export default function CompoundInterestCalculator() {
             results: [
                 { label: 'Total Amount', value: `₹${Math.round(result.amount).toLocaleString('en-IN')}` },
                 { label: 'Interest Earned', value: `₹${Math.round(result.interest).toLocaleString('en-IN')}` },
-                { label: 'Wealth Multiplier', value: `${(result.amount / principal).toFixed(2)}x` },
+                { label: 'Wealth Multiplier', value: principal > 0 ? `${(result.amount / principal).toFixed(2)}x` : '-' },
                 { label: 'Effective Rate (EAR)', value: `${advanced.ear.toFixed(2)}%` },
-                { label: 'Doubling Time', value: `${advanced.rule72.toFixed(1)} years` },
+                { label: 'Doubling Time', value: advanced.rule72 > 0 ? `${advanced.rule72.toFixed(1)} years` : `Never at ${rate}%` },
                 { label: 'Real Maturity Value', value: `₹${Math.round(advanced.realMaturity).toLocaleString('en-IN')}` },
             ],
             chart: {
@@ -216,7 +234,7 @@ export default function CompoundInterestCalculator() {
             <div className="sticky top-0 z-20 bg-background/80 backdrop-blur-xl px-4 pt-14 pb-3 border-b border-border">
                 <div className="flex items-center justify-between">
                     <div className="flex items-center gap-3">
-                        <button onClick={() => navigate(-1)} className="p-2 rounded-xl bg-card border border-border hover:bg-muted transition-all">
+                        <button onClick={() => navigate(-1)} aria-label={t('common.back')} className="p-2 rounded-xl bg-card border border-border hover:bg-muted transition-all">
                             <ArrowLeft size={18} className="text-muted-foreground" />
                         </button>
                         <div>
@@ -224,7 +242,7 @@ export default function CompoundInterestCalculator() {
                             <p className="text-muted-foreground text-[10px] uppercase tracking-wider font-semibold">{t('ci.subtitle')}</p>
                         </div>
                     </div>
-                    <button onClick={() => setShowInfo(true)} className="p-2 rounded-xl bg-card border border-border hover:bg-muted transition-all">
+                    <button onClick={() => setShowInfo(true)} aria-label={t('calcInfo.aboutTitle')} className="p-2 rounded-xl bg-card border border-border hover:bg-muted transition-all">
                         <Info size={16} className="text-muted-foreground" />
                     </button>
                 </div>
@@ -284,9 +302,10 @@ export default function CompoundInterestCalculator() {
                             <p className="text-muted-foreground text-[10px] uppercase font-bold mb-1">{t('ci.totalInvested')}</p>
                             <p className="text-foreground font-black text-sm">{fmtINR(principal)}</p>
                         </div>
-                        <div className="p-3.5 rounded-2xl bg-brand-green/10 border border-brand-green/20 text-center">
-                            <p className="text-brand-green text-[10px] uppercase font-bold mb-1">{t('ci.interestEarned')}</p>
-                            <p className="text-brand-green font-black text-sm">{fmtINR(result.interest)}</p>
+                        {/* Interest in the interest colour (amber), the same as its share in the bar below. */}
+                        <div className="p-3.5 rounded-2xl bg-amber-500/10 border border-amber-500/25 text-center">
+                            <p className="text-[10px] uppercase font-bold mb-1" style={{ color: 'var(--warning-text)' }}><span className="inline-block w-2 h-2 rounded-full mr-1.5" style={{ backgroundColor: 'var(--chart-interest)' }} />{t('ci.interestEarned')}</p>
+                            <p className="font-black text-sm" style={{ color: 'var(--warning-text)' }}>{fmtINR(result.interest)}</p>
                         </div>
                     </div>
 
@@ -302,12 +321,13 @@ export default function CompoundInterestCalculator() {
                     </div>
                     <div className="flex flex-wrap justify-between gap-x-3 gap-y-1 mt-2 font-bold select-none">
                         <span className="text-muted-foreground text-[9px] uppercase tracking-wider"><span className="inline-block w-2 h-2 rounded-full mr-1.5" style={{ backgroundColor: 'var(--chart-principal)' }} />{t('ci.invested')} • {(100 - interestPct).toFixed(0)}%</span>
-                        <span className="text-muted-foreground text-[9px] uppercase tracking-wider"><span className="inline-block w-2 h-2 rounded-full mr-1.5" style={{ backgroundColor: 'var(--chart-interest)' }} />{t('ci.returns')} • {interestPct.toFixed(0)}%</span>
+                        <span className="text-muted-foreground text-[9px] uppercase tracking-wider"><span className="inline-block w-2 h-2 rounded-full mr-1.5" style={{ backgroundColor: 'var(--chart-interest)' }} />{t('ci.interestShare')} • {interestPct.toFixed(0)}%</span>
                     </div>
                 </motion.div>
 
                 {/* After-tax preview — collapsible. */}
-                <PostTaxBanner invested={principal} grossMaturity={result.amount} fmt={fmtINR} />
+                {/* Interest is taxed at the slab rate (income from other sources), not as an equity gain. */}
+                <PostTaxBanner invested={principal} grossMaturity={result.amount} fmt={fmtINR} defaultAssetClass="interest" classes={['interest']} />
 
                 {/* SMART INSIGHT (Dynamic) */}
                 <div className={`p-4 rounded-2xl border flex items-start gap-3 ${insight.type === 'warn' ? 'bg-amber-500/10 border-amber-500/30' : insight.type === 'success' ? 'bg-brand-green/10 border-brand-green/30' : 'bg-brand-purple/10 border-brand-purple/30'}`}>
@@ -331,7 +351,7 @@ export default function CompoundInterestCalculator() {
                             className="w-full px-4 py-3 rounded-xl bg-background border border-border text-sm text-foreground text-left"
                         />
                         <p className="text-[10px] text-muted-foreground mt-1.5">
-                            {t('saveUi.investmentDateHint', 'Used for tracking in My Loans')}
+                            {t('saveUi.investDateHint')}
                         </p>
                     </div>
                 )}
@@ -360,7 +380,7 @@ export default function CompoundInterestCalculator() {
                             className="px-4 py-3 rounded-2xl text-sm font-bold flex items-center justify-center gap-2 bg-brand-purple/10 text-brand-purple border border-brand-purple/20 transition-all active:scale-95">
                             {t('common.viewInMyLoans', 'View')}
                         </button>
-                        <button onClick={handleRemove}
+                        <button onClick={handleRemove} aria-label={t('saved.remove')}
                             className="px-4 py-3 rounded-2xl text-sm font-bold flex items-center justify-center gap-2 bg-red-500/10 text-red-500 border border-red-500/20 transition-all active:scale-95">
                             <Trash2 size={16} />
                         </button>
@@ -404,7 +424,7 @@ export default function CompoundInterestCalculator() {
                                         </div>
                                         <div className="p-4 rounded-2xl bg-background border border-border text-center">
                                             <p className="text-muted-foreground text-[10px] uppercase font-bold tracking-wider mb-0.5">{t('ci.doublingTime')}</p>
-                                            <p className="text-brand-gold font-black text-xl mb-1">{t('saveUi.yShort', '{{n}}y', { n: advanced.rule72.toFixed(1) })}</p>
+                                            <p className="text-brand-gold font-black text-xl mb-1">{advanced.rule72 > 0 ? t('saveUi.yShort', '{{n}}y', { n: advanced.rule72.toFixed(1) }) : t('ci.neverDoubles')}</p>
                                             <p className="text-muted-foreground text-[9px] leading-tight px-1">{t('ci.rule72Description')}</p>
                                         </div>
                                     </div>
@@ -414,11 +434,11 @@ export default function CompoundInterestCalculator() {
                                         <p className="text-foreground text-xs font-bold mb-3 flex items-center gap-1"><TrendingUp size={12}/> {t('ci.monthlyConversion')}</p>
                                         <div className="flex justify-between items-center mb-2 pb-2 border-b border-border/50">
                                             <span className="text-muted-foreground text-xs font-medium">{t('ci.monthlyEquivalentRate')}</span>
-                                            <span className="text-foreground font-bold text-sm">{(advanced.ear / 12).toFixed(2)}% / {t('rd.mo', 'mo')}</span>
+                                            <span className="text-foreground font-bold text-sm">{advanced.monthlyRate.toFixed(2)}% / {t('rd.mo', 'mo')}</span>
                                         </div>
                                         <div className="flex justify-between items-center">
                                             <span className="text-muted-foreground text-xs font-medium">{t('ci.interestPer1LPerMonth')}</span>
-                                            <span className="text-brand-green font-bold text-sm">{fmtINR((100000 * advanced.ear) / 100 / 12)}</span>
+                                            <span className="font-bold text-sm" style={{ color: 'var(--warning-text)' }}>{fmtINR(1000 * advanced.monthlyRate)}</span>
                                         </div>
                                     </div>
 
@@ -428,7 +448,7 @@ export default function CompoundInterestCalculator() {
                                             <p className="text-foreground text-xs font-bold">{t('ci.inflationAdjustedValue')}</p>
                                             <div className="flex items-center gap-1.5 bg-card border border-border px-2 py-1 rounded-lg">
                                                 <span className="text-[10px] text-muted-foreground font-bold uppercase">{t('ci.rate')}</span>
-                                                <input type="number" className="w-8 bg-transparent text-xs font-bold text-amber-500 outline-none p-0 text-center" value={inflation} onChange={e => setInflation(Number(e.target.value)||0)} />
+                                                <input type="number" inputMode="decimal" min={0} max={20} step={0.1} aria-label={t('ci.assumedInflation')} className="w-10 bg-transparent text-xs font-bold text-foreground outline-none p-0 text-center" value={inflation} onChange={e => setInflation(Math.max(0, Math.min(20, Number(e.target.value) || 0)))} />
                                                 <span className="text-[10px] text-muted-foreground font-bold">%</span>
                                             </div>
                                         </div>
@@ -442,7 +462,8 @@ export default function CompoundInterestCalculator() {
                                             </div>
                                             <div className="text-right">
                                                 <p className="text-muted-foreground text-[10px] uppercase font-bold mb-0.5">{t('ci.realGain')}</p>
-                                                <p className="text-amber-500 font-bold text-sm">+{fmtINR(advanced.realGain)}</p>
+                                                {/* the sign comes from the number; a loss of buying power in the danger colour */}
+                                                <p className="font-bold text-sm" style={{ color: advanced.realGain < 0 ? 'var(--danger-text)' : 'var(--success-text)' }}>{advanced.realGain > 0 ? '+' : ''}{fmtINR(advanced.realGain)}</p>
                                             </div>
                                         </div>
                                     </div>
@@ -528,7 +549,7 @@ export default function CompoundInterestCalculator() {
                                                     <p className="text-foreground/80 text-xs font-mono">{fmtINR(row.opening)}</p>
                                                     <div className="flex flex-col">
                                                         <p className="text-foreground text-xs font-bold font-mono">{fmtINR(row.closing)}</p>
-                                                        <p className="text-brand-green text-[9px] font-bold mt-0.5">+{fmtINR(row.interest)}</p>
+                                                        <p className="text-[9px] font-bold mt-0.5" style={{ color: 'var(--warning-text)' }}>+{fmtINR(row.interest)}</p>
                                                     </div>
                                                 </div>
                                             ))}
@@ -537,11 +558,11 @@ export default function CompoundInterestCalculator() {
                                         {/* Pagination */}
                                         {advanced.table.length > 10 && (
                                             <div className="bg-muted px-3 py-2.5 flex justify-between items-center border-t border-border">
-                                                <button disabled={page === 1} onClick={() => setPage(p => p - 1)} className="p-1.5 rounded bg-background border border-border disabled:opacity-50 text-foreground transition-opacity">
+                                                <button disabled={page === 1} onClick={() => setPage(p => p - 1)} aria-label={t('common.previousPage')} className="p-1.5 rounded bg-background border border-border disabled:opacity-50 text-foreground transition-opacity">
                                                     <ChevronLeft size={14} />
                                                 </button>
                                                 <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider">{t('ci.page')} {page} {t('ci.of')} {Math.ceil(advanced.table.length / 10)}</p>
-                                                <button disabled={page === Math.ceil(advanced.table.length / 10)} onClick={() => setPage(p => p + 1)} className="p-1.5 rounded bg-background border border-border disabled:opacity-50 text-foreground transition-opacity">
+                                                <button disabled={page === Math.ceil(advanced.table.length / 10)} onClick={() => setPage(p => p + 1)} aria-label={t('common.nextPage')} className="p-1.5 rounded bg-background border border-border disabled:opacity-50 text-foreground transition-opacity">
                                                     <ChevronRight size={14} />
                                                 </button>
                                             </div>
@@ -574,6 +595,7 @@ export default function CompoundInterestCalculator() {
                     isOpen={showInfo}
                     onClose={() => setShowInfo(false)}
                     calculatorTitle={t('ci.title')}
+                    infoKey="calcInfo.compoundInterestDesc"
                 />
             </div>
         </div>

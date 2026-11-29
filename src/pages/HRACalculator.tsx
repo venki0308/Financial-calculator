@@ -8,6 +8,7 @@ import { exportToPDF, exportToExcel, getEnglishT, ExportConfig } from '../utils/
 import { nativeShare } from '../utils/nativeShare';
 import DisclaimerComponent from '../components/DisclaimerComponent';
 import { useHistoryTracker } from '../hooks/useHistoryTracker';
+import { useSavedPrefill, savedNumber } from '../hooks/useSavedPrefill';
 
 const fmtINR = (v: number) => formatINR(Math.round(v));
 
@@ -25,7 +26,9 @@ export default function HRACalculator() {
     const [da, setDa] = useState(0); 
     const [hra, setHra] = useState(20000);
     const [rent, setRent] = useState(15000);
-    const [isMetro, setIsMetro] = useState(true);
+    // Off until the user says they live in one of the listed cities: on by default, everyone outside them
+    // got the 50% rule instead of 40% without noticing.
+    const [isMetro, setIsMetro] = useState(false);
     
     // Tax Engine Inputs
     const [taxSlab, setTaxSlab] = useState<number>(30); 
@@ -95,7 +98,20 @@ export default function HRACalculator() {
     const periodLabel = viewMode === 'annual' ? t('hra.annual') : t('hra.monthly');
 
     // 6. EXPORT PDF / EXCEL
-    useHistoryTracker('HRA Calculator', { basic, da, hra, rent, isMetro }, { taxable: actualResult.taxable }, actualResult.exempt);
+    // Every input (monthly amounts, as the screen keeps them), the view and the regime: stored with the history
+    // entry and put back when it is reopened (?saved=<id>).
+    const savedInputs = useMemo(() => ({ taxRegime, viewMode, basic, da, hra, rent, isMetro, taxSlab }), [taxRegime, viewMode, basic, da, hra, rent, isMetro, taxSlab]);
+    useSavedPrefill('hra', (v) => {
+        if (v.taxRegime === 'old' || v.taxRegime === 'new') setTaxRegime(v.taxRegime);
+        if (v.viewMode === 'monthly' || v.viewMode === 'annual') setViewMode(v.viewMode);
+        setBasic(savedNumber(v.basic, basic)); setDa(savedNumber(v.da, 0)); setHra(savedNumber(v.hra, hra)); setRent(savedNumber(v.rent, rent));
+        if (typeof v.isMetro === 'boolean') setIsMetro(v.isMetro);
+        if ([5, 10, 20, 30].includes(v.taxSlab)) setTaxSlab(v.taxSlab);
+    });
+    useHistoryTracker('HRA Calculator', savedInputs, { taxable: actualResult.taxable }, actualResult.exempt, {
+        calculatorId: 'hra',
+        labels: { basic: 'hra.basicSalaryMonthly', da: 'hra.daMonthly', hra: 'hra.hraReceivedMonthly', rent: 'hra.rentPaidMonthly', isMetro: 'hra.metroCityResidence', taxable: 'hra.taxableHRALabel' },
+    });
 
     const handleDownloadPDF = async () => {
         const te = getEnglishT();
@@ -115,7 +131,7 @@ export default function HRACalculator() {
             ],
             results: [
                 { label: te('hra.condition1ActualHRA', 'Condition 1: Actual HRA Received'), value: `₹${Math.round(actualResult.opt1).toLocaleString('en-IN')}` },
-                { label: te('hra.condition2BasicDA', `${isMetro ? '50%' : '40%'} of Basic + DA`), value: `₹${Math.round(actualResult.opt2).toLocaleString('en-IN')}` },
+                { label: te('hra.condition2BasicDA', `${isMetro ? '50%' : '40%'} of Basic + DA`, { pct: isMetro ? '50%' : '40%' }), value: `₹${Math.round(actualResult.opt2).toLocaleString('en-IN')}` },
                 { label: te('hra.condition3RentSalary', 'Condition 3: Rent - 10% of Salary'), value: `₹${Math.round(actualResult.opt3).toLocaleString('en-IN')}` },
                 { label: te('hra.hraExemptionMinimum', 'HRA Exemption (Minimum of above)'), value: `₹${Math.round(actualResult.exempt).toLocaleString('en-IN')}` },
                 { label: te('hra.taxableHRALabel', 'Taxable HRA'), value: `₹${Math.round(actualResult.taxable).toLocaleString('en-IN')}` },
@@ -125,11 +141,11 @@ export default function HRACalculator() {
             projectionColumns: [te('hra.component', 'Component'), te('hra.amount', 'Amount'), te('hra.notes', 'Notes')],
             projectionRows: [
                 [te('hra.actualHraReceivedAnnual', 'Actual HRA Received (Annual)'), `₹${Math.round(hra * 12).toLocaleString('en-IN')}`, te('hra.condition1Short', 'Condition 1')],
-                [te('hra.pctOfBasicDA', `${isMetro ? '50%' : '40%'} of Basic + DA`), `₹${Math.round(actualResult.opt2).toLocaleString('en-IN')}`, te('hra.condition2Short', 'Condition 2')],
+                [te('hra.pctOfBasicDA', `${isMetro ? '50%' : '40%'} of Basic + DA`, { pct: isMetro ? '50%' : '40%' }),`₹${Math.round(actualResult.opt2).toLocaleString('en-IN')}`, te('hra.condition2Short', 'Condition 2')],
                 [te('hra.rentMinus10BasicDA', 'Rent - 10% of Basic + DA'), `₹${Math.round(actualResult.opt3).toLocaleString('en-IN')}`, te('hra.condition3Short', 'Condition 3')],
                 [te('hra.hraExemptionMin', 'HRA Exemption (Min)'), `₹${Math.round(actualResult.exempt).toLocaleString('en-IN')}`, te('hra.taxFree', 'Tax Free')],
                 [te('hra.taxableHRALabel', 'Taxable HRA'), `₹${Math.round(actualResult.taxable).toLocaleString('en-IN')}`, te('hra.addedToIncome', 'Added to Income')],
-                [te('hra.taxSaving', 'Tax Saving'), `₹${taxSaved.toLocaleString('en-IN')}`, te('hra.atSlabPct', `At ${taxSlab}% slab`)],
+                [te('hra.taxSaving', 'Tax Saving'), `₹${taxSaved.toLocaleString('en-IN')}`, te('hra.atSlabPct', `At ${taxSlab}% slab`, { slab: taxSlab })],
             ],
             filename: `FinCalix_HRA_Report_${tag}`,
         };
@@ -144,7 +160,7 @@ export default function HRACalculator() {
         const config: ExportConfig = {
             title: te('hra.reportTitle', 'HRA Calculator Report'),
             inputs: [
-                { label: te('hra.taxRegimeLabel', 'Tax Regime'), value: taxRegime },
+                { label: te('hra.taxRegimeLabel', 'Tax Regime'), value: taxRegime === 'old' ? te('hra.oldRegimeValue', 'Old Regime') : te('hra.newRegimeValue', 'New Regime') },
                 { label: te('hra.cityTypeLabel', 'City Type'), value: isMetro ? te('hra.metro', 'Metro') : te('hra.nonMetro', 'Non-Metro') },
                 { label: te('hra.basicSalaryAnnual', 'Basic Salary (Annual)'), value: `₹${Math.round(basic * 12).toLocaleString('en-IN')}` },
                 { label: te('hra.hraReceivedAnnual', 'HRA Received (Annual)'), value: `₹${Math.round(hra * 12).toLocaleString('en-IN')}` },
@@ -161,7 +177,7 @@ export default function HRACalculator() {
                 [te('hra.hraReceivedLabel', 'HRA Received'), Math.round(hra * 12), te('hra.annualLabel', 'Annual')],
                 [te('hra.hraExemption', 'HRA Exemption'), Math.round(actualResult.exempt), te('hra.taxFree', 'Tax Free')],
                 [te('hra.taxableHRALabel', 'Taxable HRA'), Math.round(actualResult.taxable), te('hra.taxableLabel', 'Taxable')],
-                [te('hra.taxSaving', 'Tax Saving'), taxSaved, te('hra.atPct', `At ${taxSlab}%`)],
+                [te('hra.taxSaving', 'Tax Saving'), taxSaved, te('hra.atPct', `At ${taxSlab}%`, { slab: taxSlab })],
             ],
             filename: `FinCalix_HRA_Report_${tag}`,
         };
@@ -176,7 +192,7 @@ export default function HRACalculator() {
             <div className="sticky top-0 z-20 bg-background/80 backdrop-blur-xl px-4 pt-14 pb-3 border-b border-border">
                 <div className="flex items-center justify-between">
                     <div className="flex items-center gap-3">
-                        <button onClick={() => navigate(-1)} className="p-2 rounded-xl bg-card border border-border hover:bg-muted active:scale-95 transition-all">
+                        <button onClick={() => navigate(-1)} aria-label={t('common.back')} className="p-2 rounded-xl bg-card border border-border hover:bg-muted active:scale-95 transition-all">
                             <ArrowLeft size={18} className="text-muted-foreground" />
                         </button>
                         <div>
@@ -185,7 +201,7 @@ export default function HRACalculator() {
                         </div>
                     </div>
                     <div className="flex gap-2">
-                         <button onClick={() => nativeShare(t('hra.shareTitle'), t('hra.shareMessage', { amount: fmtINR(actualTaxSaved) }))} className="p-2 rounded-xl bg-card border border-border text-muted-foreground hover:bg-muted active:scale-95 transition-all">
+                         <button aria-label={t('common.share')} onClick={() => nativeShare(t('hra.shareTitle'), t('hra.shareMessage', { amount: fmtINR(actualTaxSaved) }))} className="p-2 rounded-xl bg-card border border-border text-muted-foreground hover:bg-muted active:scale-95 transition-all">
                             <Share2 size={16} />
                         </button>
                     </div>
@@ -241,14 +257,14 @@ export default function HRACalculator() {
 
                     <div className="grid grid-cols-2 gap-3">
                         <div>
-                            <label className="text-muted-foreground text-[10px] uppercase font-bold mb-1.5 flex items-center gap-1">{t('hra.basicSalary')} <HelpCircle size={10} /></label>
+                            <label className="text-muted-foreground text-[10px] uppercase font-bold mb-1.5 flex items-center gap-1">{t('hra.basicSalary')} ({periodLabel}) <HelpCircle size={10} /></label>
                             <div className="relative">
                                 <span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground font-medium">₹</span>
                                 <input type="number" value={viewMode==='monthly'?basic:basic*12} onChange={e => setBasic(viewMode==='monthly' ? Number(e.target.value)||0 : (Number(e.target.value)||0)/12)} className={inputCls + " pl-7"} />
                             </div>
                         </div>
                         <div>
-                            <label className="text-muted-foreground text-[10px] uppercase font-bold mb-1.5 flex items-center gap-1">{t('hra.daOptional')} <HelpCircle size={10} /></label>
+                            <label className="text-muted-foreground text-[10px] uppercase font-bold mb-1.5 flex items-center gap-1">{t('hra.daWithPeriod', { period: periodLabel })} <HelpCircle size={10} /></label>
                             <div className="relative">
                                 <span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground font-medium">₹</span>
                                 <input type="number" value={viewMode==='monthly'?da:da*12} onChange={e => setDa(viewMode==='monthly' ? Number(e.target.value)||0 : (Number(e.target.value)||0)/12)} className={inputCls + " pl-7"} placeholder="0" />
@@ -282,9 +298,12 @@ export default function HRACalculator() {
                             <p className="text-foreground font-bold text-xs uppercase tracking-wider mb-0.5">{t('hra.metroCityResidence')}</p>
                             <p className="text-muted-foreground text-[10px]">{t('hra.metroCities')}</p>
                         </div>
-                        <button onClick={() => setIsMetro(p => !p)} className={`w-12 h-7 rounded-full p-0.5 transition-colors ${isMetro ? 'bg-primary' : 'bg-muted-foreground/30'}`}>
-                            <motion.div layout className={`w-6 h-6 rounded-full bg-white shadow ${isMetro ? 'ml-auto' : 'ml-0'}`} />
-                        </button>
+                        <div className="flex items-center gap-2 shrink-0 ml-3">
+                            <span className={`text-xs font-bold ${isMetro ? 'text-foreground' : 'text-muted-foreground'}`} aria-hidden="true">{isMetro ? t('common.yes') : t('common.no')}</span>
+                            <button role="switch" aria-checked={isMetro} aria-label={t('hra.metroCityResidence')} onClick={() => setIsMetro(p => !p)} className={`w-12 h-7 rounded-full p-0.5 transition-colors ${isMetro ? 'bg-primary' : 'bg-muted-foreground/30'}`}>
+                                <motion.div layout className={`w-6 h-6 rounded-full bg-white shadow ${isMetro ? 'ml-auto' : 'ml-0'}`} />
+                            </button>
+                        </div>
                     </div>
                 </div>
 

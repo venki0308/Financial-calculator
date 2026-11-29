@@ -11,6 +11,33 @@ import {
     OLD_REGIME, OLD_REGIME_SENIOR, OLD_REGIME_SUPER_SENIOR, NEW_REGIME_2026_27, NEW_REGIME_2025_26,
     LIMITS, computeSlabTax, applyRebate87A, computeSurcharge, r10, taxForRegime,
 } from '../utils/incomeTax';
+import { useSavedPrefill } from '../hooks/useSavedPrefill';
+import { PF_CAP_ANNUAL } from '../utils/salarySplit';
+
+// The financial year that contains today (April to March), e.g. '2026-27' from 1 Apr 2026 to 31 Mar 2027:
+// only that year is called "Current", so the word moves (or goes) by itself when the year ends.
+function currentFinancialYear(d = new Date()): string {
+    const start = d.getMonth() >= 3 ? d.getFullYear() : d.getFullYear() - 1;
+    return `${start}-${String((start + 1) % 100).padStart(2, '0')}`;
+}
+
+// Inputs stored with a saved / history entry, per input mode. Variable pay, the annual bonus and other
+// income are yearly amounts in every mode; the rest of the income and payroll fields follow the mode.
+const SALARY_KEYS = ['basicSalary', 'da', 'hra', 'special', 'transportAllowance', 'medicalAllowance', 'foodAllowance', 'lta', 'bonus', 'variablePay', 'annualBonus', 'otherIncome', 'employeePF', 'professionalTax', 'esi', 'npsEmployee', 'employerNps'] as const;
+const CTC_KEYS = ['ctcAmount', 'variablePay', 'annualBonus', 'employerNps', 'otherIncome', 'professionalTax'] as const;
+const OLD_REGIME_KEYS = ['rentPaid', 'homeLoan', 'section80C', 'section80CCD', 'section80D', 'section80E', 'section80G', 'childEducationAllowance', 'childHostelAllowance'] as const;
+// The label each stored figure carries on the screen (i18n keys), for the Saved and History screens.
+const SAVED_LABELS: Record<string, string> = {
+    basicSalary: 'tax.basicSalary', da: 'tax.dearnessAllowance', hra: 'tax.hra', special: 'tax.specialAllowance',
+    transportAllowance: 'tax.transportAllowance', medicalAllowance: 'tax.medicalAllowance', foodAllowance: 'tax.foodAllowance',
+    lta: 'tax.lta', bonus: 'tax.bonusOtherAllowances', variablePay: 'tax.variablePay', annualBonus: 'tax.annualBonus',
+    otherIncome: 'tax.otherIncome', employeePF: 'tax.employeePF', professionalTax: 'tax.professionalTax', esi: 'tax.esi',
+    npsEmployee: 'tax.npsEmployee', employerNps: 'tax.employerNps', ctcAmount: 'tax.annualCTC', hraReceived: 'tax.hraReceived',
+    rentPaid: 'tax.rentPaid', isMetro: 'tax.metroCity', homeLoan: 'tax.homeLoanInterest', section80C: 'tax.sec80C',
+    section80CCD: 'tax.sec80CCD', section80D: 'tax.sec80D', section80E: 'tax.sec80E', section80G: 'tax.sec80G',
+    childEducationAllowance: 'tax.childEducationAllowance', childHostelAllowance: 'tax.childHostelAllowance',
+    grossSalary: 'tax.grossAnnualIncome', taxableIncome: 'tax.taxableIncome', netAnnual: 'tax.netAnnualIncome', monthlyTakeHome: 'tax.monthlyTakeHome',
+};
 
 
 const fmt = (n: number) => `₹${Math.round(n).toLocaleString('en-IN')}`;
@@ -158,30 +185,43 @@ export default function IncomeTaxCalculator() {
         if (inputMode !== 'ctc') return 0;
         const ctc = num('ctcAmount');
         const basic = ctc * 0.4; // 40% of CTC
-        const empPF = Math.min(basic * 0.12, 21600); // 12% of basic, max ₹1800/month
+        const empPF = Math.min(basic * 0.12, PF_CAP_ANNUAL); // 12% of basic, at most 12% of the ₹25,000 wage ceiling (₹3,000 a month)
         const grat = basic * 0.0481;
         return ctc - empPF - grat;
     }, [inputMode, inputs, num]);
 
     // ─── Gross Income (always annual internally) ──────────────────────────────
-    const allEarnings = num('basicSalary') + num('da') + num('hra') + num('special') + num('lta') + num('bonus') + num('otherIncome') + num('transportAllowance') + num('medicalAllowance') + num('foodAllowance') + num('variablePay') + num('annualBonus');
-    // CTC mode: gross is auto-derived; variable pay & bonus are additional annual amounts on top
-    const grossSalary = inputMode === 'ctc' ? ctcGross + num('variablePay') + num('annualBonus') : allEarnings * multiplier;
+    // The pay components follow the input mode (× 12 in Monthly and Payslip mode). Variable pay, the annual
+    // bonus and other income are yearly amounts in every mode (their labels say so), so they are never × 12.
+    const periodEarnings = num('basicSalary') + num('da') + num('hra') + num('special') + num('lta') + num('bonus') + num('transportAllowance') + num('medicalAllowance') + num('foodAllowance');
+    const yearlyExtras = num('variablePay') + num('annualBonus') + num('otherIncome');
+    // CTC mode: gross is auto-derived from the CTC; the yearly extras come on top
+    const grossSalary = inputMode === 'ctc' ? ctcGross + yearlyExtras : periodEarnings * multiplier + yearlyExtras;
+    // CTC mode: the employee's own PF (12% of basic, the same cap as the employer's share: 12% of the EPFO wage
+    // ceiling, ₹3,000 a month since 17 Sep 2026) is cut from the salary too, so it comes off the take-home.
+    const ctcEmployeePF = inputMode === 'ctc' ? Math.min(num('ctcAmount') * 0.4 * 0.12, PF_CAP_ANNUAL) : 0;
 
     // ─── Payroll Deductions ───────────────────────────────────────────────────
     const payrollDeductions = useMemo(() => {
+        // CTC mode shows only the CTC fields (and a yearly professional tax): payroll fields typed in another mode are not used.
+        if (inputMode === 'ctc') {
+            const pt = num('professionalTax');
+            return { pf: ctcEmployeePF, pt, esi: 0, nps: 0, total: ctcEmployeePF + pt };
+        }
         const pf = num('employeePF') * multiplier;
         const pt = num('professionalTax') * multiplier;
         const esiVal = num('esi') * multiplier;
         const nps = num('npsEmployee') * multiplier;
         return { pf, pt, esi: esiVal, nps, total: pf + pt + esiVal + nps };
-    }, [inputs, num, multiplier]);
+    }, [inputs, num, multiplier, inputMode, ctcEmployeePF]);
 
     const netSalaryAfterPayroll = grossSalary - payrollDeductions.total;
 
     // ─── HRA Exemption (Old regime only) ──────────────────────────────────────
+    // The HRA received is the one typed in the income details (CTC mode has no such field, so it asks for it here).
+    const hraReceivedAnnual = inputMode === 'ctc' ? num('hraReceived') : num('hra') * multiplier;
     const hraExemption = useMemo(() => {
-        const hraRcvd = num('hraReceived') * multiplier;
+        const hraRcvd = hraReceivedAnnual;
         const rentPaid = num('rentPaid') * multiplier;
         // In CTC mode basicSalary field is 0 — derive basic as 40% of CTC instead
         const basicPlusDA = inputMode === 'ctc'
@@ -190,7 +230,7 @@ export default function IncomeTaxCalculator() {
         const isMetro = inputs.isMetro === 'true';
         if (!rentPaid || !hraRcvd) return 0;
         return Math.max(0, Math.min(hraRcvd, rentPaid - basicPlusDA * 0.1, basicPlusDA * (isMetro ? 0.5 : 0.4)));
-    }, [inputs, num, multiplier, inputMode]);
+    }, [inputs, num, multiplier, inputMode, hraReceivedAnnual]);
 
     // ─── Old Regime Deductions (always computed for comparison) ────────────────
     const oldDeductions = useMemo(() => {
@@ -202,7 +242,7 @@ export default function IncomeTaxCalculator() {
         // Employee PF counts toward 80C; Professional Tax is deductible under Sec 16(iii)
         // In CTC mode the payroll PF field isn't shown — use the auto-derived annual employee PF (12% of basic, capped ₹21,600/yr)
         const employeePF = inputMode === 'ctc'
-            ? Math.min(num('ctcAmount') * 0.4 * 0.12, 21600)
+            ? ctcEmployeePF
             : num('employeePF') * multiplier;
         const profTax = num('professionalTax') * multiplier;
         const total80C = Math.min(num('section80C') + employeePF, 150000);
@@ -308,7 +348,32 @@ export default function IncomeTaxCalculator() {
     const reliefSaved = inReliefZone ? newRawTax - newAfterRebate : 0;
 
     // ─── Regime Explanation ───────────────────────────────────────────────────
-    useHistoryTracker('Income Tax Calculator', { regime, fy }, { netAnnual: netAnnual }, activeTotalTax);
+    // Every input of the current mode (blank fields are left out; they reopen blank), with the mode, regime,
+    // tax year and age: what the history entry stores and what reopening it (?saved=<id>) puts back.
+    const savedInputs = useMemo<Record<string, unknown>>(() => {
+        const keys = [...(inputMode === 'ctc' ? CTC_KEYS : SALARY_KEYS), ...(regime === 'old' ? OLD_REGIME_KEYS : []), ...(regime === 'old' && inputMode === 'ctc' ? ['hraReceived'] : [])];
+        const v: Record<string, unknown> = { mode: inputMode, regime, fy, ageCategory };
+        for (const k of keys) { const x = num(k); if (x) v[k] = x; }
+        if (regime === 'old') v.isMetro = inputs.isMetro === 'true';
+        return v;
+    }, [inputMode, regime, fy, ageCategory, inputs, num]);
+
+    useSavedPrefill('income-tax', (v) => {
+        if (v.mode === 'monthly' || v.mode === 'annual' || v.mode === 'ctc' || v.mode === 'payslip') setInputMode(v.mode);
+        if (v.regime === 'old' || v.regime === 'new') setRegime(v.regime);
+        if (v.fy === '2026-27' || v.fy === '2025-26') setFy(v.fy);
+        if (v.ageCategory === 'below_60' || v.ageCategory === 'senior' || v.ageCategory === 'super_senior') setAgeCategory(v.ageCategory);
+        setInputs((p) => {
+            const next: Inputs = { ...p };
+            for (const k of Object.keys(next)) if (k !== 'isMetro') next[k] = typeof v[k] === 'number' && Number.isFinite(v[k]) && v[k] !== 0 ? String(v[k]) : '';
+            next.isMetro = v.isMetro === true ? 'true' : 'false';
+            return next;
+        });
+    });
+
+    useHistoryTracker('Income Tax Calculator', savedInputs,
+        { grossSalary, taxableIncome: activeTaxableIncome, netAnnual, monthlyTakeHome }, activeTotalTax,
+        { calculatorId: 'income-tax', labels: SAVED_LABELS });
 
     const regimeExplanation = useMemo(() => {
         if (bothZero || grossSalary === 0) return '';
@@ -320,16 +385,21 @@ export default function IncomeTaxCalculator() {
     }, [bothZero, grossSalary, betterRegime, saving, oldDeductions, t]);
 
     // ─── Tax-Saving Suggestions ───────────────────────────────────────────────
+    // 80C, 80D, 80CCD(1B) and self-occupied home-loan interest are deductions of the OLD regime only
+    // (s.202(2)(a) of the Income-tax Act 2025), so these lines are shown only there. The 80C room left counts
+    // the employee PF too, as the deductions above do.
     const tips: string[] = useMemo(() => {
         const suggestions: string[] = [];
-        if (grossSalary === 0) return suggestions;
-        const used80C = Math.min(num('section80C'), 150000);
+        if (grossSalary === 0 || regime !== 'old') return suggestions;
+        const employeePFAnnual = inputMode === 'ctc' ? ctcEmployeePF : num('employeePF') * multiplier;
+        const used80C = Math.min(num('section80C') + employeePFAnnual, 150000);
         if (used80C < 150000) suggestions.push(t('tax.tipInvest80C', { amount: fmt(150000 - used80C) }));
-        if (num('section80D') < 25000) suggestions.push(t('tax.tipClaim80D'));
-        if (!num('section80CCD') && regime === 'old') suggestions.push(t('tax.tipNPS80CCD'));
+        const lim80D = ageCategory === 'below_60' ? 25000 : 50000;
+        if (num('section80D') < lim80D) suggestions.push(t('tax.tipClaim80D', { limit: fmt(lim80D) }));
+        if (!num('section80CCD')) suggestions.push(t('tax.tipNPS80CCD'));
         if (!num('homeLoan')) suggestions.push(t('tax.tipHomeLoan'));
         return suggestions;
-    }, [inputs, grossSalary, num, regime, t]);
+    }, [inputs, grossSalary, num, regime, t, inputMode, ctcEmployeePF, multiplier, ageCategory]);
 
     // Removed automatic notification trigger
 
@@ -341,26 +411,30 @@ export default function IncomeTaxCalculator() {
         const modeLabel = inputMode === 'monthly' ? 'Monthly' : inputMode === 'annual' ? 'Annual' : inputMode === 'ctc' ? 'CTC' : 'Payslip';
 
         const inputFields: Array<{ label: string; value: string }> = [
-            { label: 'Financial Year', value: `FY ${fy}` },
+            // Tax Year wording (owner, 29 Nov 2026; incometax.gov.in "objective and scope of the new Act" FAQ 8, 9).
+            fy === '2026-27'
+                ? { label: 'Tax Year', value: 'Tax Year 2026-27 (earlier called FY 2026-27 / AY 2027-28)' }
+                : { label: 'Financial Year', value: `FY ${fy}` },
             { label: 'Input Mode', value: modeLabel },
             { label: 'Tax Regime', value: regime === 'old' ? 'Old Regime' : 'New Regime' },
         ];
         if (inputMode === 'ctc') {
             inputFields.push(
                 { label: 'Annual CTC', value: fmt(num('ctcAmount')) },
-                { label: 'Gross Salary (In-hand)', value: fmt(ctcGross) },
+                { label: 'Gross Salary', value: fmt(ctcGross) },
             );
         } else {
             inputFields.push(
                 { label: 'Basic Salary (Annual)', value: fmt(num('basicSalary') * multiplier) },
                 { label: 'HRA (Annual)', value: fmt(num('hra') * multiplier) },
                 { label: 'Special Allowance (Annual)', value: fmt(num('special') * multiplier) },
-                { label: 'Other Income (Annual)', value: fmt(num('otherIncome') * multiplier) },
             );
         }
+        if (num('otherIncome') > 0) inputFields.push({ label: 'Other Income (Annual)', value: fmt(num('otherIncome')) });
         if (employerNpsAnnual > 0) inputFields.push({ label: 'Employer NPS u/s 80CCD(2) (deducted, capped)', value: fmt(regime === 'new' ? employerNps80CCD2New : employerNps80CCD2Old) });
-        if (num('variablePay') > 0) inputFields.push({ label: 'Variable Pay / Performance Bonus', value: fmt(num('variablePay') * (inputMode === 'ctc' ? 1 : multiplier)) });
-        if (num('annualBonus') > 0) inputFields.push({ label: 'Annual Bonus / Ex-Gratia', value: fmt(num('annualBonus') * (inputMode === 'ctc' ? 1 : multiplier)) });
+        if (num('variablePay') > 0) inputFields.push({ label: 'Variable Pay / Performance Bonus (Annual)', value: fmt(num('variablePay')) });
+        if (num('annualBonus') > 0) inputFields.push({ label: 'Annual Bonus / Ex-Gratia', value: fmt(num('annualBonus')) });
+        if (payrollDeductions.total > 0) inputFields.push({ label: 'Payroll deductions (PF, professional tax, ESI, NPS)', value: `-${fmt(payrollDeductions.total)}` });
         inputFields.push({ label: 'Gross Annual Income', value: fmt(grossSalary) });
 
         const resultFields: Array<{ label: string; value: string }> = [
@@ -405,7 +479,7 @@ export default function IncomeTaxCalculator() {
         }
 
         return {
-            title: `Income Tax Calculator Report (FY ${fy})`,
+            title: `Income Tax Calculator Report (${fy === '2026-27' ? 'Tax Year 2026-27' : `FY ${fy}`})`,
             subtitle: `Tax Regime: ${regime === 'old' ? 'Old Regime' : 'New Regime'}`,
             inputs: inputFields,
             results: resultFields,
@@ -425,12 +499,13 @@ export default function IncomeTaxCalculator() {
         <div className="min-h-dvh bg-slate-50 dark:bg-background">
             {/* Header */}
             <div className="sticky top-0 z-30 bg-slate-50/95 dark:bg-background border-b border-slate-200 dark:border-white/10 pt-14 px-4 py-3 flex items-center gap-3">
-                <button onClick={() => navigate(-1)} className="p-2 rounded-xl bg-white dark:bg-white/5 border border-slate-200 dark:border-white/10">
+                <button onClick={() => navigate(-1)} aria-label={t('common.back')} className="p-2 rounded-xl bg-white dark:bg-white/5 border border-slate-200 dark:border-white/10">
                     <ArrowLeft size={18} className="text-slate-700 dark:text-foreground" />
                 </button>
                 <div className="flex-1">
                     <h1 className="text-slate-900 dark:text-foreground font-bold text-base">{t('tax.title')}</h1>
-                    <p className="text-muted-foreground text-[11px]">{t('tax.fyLabel', { fy, ay: fy === '2026-27' ? '2027-28' : '2026-27' })} {fy === '2026-27' ? `• ${t('tax.unionBudget2026')}` : ''}</p>
+                    {/* From 1 Apr 2026 the Income-tax Act 2025 calls the year a "tax year" (no assessment year). */}
+                    <p className="text-muted-foreground text-[11px]">{fy === '2026-27' ? t('tax.taxYearLabel', { fy }) : t('tax.fyLabel', { fy, ay: '2026-27' })}</p>
                 </div>
             </div>
 
@@ -443,7 +518,7 @@ export default function IncomeTaxCalculator() {
                             onClick={() => setFy(y)}
                             className={`flex-1 py-2.5 text-xs font-bold rounded-lg transition-all ${fy === y ? 'bg-emerald-500 text-white shadow-lg shadow-emerald-500/30' : 'text-muted-foreground dark:text-muted-foreground'}`}
                         >
-                            {t('tax.fy')} {y} {y === '2026-27' ? `(${t('tax.current')})` : ''}
+                            {y === '2026-27' ? t('tax.taxYearShort', { fy: y }) : `${t('tax.fy')} ${y}`} {y === currentFinancialYear() ? `(${t('tax.current')})` : ''}
                         </motion.button>
                     ))}
                 </div>
@@ -459,7 +534,7 @@ export default function IncomeTaxCalculator() {
                                     {t('tax.budgetUpdateDesc')}
                                 </p>
                                 <p className="text-blue-500 dark:text-blue-400/90 text-[10px] mt-1.5 leading-relaxed">
-                                    {t('jobTax.newActNote', 'FY 2026-27 falls under the new Income-tax Act, 2025 ("Tax Year 2026-27"). Rates are unchanged — only section numbers change: 87A→156, 234A/B/C→423/424/425, 288A/288B→516. Every figure here stays identical.')}
+                                    {t('jobTax.newActNote')}
                                 </p>
                             </div>
                         </div>
@@ -544,21 +619,30 @@ export default function IncomeTaxCalculator() {
                                 <p className="text-muted-foreground text-xs font-semibold">{t('tax.autoComputedBreakdown')}</p>
                                 {[
                                     { label: t('tax.basic40'), val: num('ctcAmount') * 0.4, isTotal: false },
-                                    { label: t('tax.employerPF12'), val: Math.min(num('ctcAmount') * 0.4 * 0.12, 21600), isTotal: false },
+                                    { label: t('tax.employerPF12'), val: Math.min(num('ctcAmount') * 0.4 * 0.12, PF_CAP_ANNUAL), isTotal: false },
                                     { label: t('tax.gratuity481'), val: num('ctcAmount') * 0.4 * 0.0481, isTotal: false },
-                                    { label: t('tax.grossSalaryInHand'), val: ctcGross, isTotal: true },
+                                    { label: t('tax.grossSalaryBeforeTax'), val: ctcGross, isTotal: true },
                                 ].map(r => (
                                     <div key={r.label} className={`flex justify-between ${r.isTotal ? 'border-t border-slate-200 dark:border-white/10 pt-2 font-bold' : ''}`}>
                                         <span className="text-muted-foreground dark:text-muted-foreground text-xs">{r.label}</span>
                                         <span className={`text-xs font-semibold ${r.isTotal ? 'text-brand-purple' : 'text-slate-700 dark:text-foreground'}`}>{fmt(r.val)}</span>
                                     </div>
                                 ))}
+                                {/* The split this mode assumes (the Salary Hike calculator starts from fixed pay instead: sh.splitAssumption). */}
+                                <p className="text-muted-foreground text-[10px] pt-1" data-split-assumption>{t('tax.ctcSplitAssumption')}</p>
                             </div>
                         )}
                         <InputRow label={t('tax.variablePay')} k="variablePay" value={inputs.variablePay} onChange={set} hint={t('tax.variablePayHint')} />
                         <InputRow label={t('tax.annualBonus')} k="annualBonus" value={inputs.annualBonus} onChange={set} hint={t('tax.annualBonusHint')} />
                         <InputRow label={t('tax.employerNps', 'Employer NPS — 80CCD(2)')} k="employerNps" value={inputs.employerNps} onChange={set} hint={t('tax.employerNpsHint', "Employer's contribution to your NPS, if included in the gross salary above (shows in Form 16). Deductible in BOTH regimes — up to 14% of Basic+DA (new) / 10% (old, non-govt).")} />
                         <InputRow label={t('tax.otherIncome')} k="otherIncome" value={inputs.otherIncome} onChange={set} />
+                        <InputRow label={`${t('tax.professionalTax')} (${t('tax.annual')})`} k="professionalTax" value={inputs.professionalTax} onChange={set} hint={t('tax.professionalTaxHint')} />
+                        {ctcEmployeePF > 0 && (
+                            <div className="flex justify-between gap-3 px-1">
+                                <span className="text-muted-foreground text-xs">{t('tax.ctcEmployeePF')}</span>
+                                <span className="text-xs font-semibold text-slate-700 dark:text-foreground">-{fmt(ctcEmployeePF)}</span>
+                            </div>
+                        )}
                     </div>
                 ) : (
                     <>
@@ -610,7 +694,13 @@ export default function IncomeTaxCalculator() {
                         {(num('variablePay') > 0 || num('annualBonus') > 0) && (
                             <div className="flex justify-between items-center">
                                 <span className="text-muted-foreground dark:text-muted-foreground text-xs">{t('tax.variablePayBonus')}</span>
-                                <span className="font-semibold text-amber-500 text-sm">{fmt((num('variablePay') + num('annualBonus')) * (inputMode === 'ctc' ? 1 : multiplier))}</span>
+                                <span className="font-semibold text-amber-500 text-sm">{fmt(num('variablePay') + num('annualBonus'))}</span>
+                            </div>
+                        )}
+                        {payrollDeductions.total > 0 && (
+                            <div className="flex justify-between items-center">
+                                <span className="text-muted-foreground dark:text-muted-foreground text-xs">{t('tax.totalPayrollDeductions')}</span>
+                                <span className="font-semibold text-slate-700 dark:text-foreground text-sm">-{fmt(payrollDeductions.total)}</span>
                             </div>
                         )}
                         <div className="flex justify-between items-center">
@@ -648,11 +738,17 @@ export default function IncomeTaxCalculator() {
                         {/* HRA Exemption */}
                         <div className="bg-white dark:bg-white/5 border border-slate-200 dark:border-white/10 rounded-2xl p-4 space-y-3">
                             <CollapsibleSection title={t('tax.housingBenefits')}>
-                                <InputRow label={`${t('tax.hraReceived')} (${inputMode === 'monthly' ? t('tax.monthly') : t('tax.annual')})`} k="hraReceived" value={inputs.hraReceived} onChange={set} />
-                                <InputRow label={`${t('tax.rentPaid')} (${inputMode === 'monthly' ? t('tax.monthly') : t('tax.annual')})`} k="rentPaid" value={inputs.rentPaid} onChange={set} />
-                                <label className="flex items-center gap-2 cursor-pointer">
-                                    <input type="checkbox" checked={inputs.isMetro === 'true'} onChange={(e) => set('isMetro', e.target.checked ? 'true' : 'false')} className="w-4 h-4 accent-brand-purple" />
-                                    <span className="text-slate-600 dark:text-muted-foreground text-xs">{t('tax.metroCity')}</span>
+                                {/* HRA comes from the income details (one field); CTC mode has none there, so it is asked here. */}
+                                {inputMode === 'ctc' ? (
+                                    <InputRow label={`${t('tax.hraReceived')} (${t('tax.annual')})`} k="hraReceived" value={inputs.hraReceived} onChange={set} />
+                                ) : (
+                                    <p className="text-muted-foreground text-xs">{t('tax.hraFromIncome', { amount: fmt(hraReceivedAnnual) })}</p>
+                                )}
+                                <InputRow label={`${t('tax.rentPaid')} (${inputMode === 'monthly' || inputMode === 'payslip' ? t('tax.monthly') : t('tax.annual')})`} k="rentPaid" value={inputs.rentPaid} onChange={set} />
+                                <label className="flex items-start gap-2 cursor-pointer">
+                                    <input type="checkbox" checked={inputs.isMetro === 'true'} onChange={(e) => set('isMetro', e.target.checked ? 'true' : 'false')} className="w-4 h-4 mt-0.5 flex-shrink-0 accent-brand-purple" />
+                                    {/* Rule 279 of the Income-tax Rules 2026 lists 8 cities from tax year 2026-27; before that, 4. */}
+                                    <span className="text-slate-600 dark:text-muted-foreground text-xs">{fy === '2026-27' ? t('tax.metroCity8') : t('tax.metroCity4')}</span>
                                 </label>
                                 <div className="bg-brand-green/10 border border-brand-green/20 rounded-xl p-3 flex justify-between">
                                     <span className="text-brand-green text-xs font-semibold">{t('tax.hraExemption')}</span>
@@ -705,7 +801,7 @@ export default function IncomeTaxCalculator() {
                         <div className="flex gap-3">
                             <Info size={18} className="text-brand-purple flex-shrink-0 mt-0.5" />
                             <div>
-                                <p className="text-brand-purple font-semibold text-sm">{t('tax.newRegimeFY', { fy })}</p>
+                                <p className="text-brand-purple font-semibold text-sm">{t(fy === '2026-27' ? 'tax.newRegimeTY' : 'tax.newRegimeFY', { fy })}</p>
                                 <p className="text-muted-foreground dark:text-muted-foreground text-xs mt-1">
                                     {t('tax.newRegimeDesc')}
                                 </p>
@@ -809,9 +905,10 @@ export default function IncomeTaxCalculator() {
                             <p className="text-brand-green/50 text-[10px] mt-1">
                                 {t('tax.netAnnualIncome')} ({fmt(netAnnual)}) ÷ 12
                             </p>
+                            {inputMode === 'ctc' && <p className="text-muted-foreground text-[10px] mt-1">{t('tax.ctcSplitAssumption')}</p>}
                             <div className="grid grid-cols-2 gap-3 mt-3 pt-3 border-t border-brand-green/20">
                                 {[
-                                    { label: t('tax.monthlySalaryLabel'), value: fmt(grossSalary / 12), color: 'text-brand-green' },
+                                    { label: t('tax.monthlyGrossLabel'), value: fmt(grossSalary / 12), color: 'text-brand-green' },
                                     { label: t('tax.monthlyTax'), value: fmt(monthlyTax), color: 'text-red-400' },
                                     { label: t('tax.netAnnualIncome'), value: fmt(netAnnual), color: 'text-brand-green' },
                                     { label: t('tax.effectiveTaxRate'), value: `${effectiveRate.toFixed(1)}%`, color: 'text-brand-purple' },

@@ -12,6 +12,8 @@ import NumberInput from '../components/NumberInput';
 import { formatINR, calculateSIP } from '../utils/calculations';
 import DisclaimerComponent from '../components/DisclaimerComponent';
 import { useAppColors } from '../theme/useAppColors';
+import { useHistoryTracker } from '../hooks/useHistoryTracker';
+import { useSavedPrefill, savedNumber } from '../hooks/useSavedPrefill';
 
 import { exportComparisonPDF, exportSIPComparisonPDF, exportFDComparisonPDF } from '../utils/exportUtils';
 
@@ -91,7 +93,8 @@ export default function CompareCalculator() {
             if (emiDiff > 0) insights.push({ text: t('compare.insightEmiDifference', { amount: formatINR(emiDiff) }), type: 'info' });
             const rateDiff = Math.abs(emiA.rate - emiB.rate);
             if (rateDiff > 0 && emiA.principal === emiB.principal && emiA.years === emiB.years) {
-                insights.push({ text: t('compare.insightReducingInterest', { rate: rateDiff.toFixed(1), amount: formatINR(emiDiff) }), type: 'tip' });
+                // up to 2 decimals without trailing zeros: 9.5 − 8.75 is 0.75, not 0.8
+                insights.push({ text: t('compare.insightReducingInterest', { rate: String(Number(rateDiff.toFixed(2))), amount: formatINR(emiDiff) }), type: 'tip' });
             }
             const totalDiff = Math.abs(emiResultA.totalPayment - emiResultB.totalPayment);
             if (totalDiff > 0) insights.push({ text: t('compare.insightTotalPaymentDiff', { amount: formatINR(totalDiff) }), type: 'info' });
@@ -114,6 +117,36 @@ export default function CompareCalculator() {
         if (selectedType === 'sip') return sipResultA.futureValue >= sipResultB.futureValue ? 'A' : 'B';
         return fdResultA.maturity >= fdResultB.maturity ? 'A' : 'B';
     }, [selectedType, emiResultA, emiResultB, sipResultA, sipResultB, fdResultA, fdResultB]);
+
+    // Says what the marked card is ahead in, not that it is "better": more money in or a longer term
+    // also ends higher.
+    const aheadLabel = selectedType === 'emi' ? t('compare.lowerInterest') : selectedType === 'sip' ? t('compare.higherEndValue') : t('compare.higherMaturity');
+
+    // Every input of the comparison on screen, as history stores it and as reopening it (?saved=<id>) puts it back.
+    const savedInputs = useMemo(() => ({
+        mode: selectedType,
+        a: selectedType === 'emi' ? emiA : selectedType === 'sip' ? sipA : fdA,
+        b: selectedType === 'emi' ? emiB : selectedType === 'sip' ? sipB : fdB,
+    }), [selectedType, emiA, emiB, sipA, sipB, fdA, fdB]);
+    const headA = selectedType === 'emi' ? emiResultA.emi : selectedType === 'sip' ? sipResultA.futureValue : fdResultA.maturity;
+    const headB = selectedType === 'emi' ? emiResultB.emi : selectedType === 'sip' ? sipResultB.futureValue : fdResultB.maturity;
+    useHistoryTracker('Compare Scenarios', savedInputs, { aHeadline: headA, bHeadline: headB }, headA,
+        { calculatorId: 'compare', labels: { aHeadline: 'compare.scenarioA', bHeadline: 'compare.scenarioB' } });
+    useSavedPrefill('compare', (v) => {
+        const m = v.mode === 'emi' || v.mode === 'sip' || v.mode === 'fd' ? v.mode : 'emi';
+        setSelectedType(m);
+        const num = (o: any, k: string, d: number) => savedNumber(o?.[k], d);
+        if (m === 'emi') {
+            setEmiA({ principal: num(v.a, 'principal', emiA.principal), rate: num(v.a, 'rate', emiA.rate), years: num(v.a, 'years', emiA.years) });
+            setEmiB({ principal: num(v.b, 'principal', emiB.principal), rate: num(v.b, 'rate', emiB.rate), years: num(v.b, 'years', emiB.years) });
+        } else if (m === 'sip') {
+            setSipA({ monthly: num(v.a, 'monthly', sipA.monthly), rate: num(v.a, 'rate', sipA.rate), years: num(v.a, 'years', sipA.years) });
+            setSipB({ monthly: num(v.b, 'monthly', sipB.monthly), rate: num(v.b, 'rate', sipB.rate), years: num(v.b, 'years', sipB.years) });
+        } else {
+            setFdA({ principal: num(v.a, 'principal', fdA.principal), rate: num(v.a, 'rate', fdA.rate), years: num(v.a, 'years', fdA.years) });
+            setFdB({ principal: num(v.b, 'principal', fdB.principal), rate: num(v.b, 'rate', fdB.rate), years: num(v.b, 'years', fdB.years) });
+        }
+    });
 
     // Stacked bar chart data for EMI comparison
     const emiChartData = useMemo(() => ({
@@ -172,7 +205,7 @@ export default function CompareCalculator() {
         <div className="min-h-dvh bg-background animate-fade-in">
             <div className="sticky top-0 z-10 bg-background  px-4 pt-14 pb-3 border-b border-border">
                 <div className="flex items-center gap-3">
-                    <button onClick={() => navigate(-1)} className="p-2 rounded-xl bg-card border border-border">
+                    <button onClick={() => navigate(-1)} aria-label={t('common.back')} className="p-2 rounded-xl bg-card border border-border">
                         <ArrowLeft size={18} className="text-muted-foreground" />
                     </button>
                     <div>
@@ -314,7 +347,7 @@ export default function CompareCalculator() {
                                 <ResultRow label={t('compare.interest')} value={formatINR(fdResultA.interest)} green />
                             </div>
                         )}
-                        {winner === 'A' && <p className="text-brand-green text-[10px] font-bold mt-2">{t('compare.better')}</p>}
+                        {winner === 'A' && <p className="text-brand-green text-[10px] font-bold mt-2 break-words">{aheadLabel}</p>}
                     </motion.div>
 
                     <motion.div className={`p-4 rounded-2xl border ${winner === 'B' ? 'bg-brand-green/5 border-brand-green/30' : 'bg-card border-border'}`} initial={{ opacity: 0, x: 10 }} animate={{ opacity: 1, x: 0 }}>
@@ -339,7 +372,7 @@ export default function CompareCalculator() {
                                 <ResultRow label={t('compare.interest')} value={formatINR(fdResultB.interest)} green />
                             </div>
                         )}
-                        {winner === 'B' && <p className="text-brand-green text-[10px] font-bold mt-2">{t('compare.better')}</p>}
+                        {winner === 'B' && <p className="text-brand-green text-[10px] font-bold mt-2 break-words">{aheadLabel}</p>}
                     </motion.div>
                 </div>
 

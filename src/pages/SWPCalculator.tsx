@@ -13,14 +13,14 @@ import DateInput from '../components/DateInput';
 import LiveInvestmentTracker from '../components/LiveInvestmentTracker';
 import DisclaimerComponent from '../components/DisclaimerComponent';
 import SaveNameDialog from '../components/SaveNameDialog';
-import { useHistoryTracker } from '../hooks/useHistoryTracker';
+import { useSavedPrefill, savedNumber } from '../hooks/useSavedPrefill';
 
 const fmtINR = (v: number) => formatINR(Math.round(v));
 
 export default function SWPCalculator() {
     const { t } = useTranslation();
     const navigate = useNavigate();
-    const { addSaved, removeSaved } = useCalculatorStore();
+    const { addSaved, removeSaved, addHistory } = useCalculatorStore();
     const addProfile = useLiveStatusStore(s => s.addProfile);
     const removeProfile = useLiveStatusStore(s => s.removeProfile);
 
@@ -71,17 +71,24 @@ export default function SWPCalculator() {
             
             currentBalance += interestForMonth;
             
-            if (currentBalance >= withdrawal) {
-                currentBalance -= withdrawal;
-                totalWithdrawn += withdrawal;
-                currentYearWithdrawn += withdrawal;
+            // Half a rupee of rounding still counts as a full withdrawal (the exact-enough plan ends at ₹0).
+            let partial = false;
+            if (currentBalance >= withdrawal - 0.5) {
+                const paid = Math.min(withdrawal, currentBalance);
+                currentBalance -= paid;
+                totalWithdrawn += paid;
+                currentYearWithdrawn += paid;
+                if (currentBalance < 0.5) currentBalance = 0;
             } else {
+                partial = true;
                 totalWithdrawn += currentBalance;
                 currentYearWithdrawn += currentBalance;
                 currentBalance = 0;
             }
 
-            if (currentBalance <= 0 && depletionMonth === null) {
+            // The money ran out only when a withdrawal could not be paid in full, or nothing is left
+            // before the last month. Reaching ₹0 with the last full withdrawal is the plan ending as planned.
+            if (depletionMonth === null && (partial || (currentBalance <= 0 && i < n))) {
                 depletionMonth = i;
                 depletionYear = Math.ceil(i / 12);
             }
@@ -107,13 +114,9 @@ export default function SWPCalculator() {
         }
 
         const finalBalance = currentBalance;
+        // The user's own withdrawal rate: a year of withdrawals ÷ the corpus (not a "safe" rate).
         // Guard the division — a cleared principal input otherwise renders "Infinity%"
         const swr = principal > 0 ? (withdrawal * 12 / principal) * 100 : 0;
-
-        // SWR Risk: <4% = Low, 4-6% = Moderate, >6% = High
-        let swrRisk = t('swp.riskLow'); let swrColor = 'text-brand-green'; let swrBg = 'bg-brand-green/10 border-brand-green/20';
-        if (swr > 6) { swrRisk = t('swp.riskHigh'); swrColor = 'text-rose-500'; swrBg = 'bg-rose-500/10 border-rose-500/20'; }
-        else if (swr >= 4) { swrRisk = t('swp.riskModerate'); swrColor = 'text-amber-500'; swrBg = 'bg-amber-500/10 border-amber-500/20'; }
 
         // Inflation adjusted final withdrawal
         const realWithdrawalValueAtEnd = withdrawal / Math.pow(1 + (inflation / 100), years);
@@ -128,9 +131,15 @@ export default function SWPCalculator() {
             let bal = principal;
             for (let m = 1; m <= 1200; m++) {
                 bal = bal * (1 + r) - withdrawal;
-                if (bal <= 0) { longevityMonths = m; break; }
+                if (bal <= 0.5) { longevityMonths = m; break; }
             }
         }
+
+        // Risk of this plan, from its own result: runs out before the plan ends = High; lasts the plan
+        // but runs out later = Moderate; the growth covers the withdrawal = Low.
+        let swrRisk = t('swp.riskLow'); let swrColor = 'text-brand-green'; let swrBg = 'bg-brand-green/10 border-brand-green/20';
+        if (depletionMonth !== null) { swrRisk = t('swp.riskHigh'); swrColor = 'text-rose-600 dark:text-rose-400'; swrBg = 'bg-rose-500/10 border-rose-500/20'; }
+        else if (!perpetual) { swrRisk = t('swp.riskModerate'); swrColor = 'text-amber-700 dark:text-amber-400'; swrBg = 'bg-amber-500/10 border-amber-500/20'; }
         const now = new Date();
         const depletionDate = longevityMonths !== null
             ? formatDateUI(new Date(now.getFullYear(), now.getMonth() + longevityMonths, 1), { month: 'short', year: 'numeric' })
@@ -146,7 +155,27 @@ export default function SWPCalculator() {
     }, [principal, withdrawal, rate, years, inflation, t]);
 
 
-    useHistoryTracker('SWP Calculator', { principal, withdrawal, rate, years }, { totalWithdrawn: result.totalWithdrawn }, result.totalWithdrawn);
+    // Every input, as history and Save store it and as reopening a saved item (?saved=<id>) puts it back.
+    // History and Save carry the same headline (the final balance) and name the total withdrawn as such.
+    const savedInputs = useMemo(() => ({ principal, withdrawal, rate, years, inflation }), [principal, withdrawal, rate, years, inflation]);
+    const savedLabels = { primary: 'swp.finalBalance', principal: 'swp.totalInvestment', withdrawal: 'swp.monthlyWithdrawal', rate: 'swp.returnRate', years: 'swp.timeYears', inflation: 'swp.inflationRate', totalWithdrawn: 'swp.totalWithdrawn', invested: 'swp.totalInvested' };
+    const savedResults = { primary: result.finalBalance, totalWithdrawn: result.totalWithdrawn, invested: principal };
+    useSavedPrefill('swp', (v) => {
+        setPrincipal(savedNumber(v.principal, principal)); setWithdrawal(savedNumber(v.withdrawal, withdrawal));
+        setRate(savedNumber(v.rate, rate)); setYears(savedNumber(v.years, years));
+        if (typeof v.inflation === 'number') setInflation(v.inflation);
+        setSaved(false);
+    });
+    // Not useHistoryTracker: it skips a headline of ₹0, and ₹0 left is a real SWP result.
+    useEffect(() => {
+        if (!(principal > 0)) return;
+        const timer = setTimeout(() => addHistory({
+            id: 'SWP_Calculator_hist', calculatorId: 'swp', calculatorType: 'SWP Calculator', labels: savedLabels,
+            inputValues: savedInputs, resultValues: savedResults, timestamp: Date.now(),
+        }), 800);
+        return () => clearTimeout(timer);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [savedInputs, result.finalBalance, result.totalWithdrawn]);
 
     // 3. SIMULATOR
     const simResult = useMemo(() => {
@@ -156,7 +185,9 @@ export default function SWPCalculator() {
         let dMonth: number | null = null;
         for (let i = 1; i <= n; i++) {
             bal = bal * (1 + r) - simWithdrawal;
-            if (bal <= 0) { dMonth = i; bal = 0; break; }
+            // same rule as the main result: ₹0 after the last full withdrawal is not running out
+            if (bal < -0.5 || (bal <= 0.5 && i < n)) { dMonth = i; bal = 0; break; }
+            if (bal <= 0.5) { bal = 0; break; }
         }
         return { finalBal: bal, depMonth: dMonth };
     }, [principal, simWithdrawal, simRate, simYears]);
@@ -185,9 +216,11 @@ export default function SWPCalculator() {
         const calcId = `swp-${Date.now()}`;
         addSaved({
             id: calcId,
+            calculatorId: 'swp',
             calculatorType: 'swp',
-            inputValues: { principal, withdrawal, rate, years, name: customName },
-            resultValues: { primary: result.finalBalance, label: t('swp.finalBalance'), invested: principal, returns: result.totalWithdrawn },
+            labels: savedLabels,
+            inputValues: { ...savedInputs, name: customName },
+            resultValues: savedResults,
             timestamp: Date.now(),
         });
         // Mirror into live tracker store so it appears in My Loans
@@ -236,8 +269,9 @@ export default function SWPCalculator() {
             results: [
                 { label: 'Total Amount Withdrawn', value: `₹${Math.round(result.totalWithdrawn).toLocaleString('en-IN')}` },
                 { label: 'Final Corpus Balance', value: `₹${Math.round(result.finalBalance).toLocaleString('en-IN')}` },
-                { label: 'Safe Withdrawal Rate', value: `${result.swr.toFixed(1)}%` },
-                { label: 'Corpus Status', value: result.depletionMonth ? `Depletes in ${(result.depletionMonth/12).toFixed(1)} years` : `Sustainable for ${years} years` },
+                { label: 'Withdrawal Rate (per year)', value: `${result.swr.toFixed(1)}%` },
+                { label: 'Plan Risk', value: result.depletionMonth !== null ? 'High (runs out before the plan ends)' : result.perpetual ? 'Low (returns cover the withdrawal)' : 'Moderate (lasts the plan, runs out later)' },
+                { label: 'Corpus Status', value: result.depletionMonth ? `Runs out in ${(result.depletionMonth/12).toFixed(1)} years` : `Lasts the full ${years} years` },
             ],
             chart: {
                 type: 'pie',
@@ -296,7 +330,7 @@ export default function SWPCalculator() {
             {/* Header */}
             <div className="sticky top-0 z-20 bg-background/80 backdrop-blur-xl px-4 pt-14 pb-3 border-b border-border">
                 <div className="flex items-center gap-3">
-                    <button onClick={() => navigate(-1)} className="p-2 rounded-xl bg-card border border-border hover:bg-muted transition-all">
+                    <button onClick={() => navigate(-1)} aria-label={t('common.back')} className="p-2 rounded-xl bg-card border border-border hover:bg-muted transition-all">
                         <ArrowLeft size={18} className="text-muted-foreground" />
                     </button>
                     <div>
@@ -345,12 +379,13 @@ export default function SWPCalculator() {
                             </div>
                         ) : (
                             <div className={`px-2 py-0.5 rounded text-[9px] font-bold uppercase tracking-wider border bg-brand-green/10 border-brand-green/20 text-brand-green`}>
-                                {t('swp.sustainable')}
+                                {/* Every withdrawal paid and ₹0 left at the end: the plan ran its full length. */}
+                                {result.finalBalance <= 0 ? t('swp.lastsFullPlan') : t('swp.sustainable')}
                             </div>
                         )}
                     </div>
-                    
-                    <p className={`text-5xl font-black tracking-tighter mb-5 ${result.finalBalance === 0 ? 'text-red-500' : 'text-brand-blue'}`}>
+
+                    <p className={`text-5xl font-black tracking-tighter mb-5 ${result.depletionMonth !== null ? 'text-red-500' : 'text-brand-blue'}`}>
                         {fmtINR(result.finalBalance)}
                     </p>
 
@@ -407,7 +442,7 @@ export default function SWPCalculator() {
                             className="w-full px-4 py-3 rounded-xl bg-background border border-border text-sm text-foreground"
                         />
                         <p className="text-[10px] text-muted-foreground mt-1.5">
-                            {t('saveUi.investmentDateHint', 'Used for tracking in My Loans')}
+                            {t('saveUi.investDateHint')}
                         </p>
                     </div>
                 )}
@@ -436,7 +471,7 @@ export default function SWPCalculator() {
                             className="px-4 py-3 rounded-2xl text-sm font-bold flex items-center justify-center gap-2 bg-brand-blue/10 text-brand-blue border border-brand-blue/20 transition-all active:scale-95">
                             {t('common.viewInMyLoans', 'View')}
                         </button>
-                        <button onClick={handleRemove}
+                        <button onClick={handleRemove} aria-label={t('saved.remove')}
                             className="px-4 py-3 rounded-2xl text-sm font-bold flex items-center justify-center gap-2 bg-red-500/10 text-red-500 border border-red-500/20 transition-all active:scale-95">
                             <Trash2 size={16} />
                         </button>
@@ -477,7 +512,7 @@ export default function SWPCalculator() {
                                         <div className={`p-4 rounded-2xl border text-center ${result.swrBg}`}>
                                             <p className={`text-[10px] uppercase font-bold tracking-wider mb-0.5 ${result.swrColor}`}>{t('swp.safeWDRate')}</p>
                                             <p className={`font-black text-xl mb-1 ${result.swrColor}`}>{result.swr.toFixed(1)}%</p>
-                                            <p className={`text-[9px] leading-tight px-1 font-bold ${result.swrColor}`}>{result.swrRisk} {t('swp.risk')}</p>
+                                            <p className={`text-[9px] leading-tight px-1 font-bold ${result.swrColor}`}>{result.swrRisk}</p>
                                         </div>
                                         <div className={`p-4 rounded-2xl border text-center ${result.depletionMonth ? 'bg-red-500/10 border-red-500/20' : 'bg-brand-green/10 border-brand-green/20'}`}>
                                             <p className={`text-[10px] uppercase font-bold tracking-wider mb-0.5 ${result.depletionMonth ? 'text-red-500' : 'text-brand-green'}`}>{t('swp.corpusLifespan')}</p>
@@ -495,6 +530,8 @@ export default function SWPCalculator() {
                                                     ? `${t('swp.depletesEarly')}${result.depletionDate ? ` · ~${result.depletionDate}` : ''}`
                                                     : result.perpetual
                                                         ? t('swp.perpetualNote', 'Growth outpaces withdrawals — never runs out at this rate')
+                                                        : result.longevityMonths !== null && result.longevityMonths <= years * 12
+                                                            ? t('swp.lastsFullPlan')
                                                         : result.depletionDate
                                                             ? t('swp.lastsTill', 'Outlives your {{years}}y plan — lasts till ~{{date}}', { years, date: result.depletionDate })
                                                             : t('swp.sustainable')}
@@ -525,7 +562,7 @@ export default function SWPCalculator() {
                                             <p className="text-foreground text-xs font-bold flex items-center gap-1.5"><ShieldAlert size={14} className="text-amber-500"/> {t('swp.inflationImpact')}</p>
                                             <div className="flex items-center gap-1.5 bg-card border border-border px-2 py-1 rounded-lg">
                                                 <span className="text-[10px] text-muted-foreground font-bold uppercase">{t('swp.rate')}</span>
-                                                <input type="number" className="w-8 bg-transparent text-xs font-bold text-amber-500 outline-none p-0 text-center" value={inflation} onChange={e => setInflation(Number(e.target.value)||0)} />
+                                                <input type="number" inputMode="decimal" min={0} max={20} step={0.1} aria-label={t('swp.inflationRate')} className="w-10 bg-transparent text-xs font-bold text-foreground outline-none p-0 text-center" value={inflation} onChange={e => setInflation(Math.max(0, Math.min(20, Number(e.target.value) || 0)))} />
                                                 <span className="text-[10px] text-muted-foreground font-bold">%</span>
                                             </div>
                                         </div>
@@ -632,11 +669,11 @@ export default function SWPCalculator() {
                                         {/* Pagination */}
                                         {result.yearlySchedule.length > 10 && (
                                             <div className="bg-muted px-3 py-2.5 flex justify-between items-center border-t border-border">
-                                                <button disabled={page === 1} onClick={() => setPage(p => p - 1)} className="p-1.5 rounded bg-background border border-border disabled:opacity-50 text-foreground transition-opacity">
+                                                <button disabled={page === 1} onClick={() => setPage(p => p - 1)} aria-label={t('common.previousPage')} className="p-1.5 rounded bg-background border border-border disabled:opacity-50 text-foreground transition-opacity">
                                                     <ChevronLeft size={14} />
                                                 </button>
                                                 <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider">{t('swp.pageOf', { current: page, total: Math.ceil(result.yearlySchedule.length / 10) })}</p>
-                                                <button disabled={page === Math.ceil(result.yearlySchedule.length / 10)} onClick={() => setPage(p => p + 1)} className="p-1.5 rounded bg-background border border-border disabled:opacity-50 text-foreground transition-opacity">
+                                                <button disabled={page === Math.ceil(result.yearlySchedule.length / 10)} onClick={() => setPage(p => p + 1)} aria-label={t('common.nextPage')} className="p-1.5 rounded bg-background border border-border disabled:opacity-50 text-foreground transition-opacity">
                                                     <ChevronRight size={14} />
                                                 </button>
                                             </div>

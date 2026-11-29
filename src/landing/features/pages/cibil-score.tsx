@@ -2,13 +2,15 @@
  * /cibil-score — primary query "cibil score for home loan" (SEO_PLAN.md §5a).
  * The app's CIBIL screen (src/pages/CibilScoreCalculator.tsx, CibilProfileSetup.tsx): the user
  * enters a score; the app does not fetch one. Bands: CIBIL_RANGES / getCibilTier
- * (src/data/cibilData.ts). Utilisation: getUtilization / getUtilizationLabel
- * (src/utils/creditCardCalculations.ts). No score-to-interest-rate figures (SEO_PLAN §8: no
- * lender rate page with score bands could be verified today). Compensation = ₹100 × days past
- * 30 (RBI rule). Rules: seo/research/verified-facts-credit.md.
+ * (src/data/cibilData.ts). Card usage: getUtilization (src/utils/creditCardCalculations.ts).
+ * "What usually moves a score": math-credit.scoreMoves, copied from the screen (owner decision
+ * 29 Nov 2026: direction only; no predicted score, no points, no weights, no timelines; "Only CIBIL
+ * can tell you your actual score."). No score-to-interest-rate figures. Compensation = ₹100 × days
+ * past 30 (RBI rule). Rules: seo/research/verified-facts-credit.md.
  */
 import { CIBIL_RANGES } from '../../../data/cibilData';
-import { getUtilization, getUtilizationLabel } from '../../../utils/creditCardCalculations';
+import { getUtilization } from '../../../utils/creditCardCalculations';
+import { SCORE_DIR_TEXT, scoreMoves } from '../math-credit';
 import { longDate } from '../../site-data';
 import { amt, inr } from '../fmt';
 import { DataTable, Rules, Scenarios, Section } from '../ui';
@@ -32,12 +34,16 @@ function reportingFor(iso: string) {
     return { asOf: iso10(asOf), by: iso10(asOf + 4 * 86400000) };
 }
 const ld = (iso: string) => longDate(iso) ?? iso;
+/** Card usage examples for the app's direction list: a high and a low share of the limit. */
+const USE_HIGH = 80, USE_LOW = 10;
 
 function Body() {
     const bands = CIBIL_RANGES.filter((r) => r.id !== 'nh');
     const util: Array<[number, number]> = [[8000, 100000], [25000, 100000], [45000, 150000], [90000, 200000], [160000, 200000]];
     const events = ['2026-11-05', '2026-11-12', '2026-11-20', '2026-11-27'];
     const disputeDays = [25, 30, 38, FIX_DAYS, 60];
+    const movesHigh = scoreMoves(USE_HIGH);
+    const lowUse = scoreMoves(USE_LOW).find((m) => m.action === 'Use less of your card limit');
     return (
         <>
             <Section title="The 300 to 900 scale and the bands the app shows">
@@ -68,17 +74,41 @@ function Body() {
                 />
             </Section>
 
-            <Section title="Card utilisation: the part you can change this month">
+            <Section title="What usually moves a score">
                 <p>
-                    Card balances are part of what your report shows you owe. The app’s card tracker works out how much of each limit you
-                    are using, card by card and in total:
+                    The FinCalix app shows which way common actions usually push a score. It gives a direction and a one-line reason, never a
+                    predicted score or a number of points. Only CIBIL can tell you your actual score.
                 </p>
                 <DataTable
-                    caption="Utilisation = balance on the statement ÷ credit limit"
-                    head={['Balance', 'Limit', 'Utilisation', 'FinCalix label']}
-                    rows={util.map(([b, l]) => { const u = getUtilization(b, l); return [inr(b), inr(l), `${u}%`, getUtilizationLabel(u).label]; })}
-                    note="The labels are the app’s rule of thumb (below 30% is marked good); bureaus do not publish a cut-off."
+                    caption="When you use a big part of your card limit"
+                    head={['What you do', 'Effect on a score', 'Why']}
+                    rows={movesHigh.map((m) => [m.action, SCORE_DIR_TEXT[m.dir], m.why])}
+                    note={`If you already use only a small part of your limit, the app shows “${lowUse?.action}” as “${lowUse ? SCORE_DIR_TEXT[lowUse.dir] : ''}”: ${lowUse?.why}`}
                 />
+            </Section>
+
+            <Section title="How much of your card limit you use">
+                <p>
+                    Card balances are part of what your report shows you owe. Your card usage is the balance on the statement divided by the
+                    credit limit. The app’s card tracker works it out card by card and for all cards together:
+                </p>
+                <DataTable
+                    caption="Card usage = balance on the statement ÷ credit limit"
+                    head={['Balance', 'Limit', 'Card usage']}
+                    rows={util.map(([b, l]) => [inr(b), inr(l), `${getUtilization(b, l)}%`])}
+                    note="Using most of your limit month after month usually hurts a score, and bringing it down usually helps. Bureaus do not publish a cut-off."
+                />
+            </Section>
+
+            <Section title="Plain tips that usually help">
+                <ul>
+                    <li><strong>Pay every EMI and card bill on time.</strong> This matters most. Auto-pay from your bank account makes it easy.</li>
+                    <li><strong>Keep your card usage low.</strong> Use only a small part of your limit, and pay the full bill when you can.</li>
+                    <li><strong>Keep your oldest card open.</strong> It shows how long you have handled credit.</li>
+                    <li><strong>Apply only when you need a loan or a card.</strong> Each application adds an enquiry to your report.</li>
+                    <li><strong>Check your report once a year.</strong> If something is wrong, raise a dispute with the bureau.</li>
+                    <li><strong>New to credit?</strong> A card against a fixed deposit, used for small buys and paid in full every month, starts your record. Do not borrow only to build a score.</li>
+                </ul>
             </Section>
 
             <Section title="How to get your free report and fix a mistake">
@@ -99,7 +129,7 @@ function Body() {
             <Section title="Examples">
                 <Scenarios items={[
                     { title: 'Applying for your first home loan with no credit history', body: <>RBI’s Directions ask lenders not to reject a first-time borrower’s application only because there is no credit history. The app has a “no history” option that skips the score bands.</> },
-                    { title: `Bringing card use down before applying`, body: <>Two cards with {inr(90000)} owed on {amt(200000)} of limits are at {getUtilization(90000, 200000)}%. Paying off {inr(32000)} takes it to {getUtilization(58000, 200000)}%, which the app marks as “{getUtilizationLabel(getUtilization(58000, 200000)).label}”.</> },
+                    { title: `Bringing card use down before applying`, body: <>Two cards with {inr(90000)} owed on {amt(200000)} of limits are at {getUtilization(90000, 200000)}% card usage. Paying off {inr(32000)} takes it to {getUtilization(58000, 200000)}%. Using less of your limit usually helps; the bureau decides by how much.</> },
                     { title: 'An error that takes six weeks to fix', body: <>A complaint filed on day one and resolved on day {FIX_DAYS} earns {inr(owed(FIX_DAYS))} — ₹100 for each of the {FIX_DAYS - 30} days past the 30-day limit.</> },
                     { title: 'A card payment four days late', body: <>A card account can be reported as past due, or charged a late fee, only once it is more than three days past the due date — paying within those three days keeps it from being reported as past due.</> },
                 ]} />
@@ -107,10 +137,11 @@ function Body() {
 
             <Section title="The CIBIL score screen in FinCalix">
                 <p>
-                    You type in the score from your latest bureau report (or choose “no history”). The app does not fetch or verify a score
-                    from any bureau, so what you see is an estimate built on your number: the band it falls in, a short list of things to work
-                    on that uses your card utilisation from the app’s card tracker, and a what-if simulator for lower utilisation and more
-                    on-time payments. The simulator is a rough guide, not a bureau forecast. Your financial data stays on your device.
+                    You type in the score from your latest bureau report (or choose “no history”) and, if you like, how much of your card
+                    limit you use now. The app does not fetch or verify a score from any bureau. It shows the band your score falls in, plain
+                    tips, and “What usually moves a score”: each action marked usually helps, usually hurts or little effect, with a one-line
+                    reason. There is no predicted score and no points. Only CIBIL can tell you your actual score. Your financial data stays on
+                    your device.
                 </p>
             </Section>
 
@@ -128,11 +159,11 @@ function Body() {
 export const cibilScore: FeatureDef = {
     slug: 'cibil-score',
     title: 'CIBIL Score for Home Loan: Bands, Free Report, RBI Rules',
-    description: 'What a CIBIL score of 300–900 means for a home loan, how to get your free credit report every year, how fast errors must be fixed and what is owed if not.',
+    description: 'What a CIBIL score of 300 to 900 means for a home loan, what usually moves it, your free credit report every year and how fast errors must be fixed.',
     h1: 'CIBIL score for a home loan: what it means and how to check it free',
     crumb: 'CIBIL score',
     category: 'cards',
-    updated: '2026-11-17',
+    updated: '2026-11-30',
     analyticsTitle: 'Website - CIBIL Score',
     eyebrow: 'Credit score · RBI rules checked 17 Nov 2026',
     answer: (
@@ -142,14 +173,15 @@ export const cibilScore: FeatureDef = {
         </>
     ),
     sources: [RBI_CIC, RBI_CIR],
-    calc: { key: 'cibil-score', props: { score: 720, balance: 90000, limit: 200000 } },
+    calc: { key: 'cibil-score', props: { score: 720, usage: getUtilization(90000, 200000) } },
     Body,
     faqs: [
         { q: 'How much CIBIL score is required for a home loan?', a: 'There is no single figure: RBI’s Directions on credit information do not set a minimum score, so each lender applies its own policy. Check your own report first so you know what the lender will see.' },
         { q: 'How can I check my CIBIL score for free?', a: 'Ask for your Free Full Credit Report on the bureau’s home page. RBI requires each of the four bureaus to give you one free report with the score every calendar year, after verifying your identity.' },
         { q: 'How long does it take to correct a mistake in my credit report?', a: `Up to 30 days in all: the lender has 21 days to send corrected data and the bureau the rest. After 30 days you are owed ₹100 a day, so a fix on day ${FIX_DAYS} earns ${inr(owed(FIX_DAYS))}.` },
         { q: 'Will a home loan be rejected if I have no credit history?', a: 'It should not be for that reason alone. Among the practices RBI’s Directions set for lenders’ board-approved policies: a first-time borrower’s application should not be rejected just because there is no credit history.' },
-        { q: 'Does FinCalix show my real CIBIL score?', a: 'No. You enter the score from your bureau report and the app shows its band, tips and a what-if estimate. It does not fetch or verify scores from any credit bureau.' },
+        { q: 'Does FinCalix show my real CIBIL score?', a: 'No. You enter the score from your bureau report and the app shows its band, plain tips and which way common actions usually move a score, with no predicted score or points. Only CIBIL can tell you your actual score.' },
+        { q: 'What usually moves a CIBIL score?', a: 'Paying every EMI and card bill on time usually helps; a missed or late payment usually hurts. Using a big part of your card limit, many applications in a short time and closing your oldest card usually hurt too, while checking your own score has little effect.' },
         { q: 'CIBIL score kaise badhaye?', a: 'Har EMI aur card bill due date tak bharein — card par 3 din se zyada der hone par hi late report ho sakta hai. Card ka istemal limit ke mukable kam rakhein, saal mein ek baar har bureau se muft report lekar galti dhoondhein, aur galti ho to shikayat karein: 30 din mein theek na ho to ₹100 roz ka muavza milta hai.' },
     ],
     related: [
@@ -158,5 +190,5 @@ export const cibilScore: FeatureDef = {
         { href: '/credit-card-payoff', label: 'Credit card payoff calculator', note: 'Bring balances down faster' },
         { href: '/loan-foreclosure', label: 'Loan foreclosure calculator', note: 'Closing a loan early' },
     ],
-    disclaimer: { text: 'FinCalix does not fetch, compute or verify credit scores. Score bands, utilisation labels and the score simulator in the app are estimates to help you read a score you enter; your credit report from a credit bureau and each lender’s own policy decide whether and at what rate you get a loan. FinCalix is not a credit bureau, bank or lender.' },
+    disclaimer: { text: 'FinCalix does not fetch, compute, predict or verify credit scores. The score bands and the list of what usually moves a score help you read a score you enter; your credit report from a credit bureau and each lender’s own policy decide whether and on what terms you get a loan. FinCalix is not a credit bureau, bank or lender.' },
 };

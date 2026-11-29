@@ -125,7 +125,7 @@ export function notification(i, route, title) {
 export function buildStorage({ seeded = false, lang = 'en', dark = true, notifications = [], recent, expenses, schemeIds = [] } = {}) {
     const s = {
         fincalix_dev_access: 'true',
-        fincalix_disclaimer_accepted_v4: 'true',
+        fincalix_disclaimer_accepted_v5: 'true',
         fincalix_analytics_consent: 'denied',
         fincalix_analytics_test_traffic: '1',
         language: lang,

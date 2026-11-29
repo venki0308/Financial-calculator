@@ -3,7 +3,14 @@
 Things found while building the website that belong in the Android app. Nothing here has been
 changed in the app; each needs its own app release. Sources: `seo/research/verified-facts-2026-11-17.md`.
 
-## Next task (logged 28 Nov 2026 by the owner; not started)
+## Done in 1.3.3 (build 25), 30 Nov 2026: saved calculations (logged 28 Nov 2026 by the owner)
+
+Done: every tool has a fixed id (`CalcItem.id`), every saved and history entry carries `calculatorId`, every
+calculator reopens from `?saved=<id>` with its inputs (`useSavedPrefill`), the Saved and History screens show
+the mode it was made in, and the start-up migration (`src/utils/savedCalcMigration.ts`) maps names stored in
+all six languages by builds 22 to 24. Audits: `scripts/qa-saved.mjs` (ids, migration in 6 languages, no
+translated stored names) and the reopen cases in `scripts/qa-meaning/*.mjs` (also after a refresh). The task
+as it was logged:
 
 **Saved calculations must reopen with their inputs filled, and must be linked to their calculator
 by a fixed id, not by a translated name, with a migration for existing saves.**
@@ -41,6 +48,41 @@ What the task must deliver:
    compares every input; a migration test with saves written in each of the six languages; no
    language-dependent text in any stored key (`grep` for `calculatorType: t(`).
 5. Not in scope: changing what the calculators compute, or the Saved screen's design.
+
+## Dated tasks
+
+- **Due 1 Feb 2027: Union Budget 2027.** Review and update for Tax Year 2027-28 (earlier called FY 2027-28 /
+  AY 2028-29): income tax slabs, rebate, standard deduction and surcharge; the Cost Inflation Index for
+  2027-28 (CBDT, usually June to July: check again then); the Form 16, ITR and belated / revised return dates
+  for Tax Year 2026-27. Files: `src/utils/incomeTax.ts`, the CII table in `src/utils/calculations.ts`,
+  `src/utils/jobSwitchTax.ts`, the Income Tax and Form 16 screens, the website tax pages. Each rule against
+  incometax.gov.in and the Finance Act 2027, with the tests. `npm run qa` fails from 1 Feb 2027 until
+  `scripts/rule-reviews.json` → `budget-2027.reviewedOn` is set (`scripts/qa-rule-reviews.mjs`).
+
+## Later tasks (owner, 29 Nov 2026, from the meaning audit)
+
+- **Merge Subscriptions and Recurring transactions into one "Repeating payments" list** (finding G7-31).
+  Today two features record the same kind of payment, and one payment can be counted twice. Until the merge,
+  each card explains itself in one line and the app warns when the same amount and a similar name appear in
+  both. The merge needs a migration of both stores and one place that adds the monthly amounts.
+- **Apply surcharge in the capital gains calculation** (finding G1-45). The result card now says when the
+  gain is above ₹50 lakh that surcharge is not included (up to 15% of the tax on capital gains). Applying it
+  needs the user's total income, the surcharge tiers with the 15% cap for gains under sections 111A/112/112A
+  (now sections 196/197/198 of the Income-tax Act 2025) and marginal relief, checked against incometax.gov.in.
+
+## Waiting for the owner (30 Nov 2026, from the meaning audit)
+
+- **Education Loan: study and grace period, 80E** (finding W1-45). Today the EMI starts at once. Recommendation:
+  an optional "Course + grace period (months)" field, default 0, the interest of those months added to the loan
+  (at the user's own rate; whether it is simple or compounded while studying is in the loan letter, so ask), and one plain line that
+  education loan interest is deductible under section 129 of the Income-tax Act 2025 (earlier 80E) in the old
+  regime for up to 8 years.
+- **PPF calculator vs tracker** (from G4-N1). The tracker now follows the PPF Scheme 2019: an account opened
+  during a year runs 16 financial years and matures on 1 April (opened 1 Jun 2024 → 1 Apr 2040, ₹45,12,736 with
+  ₹1.5 lakh a year at 7.1%). The calculator above it still projects 15 yearly deposits (₹40,68,209), so the two
+  figures differ for the same account. Recommendation: when a start date is entered, the calculator uses the same
+  financial years as the tracker; without a date it stays at 15 yearly deposits with one line: "An account
+  opened during the year runs 16 financial years. Enter the opening date to see your exact figures."
 
 ## Ideas
 

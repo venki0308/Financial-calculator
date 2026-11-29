@@ -19,6 +19,7 @@ import NumberInput from '../components/NumberInput';
 import LoanTrackerCard from '../components/LoanTrackerCard';
 import { TrackerFullSection } from '../components/TrackerStartCard';
 import { useLoanPrefill } from '../hooks/useLoanPrefill';
+import { useSavedPrefill, savedNumber } from '../hooks/useSavedPrefill';
 import DisclaimerComponent from '../components/DisclaimerComponent';
 import LiveLoanStatus from '../components/LiveLoanStatus';
 import { calculateLiveLoanStatus, type LoanProfile } from '../utils/loanStatusEngine';
@@ -38,12 +39,37 @@ import { useCibil } from '../context/CibilContext';
 import ShareableCard from '../components/ShareableCard';
 import { triggerCalcNotification } from '../services/calcNotifications';
 import { amountInWords, formatDateUI } from '../utils/uiLocale';
+import { parseLocalDate } from '../utils/dateUtils';
 import { loanTypeLabel } from '../utils/loanUi';
 
 ChartJS.register(ArcElement, Tooltip, Legend, CategoryScale, LinearScale, BarElement, PointElement, LineElement, Title);
 
 const loanTypes = Object.keys(LOAN_TYPE_CONFIGS);
 const ROWS_PER_PAGE = 12;
+
+/** The loan type an address opens (/calculator/car-loan → Car Loan); the generic EMI route opens Home Loan. */
+function loanTypeForPath(path: string): string {
+    if (path.includes('car-loan')) return 'Car Loan';
+    if (path.includes('personal-loan')) return 'Personal Loan';
+    if (path.includes('education-loan')) return 'Education Loan';
+    return 'Home Loan';
+}
+/** The tool id of the address (calculatorList ids), stored with saved and history entries. */
+function toolIdForPath(path: string): string {
+    if (path.includes('car-loan')) return 'car-loan';
+    if (path.includes('personal-loan')) return 'personal-loan';
+    if (path.includes('education-loan')) return 'education-loan';
+    if (path.includes('home-loan')) return 'home-loan';
+    return 'loan-emi';
+}
+const EMI_TOOL_IDS = ['home-loan', 'personal-loan', 'education-loan', 'loan-emi', 'car-loan'] as const;
+/** Home loans are usually floating rate; car, personal and education loans are often fixed. */
+const defaultRateType = (lt: string): 'floating' | 'fixed' => (lt === 'Home Loan' ? 'floating' : 'fixed');
+/** The info sheet text of each loan type. */
+const INFO_KEYS: Record<string, string> = {
+    'Home Loan': 'calcInfo.homeLoanDesc', 'Car Loan': 'calcInfo.carLoanDesc',
+    'Personal Loan': 'calcInfo.personalLoanDesc', 'Education Loan': 'calcInfo.educationLoanDesc',
+};
 
 export default function EMICalculator() {
     const { t } = useTranslation();
@@ -54,20 +80,23 @@ export default function EMICalculator() {
     const location = useLocation();
     // A saved loan opened from My Loans (or Back from it): ?loan=<id> fills the same values in.
     const prefill = useLoanPrefill();
-    const [loanType, setLoanType] = useState(() => {
-        if (prefill && prefill.calculatorType in LOAN_TYPE_CONFIGS) return prefill.calculatorType;
-        if (location.pathname.includes('car-loan')) return 'Car Loan';
-        if (location.pathname.includes('personal-loan')) return 'Personal Loan';
-        if (location.pathname.includes('education-loan')) return 'Education Loan';
-        return 'Home Loan';
-    });
+    // The loan type the screen opens with (a saved loan's, else the address's); its defaults are the
+    // starting values, so no effect has to overwrite them after the first render.
+    const initialType = useRef(prefill && prefill.calculatorType in LOAN_TYPE_CONFIGS ? prefill.calculatorType : loanTypeForPath(location.pathname)).current;
+    const [loanType, setLoanType] = useState(initialType);
+    // Floating or fixed rate: decides whether closing early has a charge (tracker card).
+    const [rateType, setRateType] = useState<'floating' | 'fixed'>(() => prefill?.loanType ?? defaultRateType(initialType));
     const [method, setMethod] = useState<'reducing' | 'flat'>(prefill?.method ?? 'reducing');
     const [principal, setPrincipal] = useState(prefill?.loanAmount ?? 3000000);
-    const [rate, setRate] = useState(prefill?.annualRate ?? 8.75);
+    const [rate, setRate] = useState(prefill?.annualRate ?? LOAN_TYPE_CONFIGS[initialType].defaultRate);
     const prefillYears = !!prefill && prefill.tenureMonths % 12 === 0;
-    const [tenure, setTenure] = useState(prefill ? (prefillYears ? prefill.tenureMonths / 12 : prefill.tenureMonths) : 20);
+    const [tenure, setTenure] = useState(prefill ? (prefillYears ? prefill.tenureMonths / 12 : prefill.tenureMonths) : Math.min(20, LOAN_TYPE_CONFIGS[initialType].maxTenureYears));
     const [tenureUnit, setTenureUnit] = useState<'months' | 'years'>(prefill && !prefillYears ? 'months' : 'years');
-    const keepPrefill = useRef(!!prefill);
+    // Set when a saved calculation brings its own loan type: that type's defaults must not replace its values.
+    const keepPrefill = useRef(false);
+    // The loan type whose defaults are on screen: defaults are applied only when the type really changes
+    // (also safe when React runs effects twice in development).
+    const appliedType = useRef(initialType);
 
     const [showAmortization, setShowAmortization] = useState(false);
     const [amortPage, setAmortPage] = useState(0);
@@ -85,7 +114,9 @@ export default function EMICalculator() {
     // Foreclosure state
     const [showForeclosure, setShowForeclosure] = useState(false);
     const [foreclosureMonths, setForeclosureMonths] = useState(24);
-    const [foreclosureChargePercent, setForeclosureChargePercent] = useState(2);
+    // No charge is assumed: the user enters the one in their loan agreement (floating-rate loans to
+    // individuals have none, RBI Pre-payment Charges on Loans Directions 2025, para 5(i)).
+    const [foreclosureChargePercent, setForeclosureChargePercent] = useState(0);
 
     // Part-payment what-if state
     const [showPrepay, setShowPrepay] = useState(false);
@@ -100,24 +131,36 @@ export default function EMICalculator() {
     const [higherEmi, setHigherEmi] = useState(0);      // 0 = use suggested
     const [targetMonths, setTargetMonths] = useState(0); // 0 = use suggested
 
-    // Reminder state
-    const [enableReminder, setEnableReminder] = useState(false);
-    const [reminderDate, setReminderDate] = useState(5);
-
     const { addHistory, addSaved, removeSaved, updateSaved, savedCalculations } = useCalculatorStore();
     const chartRef = useRef<any>(null);
 
     const c = useAppColors();
     const config = LOAN_TYPE_CONFIGS[loanType];
     const months = tenureUnit === 'years' ? tenure * 12 : tenure;
-    const tenureYears = tenureUnit === 'years' ? tenure : Math.round(tenure / 12);
+    // The tenure as entered: "18 months" when entered in months, "20 years" when entered in years
+    // (never 18 months rounded to "2 years"). English for the reports, translated for the screen.
+    const tenureInYears = tenureUnit === 'years';
+    const tenureEn = tenureInYears ? `${tenure} years` : `${months} months`;
+    const toolId = toolIdForPath(location.pathname);
+
+    // Each address opens the loan it names, also when the screen is reused for another address
+    // (Car Loan from the Education Loan screen): the first render already took it from the address.
+    const lastPath = useRef(location.pathname);
+    useEffect(() => {
+        if (lastPath.current === location.pathname) return;
+        lastPath.current = location.pathname;
+        setLoanType(loanTypeForPath(location.pathname));
+    }, [location.pathname]);
 
     // Auto-update defaults when loan type changes
     useEffect(() => {
-        // A saved loan keeps its own rate and tenure on the first run.
+        if (appliedType.current === loanType) return;
+        appliedType.current = loanType;
+        // A saved calculation of another loan type keeps its own rate and tenure.
         if (keepPrefill.current) { keepPrefill.current = false; return; }
         const c = LOAN_TYPE_CONFIGS[loanType];
         setRate(c.defaultRate);
+        setRateType(defaultRateType(loanType));
         if (tenureUnit === 'years') {
             setTenure(Math.min(tenure, c.maxTenureYears));
         } else {
@@ -133,6 +176,12 @@ export default function EMICalculator() {
     }, [principal, rate, months, method]);
 
     const effectiveRate = useMemo(() => method === 'flat' ? calculateEffectiveRate(rate, months) : null, [method, rate, months]);
+
+    // The months already paid can never reach the tenure: keep the field itself within it, so the field,
+    // the figures and the report all use the same number (a 12-month loan shows 11, not 24).
+    useEffect(() => {
+        setForeclosureMonths((m) => Math.min(Math.max(1, m), Math.max(1, months - 1)));
+    }, [months]);
 
     const foreclosureResult = useMemo((): ForeclosureResult | null => {
         if (!showForeclosure || method !== 'reducing' || result.schedule.length <= 1) return null;
@@ -203,8 +252,10 @@ export default function EMICalculator() {
         if (!showPayMore || method !== 'reducing' || result.emi <= 0 || rate <= 0 || months <= 1) return null;
         const r = rate / 12 / 100;
         const E0 = result.emi;
+        // The k-th payment falls k months after the loan started: the start date in the tracker card when
+        // one is entered (a loan already running), else today (a new loan).
         const payoffDate = (k: number) => {
-            const d = new Date();
+            const d = /^\d{4}-\d{2}-\d{2}$/.test(loanStartDate) ? parseLocalDate(loanStartDate) : new Date();
             const dd = new Date(d.getFullYear(), d.getMonth() + k, 1);
             return formatDateUI(dd, { month: 'short', year: 'numeric' });
         };
@@ -234,7 +285,7 @@ export default function EMICalculator() {
             interestSaved: Math.round(result.totalInterest - (E * m - principal)),
             payoff: payoffDate(m),
         };
-    }, [showPayMore, payMode, higherEmi, targetMonths, method, result.emi, result.totalInterest, principal, rate, months, suggestedHigherEmi, suggestedTargetMonths]);
+    }, [showPayMore, payMode, higherEmi, targetMonths, method, result.emi, result.totalInterest, principal, rate, months, suggestedHigherEmi, suggestedTargetMonths, loanStartDate]);
 
     // ─── Live Loan Profile ─────────────────────────────────────────────
     const loanProfile = useMemo<LoanProfile | null>(() => {
@@ -246,10 +297,10 @@ export default function EMICalculator() {
             emiAmount: result.emi,
             disbursementDate: loanStartDate,
             emiDueDay,
-            loanType: 'floating',
+            loanType: rateType,
             method,
         };
-    }, [loanStartDate, emiDueDay, principal, rate, months, result, method]);
+    }, [loanStartDate, emiDueDay, principal, rate, months, result, method, rateType]);
     const loanCategory = loanType === 'Home Loan' ? 'home_loan' : loanType === 'Car Loan' ? 'car_loan' : loanType === 'Education Loan' ? 'education_loan' : 'personal_loan';
 
     // ─── Amortization pagination ────────────────────────────────────────
@@ -275,19 +326,15 @@ export default function EMICalculator() {
     const insights = useMemo(() => {
         const items: { type: 'warning' | 'caution' | 'positive' | 'tip'; text: string }[] = [];
 
+        // Facts, not advice (owner decision G2-39): the share of income the EMI takes, and when the interest
+        // is more than the loan.
         if (monthlyIncome > 0) {
             const emiRatio = (result.emi / monthlyIncome) * 100;
-            if (emiRatio > 40) {
-                items.push({ type: 'warning', text: t('loanUi.emiOver40', 'Your EMI is over {{pct}}% of income. A common rule of thumb is to keep EMIs within 40% of take-home pay.', { pct: emiRatio.toFixed(0) }) });
-            } else if (emiRatio >= 30) {
-                items.push({ type: 'caution', text: t('loanUi.emi30to40', 'Your EMI is {{pct}}% of income. It is manageable but on the higher side, so keep 6 months of EMI ({{amount}}) as an emergency fund.', { pct: emiRatio.toFixed(0), amount: formatINR(result.emi * 6) }) });
-            } else {
-                items.push({ type: 'positive', text: t('loanUi.emiHealthy', 'Healthy EMI ratio at {{pct}}%. You have good repayment capacity.', { pct: emiRatio.toFixed(0) }) });
-            }
+            items.push({ type: 'tip', text: t('loanUi.emiShareOfIncome', { pct: emiRatio.toFixed(0) }) });
         }
 
         if (result.totalInterest > principal) {
-            items.push({ type: 'warning', text: t('loanUi.interestMoreThanLoan', 'You will pay more in interest ({{amount}}) than the loan itself. Consider a shorter tenure or prepayments.', { amount: formatINR(result.totalInterest) }) });
+            items.push({ type: 'tip', text: t('loanUi.interestMoreThanLoan', { amount: formatINR(result.totalInterest) }) });
         }
 
         if (prepayInsight && prepayInsight.interestSaved > 10000) {
@@ -297,40 +344,86 @@ export default function EMICalculator() {
         return items;
     }, [result.emi, result.totalInterest, monthlyIncome, principal, prepayInsight, t]);
 
+    // ─── Saved calculations ─────────────────────────────────────────────
+    // Every input of the screen, with the interest method as the mode: what history and Save store and
+    // what reopening (?saved=<id>) puts back. Keys stay stable; older saves ({ principal, rate, months,
+    // method, loanType, name, enableReminder, reminderDate }) are read in useSavedPrefill below.
+    // loanKind / tenureValue / tenureIn / rateType / startDate carry no label, so the Saved card lists
+    // only the figures the screen names (amount, rate, tenure in months).
+    const savedInputs = useMemo<Record<string, unknown>>(() => ({
+        mode: method, principal, rate, months, tenureValue: tenure, tenureIn: tenureUnit, loanKind: loanType, rateType,
+        ...(monthlyIncome > 0 ? { monthlyIncome } : {}),
+        ...(loanStartDate ? { startDate: loanStartDate, emiDueDay } : {}),
+    }), [method, principal, rate, months, tenure, tenureUnit, loanType, rateType, monthlyIncome, loanStartDate, emiDueDay]);
+    const savedLabels: Record<string, string> = {
+        primary: 'emi.monthlyEmi', principal: 'emi.loanAmount', rate: 'emi.interestRate', months: 'saved.label.months',
+        monthlyIncome: 'emi.yourMonthlyIncome', emi: 'emi.monthlyEmi', totalInterest: 'emi.totalInterest', totalPayment: 'emi.totalPayment',
+    };
+
+    useSavedPrefill(EMI_TOOL_IDS, (v) => {
+        const lt = typeof v.loanKind === 'string' && v.loanKind in LOAN_TYPE_CONFIGS ? v.loanKind
+            : typeof v.loanType === 'string' && v.loanType in LOAN_TYPE_CONFIGS ? v.loanType : loanType;
+        // The loan type's own defaults must not overwrite the saved rate and tenure.
+        if (lt !== loanType) { keepPrefill.current = true; setLoanType(lt); }
+        const m = v.mode === 'flat' || v.method === 'flat' ? 'flat' : 'reducing';
+        setMethod(m);
+        setPrincipal(savedNumber(v.principal, principal));
+        setRate(savedNumber(v.rate, rate));
+        const n = savedNumber(v.months, months);
+        const unit = v.tenureIn === 'months' || v.tenureIn === 'years' ? v.tenureIn : (n % 12 === 0 ? 'years' : 'months');
+        setTenureUnit(unit);
+        setTenure(savedNumber(v.tenureValue, unit === 'years' ? n / 12 : n));
+        setRateType(v.rateType === 'fixed' || v.rateType === 'floating' ? v.rateType : defaultRateType(lt));
+        setMonthlyIncome(savedNumber(v.monthlyIncome, 0));
+        if (typeof v.startDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v.startDate)) {
+            setLoanStartDate(v.startDate);
+            setEmiDueDay(savedNumber(v.emiDueDay, emiDueDay));
+        }
+    });
+
+    // A loan of one month is paid in one go: its EMI is that single payment (the rounded-up EMI would be
+    // ₹1 more than what is actually paid).
+    const shownEmi = method === 'reducing' && months === 1 ? Math.round(result.totalPayment) : result.emi;
+    const savedResult = { primary: shownEmi, emi: shownEmi, totalInterest: result.totalInterest, totalPayment: result.totalPayment };
+
     // ─── History Tracking ───────────────────────────────────────────────
     useEffect(() => {
         const timer = setTimeout(() => {
             addHistory({
                 id: `EMI-${Date.now()}`,
+                calculatorId: toolId,
                 calculatorType: 'Loan EMI Calculator',
-                inputValues: { principal, rate, months, method, loanType },
-                resultValues: { primary: result.emi, ...result },
+                inputValues: savedInputs,
+                resultValues: savedResult,
+                labels: savedLabels,
                 timestamp: Date.now()
             });
         }, 1000);
         return () => clearTimeout(timer);
-    }, [principal, rate, months, method, loanType, result.emi, addHistory]);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [savedInputs, shownEmi, result.totalPayment, toolId, addHistory]);
 
     // ─── Reset Save State on Input Change ───────────────────────────────
     useEffect(() => {
         setIsSaved(false);
         setSavedId(null); // Also clear savedId when inputs change to allow saving as new
-    }, [principal, rate, tenure, tenureUnit, method, loanType, showForeclosure, foreclosureMonths, foreclosureChargePercent, enableReminder, reminderDate]);
+    }, [savedInputs]);
 
     const handleSave = () => {
-        const name = `${loanType} - ${formatINRShort(principal)} - ${tenureYears}yr`;
-        const updatedResult = { primary: result.emi, emi: result.emi, totalInterest: result.totalInterest, totalPayment: result.totalPayment };
-        const inputVars = { principal, rate, months, method, loanType, name, enableReminder, reminderDate };
-        
+        const name = `${loanType} - ${formatINRShort(principal)} - ${tenureInYears ? `${tenure}yr` : `${months}mo`}`;
+        const inputVars = { ...savedInputs, name };
+
+        const newId = savedId || `EMI-Save-${Date.now()}`;
         if (savedId) {
-            updateSaved(savedId, inputVars, updatedResult);
+            updateSaved(savedId, inputVars, savedResult);
         } else {
-            const newId = `EMI-Save-${Date.now()}`;
             addSaved({
                 id: newId,
+                calculatorId: toolId,
                 calculatorType: 'Loan EMI Calculator',
                 inputValues: inputVars,
-                resultValues: updatedResult,
+                resultValues: savedResult,
+                labels: savedLabels,
                 timestamp: Date.now()
             });
             setSavedId(newId);
@@ -340,13 +433,15 @@ export default function EMICalculator() {
         triggerCalcNotification({
             type: 'emi_saved',
             metadata: {
-                calcId: savedId || `EMI-Save-${Date.now()}`,
+                calcId: newId,
                 loanName: name,
                 loanType: loanType,
                 principal: principal,
                 rate: rate,
-                tenureYears: tenureYears,
-                emi: result.emi
+                tenureYears: tenureInYears ? tenure : months / 12,
+                tenureMonths: tenureInYears ? undefined : months,
+                route: location.pathname,
+                emi: shownEmi
             }
         });
     };
@@ -359,30 +454,28 @@ export default function EMICalculator() {
         }
     };
 
+    // Saved already: an entry of this screen with exactly these inputs (its name aside).
     const isAlreadySaved = useMemo(() => {
-        return savedCalculations.some(s =>
-            s.calculatorType === 'Loan EMI Calculator' &&
-            s.inputValues.principal === principal &&
-            s.inputValues.rate === rate &&
-            s.inputValues.months === months &&
-            s.inputValues.method === method &&
-            s.inputValues.loanType === loanType &&
-            s.inputValues.enableReminder === enableReminder &&
-            s.inputValues.reminderDate === reminderDate
-        );
-    }, [savedCalculations, principal, rate, months, method, loanType, enableReminder, reminderDate]);
+        const want = JSON.stringify(savedInputs);
+        return savedCalculations.some(s => {
+            if (s.calculatorType !== 'Loan EMI Calculator' && !(s.calculatorId && (EMI_TOOL_IDS as readonly string[]).includes(s.calculatorId))) return false;
+            const { name: _name, ...rest } = s.inputValues || {};
+            return JSON.stringify(rest) === want;
+        });
+    }, [savedCalculations, savedInputs]);
 
     // ─── Shared export helpers ────────────────────────────────────────
     const buildExtraTables = (): ExportConfig['additionalTables'] => {
         const tables: NonNullable<ExportConfig['additionalTables']> = [];
         if (foreclosureResult && showForeclosure) {
-            const emisPaid = foreclosureMonths * result.emi;
+            // The months the figures were worked out for (the same number the screen shows).
+            const emisPaid = foreclosureResult.monthsPaid * result.emi;
             const totalCostClose = emisPaid + foreclosureResult.totalSettlement;
             tables.push({
                 title: 'Foreclosure Simulation',
                 columns: ['Metric', 'Amount'],
                 rows: [
-                    ['Months Paid', String(foreclosureMonths)],
+                    ['Months Paid', String(foreclosureResult.monthsPaid)],
                     ['EMIs Paid So Far', formatINR(emisPaid)],
                     ['Outstanding Principal', formatINR(foreclosureResult.outstandingPrincipal)],
                     ['Interest Already Paid', formatINR(foreclosureResult.totalInterestPaid)],
@@ -465,11 +558,11 @@ export default function EMICalculator() {
             inputs: [
                 { label: 'Loan Amount', value: `INR ${principal.toLocaleString('en-IN')}` },
                 { label: 'Annual Interest Rate', value: `${rate}% p.a.` },
-                { label: 'Loan Tenure', value: `${tenureYears} years (${months} months)` },
+                { label: 'Loan Tenure', value: tenureInYears ? `${tenureEn} (${months} months)` : tenureEn },
                 { label: 'Interest Method', value: method === 'flat' ? 'Flat Rate' : 'Reducing Balance' },
             ],
             results: [
-                { label: 'Monthly EMI', value: `INR ${Math.round(result.emi).toLocaleString('en-IN')}` },
+                { label: 'Monthly EMI', value: `INR ${Math.round(shownEmi).toLocaleString('en-IN')}` },
                 { label: 'Total Interest', value: `INR ${Math.round(result.totalInterest).toLocaleString('en-IN')}` },
                 { label: 'Total Payment', value: `INR ${Math.round(result.totalPayment).toLocaleString('en-IN')}` },
                 { label: 'Loan Amount', value: `INR ${principal.toLocaleString('en-IN')}` },
@@ -515,11 +608,11 @@ export default function EMICalculator() {
             inputs: [
                 { label: 'Loan Amount', value: `INR ${principal.toLocaleString('en-IN')}` },
                 { label: 'Annual Interest Rate', value: `${rate}% p.a.` },
-                { label: 'Loan Tenure', value: `${tenureYears} years (${months} months)` },
+                { label: 'Loan Tenure', value: tenureInYears ? `${tenureEn} (${months} months)` : tenureEn },
                 { label: 'Interest Method', value: method === 'flat' ? 'Flat Rate' : 'Reducing Balance' },
             ],
             results: [
-                { label: 'Monthly EMI', value: `INR ${Math.round(result.emi).toLocaleString('en-IN')}` },
+                { label: 'Monthly EMI', value: `INR ${Math.round(shownEmi).toLocaleString('en-IN')}` },
                 { label: 'Total Interest', value: `INR ${Math.round(result.totalInterest).toLocaleString('en-IN')}` },
                 { label: 'Total Payment', value: `INR ${Math.round(result.totalPayment).toLocaleString('en-IN')}` },
             ],
@@ -555,7 +648,7 @@ export default function EMICalculator() {
             <div className="sticky top-0 z-10 bg-white dark:bg-background  px-4 pt-14 pb-3">
                 <div className="flex items-center justify-between">
                     <div className="flex items-center gap-3">
-                        <button onClick={() => navigate(-1)} className="p-2 rounded-xl bg-slate-100 dark:bg-card border border-slate-200 dark:border-border">
+                        <button onClick={() => navigate(-1)} aria-label={t('common.back')} className="p-2 rounded-xl bg-slate-100 dark:bg-card border border-slate-200 dark:border-border">
                             <ArrowLeft size={18} className="text-slate-600 dark:text-muted-foreground" />
                         </button>
                         <div>
@@ -564,10 +657,10 @@ export default function EMICalculator() {
                         </div>
                     </div>
                     <div className="flex gap-2">
-                        <button onClick={() => setShowInfo(true)} className="p-2 rounded-xl bg-slate-100 dark:bg-card border border-slate-200 dark:border-border">
+                        <button onClick={() => setShowInfo(true)} aria-label={t('calcInfo.aboutTitle')} className="p-2 rounded-xl bg-slate-100 dark:bg-card border border-slate-200 dark:border-border">
                             <Info size={16} className="text-slate-600 dark:text-muted-foreground" />
                         </button>
-                        <button className="p-2 rounded-xl bg-slate-100 dark:bg-card border border-slate-200 dark:border-border"
+                        <button aria-label={t('common.share')} className="p-2 rounded-xl bg-slate-100 dark:bg-card border border-slate-200 dark:border-border"
                             onClick={() => nativeShare(t('emi.emiCalculator'), t('emi.calculateYourEmi'), window.location.href)}>
                             <Share2 size={16} className="text-slate-600 dark:text-muted-foreground" />
                         </button>
@@ -613,7 +706,7 @@ export default function EMICalculator() {
                     <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }}
                         className="mb-4 p-3 rounded-xl bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/30">
                         <p className="text-xs text-amber-700 dark:text-amber-300">
-                            <span className="font-bold">{t('emi.effectiveRate')}:</span> {t('emi.effectiveRateDescription', { flatRate: rate, reducingRate: effectiveRate })}
+                            <span className="font-bold">{t('emi.effectiveRate')}:</span> {t('emi.effectiveRateDescription', { flatRate: rate, reducingRate: effectiveRate.toLocaleString('en-IN', { maximumFractionDigits: 2 }) })}
                         </p>
                     </motion.div>
                 )}
@@ -625,7 +718,7 @@ export default function EMICalculator() {
                         helperText={`${formatINR(config.minAmount)} - ${formatINR(config.maxAmount)}`} />
 
                     <NumberInput label={t('emi.interestRate')} value={rate} onChange={setRate}
-                        min={1} max={30} suffix="%" step={0.05} helperText={t('rates.enterLoanRate', "Enter the rate your bank or lender has offered you. You'll find it in your loan offer or sanction letter.")} />
+                        min={0} max={30} suffix="%" step={0.05} helperText={t('rates.enterLoanRate', "Enter the rate your bank or lender has offered you. You'll find it in your loan offer or sanction letter.")} />
 
                     <div>
                         <div className="flex rounded-xl bg-slate-100 dark:bg-card border border-slate-200 dark:border-border p-1 mb-2">
@@ -657,6 +750,8 @@ export default function EMICalculator() {
                         onDateChange={setLoanStartDate}
                         emiDueDay={emiDueDay}
                         onEmiDueDayChange={setEmiDueDay}
+                        rateType={rateType}
+                        onRateTypeChange={setRateType}
                         profile={loanProfile}
                     />
                 </div>
@@ -665,12 +760,13 @@ export default function EMICalculator() {
                 <motion.div layout className="p-5 rounded-2xl bg-white dark:bg-card border border-slate-200 dark:border-border shadow-lg dark:shadow-none mb-4">
                     <div className="text-center mb-5">
                         <p className="text-muted-foreground text-sm mb-1">{t('emi.monthlyEmi')}</p>
-                        <motion.p key={result.emi} initial={{ scale: 0.9, opacity: 0 }} animate={{ scale: 1, opacity: 1 }}
-                            className="text-3xl font-bold bg-gradient-to-r from-emerald-700 to-emerald-600 dark:from-emerald-400 dark:to-green-300 bg-clip-text text-transparent">
-                            {formatINR(result.emi)}
+                        {/* An amount the borrower pays: the normal text colour (green means a gain). */}
+                        <motion.p key={shownEmi} initial={{ scale: 0.9, opacity: 0 }} animate={{ scale: 1, opacity: 1 }}
+                            className="text-3xl font-bold text-slate-900 dark:text-foreground">
+                            {formatINR(shownEmi)}
                         </motion.p>
-                        {result.emi > 100000 && (
-                            <p className="text-muted-foreground dark:text-muted-foreground text-[10px] mt-1">({amountInWords(result.emi)})</p>
+                        {shownEmi > 100000 && (
+                            <p className="text-muted-foreground dark:text-muted-foreground text-[10px] mt-1">({amountInWords(shownEmi)})</p>
                         )}
                     </div>
 
@@ -788,7 +884,7 @@ export default function EMICalculator() {
 
                                         {totalPages > 1 && (
                                             <div className="flex items-center justify-between pt-3 border-t border-slate-200 dark:border-border mt-2">
-                                                <button onClick={() => setAmortPage(Math.max(0, amortPage - 1))}
+                                                <button onClick={() => setAmortPage(Math.max(0, amortPage - 1))} aria-label={t('common.previous')}
                                                     disabled={amortPage === 0}
                                                     className="p-2 rounded-lg bg-slate-100 dark:bg-card border-border text-muted-foreground dark:text-muted-foreground disabled:opacity-50">
                                                     <ChevronLeft size={14} />
@@ -796,7 +892,7 @@ export default function EMICalculator() {
                                                 <span className="text-muted-foreground text-[10px] font-medium">
                                                     {t('emi.page')} {amortPage + 1} {t('emi.of')} {totalPages} ({result.schedule.length} {t('emi.months')})
                                                 </span>
-                                                <button onClick={() => setAmortPage(Math.min(totalPages - 1, amortPage + 1))}
+                                                <button onClick={() => setAmortPage(Math.min(totalPages - 1, amortPage + 1))} aria-label={t('common.next')}
                                                     disabled={amortPage === totalPages - 1}
                                                     className="p-2 rounded-lg bg-slate-100 dark:bg-card border-border text-muted-foreground dark:text-muted-foreground disabled:opacity-50">
                                                     <ChevronRight size={14} />
@@ -1021,6 +1117,7 @@ export default function EMICalculator() {
                                                 onChange={setForeclosureChargePercent}
                                                 min={0} max={5} suffix="%" step={0.5} />
                                         </div>
+                                        <p className="text-[10px] text-muted-foreground -mt-1">{t('emi.foreclosureChargeHelp')}</p>
 
                                         {foreclosureResult && (() => {
                                             // Use the (possibly clamped) monthsPaid from the result
@@ -1096,29 +1193,9 @@ export default function EMICalculator() {
                     </div>
                 )}
 
-                {/* ── Reminder Config ─────────────────────────────── */}
-                <div className="bg-white dark:bg-card border border-slate-200 dark:border-border rounded-2xl p-4 mb-5 shadow-sm dark:shadow-none">
-                    <label className="flex items-center gap-3 cursor-pointer min-h-[48px]">
-                        <input type="checkbox" checked={enableReminder} onChange={(e) => setEnableReminder(e.target.checked)} className="w-5 h-5 accent-violet-600 rounded-md" />
-                        <div>
-                            <p className="font-bold text-slate-800 dark:text-foreground text-sm">{t('emi.monthlyEmiReminder')}</p>
-                            <p className="text-muted-foreground text-[10px]">{t('emi.getNotifiedWhenDue')}</p>
-                        </div>
-                    </label>
-                    <AnimatePresence>
-                        {enableReminder && (
-                            <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }} className="overflow-hidden mt-3">
-                                <div className="pl-8 flex items-center gap-3">
-                                    <span className="text-xs font-semibold text-muted-foreground">{t('emi.remindMeOnThe')}</span>
-                                    <div className="flex-1 max-w-[100px]">
-                                        <NumberInput label="" value={reminderDate} onChange={(v) => setReminderDate(Math.max(1, Math.min(28, v)))} min={1} max={28} suffix="th" />
-                                    </div>
-                                    <span className="text-xs font-semibold text-muted-foreground">{t('emi.ofEveryMonth')}</span>
-                                </div>
-                            </motion.div>
-                        )}
-                    </AnimatePresence>
-                </div>
+                {/* EMI reminders come from a loan saved to My Loans (owner, 29 Nov 2026: the separate reminder
+                    checkbox is gone; the tracker card above saves the loan with its EMI date). */}
+                <p className="text-xs text-muted-foreground mb-5 px-1" data-emi-reminder-note>{t('emi.reminderViaTracker')}</p>
 
                 {/* Action Buttons */}
                 <div className="space-y-3 mb-5">
@@ -1138,7 +1215,7 @@ export default function EMICalculator() {
                             <div className="flex-1 py-3 rounded-2xl text-sm font-bold flex items-center justify-center gap-2 bg-emerald-500/10 text-emerald-500 border border-emerald-500/20">
                                 <Check size={16} /> {t('common.saved')}
                             </div>
-                            <button onClick={handleRemove}
+                            <button onClick={handleRemove} aria-label={t('saved.remove')}
                                 className="px-4 py-3 rounded-2xl text-sm font-bold flex items-center justify-center gap-2 bg-red-500/10 text-red-500 border border-red-500/20 transition-all active:scale-95">
                                 <Trash2 size={16} />
                             </button>
@@ -1161,8 +1238,10 @@ export default function EMICalculator() {
                 {/* ── Shareable Card ──────────────────────────────── */}
                 <ShareableCard
                     title={t('loanUi.shareTitle', 'My {{loanType}} EMI', { loanType: loanTypeLabel(loanType) })}
-                    highlight={formatINR(result.emi)}
-                    subtitle={t('loanUi.shareSubtitle', '{{loanType}} @ {{rate}}% for {{years}} years', { loanType: loanTypeLabel(loanType), rate, years: tenureYears })}
+                    highlight={formatINR(shownEmi)}
+                    subtitle={tenureInYears
+                        ? t('loanUi.shareSubtitle', '{{loanType}} @ {{rate}}% for {{years}} years', { loanType: loanTypeLabel(loanType), rate, years: tenure })
+                        : t('loanUi.shareSubtitleMonths', { loanType: loanTypeLabel(loanType), rate, months })}
                     details={[
                         { label: t('emi.loanAmount'), value: formatINR(principal) },
                         { label: t('emi.totalInterest'), value: formatINR(result.totalInterest) },
@@ -1185,7 +1264,7 @@ export default function EMICalculator() {
                     <CibilAdvisoryCard score={cibilScore} loanType={loanType === 'Home Loan' ? 'home_loan' : loanType === 'Car Loan' ? 'car_loan' : loanType === 'Education Loan' ? 'education_loan' : 'personal_loan'} loanAmount={principal} tenureMonths={months} />
                 </div>
 
-                <CalculatorInfoModal isOpen={showInfo} onClose={() => setShowInfo(false)} calculatorTitle={t('emi.loanAnalyticsCalculator')} />
+                <CalculatorInfoModal isOpen={showInfo} onClose={() => setShowInfo(false)} calculatorTitle={t('emi.loanAnalyticsCalculator')} infoKey={toolId === 'loan-emi' ? 'calcInfo.emiDesc' : INFO_KEYS[loanType]} />
             </div>
         </div>
     );

@@ -11,7 +11,9 @@
 //      (library chunks named vendor-* are skipped: they are not our text).
 // What fails: a commercial bank, NBFC, housing-finance company, fintech lender, card issuer, insurer,
 // broker or fund house by name (Latin script or an Indian script), and the phrases that only exist to
-// quote lender rates ("typical range", "repo rate", MCLR, EBLR).
+// quote lender rates ("typical range", "repo rate", MCLR, EBLR), and salary-survey, HR-consulting or
+// job-site firms (Aon, EY, Mercer, ...) and subscription / app brands (Netflix, Spotify, ...: owner, 29 Nov 2026)
+// in Latin or an Indian script.
 // What is allowed: the Government, regulators and scheme operators (RBI, India Post, EPFO, PFRDA, IRDAI,
 // SEBI, NHB, NABARD, SIDBI, MUDRA, NPCI, IBJA, CIBIL as the credit bureau), and the card network names
 // (Visa, Mastercard, RuPay, Amex, Diners) the user picks for their own card.
@@ -49,13 +51,45 @@ const INDIC = [
     'എസ്ബിഐ', 'എച്ച്ഡിഎഫ്സി', 'ഐസിഐസിഐ', 'ആക്സിസ്', 'കൊട്ടക്', 'പിഎൻബി', 'ബജാജ്', 'എൽഐസി', 'മുത്തൂറ്റ്',
 ];
 const INDIC_RE = new RegExp(INDIC.join('|'), 'g');
+// Salary-survey, HR-consulting and job-site firms (owner's decision, 29 Nov 2026: their hike averages
+// go stale and are not the app's own figures). Letters and digits must not touch the name, so "EY"
+// never matches inside "KEY" or a code string.
+const SURVEY = [
+    'Aon', 'Aon Hewitt', 'EY', 'Ernst & Young', 'Mercer', 'Deloitte', 'PwC', 'KPMG', 'Korn Ferry', 'Willis Towers Watson', 'WTW',
+    'Michael Page', 'Randstad', 'TeamLease', 'Xpheno', 'Naukri', 'Glassdoor', 'AmbitionBox', 'foundit', 'Quess', 'ManpowerGroup',
+    'Hays', 'Salary Survey', 'Future of Pay',
+];
+const SURVEY_RE = new RegExp(`(?<![A-Za-z0-9])(?:${SURVEY.map((n) => n.replace(/[.*+?^${}()|[\]\\&]/g, '\\$&')).join('|')})(?![A-Za-z0-9])`, 'g');
+const SURVEY_INDIC = [
+    'एऑन', 'एओन', 'ईवाई', 'मर्सर', 'डेलॉइट', 'डेलॉयट', 'फ्यूचर ऑफ पे', 'सैलरी सर्वे',                 // Hindi
+    'ఏఆన్', 'ఈవై', 'మెర్సర్', 'డెలాయిట్', 'ఫ్యూచర్ ఆఫ్ పే', 'సాలరీ సర్వే',                       // Telugu
+    'ஏயான்', 'ஈஒய்', 'மெர்சர்', 'டெலாய்ட்', 'ஃப்யூச்சர் ஆஃப் பே', 'சாலரி சர்வே',                // Tamil
+    'ಏಆನ್', 'ಇವೈ', 'ಮರ್ಸರ್', 'ಡೆಲಾಯ್ಟ್', 'ಫ್ಯೂಚರ್ ಆಫ್ ಪೇ', 'ಸ್ಯಾಲರಿ ಸರ್ವೆ',                       // Kannada
+    'എയോൺ', 'ഇവൈ', 'മെർസർ', 'ഡെലോയിറ്റ്', 'ഫ്യൂച്ചർ ഓഫ് പേ', 'സാലറി സർവേ',                   // Malayalam
+];
+const SURVEY_INDIC_RE = new RegExp(SURVEY_INDIC.join('|'), 'g');
+// Subscription and app brands (owner, 29 Nov 2026: the subscription chips are generic, no brand, no price).
+const BRANDS = [
+    'Netflix', 'Spotify', 'Amazon Prime', 'Prime Video', 'YouTube Premium', 'YouTube Music', 'Hotstar', 'JioHotstar', 'Disney+',
+    'JioCinema', 'Swiggy', 'Zomato', 'ChatGPT', 'ZEE5', 'Zee5', 'SonyLIV', 'Apple Music', 'Gaana', 'Wynk', 'Google One', 'iCloud',
+];
+// "ChatGPT-User" is a crawler name in robots.txt (allowed AI-search crawler), not a displayed brand.
+const BRANDS_RE = new RegExp(`(?<![A-Za-z0-9])(?:${BRANDS.map((n) => n.replace(/[.*+?^${}()|[\]\\&]/g, '\\$&')).join('|')})(?![A-Za-z0-9]|-User\\b)`, 'g');
+const BRANDS_INDIC = [
+    'नेटफ्लिक्स', 'नेटफ़्लिक्स', 'स्पॉटिफाई', 'स्पॉटिफ़ाई', 'हॉटस्टार', 'स्विगी', 'ज़ोमैटो', 'जोमैटो',   // Hindi
+    'నెట్ఫ్లిక్స్', 'స్పాటిఫై', 'హాట్స్టార్', 'స్విగ్గీ', 'జొమాటో',                                 // Telugu (joiners removed)
+    'நெட்ஃபிளிக்ஸ்', 'ஸ்பாட்டிஃபை', 'ஹாட்ஸ்டார்', 'ஸ்விக்கி', 'சொமாட்டோ',                          // Tamil
+    'ನೆಟ್ಫ್ಲಿಕ್ಸ್', 'ಸ್ಪಾಟಿಫೈ', 'ಹಾಟ್ಸ್ಟಾರ್', 'ಸ್ವಿಗ್ಗಿ', 'ಜೊಮ್ಯಾಟೊ',                               // Kannada
+    'നെറ്റ്ഫ്ലിക്സ്', 'സ്പോട്ടിഫൈ', 'ഹോട്ട്സ്റ്റാർ', 'സ്വിഗ്ഗി', 'സൊമാറ്റോ',                        // Malayalam
+];
+const BRANDS_INDIC_RE = new RegExp(BRANDS_INDIC.join('|'), 'g');
 // Wording that only exists to quote lender or policy rates.
 const PHRASE_RE = /\btypical (?:rate )?range\b|\brepo rate\b|\bMCLR\b|\bEBLR\b|\bmarket range\b/gi;
 
 /** Every forbidden name or phrase in a piece of text. Joiners are removed so ఎస్‌బీఐ and ఎస్బీఐ both match. */
 function hits(text) {
     const t = String(text).replace(/[​-‍﻿]/g, '');
-    return [...(t.match(LATIN_RE) || []), ...(t.match(INDIC_RE) || []), ...(t.match(PHRASE_RE) || [])];
+    return [...(t.match(LATIN_RE) || []), ...(t.match(INDIC_RE) || []), ...(t.match(PHRASE_RE) || []), ...(t.match(SURVEY_RE) || []), ...(t.match(SURVEY_INDIC_RE) || []), ...(t.match(BRANDS_RE) || []), ...(t.match(BRANDS_INDIC_RE) || [])];
 }
 const around = (text, word) => { const i = text.indexOf(word); return text.slice(Math.max(0, i - 40), i + word.length + 40).replace(/\s+/g, ' '); };
 
@@ -72,7 +106,7 @@ const walk = (d, re) => (fs.existsSync(d) ? fs.readdirSync(d, { withFileTypes: t
 
 console.log('\n1. Text shown as written (source)');
 for (const lang of ['en', 'hi', 'te', 'ta', 'kn', 'ml']) {
-    report(`app strings, ${lang}: no bank or lender name, no bank-rate wording`, strings(JSON.parse(read(`src/locales/${lang}.json`)), `${lang}:`));
+    report(`app strings, ${lang}: no bank, lender, survey-firm or brand name, no bank-rate wording`, strings(JSON.parse(read(`src/locales/${lang}.json`)), `${lang}:`));
 }
 report('public/config.json (remote rates, update message)', strings(JSON.parse(read('public/config.json')), 'config:'));
 report('legal texts (privacy, terms, about) in all languages', walk('src/pages/legal', /\.(ts|tsx)$/).map((f) => [f, read(f)]));
@@ -102,6 +136,10 @@ console.log('\n3. The check itself');
 check('it catches a bank name, an Indic-script name and bank-rate wording', hits('SBI home loan').length === 1 && hits('ఎస్‌బీఐ లోన్').length === 1 && hits('Typical range 8–9%').length === 1 && hits('the repo rate is 5.50%').length === 1);
 check('it allows the regulator, scheme operators and card networks', hits('Reserve Bank of India, RBI, India Post, EPFO, NABARD, SIDBI, IBJA, CIBIL, Visa, Mastercard, RuPay, Amex, Diners').length === 0);
 check('it does not trip on ordinary words (public, axis of a chart, license, Indian banks)', hits('public licence, the x-axis of a chart, Indian banks, a federal structure, LICENSE, Navi Mumbai').length === 0);
+check('it catches salary-survey firms in English and in Indian scripts', hits('Source: Aon Salary Survey 2026, EY Future of Pay').length >= 3 && hits('మూలం: Aon సాలరీ సర్వే 2026, EY ఫ్యూచర్ ఆఫ్ పే').length >= 3 && hits('Mercer, Deloitte and Korn Ferry data').length === 3);
+check('it catches subscription brands in English and in Indian scripts', hits('e.g. Netflix, Gym, Spotify').length === 2 && hits('నెట్‌ఫ్లిక్స్ ₹499').length === 1 && hits('Amazon Prime ₹299, YouTube Premium ₹129').length === 2);
+check('brand names do not trip on ordinary words (solar, gold, streaming, music, gym)', hits('solar panel, old gold, streaming, music, gym, cloud storage, news').length === 0);
+check('survey names do not trip on ordinary words (key, eye, they, money, a tea survey, salary hike)', hits('KEY, eye, they, money, AONLY, a quick survey, your salary hike, haystack').length === 0);
 
 console.log(`\nRESULTS: ${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

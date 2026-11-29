@@ -15,6 +15,7 @@ const ACT = { label: 'Income-tax Act, 2025', url: 'https://egazette.gov.in/Write
 const RULES = { label: 'Income-tax Rules, 2026', url: 'https://www.incometax.gov.in/iec/foportal/sites/default/files/2026-03/En-Notified-IT-Rules-2026-20-03-2026.pdf' };
 const PORTAL = { label: 'e-filing portal: refund status guide', url: 'https://www.incometax.gov.in/iec/foportal/help/refund_status_user_manual' };
 const FA26 = { label: 'Finance Act, 2026', url: 'https://egazette.gov.in/WriteReadData/2026/271439.pdf' };
+const NEW_ACT = { label: 'Income Tax Department: objective and scope of the new Act (FAQ 8 and 9)', url: 'https://www.incometax.gov.in/iec/foportal/help/all-topics/e-filing-services/objective-and-scope-new-act' };
 
 const emp = (name: string, grossSalary: number, tdsDeducted: number): EmployerInput =>
     ({ name, grossSalary, gratuityExempt: 0, leaveEncashmentExempt: 0, hraExempt: 0, otherExempt: 0, professionalTax: 0, tdsDeducted });
@@ -53,7 +54,7 @@ function Body() {
                     <li>A negative result is your refund; a positive one is tax you still owe and should pay before filing.</li>
                 </ol>
                 <DataTable
-                    caption={`${amt(1500000)} salary, employer deducted ${inr(120000)}, new regime, tax year 2026-27`}
+                    caption={`${amt(1500000)} salary, employer deducted ${inr(120000)}, new regime, Tax Year 2026-27`}
                     head={['Step', 'Amount']}
                     rows={[
                         ['Gross salary', inr(1500000)],
@@ -88,7 +89,7 @@ function Body() {
                     The table assumes {inr(80000)} of FD interest with {inr(8000)} of TDS deducted by the bank and no TDS on salary.
                 </p>
                 <DataTable
-                    caption="New regime, tax year 2026-27: salary + ₹80,000 FD interest, bank TDS ₹8,000"
+                    caption="New regime, Tax Year 2026-27: salary + ₹80,000 FD interest, bank TDS ₹8,000"
                     head={['Salary', 'Total income', 'Tax for the year', 'Refund (+) or due (−)']}
                     rows={FD_SALARIES.map((s) => {
                         const r = run([emp('Employer', s, 0)], 80000, 8000);
@@ -123,7 +124,7 @@ function Body() {
                 <ol className="steps">
                     <li>Check that every TDS amount shows in your Annual Information Statement (Form No. 168) on the e-filing portal.</li>
                     <li>Pre-validate your bank account on the portal: refunds go only to a pre-validated account.</li>
-                    <li>File your return for tax year 2026-27 (the return is the claim for a refund) by 31 July 2027, or as a belated return by 31 December 2027, and e-verify it. Processing starts after e-verification.</li>
+                    <li>File your return for Tax Year 2026-27 (the return is the claim for a refund) by 31 July 2027, or as a belated return by 31 December 2027, and e-verify it. Processing starts after e-verification.</li>
                     <li>To track it, log in and open e-File → Income Tax Returns → View Filed Returns, then View Details. The status shows the refund as issued, adjusted against a demand, or failed.</li>
                     <li>If it failed, check that your PAN is linked with Aadhaar and that the bank account name and IFSC match.</li>
                 </ol>
@@ -133,6 +134,7 @@ function Body() {
                 { text: 'You are entitled to a refund of tax paid for you beyond your tax for the year (section 431); the claim is made by filing your return (section 433).', source: ACT },
                 { text: 'Refund interest: 0.5% for every month or part of a month; from 1 April after the tax year to the date of grant if the return is filed by the due date, otherwise from the date of filing; none if the refund is under 10% of the tax determined: section 437.', source: ACT },
                 { text: 'Return due date 31 July 2027 for salaried people and others not under audit; belated return by 31 December 2027, with a late fee under section 428.', source: FA26 },
+                { text: 'Income earned from 1 April 2026 to 31 March 2027 belongs to Tax Year 2026-27, and the return carries no separate assessment year.', source: NEW_ACT },
                 { text: 'Salary TDS certificate Form No. 130 by 15 June (rule 215); earlier salary told to a new employer in Form No. 122 (rule 204); Annual Information Statement Form No. 168 (rule 245).', source: RULES },
                 { text: 'Refund status path, statuses, and the need for a pre-validated bank account and an operative PAN.', source: PORTAL },
             ]} />
@@ -142,17 +144,17 @@ function Body() {
 
 export const taxRefundPage: FeatureDef = {
     slug: 'tax-refund',
-    title: 'Income Tax Refund Calculator FY 2026-27 (TDS vs Tax)',
-    description: 'Income tax refund calculator: TDS against your tax for FY 2026-27, refund or balance due, 0.5% a month interest under section 437, and status steps.',
+    title: 'Income Tax Refund Calculator, Tax Year 2026-27 (FY 2026-27)',
+    description: 'Income tax refund calculator: TDS against your tax for Tax Year 2026-27 (FY 2026-27), refund or balance due, 0.5% a month interest, status steps.',
     h1: 'Income tax refund calculator: will you get money back?',
     crumb: 'Tax refund',
     category: 'tax',
-    updated: '2026-11-17',
+    updated: '2026-11-30',
     analyticsTitle: 'Website - Tax Refund',
-    eyebrow: 'Income tax · TDS and refunds · tax year 2026-27',
+    eyebrow: 'Income tax · TDS and refunds · Tax Year 2026-27 (FY 2026-27)',
     answer: (
         <>
-            <p>If your employer deducted {inr(120000)} of TDS on a {amt(1500000)} salary but your new-regime tax for FY 2026-27 is {inr(main.totalTaxLiability)}, you get {inr(mainRefund)} back once you file and e-verify your return.</p>
+            <p>If your employer deducted {inr(120000)} of TDS on a {amt(1500000)} salary but your new-regime tax for Tax Year 2026-27 (earlier called FY 2026-27 / AY 2027-28) is {inr(main.totalTaxLiability)}, you get {inr(mainRefund)} back once you file and e-verify your return.</p>
             <p>The refund earns interest of 0.5% a month under section 437 of the Income-tax Act, 2025 (the old section 244A): {inr(octInterest)} if it is granted in October 2027 on a return filed by 31 July 2027.</p>
         </>
     ),
@@ -177,16 +179,16 @@ export const taxRefundPage: FeatureDef = {
             a: 'By filing your income tax return; there is no separate refund form. Report all income, claim the TDS shown in your Annual Information Statement, e-verify the return and keep a pre-validated bank account on the portal.',
         },
         {
-            q: 'What replaced Form 16 for tax year 2026-27?',
-            a: 'Form No. 130 under rule 215 of the Income-tax Rules, 2026. Your employer must issue it by 15 June after the tax year, so by 15 June 2027 for salary paid in 2026-27.',
+            q: 'What replaced Form 16 for Tax Year 2026-27?',
+            a: 'Form No. 130 under rule 215 of the Income-tax Rules, 2026. Your employer must issue it by 15 June after the tax year, so by 15 June 2027 for salary paid in Tax Year 2026-27.',
         },
         {
             q: 'Can I get a refund if I file my return late?',
-            a: 'Yes, through a belated return filed by 31 December 2027 for tax year 2026-27. Interest under section 437 then runs only from the date you file, not from 1 April, and a late fee under section 428 may apply.',
+            a: 'Yes, through a belated return filed by 31 December 2027 for Tax Year 2026-27. Interest under section 437 then runs only from the date you file, not from 1 April, and a late fee under section 428 may apply. The app’s Form 16 calculator shows that fee for the filing date you choose and the refund left after it.',
         },
     ],
     related: [
-        { href: '/income-tax', label: 'Income tax calculator FY 2026-27', note: 'Your tax for the year in the new regime' },
+        { href: '/income-tax', label: 'Income tax calculator for Tax Year 2026-27', note: 'Your tax for the year in the new regime' },
         { href: '/income-tax-due-dates', label: 'Income tax due dates', note: 'Return, advance tax and Form No. 130 deadlines' },
         { href: '/old-vs-new-tax-regime', label: 'Old vs new tax regime', note: 'Which regime to file under' },
         { href: '/lrs-tcs', label: 'TCS on foreign remittance', note: 'TCS you can claim back in the return' },

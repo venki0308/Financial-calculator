@@ -1,18 +1,24 @@
 import { useState, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { ArrowLeft, CreditCard, ChevronDown, ChevronUp, TrendingUp, AlertTriangle, CheckCircle2, ShieldCheck, Sparkles } from 'lucide-react';
+import { ArrowLeft, CreditCard, ChevronDown, ChevronUp, TrendingUp, AlertTriangle, CheckCircle2, ShieldCheck, Sparkles, Plus, Trash2 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useAppColors } from '../theme/useAppColors';
 import { useTrackCalculator } from '../hooks/useTrackCalculator';
 import { useHistoryTracker } from '../hooks/useHistoryTracker';
 import { formatINR } from '../utils/calculations';
-import { calcCardTypeResults, type SpendProfile, type CardTypeResult } from '../utils/creditCardCalculations';
+import { type SpendProfile } from '../utils/creditCardCalculations';
 import { useCibil } from '../context/CibilContext';
 import CibilAdvisoryCard from '../components/CibilAdvisoryCard';
 import CibilBadge from '../components/CibilBadge';
 import DisclaimerComponent from '../components/DisclaimerComponent';
 import NumberInput from '../components/NumberInput';
+import { useSavedPrefill, savedNumber } from '../hooks/useSavedPrefill';
+
+// Compares the user's OWN cards (owner's decision, 29 Nov 2026): the user types each card's yearly fee
+// and its reward % on spending; the app holds no card types, fees, reward rates or perks of its own.
+//   yearly rewards = (yearly spending except rent and bills) × reward % ;
+//   net value      = rewards − fee − (when a balance is carried) a year of interest + 18% GST on it.
 
 // ─── Accordion ────────────────────────────────────────────────────────────────
 function Accordion({ title, children, defaultOpen, color }: { title: string; children: React.ReactNode; defaultOpen?: boolean; color: string }) {
@@ -33,26 +39,6 @@ function Accordion({ title, children, defaultOpen, color }: { title: string; chi
   );
 }
 
-// ─── Score Dial ───────────────────────────────────────────────────────────────
-function ScoreDial({ score, label, color }: { score: number; label: string; color: string }) {
-  const c = useAppColors();
-  const pct = Math.min(100, Math.max(0, score));
-  const r = 40, circ = 2 * Math.PI * r, offset = circ - (pct / 100) * circ;
-  return (
-    <div className="flex flex-col items-center gap-1">
-      <svg width={96} height={96} viewBox="0 0 100 100">
-        <circle cx={50} cy={50} r={r} fill="none" stroke={c.border} strokeWidth={8} />
-        <circle cx={50} cy={50} r={r} fill="none" stroke={color} strokeWidth={8}
-          strokeDasharray={circ} strokeDashoffset={offset} strokeLinecap="round"
-          transform="rotate(-90 50 50)" style={{ transition: 'stroke-dashoffset 0.8s ease' }} />
-        <text x={50} y={46} textAnchor="middle" fontSize={22} fontWeight={800} fill={color}>{score}</text>
-        <text x={50} y={60} textAnchor="middle" fontSize={8} fontWeight={600} fill={c.textMuted}>/100</text>
-      </svg>
-      <span className="text-[10px] font-bold" style={{ color }}>{label}</span>
-    </div>
-  );
-}
-
 // ─── SPEND CATEGORIES ─────────────────────────────────────────────────────────
 const SPEND_CATS: { key: keyof SpendProfile; labelKey: string; emoji: string }[] = [
   { key: 'groceries', labelKey: 'ccCompare.groceries', emoji: '🛒' },
@@ -66,6 +52,10 @@ const SPEND_CATS: { key: keyof SpendProfile; labelKey: string; emoji: string }[]
   { key: 'medical', labelKey: 'ccCompare.medical', emoji: '🏥' },
   { key: 'other', labelKey: 'ccCompare.other', emoji: '📋' },
 ];
+/** Spending most cards give no rewards on; left out of the rewards (the screen says so). */
+const NO_REWARD_CATS: (keyof SpendProfile)[] = ['rent', 'utilities'];
+
+interface OwnCard { id: string; name: string; fee: number; rewardPct: number }
 
 // ─── COMPONENT ────────────────────────────────────────────────────────────────
 export default function CreditCardCompare() {
@@ -82,43 +72,67 @@ export default function CreditCardCompare() {
   // ── Step ──
   const [step, setStep] = useState<'profile' | 'results'>('profile');
 
-  // ── Profile inputs ──
-  const [monthlyIncome, setMonthlyIncome] = useState(50000);
+  // ── Inputs: the user's own cards (plain starting numbers), spending, how the bill is paid ──
+  const cardName = (n: number) => t('loanUi.cardN', 'Card {{n}}', { n });
+  const [cards, setCards] = useState<OwnCard[]>(() => [
+    { id: 'c1', name: cardName(1), fee: 0, rewardPct: 1 },
+    { id: 'c2', name: cardName(2), fee: 1000, rewardPct: 2 },
+  ]);
   const [spend, setSpend] = useState<SpendProfile>({
     groceries: 5000, fuel: 3000, dining: 3000, onlineShopping: 5000,
     travel: 2000, utilities: 3000, rent: 0, entertainment: 1000,
     medical: 1000, other: 2000,
   });
-  const [domesticFlights, setDomesticFlights] = useState(2);
   const [paysFull, setPaysFull] = useState(true);
   const [outstandingBalance, setOutstandingBalance] = useState(0);
   const [apr, setApr] = useState(42);
 
   const updateSpend = (key: keyof SpendProfile, val: number) => setSpend(prev => ({ ...prev, [key]: val }));
+  const updateCard = (id: string, patch: Partial<OwnCard>) => setCards(prev => prev.map(k => (k.id === id ? { ...k, ...patch } : k)));
+  const addCard = () => setCards(prev => (prev.length >= 4 ? prev : [...prev, { id: `c${Date.now()}`, name: cardName(prev.length + 1), fee: 0, rewardPct: 1 }]));
+  const removeCard = (id: string) => setCards(prev => (prev.length <= 1 ? prev : prev.filter(k => k.id !== id)));
   const totalMonthly = Object.values(spend).reduce((s, v) => s + v, 0);
+  const excludedMonthly = NO_REWARD_CATS.reduce((s, k) => s + (spend[k] || 0), 0);
+  const eligibleYearly = (totalMonthly - excludedMonthly) * 12;
+  const interestCost = !paysFull && outstandingBalance > 0 ? Math.round(outstandingBalance * (apr / 100) * 1.18) : 0;
 
-  // ── Results ──
-  const results = useMemo<CardTypeResult[]>(() => {
-    return calcCardTypeResults(spend, monthlyIncome, domesticFlights, paysFull, outstandingBalance, apr);
-  }, [spend, monthlyIncome, domesticFlights, paysFull, outstandingBalance, apr]);
+  // ── Results: each card's yearly rewards, fee and net value, best first ──
+  const results = useMemo(() => cards.map(k => {
+    const rewards = Math.round(eligibleYearly * Math.max(0, k.rewardPct) / 100);
+    return { ...k, rewards, net: rewards - Math.max(0, k.fee) - interestCost };
+  }).sort((a, b) => b.net - a.net), [cards, eligibleYearly, interestCost]);
+  const best = results[0];
 
-  const topResult = results[0];
-  useHistoryTracker('Credit Card Compare', { monthlyIncome, totalMonthly, domesticFlights }, { bestType: topResult?.type.id || '', score: topResult?.suitabilityScore || 0 }, topResult?.netAnnualValue || 0);
+  // History: every input; reopening (?saved=<id>) puts them back on the inputs step.
+  const savedInputs = useMemo(() => ({
+    cards: cards.map(({ name, fee, rewardPct }) => ({ name, fee, rewardPct })), spend, paysFull, outstandingBalance, apr,
+  }), [cards, spend, paysFull, outstandingBalance, apr]);
+  useHistoryTracker('Credit Card Compare', savedInputs, {}, best && best.net > 0 ? best.net : 0,
+    { calculatorId: 'cc-compare', labels: { primary: 'ccCompare.netValue', cards: 'ccCompare.yourCards', paysFull: 'ccCompare.payFull', outstandingBalance: 'ccCompare.outstanding', apr: 'ccCompare.aprRate' } });
+  useSavedPrefill('cc-compare', (v) => {
+    // Older entries (card types) stored income, a monthly total and flights: their spending comes back if stored.
+    if (Array.isArray(v.cards)) {
+      const list = v.cards.filter((k: any) => k && typeof k === 'object').slice(0, 4).map((k: any, i: number) => ({
+        id: `c${i + 1}`, name: typeof k.name === 'string' ? k.name : cardName(i + 1), fee: savedNumber(k.fee, 0), rewardPct: savedNumber(k.rewardPct, 1),
+      }));
+      if (list.length) setCards(list);
+    }
+    if (v.spend && typeof v.spend === 'object') {
+      setSpend(prev => Object.fromEntries(Object.keys(prev).map(k => [k, savedNumber((v.spend as Record<string, unknown>)[k], (prev as unknown as Record<string, number>)[k])])) as unknown as SpendProfile);
+    }
+    if (typeof v.paysFull === 'boolean') setPaysFull(v.paysFull);
+    setOutstandingBalance(savedNumber(v.outstandingBalance, outstandingBalance));
+    setApr(savedNumber(v.apr, apr));
+    setStep('profile');
+  });
 
   // ── Smart insights ──
   const insights = useMemo(() => {
     const out: { text: string; tone: 'warning' | 'success' | 'info' }[] = [];
-    if (!paysFull && outstandingBalance > 0) {
-      const intCost = Math.round(outstandingBalance * (apr / 100) * 1.18);
-      out.push({ text: t('ccCompare.insightInterest', { cost: formatINR(intCost), defaultValue: 'Carrying balance costs you {{cost}}/year in interest + GST — this erases ALL reward benefits' }), tone: 'warning' });
-    }
+    if (interestCost > 0) out.push({ text: t('ccCompare.insightCarry', { cost: formatINR(interestCost) }), tone: 'warning' });
     if (spend.rent > 0) out.push({ text: t('ccCompare.insightRent', { amount: formatINR(spend.rent), defaultValue: 'Rent ({{amount}}/mo) is excluded from rewards on most cards' }), tone: 'info' });
-    if (spend.fuel >= 5000) out.push({ text: t('ccCompare.insightFuel', { defaultValue: "High fuel spend. A fuel card can waive the fuel surcharge, up to the card's limit." }), tone: 'info' });
-    if (domesticFlights >= 6) out.push({ text: t('ccCompare.insightTravel', { defaultValue: 'Frequent flyer — lounge access alone is worth ₹3,000+/year on a travel card' }), tone: 'success' });
-    const top = results[0];
-    if (top && top.netAnnualValue > 0) out.push({ text: t('ccCompare.insightBest', { type: t(top.type.labelKey), value: formatINR(top.netAnnualValue), defaultValue: 'A {{type}} gives you net ₹{{value}}/year after fees' }), tone: 'success' });
     return out;
-  }, [results, spend, paysFull, outstandingBalance, apr, domesticFlights, t]);
+  }, [interestCost, spend.rent, t]);
 
   // ── CHECKLIST ──
   const CHECKLIST = [
@@ -149,12 +163,12 @@ export default function CreditCardCompare() {
     <div className="min-h-screen pb-safe-nav" style={{ background: c.bg, color: c.text }}>
       {/* Header */}
       <div className="sticky top-0 z-40 px-4 pt-14 pb-3 flex items-center gap-3 backdrop-blur-md shadow-sm border-b" style={{ background: `${c.card}E6`, borderColor: c.border }}>
-        <button onClick={() => step === 'results' ? setStep('profile') : navigate(-1)} className="p-2 -ml-2 rounded-full" style={{ color: c.textSecondary }}>
+        <button onClick={() => step === 'results' ? setStep('profile') : navigate(-1)} aria-label={t('common.back')} className="p-2 -ml-2 rounded-full" style={{ color: c.textSecondary }}>
           <ArrowLeft size={20} />
         </button>
         <div className="flex-1">
           <h1 className="text-lg font-bold">{t('ccCompare.title', 'Credit Card Compare')}</h1>
-          <p className="text-xs" style={{ color: c.textSecondary }}>{t('ccCompare.subtitle', 'Find the right card type for your spending')}</p>
+          <p className="text-xs" style={{ color: c.textSecondary }}>{t('ccCompare.subtitle')}</p>
         </div>
         <CreditCard size={22} style={{ color: c.accent }} />
       </div>
@@ -164,13 +178,34 @@ export default function CreditCardCompare() {
           {step === 'profile' ? (
             <motion.div key="profile" initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -20 }}>
 
-              {/* Income */}
+              {/* Your cards: fee and reward % from each card's own terms */}
               <div style={sectionStyle}>
-                <h3 className="text-xs font-bold uppercase tracking-wider mb-3" style={{ color: c.textSecondary }}>
-                  {t('ccCompare.income', 'Monthly Income')}
+                <h3 className="text-xs font-bold uppercase tracking-wider mb-1" style={{ color: c.textSecondary }}>
+                  {t('ccCompare.yourCards')}
                 </h3>
-                <NumberInput label={t('ccCompare.monthlyIncome', 'Net Monthly Income')} value={monthlyIncome}
-                  onChange={setMonthlyIncome} min={0} max={5000000} prefix="₹" step={5000} />
+                <p className="text-[11px] mb-3" style={{ color: c.textMuted }}>{t('ccCompare.yourCardsHint')}</p>
+                <div className="space-y-3">
+                  {cards.map((k, i) => (
+                    <div key={k.id} className="p-3 rounded-xl border space-y-2" style={{ borderColor: c.border }}>
+                      <div className="flex items-center gap-2">
+                        <input value={k.name} onChange={e => updateCard(k.id, { name: e.target.value })} aria-label={t('loanUi.cardName', 'Card name')}
+                          className="flex-1 min-w-0 text-sm font-semibold bg-transparent border-b outline-none" style={{ borderColor: c.border, color: c.text }} />
+                        {cards.length > 1 && (
+                          <button onClick={() => removeCard(k.id)} aria-label={`${t('common.remove')}: ${k.name || cardName(i + 1)}`} className="p-1.5 rounded-lg" style={{ color: c.danger }}>
+                            <Trash2 size={14} />
+                          </button>
+                        )}
+                      </div>
+                      <NumberInput label={t('ccCompare.cardFee')} value={k.fee} onChange={v => updateCard(k.id, { fee: v })} min={0} max={1000000} prefix="₹" step={100} />
+                      <NumberInput label={t('ccCompare.cardReward')} value={k.rewardPct} onChange={v => updateCard(k.id, { rewardPct: v })} min={0} max={20} suffix="%" step={0.1} />
+                    </div>
+                  ))}
+                </div>
+                {cards.length < 4 && (
+                  <button onClick={addCard} className="mt-3 w-full py-2 rounded-xl border-2 border-dashed text-xs font-bold flex items-center justify-center gap-1" style={{ borderColor: c.border, color: c.textSecondary }}>
+                    <Plus size={14} /> {t('ccPayoff.addCard', 'Add Card')}
+                  </button>
+                )}
               </div>
 
               {/* Spending */}
@@ -184,20 +219,11 @@ export default function CreditCardCompare() {
                 <div className="space-y-2">
                   {SPEND_CATS.map(cat => (
                     <NumberInput key={cat.key}
-                      label={`${cat.emoji} ${t(cat.labelKey, cat.key)}`}
+                      label={t(cat.labelKey, cat.key)}
                       value={spend[cat.key]} onChange={v => updateSpend(cat.key, v)}
                       min={0} max={1000000} prefix="₹" step={500} />
                   ))}
                 </div>
-              </div>
-
-              {/* Travel */}
-              <div style={sectionStyle}>
-                <h3 className="text-xs font-bold uppercase tracking-wider mb-3" style={{ color: c.textSecondary }}>
-                  {t('ccCompare.travelProfile', 'Travel Profile')}
-                </h3>
-                <NumberInput label={t('ccCompare.domesticFlights', 'Domestic Flights / Year')} value={domesticFlights}
-                  onChange={setDomesticFlights} min={0} max={50} step={1} />
               </div>
 
               {/* Payment behavior */}
@@ -206,11 +232,11 @@ export default function CreditCardCompare() {
                   {t('ccCompare.paymentBehavior', 'Payment Behavior')}
                 </h3>
                 <div className="flex gap-2 mb-3">
-                  <button onClick={() => setPaysFull(true)} className="flex-1 py-2.5 rounded-xl text-xs font-bold border transition-all"
+                  <button onClick={() => setPaysFull(true)} aria-pressed={paysFull} className="flex-1 py-2.5 rounded-xl text-xs font-bold border transition-all"
                     style={paysFull ? { background: c.success, color: onFill, borderColor: c.success } : { background: c.inputBg, color: c.textSecondary, borderColor: c.border }}>
                     {t('ccCompare.payFull', 'Always Pay Full')}
                   </button>
-                  <button onClick={() => setPaysFull(false)} className="flex-1 py-2.5 rounded-xl text-xs font-bold border transition-all"
+                  <button onClick={() => setPaysFull(false)} aria-pressed={!paysFull} className="flex-1 py-2.5 rounded-xl text-xs font-bold border transition-all"
                     style={!paysFull ? { background: c.danger, color: onFill, borderColor: c.danger } : { background: c.inputBg, color: c.textSecondary, borderColor: c.border }}>
                     {t('ccCompare.carryBalance', 'Carry Balance')}
                   </button>
@@ -236,60 +262,50 @@ export default function CreditCardCompare() {
           ) : (
             <motion.div key="results" initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: 20 }}>
 
-              {/* Top 3 Matches */}
-              <div style={sectionStyle}>
-                <h3 className="text-sm font-bold mb-4" style={{ color: c.text }}>
-                  {t('ccCompare.bestMatch', 'Best Card Types for You')}
-                </h3>
-                <div className="flex gap-3 justify-center mb-4">
-                  {results.slice(0, 3).map((r, i) => (
-                    <ScoreDial key={r.type.id} score={r.suitabilityScore}
-                      label={`${r.type.emoji} ${t(r.type.labelKey, r.type.id)}`}
-                      color={i === 0 ? c.success : i === 1 ? c.info : c.warning} />
-                  ))}
-                </div>
-                {topResult && (
-                  <div className="p-3 rounded-xl text-xs leading-relaxed bg-green-500/10 border border-green-500/20" style={{ color: c.success }}>
-                    <CheckCircle2 size={14} className="inline mr-1" />
-                    {t('ccCompare.verdict', { type: t(topResult.type.labelKey), defaultValue: 'A {{type}} card is the best match for your spending pattern' })}
-                  </div>
-                )}
-              </div>
-
-              {/* Comparison Table */}
+              {/* Your cards, best first */}
               <div style={sectionStyle}>
                 <h3 className="text-sm font-bold mb-3" style={{ color: c.text }}>
                   {t('ccCompare.costBenefit', 'Cost-Benefit Analysis')}
                 </h3>
+                {best && (
+                  <div className={`p-3 rounded-xl text-xs leading-relaxed mb-3 border ${best.net > 0 ? 'bg-green-500/10 border-green-500/20' : 'bg-amber-500/10 border-amber-500/20'}`} style={{ color: best.net > 0 ? c.success : c.warning }}>
+                    <CheckCircle2 size={14} className="inline mr-1" />
+                    {best.net > 0
+                      ? t('ccCompare.bestOwn', { name: best.name || cardName(1), net: formatINR(best.net) })
+                      : t('ccCompare.noneGivesBack')}
+                  </div>
+                )}
                 <div className="overflow-x-auto">
-                  <table className="w-full text-[9px] min-w-[400px]">
+                  <table className="w-full text-[10px]">
                     <thead>
                       <tr style={{ color: c.textMuted, borderBottom: `1px solid ${c.border}` }}>
-                        <th className="py-1.5 text-left font-bold">{t('ccCompare.cardType', 'Card Type')}</th>
-                        <th className="py-1.5 text-right font-bold">{t('ccCompare.rewardVal', 'Rewards')}</th>
-                        <th className="py-1.5 text-right font-bold">{t('ccCompare.fee', 'Fee')}</th>
-                        <th className="py-1.5 text-right font-bold text-emerald-500">{t('ccCompare.netValue', 'Net Value')}</th>
-                        <th className="py-1.5 text-right font-bold">{t('ccCompare.score', 'Score')}</th>
+                        <th className="py-1.5 text-left font-bold">{t('ccCompare.cardCol')}</th>
+                        <th className="py-1.5 text-right font-bold">{t('ccCompare.rewardVal', 'Rewards/yr')}</th>
+                        <th className="py-1.5 text-right font-bold">{t('ccCompare.fee', 'Fee/yr')}</th>
+                        <th className="py-1.5 text-right font-bold">{t('ccCompare.netValue', 'Net Value')}</th>
                       </tr>
                     </thead>
                     <tbody>
                       {results.map((r, i) => (
-                        <tr key={r.type.id} className={i === 0 ? 'bg-emerald-500/10' : ''} style={{ borderBottom: `1px solid ${c.border}40` }}>
-                          <td className="py-1.5 font-medium">{r.type.emoji} {t(r.type.labelKey)}</td>
-                          <td className="py-1.5 text-right">{formatINR(r.annualRewardValue)}</td>
-                          <td className="py-1.5 text-right">{r.annualFee > 0 ? formatINR(r.annualFee) : t('ccCompare.free', 'Free')}</td>
-                          <td className="py-1.5 text-right font-bold" style={{ color: r.netAnnualValue >= 0 ? c.success : c.danger }}>
-                            {r.netAnnualValue >= 0 ? '+' : ''}{formatINR(r.netAnnualValue)}
+                        <tr key={r.id} className={i === 0 ? 'bg-emerald-500/10' : ''} style={{ borderBottom: `1px solid ${c.border}40` }}>
+                          <td className="py-1.5 font-medium break-words">{r.name}</td>
+                          <td className="py-1.5 text-right">{formatINR(r.rewards)}</td>
+                          <td className="py-1.5 text-right">{r.fee > 0 ? formatINR(r.fee) : t('ccCompare.free', 'Free')}</td>
+                          <td className="py-1.5 text-right font-bold" style={{ color: r.net >= 0 ? c.success : c.danger }}>
+                            {r.net >= 0 ? '+' : ''}{formatINR(r.net)}
                           </td>
-                          <td className="py-1.5 text-right font-bold" style={{ color: i === 0 ? c.success : c.text }}>{r.suitabilityScore}</td>
                         </tr>
                       ))}
                     </tbody>
                   </table>
                 </div>
-                <p className="mt-2 text-[9px] italic" style={{ color: c.textMuted }}>
-                  {t('ccCompare.tableNote', "These are rough estimates from the spending you entered. Real rewards and fees depend on the card you choose, so check the card's terms.")}
-                </p>
+                <p className="mt-2 text-[10px]" style={{ color: c.textMuted }}>{t('ccCompare.netExplainOwn')}</p>
+                {interestCost > 0 && (
+                  <p className="mt-1 text-[10px] font-semibold" style={{ color: c.danger }}>{t('ccCompare.netCarryNote', { amount: formatINR(interestCost) })}</p>
+                )}
+                {!paysFull && outstandingBalance <= 0 && (
+                  <p className="mt-1 text-[10px] font-semibold" style={{ color: c.warning }}>{t('ccCompare.carryNoBalance')}</p>
+                )}
               </div>
 
               {/* Spending Breakdown */}
@@ -297,9 +313,9 @@ export default function CreditCardCompare() {
                 <h3 className="text-sm font-bold mb-3" style={{ color: c.text }}>
                   {t('ccCompare.spendBreakdown', 'Your Spending Breakdown')}
                 </h3>
-                {SPEND_CATS.filter(c => spend[c.key] > 0).map(cat => {
+                {SPEND_CATS.filter(cat => spend[cat.key] > 0).map(cat => {
                   const pct = totalMonthly > 0 ? (spend[cat.key] / totalMonthly) * 100 : 0;
-                  const excluded = ['rent', 'utilities'].includes(cat.key);
+                  const excluded = NO_REWARD_CATS.includes(cat.key);
                   return (
                     <div key={cat.key} className="mb-2">
                       <div className="flex justify-between text-[10px] mb-0.5">
@@ -314,126 +330,31 @@ export default function CreditCardCompare() {
                 })}
               </div>
 
-              {/* ── Explainable Scoring — WHY this card scored X ── */}
-              {topResult && (
-                <div style={sectionStyle}>
-                  <h3 className="text-sm font-bold mb-3 flex items-center gap-2" style={{ color: c.text }}>
-                    <Sparkles size={16} color={c.accent} /> {t('ccCompare.whyThisScore', 'Why This Score?')}
-                  </h3>
-                  <div className="p-3 rounded-xl mb-3 bg-green-500/5 border border-green-500/20">
-                    <p className="text-xs font-bold mb-2" style={{ color: c.success }}>{topResult.type.emoji} {t(topResult.type.labelKey)} — Score {topResult.suitabilityScore}/100</p>
-                    {[
-                      { label: t('ccCompare.factorIncome', 'Income Match'), weight: '15%', score: monthlyIncome >= 50000 ? t('ccCompare.scoreHigh', 'High') : monthlyIncome >= 25000 ? t('ccCompare.scoreMedium', 'Medium') : t('ccCompare.scoreLow', 'Low'), color: monthlyIncome >= 50000 ? c.success : c.warning },
-                      { label: t('ccCompare.factorSpend', 'Spending Alignment'), weight: '45%', score: topResult.suitabilityScore >= 70 ? t('ccCompare.scoreStrong', 'Strong') : t('ccCompare.scorePartial', 'Partial'), color: topResult.suitabilityScore >= 70 ? c.success : c.info },
-                      { label: t('ccCompare.factorCost', 'Cost Efficiency'), weight: '25%', score: topResult.netAnnualValue >= 0 ? t('ccCompare.scorePositiveROI', 'Positive ROI') : t('ccCompare.scoreNegativeROI', 'Negative ROI'), color: topResult.netAnnualValue >= 0 ? c.success : c.danger },
-                      { label: t('ccCompare.factorTravel', 'Travel Fit'), weight: '15%', score: domesticFlights >= 4 ? t('ccCompare.scoreFrequent', 'Frequent') : domesticFlights >= 1 ? t('ccCompare.scoreOccasional', 'Occasional') : t('ccCompare.scoreNone', 'None'), color: domesticFlights >= 4 ? c.success : c.textSecondary },
-                    ].map((factor, i) => (
-                      <div key={i} className="flex items-center justify-between py-1.5 border-b last:border-0" style={{ borderColor: `${c.border}40` }}>
-                        <span className="text-[10px]" style={{ color: c.textSecondary }}>{factor.label} ({factor.weight})</span>
-                        <span className="text-[10px] font-bold" style={{ color: factor.color }}>{factor.score}</span>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
-
-              {/* ── Category Tips ── */}
-              {topResult && (
-                <div style={sectionStyle}>
-                  <h3 className="text-sm font-bold mb-3 flex items-center gap-2" style={{ color: c.text }}>
-                    <CreditCard size={16} color={c.accent} /> {t('ccCompare.categoryTipsTitle', 'Tips for Your Best Card Type')}
-                  </h3>
-                  {(() => {
-                    const categoryTips: Record<string, { title: string; tips: string[] }> = {
-                      cashback: {
-                        title: t('ccCompare.tipCashback', 'What to Look For in Cashback Cards'),
-                        tips: [
-                          t('ccCompare.tipCb1', 'Look for good cashback on what you buy most, such as online and grocery spending'),
-                          t('ccCompare.tipCb2', 'Check if cashback is auto-credited or needs redemption'),
-                          t('ccCompare.tipCb3', 'Compare monthly cashback caps across cards'),
-                        ],
-                      },
-                      rewards: {
-                        title: t('ccCompare.tipRewards', 'What to Look For in Rewards Cards'),
-                        tips: [
-                          t('ccCompare.tipRw1', 'Higher reward rate per ₹100-₹150 spent = better value'),
-                          t('ccCompare.tipRw2', 'Check point expiry rules — some expire in 2-3 years'),
-                          t('ccCompare.tipRw3', 'Milestone bonuses can significantly boost annual value'),
-                        ],
-                      },
-                      travel: {
-                        title: t('ccCompare.tipTravel', 'What to Look For in Travel Cards'),
-                        tips: [
-                          t('ccCompare.tipTr1', 'Lounge access (domestic + international) is the biggest perk'),
-                          t('ccCompare.tipTr2', 'Look for complimentary travel insurance coverage'),
-                          t('ccCompare.tipTr3', 'A low forex markup saves money on international spends'),
-                        ],
-                      },
-                      fuel: {
-                        title: t('ccCompare.tipFuel', 'What to Look For in Fuel Cards'),
-                        tips: [
-                          t('ccCompare.tipFl1', 'A fuel surcharge waiver saves a little on every fill'),
-                          t('ccCompare.tipFl2', 'Check if surcharge waiver has monthly/annual cap'),
-                          t('ccCompare.tipFl3', 'Some cards offer extra cashback at specific fuel stations'),
-                        ],
-                      },
-                    };
-                    const tips = categoryTips[topResult.type.id] || categoryTips.cashback;
-                    return (
-                      <div>
-                        <p className="text-xs font-bold mb-2" style={{ color: c.text }}>{tips.title}</p>
-                        {tips.tips.map((tip, i) => (
-                          <div key={i} className="flex items-start gap-2 mb-1.5">
-                            <span className="text-emerald-500 flex-shrink-0 mt-0.5">✓</span>
-                            <p className="text-[11px]" style={{ color: c.textSecondary }}>{tip}</p>
-                          </div>
-                        ))}
-                      </div>
-                    );
-                  })()}
-                </div>
-              )}
-
-              {/* ── Loss Detection: Missed Rewards + Interest Leakage ── */}
+              {/* ── Loss Detection: spending with no rewards + interest ── */}
               <div style={sectionStyle}>
                 <h3 className="text-sm font-bold mb-3 flex items-center gap-2" style={{ color: c.text }}>
                   <AlertTriangle size={16} color={c.danger} /> {t('ccCompare.lossDetection', 'Loss Detection')}
                 </h3>
-                {/* Missed Rewards */}
-                {(() => {
-                  const excludedSpend = (spend.rent || 0) + (spend.utilities || 0);
-                  const rewardableSpend = totalMonthly - excludedSpend;
-                  const missedAnnual = Math.round(rewardableSpend * 12 * 0.01); // 1% average reward
-                  const interestLoss = !paysFull && outstandingBalance > 0 ? Math.round(outstandingBalance * (apr / 100) * 1.18) : 0;
-                  return (
-                    <div className="space-y-2">
-                      {excludedSpend > 0 && (
-                        <div className="p-3 rounded-xl text-xs bg-red-500/5 border border-red-500/10">
-                          <p className="font-bold text-red-500 mb-0.5">💸 {t('ccCompare.lossExcluded', { amount: formatINR(excludedSpend), defaultValue: '{{amount}}/mo excluded from rewards' })}</p>
-                          <p style={{ color: c.textSecondary }}>{t('ccCompare.lossExcludedDesc', { monthly: formatINR(excludedSpend), annual: formatINR(excludedSpend * 12), defaultValue: 'Rent & utilities ({{monthly}}/mo) earn zero rewards on most cards. That\'s {{annual}}/yr invisible to reward programs.' })}</p>
-                        </div>
-                      )}
-                      {missedAnnual > 0 && (
-                        <div className="p-3 rounded-xl text-xs bg-amber-500/5 border border-amber-500/10">
-                          <p className="font-bold text-amber-500 mb-0.5">🎯 {t('ccCompare.lossPotentialRewards', { amount: formatINR(missedAnnual), defaultValue: 'Potential rewards: ~{{amount}}/year' })}</p>
-                          <p style={{ color: c.textSecondary }}>{t('ccCompare.lossPotentialRewardsDesc', { spend: formatINR(rewardableSpend), defaultValue: 'On {{spend}}/mo of eligible spend, if rewards work out to about 1%. This is only an example. Your card may give more or less.' })}</p>
-                        </div>
-                      )}
-                      {interestLoss > 0 && (
-                        <div className="p-3 rounded-xl text-xs bg-red-500/5 border border-red-500/10">
-                          <p className="font-bold text-red-500 mb-0.5">🔥 {t('ccCompare.lossInterest', { amount: formatINR(interestLoss), defaultValue: 'Interest leakage: {{amount}}/year' })}</p>
-                          <p style={{ color: c.textSecondary }}>{t('ccCompare.lossInterestDesc', { balance: formatINR(outstandingBalance), apr: apr, defaultValue: 'Carrying {{balance}} at {{apr}}% APR + 18% GST. This completely erases any reward benefits. Pay in full to stop the leak.' })}</p>
-                        </div>
-                      )}
-                      {interestLoss === 0 && paysFull && (
-                        <div className="p-3 rounded-xl text-xs bg-green-500/5 border border-green-500/10">
-                          <p className="font-bold text-green-500">✅ {t('ccCompare.lossNone', 'No interest leakage — you pay in full!')}</p>
-                          <p style={{ color: c.textSecondary }}>{t('ccCompare.lossNoneDesc', 'Great habit! Your rewards are pure profit.')}</p>
-                        </div>
-                      )}
+                <div className="space-y-2">
+                  {excludedMonthly > 0 && (
+                    <div className="p-3 rounded-xl text-xs bg-red-500/5 border border-red-500/10">
+                      <p className="font-bold text-red-500 mb-0.5">💸 {t('ccCompare.lossExcluded', { amount: formatINR(excludedMonthly), defaultValue: '{{amount}}/mo excluded from rewards' })}</p>
+                      <p style={{ color: c.textSecondary }}>{t('ccCompare.lossExcludedDesc', { amount: formatINR(excludedMonthly), monthly: formatINR(excludedMonthly), annual: formatINR(excludedMonthly * 12) })}</p>
                     </div>
-                  );
-                })()}
+                  )}
+                  {interestCost > 0 && (
+                    <div className="p-3 rounded-xl text-xs bg-red-500/5 border border-red-500/10">
+                      <p className="font-bold text-red-500 mb-0.5">🔥 {t('ccCompare.lossInterest', { amount: formatINR(interestCost), defaultValue: 'Interest leakage: {{amount}}/year' })}</p>
+                      <p style={{ color: c.textSecondary }}>{t('ccCompare.lossInterestDesc', { balance: formatINR(outstandingBalance), apr: apr })}</p>
+                    </div>
+                  )}
+                  {interestCost === 0 && paysFull && (
+                    <div className="p-3 rounded-xl text-xs bg-green-500/5 border border-green-500/10">
+                      <p className="font-bold text-green-500">✅ {t('ccCompare.lossNone', 'No interest leakage — you pay in full!')}</p>
+                      <p style={{ color: c.textSecondary }}>{t('ccCompare.lossNoneDesc', 'Great habit! Your rewards are pure profit.')}</p>
+                    </div>
+                  )}
+                </div>
               </div>
 
               {/* Smart Insights */}

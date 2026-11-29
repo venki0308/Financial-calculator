@@ -12,7 +12,7 @@ const tr = (key: string, def: string, opts?: Record<string, unknown>) =>
     String(i18n.t(key, { defaultValue: def, ...(opts || {}) }));
 
 /** Loan type names used as stored values ('Home Loan', 'Car Loan', …) → label in the user's language. */
-const LOAN_TYPE_KEYS: Record<string, string> = {
+export const LOAN_TYPE_KEYS: Record<string, string> = {
     'Home Loan': 'cibil.homeLoan',
     'Car Loan': 'cibil.carLoan',
     'Personal Loan': 'cibil.personalLoan',

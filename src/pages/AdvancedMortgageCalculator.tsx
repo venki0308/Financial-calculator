@@ -8,10 +8,12 @@ import { lightColors } from '../theme/colors';
 import NumberInput from '../components/NumberInput';
 import {
     calculateAdvancedMortgage,
+    calculateTaxBenefits,
     calculateLTV,
     formatINR,
     formatINRShort,
 } from '../utils/calculations';
+import { useSavedPrefill, savedNumber } from '../hooks/useSavedPrefill';
 import { useCalculatorStore } from '../store/useCalculatorStore';
 import DisclaimerComponent from '../components/DisclaimerComponent';
 import LoanTrackerCard from '../components/LoanTrackerCard';
@@ -21,12 +23,10 @@ import LiveLoanStatus from '../components/LiveLoanStatus';
 import CibilBadge from '../components/CibilBadge';
 import CibilAdvisoryCard from '../components/CibilAdvisoryCard';
 import { useCibil } from '../context/CibilContext';
-import { saveLoan as saveLoanToStorage, deleteLoan as deleteLoanFromStorage, generateLoanId, type SavedLoan } from '../utils/loanStorage';
 import { calculateLiveLoanStatus, type LoanProfile } from '../utils/loanStatusEngine';
 import { exportToPDF, exportToExcel, dateTag, emiMonthLabel, emiYearRange, type ExportConfig } from '../utils/exportReport';
 import { Chart as ChartJS, ArcElement, Tooltip, Legend } from 'chart.js';
 import { Pie } from 'react-chartjs-2';
-import { useHistoryTracker } from '../hooks/useHistoryTracker';
 
 ChartJS.register(ArcElement, Tooltip, Legend);
 
@@ -38,13 +38,9 @@ export default function AdvancedMortgageCalculator() {
     const c = useAppColors();
     // Text on a filled control: the fills are dark in the light theme and bright in the dark theme.
     const onFill = c.isDark ? c.bg : c.card;
-    const { addSaved, removeSaved } = useCalculatorStore();
+    const { addSaved, removeSaved, addHistory, savedCalculations } = useCalculatorStore();
     const { profile: cibilProfile } = useCibil();
     const cibilScore = cibilProfile?.isNTC ? 0 : (cibilProfile?.score ?? 750);
-    const [saved, setSaved] = useState(false);
-    const [lastSavedId, setLastSavedId] = useState<string | null>(null);
-    // Tracks the loanStorage ID separately so handleRemove can clean BOTH stores.
-    const [lastLoanStorageId, setLastLoanStorageId] = useState<string | null>(null);
 
     // ─── Input State ────────────────────────────────────────────────────────
     // Loan amount is entered DIRECTLY (the usual way lenders ask for it: they all
@@ -96,8 +92,10 @@ export default function AdvancedMortgageCalculator() {
     // meaningful when the optional property value is provided.
     const downPayment = propertyValue > 0 ? Math.max(0, propertyValue - loanAmount) : 0;
     const ltv = propertyValue > 0 ? calculateLTV(loanAmount, propertyValue) : 0;
-    // RBI tiered LTV based on property value: ≤₹30L → 90%, ₹30L–₹75L → 80%, >₹75L → 75%
-    const maxLtv = propertyValue <= 3000000 ? 90 : propertyValue <= 7500000 ? 80 : 75;
+    // RBI limit on individual housing loans, by the size of the LOAN: up to ₹30L → 90%,
+    // above ₹30L up to ₹75L → 80%, above ₹75L → 75% of the property value.
+    const maxLtv = loanAmount <= 3000000 ? 90 : loanAmount <= 7500000 ? 80 : 75;
+    const minDownPayment = propertyValue > 0 ? Math.ceil(propertyValue * (1 - maxLtv / 100)) : 0;
     const months = tenureYears * 12;
 
     const result = useMemo(() => {
@@ -108,9 +106,16 @@ export default function AdvancedMortgageCalculator() {
         };
         return calculateAdvancedMortgage(loanAmount, interestRate, months, config);
     }, [loanAmount, interestRate, months, enablePrepayment, monthlyExtraEMI, lumpSums, prepaymentMode]);
+    // Deductions follow the loan's purpose (a renovation loan has no 80C and at most ₹30,000 under 24(b)).
+    const taxBenefits = useMemo(() => calculateTaxBenefits(result.schedule, loanPurpose), [result.schedule, loanPurpose]);
+    // Reduce EMI: the EMI in force after the lump sums (the same as the base EMI until one is paid).
+    const showNewEmi = enablePrepayment && prepaymentMode === 'reduce_emi' && result.emi !== result.originalEmi;
 
-    // ─── True Cost of Loan ─────────────────────────────────────────────────
-    useHistoryTracker('Mortgage Calculator', { loanAmount, interestRate, months }, { totalInterest: result.totalInterest }, result.emi);
+    // A short schedule (prepayments, short tenure) cannot have more months paid than it has EMIs.
+    useEffect(() => {
+        const last = Math.max(1, result.schedule.length - 1);
+        if (fcMonths > last) setFcMonths(last);
+    }, [result.schedule.length, fcMonths]);
 
     const trueCost = useMemo(() => {
         const totalEmiInterest = result.totalInterest;
@@ -273,7 +278,7 @@ export default function AdvancedMortgageCalculator() {
                 { label: 'Down Payment', value: formatINR(downPayment) },
             ] : []),
             { label: 'Loan Amount', value: formatINR(loanAmount) },
-            ...(propertyValue > 0 ? [{ label: 'LTV Ratio', value: `${ltv.toFixed(1)}% (RBI Max: ${maxLtv}%)` }] : []),
+            ...(propertyValue > 0 ? [{ label: 'LTV Ratio', value: `${ltv.toFixed(1)}% (RBI limit for this loan size: ${maxLtv}%)` }] : []),
             { label: 'Interest Rate', value: `${interestRate}% p.a.` },
             { label: 'Tenure', value: `${tenureYears} Years (${months} Months)` },
             ...(monthlyIncome > 0 ? [{ label: 'Monthly Income', value: formatINR(monthlyIncome) }] : []),
@@ -300,8 +305,9 @@ export default function AdvancedMortgageCalculator() {
                 ...(result.interestSaved > 0 ? [{ label: 'Interest Saved', value: formatINR(result.interestSaved) }] : []),
                 ...(result.timeSavedMonths > 0 ? [{ label: 'Time Saved', value: `${Math.floor(result.timeSavedMonths / 12)}y ${result.timeSavedMonths % 12}m` }] : []),
             ] : []),
-            { label: 'Sec 80C Deduction', value: formatINR(result.taxBenefits.total80C) },
-            { label: 'Sec 24(b) Deduction', value: formatINR(result.taxBenefits.total24) },
+            ...(showNewEmi ? [{ label: 'New EMI after prepayment', value: formatINR(result.emi) }] : []),
+            { label: 'Sec 80C Deduction (old regime, total over the loan)', value: formatINR(taxBenefits.total80C) },
+            { label: 'Sec 24(b) Deduction (old regime, total over the loan)', value: formatINR(taxBenefits.total24) },
             ...(trueCost.extras > 0 ? [
                 { label: 'True Cost of Loan', value: formatINR(trueCost.totalAmountPaid) },
                 { label: 'Cost Over Loan Amount', value: `${formatINR(trueCost.costOverLoan)} (+${trueCost.costPercent.toFixed(1)}%)` },
@@ -328,7 +334,7 @@ export default function AdvancedMortgageCalculator() {
             forExcel ? Math.round(d.closingBalance) : formatINR(d.closingBalance),
         ]);
 
-        const taxRows = result.taxBenefits.schedule.map(tb => [
+        const taxRows = taxBenefits.schedule.map(tb => [
             `${tb.year} (${emiYearRange(loanStartDate, tb.year)})`,
             forExcel ? tb.principal : formatINR(tb.principal),
             forExcel ? tb.interest : formatINR(tb.interest),
@@ -388,8 +394,10 @@ export default function AdvancedMortgageCalculator() {
                 },
                 {
                     title: loanPurpose === 'plot'
-                        ? 'Tax Benefits (Plot Loan — Special Rules)'
-                        : 'Tax Benefits',
+                        ? 'Tax Benefits (Plot Loan: none until a house is built on it)'
+                        : loanPurpose === 'renovation'
+                            ? 'Tax Benefits (Renovation Loan, old tax regime: no 80C, 24(b) up to INR 30,000 a year)'
+                            : 'Tax Benefits (old tax regime, a house you live in)',
                     columns: ['Year', 'Principal Paid', 'Interest Paid', '80C', '24(b)', 'Total Benefit'],
                     rows: taxRows,
                 },
@@ -409,7 +417,7 @@ export default function AdvancedMortgageCalculator() {
                     rows: [
                         ['Months Paid', String(fcMonths)],
                         ['Rate Type', fcRateType === 'floating' ? 'Floating (NIL charge)' : `Fixed (${fcChargePercent}% charge)`],
-                        ['EMIs Paid', forExcel ? fcResult.emisPaid : formatINR(fcResult.emisPaid)],
+                        [enablePrepayment ? 'Paid So Far (with prepayments)' : 'EMIs Paid', forExcel ? fcResult.emisPaid : formatINR(fcResult.emisPaid)],
                         ['Outstanding Principal', forExcel ? fcResult.outstanding : formatINR(fcResult.outstanding)],
                         ['Interest Already Paid', forExcel ? fcResult.intPaid : formatINR(fcResult.intPaid)],
                         ['Foreclosure Charge', forExcel ? fcResult.charge : formatINR(fcResult.charge)],
@@ -417,7 +425,9 @@ export default function AdvancedMortgageCalculator() {
                         ['Interest Saved', forExcel ? fcResult.intSaved : formatINR(fcResult.intSaved)],
                         ['Cost to Close Today', forExcel ? fcResult.totalCostClose : formatINR(fcResult.totalCostClose)],
                         ['Cost if Full Term', forExcel ? fcResult.totalCostFull : formatINR(fcResult.totalCostFull)],
-                        ['Total Savings', forExcel ? fcResult.saving : formatINR(fcResult.saving)],
+                        fcResult.saving >= 0
+                            ? ['Total Savings', forExcel ? fcResult.saving : formatINR(fcResult.saving)]
+                            : ['Closing Now Costs More By', forExcel ? -fcResult.saving : formatINR(-fcResult.saving)],
                     ] as Array<Array<string | number>>,
                 }] : []),
                 ...(wiResult ? [{
@@ -463,51 +473,91 @@ export default function AdvancedMortgageCalculator() {
         await exportToExcel(buildExportConfig(true));
     };
 
-    const handleSave = () => {
-        // Save to calculator history (Profile > Saved Calculations)
-        const newId = `AdvMortgage-Save-${Date.now()}`;
-        addSaved({
-            id: newId,
-            calculatorType: t('mortgage.calculatorType'),
-            inputValues: { propertyValue, downPayment, loanAmount, interestRate, tenureYears, loanRateType, loanPurpose },
-            resultValues: { originalEmi: result.originalEmi, totalInterest: result.totalInterest, totalPayment: result.totalPayment },
-            timestamp: Date.now(),
-        });
+    // ─── Saved calculations ──────────────────────────────────────────────
+    // Every input on the screen: what history and Save store, and what reopening a saved item
+    // (?saved=<id>) puts back. Keys stay stable; older saves (fewer keys, `months`) are read below.
+    // Save keeps a calculation only: a loan goes to My Loans through "Already paying this loan?",
+    // with its real start date.
+    const savedInputs = useMemo<Record<string, unknown>>(() => ({
+        loanAmount, propertyValue, interestRate, tenureYears, monthlyIncome, loanRateType, loanPurpose,
+        processingFee, insurancePremium, preEmiInterest,
+        enablePrepayment, prepaymentMode, monthlyExtraEMI, lumpSums: lumpSums.map(({ month, amount }) => ({ month, amount })),
+        loanStartDate, emiDueDay,
+    }), [loanAmount, propertyValue, interestRate, tenureYears, monthlyIncome, loanRateType, loanPurpose, processingFee, insurancePremium, preEmiInterest, enablePrepayment, prepaymentMode, monthlyExtraEMI, lumpSums, loanStartDate, emiDueDay]);
 
-        // Also save to My Loans tracker so the user can find it under /my-loans.
-        // Use the disbursement date if entered, otherwise default to today so the
-        // entry appears in the loan tracker immediately.
-        const trackerId = generateLoanId();
-        const disbursement = loanStartDate || new Date().toISOString().split('T')[0];
-        const loanData: SavedLoan = {
-            id: trackerId,
-            nickName: `${t('mortgage.calculatorType')} — ${formatINRShort(loanAmount)}`,
-            loanType: 'home_loan',
-            lenderName: '',
-            loanAmount,
-            interestRate,
-            tenureMonths: months,
-            emiAmount: result.originalEmi,
-            rateType: loanRateType,
-            disbursementDate: disbursement,
-            emiDueDay,
-            createdAt: new Date().toISOString(),
-            updatedAt: new Date().toISOString(),
-            isActive: true,
+    // The figures as the screen shows them, each named with its label on the screen.
+    const savedEntry = () => {
+        const labels: Record<string, string> = {
+            primary: 'mortgage.baseMonthlyEMI',
+            loanAmount: 'mortgage.loanAmount', interestRate: 'mortgage.interestRate', tenureYears: 'mortgage.tenureYears',
+            totalInterest: 'mortgage.totalInterest', totalPayment: 'mortgage.totalPayment',
         };
-        saveLoanToStorage(loanData);
+        if (propertyValue > 0) labels.propertyValue = 'mortgage.propertyValue';
+        if (monthlyIncome > 0) labels.monthlyIncome = 'mortgage.netMonthlyIncome';
+        if (processingFee > 0) labels.processingFee = 'mortgage.processingFee';
+        if (insurancePremium > 0) labels.insurancePremium = 'mortgage.loanInsurance';
+        if (preEmiInterest > 0) labels.preEmiInterest = 'mortgage.preEmiInterest';
+        if (enablePrepayment && monthlyExtraEMI > 0) labels.monthlyExtraEMI = 'mortgage.monthlyExtraEMI';
+        const resultValues: Record<string, number> = {
+            primary: result.originalEmi,
+            totalInterest: result.totalInterest + preEmiInterest,
+            totalPayment: result.totalPayment + preEmiInterest,
+        };
+        if (showNewEmi) { resultValues.newEmi = result.emi; labels.newEmi = 'mortgage.currentEffectiveEMI'; }
+        if (enablePrepayment && result.interestSaved > 0) { resultValues.interestSaved = result.interestSaved; labels.interestSaved = 'mortgage.interestSaved'; }
+        return { calculatorId: 'mortgage', calculatorType: 'Advanced Mortgage Calculator', inputValues: savedInputs, resultValues, labels };
+    };
 
-        setLastSavedId(newId);
-        setLastLoanStorageId(trackerId);
-        setSaved(true);
+    useSavedPrefill('mortgage', (v) => {
+        setLoanAmount(savedNumber(v.loanAmount, loanAmount));
+        const pv = savedNumber(v.propertyValue, 0);
+        setPropertyValue(pv);
+        if (pv > 0) setShowLtvCheck(true);
+        setInterestRate(savedNumber(v.interestRate, interestRate));
+        // History from before 29 Nov 2026 stored the tenure in months.
+        if (typeof v.tenureYears === 'number') setTenureYears(v.tenureYears);
+        else if (typeof v.months === 'number') setTenureYears(Math.max(1, Math.round(v.months / 12)));
+        if (typeof v.monthlyIncome === 'number') setMonthlyIncome(v.monthlyIncome);
+        if (v.loanRateType === 'floating' || v.loanRateType === 'fixed') {
+            setLoanRateType(v.loanRateType); setFcRateType(v.loanRateType); setFcChargePercent(0);
+        }
+        if (v.loanPurpose === 'home' || v.loanPurpose === 'plot' || v.loanPurpose === 'renovation') setLoanPurpose(v.loanPurpose);
+        setProcessingFee(savedNumber(v.processingFee, 0));
+        setInsurancePremium(savedNumber(v.insurancePremium, 0));
+        setPreEmiInterest(savedNumber(v.preEmiInterest, 0));
+        setEnablePrepayment(v.enablePrepayment === true);
+        if (v.prepaymentMode === 'reduce_tenure' || v.prepaymentMode === 'reduce_emi') setPrepaymentMode(v.prepaymentMode);
+        setMonthlyExtraEMI(savedNumber(v.monthlyExtraEMI, 0));
+        if (Array.isArray(v.lumpSums)) {
+            setLumpSums(v.lumpSums
+                .filter((ls: any) => ls && typeof ls.month === 'number' && typeof ls.amount === 'number')
+                .map((ls: any, i: number) => ({ id: String(i + 1), month: ls.month, amount: ls.amount })));
+        }
+        if (typeof v.loanStartDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v.loanStartDate)) setLoanStartDate(v.loanStartDate);
+        if (typeof v.emiDueDay === 'number') setEmiDueDay(v.emiDueDay);
+    });
+
+    useEffect(() => {
+        const timer = setTimeout(() => {
+            addHistory({ id: `Mortgage-${Date.now()}`, ...savedEntry(), timestamp: Date.now() });
+        }, 1000);
+        return () => clearTimeout(timer);
+        // savedEntry reads the same state as savedInputs and the result.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [savedInputs, result, addHistory]);
+
+    // "Saved" when these exact inputs are already in Saved Calculations.
+    const savedMatchId = useMemo(() => savedCalculations.find((s) =>
+        (s.calculatorId === 'mortgage' || s.calculatorType === 'Advanced Mortgage Calculator') && JSON.stringify(s.inputValues) === JSON.stringify(savedInputs),
+    )?.id ?? null, [savedCalculations, savedInputs]);
+    const saved = !!savedMatchId;
+
+    const handleSave = () => {
+        addSaved({ id: `AdvMortgage-Save-${Date.now()}`, ...savedEntry(), timestamp: Date.now() });
     };
 
     const handleRemove = () => {
-        if (lastSavedId) removeSaved(lastSavedId);
-        if (lastLoanStorageId) deleteLoanFromStorage(lastLoanStorageId);
-        setLastSavedId(null);
-        setLastLoanStorageId(null);
-        setSaved(false);
+        if (savedMatchId) removeSaved(savedMatchId);
     };
 
     // ─── Render ─────────────────────────────────────────────────────────────
@@ -517,7 +567,7 @@ export default function AdvancedMortgageCalculator() {
             <div className="sticky top-0 z-40 px-4 pt-14 pb-3 flex items-center gap-3 backdrop-blur-md shadow-sm border-b"
                  style={{ backgroundColor: `${c.card}E6`, borderColor: c.border }}>
                 <button onClick={() => navigate(-1)} className="p-2 -ml-2 rounded-full transition-colors"
-                        style={{ color: c.textSecondary }}>
+                        aria-label={t('common.back')} style={{ color: c.textSecondary }}>
                     <ArrowLeft className="w-5 h-5" />
                 </button>
                 <div className="flex-1">
@@ -578,7 +628,12 @@ export default function AdvancedMortgageCalculator() {
                                                     <p className={`text-xl font-bold ${ltv > maxLtv ? 'text-red-500' : 'text-emerald-500'}`}>
                                                         {ltv.toFixed(1)}%
                                                     </p>
-                                                    {ltv > maxLtv && <p className="text-xs mt-1 text-red-500">{t('mortgage.rbiMax', { maxLtv })}</p>}
+                                                    {ltv > maxLtv && (
+                                                        <>
+                                                            <p className="text-xs mt-1" style={{ color: c.danger }}>{t('mortgage.rbiMax', { maxLtv })}</p>
+                                                            <p className="text-xs mt-0.5" style={{ color: c.danger }}>{t('mortgage.ltvMinDown', { amount: formatINR(minDownPayment) })}</p>
+                                                        </>
+                                                    )}
                                                 </div>
                                             </div>
                                         )}
@@ -593,7 +648,7 @@ export default function AdvancedMortgageCalculator() {
                             label={t('mortgage.interestRate')}
                             value={interestRate}
                             onChange={setInterestRate}
-                            min={4}
+                            min={1}
                             max={20}
                             step={0.1}
                             suffix="%"
@@ -642,7 +697,7 @@ export default function AdvancedMortgageCalculator() {
                                 style={{ backgroundColor: loanRateType === 'floating' ? c.success : 'transparent', color: loanRateType === 'floating' ? onFill : c.textSecondary }}>
                                 {t('mortgage.floatingRate')}
                             </button>
-                            <button onClick={() => { setLoanRateType('fixed'); setFcRateType('fixed'); setFcChargePercent(2); }}
+                            <button onClick={() => { setLoanRateType('fixed'); setFcRateType('fixed'); setFcChargePercent(0); }}
                                 className="flex-1 py-2.5 text-sm font-medium transition-colors border-l"
                                 style={{ borderColor: c.border, backgroundColor: loanRateType === 'fixed' ? c.warning : 'transparent', color: loanRateType === 'fixed' ? onFill : c.textSecondary }}>
                                 {t('mortgage.fixedRate')}
@@ -738,10 +793,13 @@ export default function AdvancedMortgageCalculator() {
                             <Calculator className="w-5 h-5" style={{ color: c.success }} />
                             <h2 className="font-semibold text-lg">{t('mortgage.smartPrepaymentEngine')}</h2>
                         </div>
-                        <label className="relative inline-flex items-center cursor-pointer">
-                            <input type="checkbox" className="sr-only peer" checked={enablePrepayment} onChange={(e) => setEnablePrepayment(e.target.checked)} />
-                            <div className="w-11 h-6 bg-gray-200 peer-focus:outline-none rounded-full peer dark:bg-gray-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all dark:border-gray-600 peer-checked:bg-emerald-500"></div>
-                        </label>
+                        <button type="button" role="switch" aria-checked={enablePrepayment} aria-label={t('mortgage.smartPrepaymentEngine')}
+                            onClick={() => setEnablePrepayment(v => !v)}
+                            className="relative inline-flex items-center flex-shrink-0 w-11 h-6 rounded-full transition-colors"
+                            style={{ backgroundColor: enablePrepayment ? c.success : c.border }}>
+                            <span className="absolute top-[2px] h-5 w-5 rounded-full bg-white border transition-all"
+                                style={{ left: enablePrepayment ? 22 : 2, borderColor: c.border }} />
+                        </button>
                     </div>
 
                     <AnimatePresence>
@@ -784,6 +842,9 @@ export default function AdvancedMortgageCalculator() {
                                             ? t('mortgage.reduceTenureDesc')
                                             : t('mortgage.reduceEMIDesc')}
                                     </p>
+                                    {prepaymentMode === 'reduce_emi' && (
+                                        <p className="text-xs mt-1" style={{ color: c.textSecondary }}>{t('mortgage.reduceEmiExtraNote')}</p>
+                                    )}
                                 </div>
 
                                 {/* Monthly Extra EMI */}
@@ -838,7 +899,7 @@ export default function AdvancedMortgageCalculator() {
                                                             min={0}
                                                         />
                                                     </div>
-                                                    <button onClick={() => removeLumpSum(ls.id)} className="p-2 text-red-400 hover:text-red-500 hover:bg-red-500/10 rounded-full transition-colors">
+                                                    <button onClick={() => removeLumpSum(ls.id)} aria-label={t('common.remove')} className="p-2 text-red-400 hover:text-red-500 hover:bg-red-500/10 rounded-full transition-colors">
                                                         <Trash2 className="w-4 h-4" />
                                                     </button>
                                                 </div>
@@ -855,27 +916,28 @@ export default function AdvancedMortgageCalculator() {
                 <CibilBadge loanType="home_loan" />
 
                 {/* 4. RESULTS SECTION */}
-                <div className="p-5 rounded-2xl shadow-sm text-white relative overflow-hidden bg-gradient-to-br from-emerald-700 to-emerald-800">
+                {/* A cost, so not in the gain colour (green): the card's own text colours. */}
+                <div className="p-5 rounded-2xl shadow-sm border relative overflow-hidden" style={{ backgroundColor: c.card, borderColor: c.border, color: c.text }}>
                     {/* Two totals side by side while they fit; one under the other at large text sizes. */}
                     <div className="relative z-10 flex flex-wrap gap-x-4 gap-y-6">
                         <div className="w-full min-w-0">
-                            <p className="text-emerald-100 text-sm font-medium">{t('mortgage.baseMonthlyEMI')}</p>
+                            <p className="text-sm font-medium" style={{ color: c.textSecondary }}>{t('mortgage.baseMonthlyEMI')}</p>
                             <p className="text-4xl font-bold mt-1 tracking-tight break-words">
                                 {formatINR(result.originalEmi)}
                             </p>
-                            {enablePrepayment && result.emi !== result.originalEmi && (
-                                <p className="text-sm mt-1 text-emerald-100">
+                            {showNewEmi && (
+                                <p className="text-sm mt-1 font-semibold">
                                     {t('mortgage.currentEffectiveEMI')}: {formatINR(result.emi)}
                                 </p>
                             )}
                         </div>
 
                         <div className="flex-1 basis-[40%]">
-                            <p className="text-emerald-100 text-xs font-medium uppercase tracking-wider">{t('mortgage.totalInterest')}</p>
+                            <p className="text-xs font-medium uppercase tracking-wider" style={{ color: c.textSecondary }}>{t('mortgage.totalInterest')}</p>
                             {preEmiInterest > 0 ? (
                                 <div>
                                     <p className="text-xl font-bold mt-1 whitespace-nowrap">{formatINR(result.totalInterest + preEmiInterest)}</p>
-                                    <p className="text-emerald-100 text-[10px] mt-0.5">
+                                    <p className="text-[10px] mt-0.5" style={{ color: c.textSecondary }}>
                                         {t('mortgage.emiLabel')}: {formatINRShort(result.totalInterest)} + {t('mortgage.preEmiLabel')}: {formatINRShort(preEmiInterest)}
                                     </p>
                                 </div>
@@ -885,7 +947,7 @@ export default function AdvancedMortgageCalculator() {
                         </div>
 
                         <div className="flex-1 basis-[40%]">
-                            <p className="text-emerald-100 text-xs font-medium uppercase tracking-wider">{t('mortgage.totalPayment')}</p>
+                            <p className="text-xs font-medium uppercase tracking-wider" style={{ color: c.textSecondary }}>{t('mortgage.totalPayment')}</p>
                             <p className="text-xl font-bold mt-1 whitespace-nowrap">{formatINR(result.totalPayment + preEmiInterest)}</p>
                         </div>
                     </div>
@@ -911,7 +973,7 @@ export default function AdvancedMortgageCalculator() {
                         <div className="flex-1 py-3 rounded-2xl text-sm font-bold flex items-center justify-center gap-2 bg-emerald-500/10 text-emerald-500 border border-emerald-500/20">
                             <Check size={16} /> {t('mortgage.saved')}
                         </div>
-                        <button onClick={handleRemove} className="px-4 py-3 rounded-2xl text-sm font-bold flex items-center justify-center gap-2 bg-red-500/10 text-red-500 border border-red-500/20">
+                        <button onClick={handleRemove} aria-label={t('common.remove')} className="px-4 py-3 rounded-2xl text-sm font-bold flex items-center justify-center gap-2 bg-red-500/10 text-red-500 border border-red-500/20">
                             <Trash2 size={16} />
                         </button>
                     </div>
@@ -1019,10 +1081,19 @@ export default function AdvancedMortgageCalculator() {
                         </div>
                     )}
 
+                    {loanPurpose === 'renovation' && (
+                        <div className="p-4 rounded-xl border border-amber-500/30 bg-amber-500/10">
+                            <div className="flex items-start gap-2">
+                                <AlertTriangle className="w-4 h-4 text-amber-500 flex-shrink-0 mt-0.5" />
+                                <p className="text-xs leading-relaxed" style={{ color: c.textSecondary }}>{t('mortgage.renovationTaxNote')}</p>
+                            </div>
+                        </div>
+                    )}
+
                     <div className="grid grid-cols-2 gap-4 mt-4">
                         <div className="p-4 rounded-xl border" style={{ backgroundColor: c.bg, borderColor: c.border }}>
                             <p className="text-xs font-bold uppercase tracking-wider mb-1" style={{ color: c.textSecondary }}>{t('mortgage.sec80CPrincipal')}</p>
-                            <p className="text-2xl font-bold text-blue-500">{formatINRShort(result.taxBenefits.total80C)}</p>
+                            <p className="text-2xl font-bold text-blue-500">{formatINRShort(taxBenefits.total80C)}</p>
                             <div className="flex items-center gap-1 mt-1">
                                 <p className="text-xs" style={{ color: c.textSecondary }}>{t('mortgage.totalPotentialClaim')}</p>
                                 {loanPurpose === 'plot' && (
@@ -1032,7 +1103,7 @@ export default function AdvancedMortgageCalculator() {
                         </div>
                         <div className="p-4 rounded-xl border" style={{ backgroundColor: c.bg, borderColor: c.border }}>
                             <p className="text-xs font-bold uppercase tracking-wider mb-1" style={{ color: c.textSecondary }}>{t('mortgage.sec24Interest')}</p>
-                            <p className="text-2xl font-bold text-amber-500">{formatINRShort(result.taxBenefits.total24)}</p>
+                            <p className="text-2xl font-bold text-amber-500">{formatINRShort(taxBenefits.total24)}</p>
                             <div className="flex items-center gap-1 mt-1">
                                 <p className="text-xs" style={{ color: c.textSecondary }}>{t('mortgage.totalPotentialClaim')}</p>
                                 {loanPurpose === 'plot' && (
@@ -1082,7 +1153,7 @@ export default function AdvancedMortgageCalculator() {
                                                 <tr key={row.month} className="border-b border-opacity-50" style={{ borderColor: c.border, color: c.text }}>
                                                     <td className="py-3 px-2 text-center font-medium">{row.month}</td>
                                                     <td className="py-3 px-2 hidden sm:table-cell" style={{ color: c.textSecondary }}>{formatINR(row.openingBalance)}</td>
-                                                    <td className="py-3 px-2 font-medium text-emerald-500">{formatINR(row.emi)}</td>
+                                                    <td className="py-3 px-2 font-medium">{formatINR(row.emi)}</td>
                                                     <td className="py-3 px-2 text-amber-500">{formatINR(row.interest)}</td>
                                                     <td className="py-3 px-2 text-blue-500">{formatINR(row.principal)}</td>
                                                     <td className="py-3 px-2 font-medium">{formatINR(row.closingBalance)}</td>
@@ -1156,7 +1227,7 @@ export default function AdvancedMortgageCalculator() {
                                                     color: fcRateType === 'floating' ? onFill : c.textSecondary }}>
                                                 {t('mortgage.floating')}
                                             </button>
-                                            <button onClick={() => { setFcRateType('fixed'); setFcChargePercent(2); }}
+                                            <button onClick={() => { setFcRateType('fixed'); setFcChargePercent(0); }}
                                                 className="flex-1 py-2 text-xs font-medium transition-colors border-l"
                                                 style={{ borderColor: c.border,
                                                     backgroundColor: fcRateType === 'fixed' ? c.warning : 'transparent',
@@ -1168,15 +1239,21 @@ export default function AdvancedMortgageCalculator() {
                                 </div>
 
                                 {fcRateType === 'fixed' && (
+                                    // No lender fee is pre-filled: the user types the charge from their own loan agreement.
                                     <NumberInput label={t('mortgage.foreclosureCharge')} value={fcChargePercent}
-                                        onChange={setFcChargePercent} min={0} max={5} step={0.5} suffix="%" />
+                                        onChange={setFcChargePercent} min={0} max={5} step={0.5} suffix="%"
+                                        helperText={t('emi.foreclosureChargeHelp')} />
                                 )}
 
                                 {fcResult && (
                                     <div className="space-y-3">
                                         <div className="p-3 rounded-xl" style={{ backgroundColor: c.bg, border: `1px solid ${c.border}` }}>
                                             <div className="flex justify-between items-center mb-1">
-                                                <span className="text-xs" style={{ color: c.textSecondary }}>{t('mortgage.emisPaid')} ({fcMonths} {t('mortgage.mo')} × {formatINR(result.originalEmi)})</span>
+                                                <span className="text-xs" style={{ color: c.textSecondary }}>
+                                                    {enablePrepayment
+                                                        ? t('mortgage.paidSoFarWithPrepay', { months: fcMonths })
+                                                        : `${t('mortgage.emisPaid')} (${fcMonths} ${t('mortgage.mo')} × ${formatINR(result.originalEmi)})`}
+                                                </span>
                                                 <span className="text-xs font-bold" style={{ color: c.text }}>{formatINR(fcResult.emisPaid)}</span>
                                             </div>
                                             <div className="flex justify-between items-center">
@@ -1190,7 +1267,10 @@ export default function AdvancedMortgageCalculator() {
                                                 { label: t('mortgage.outstandingPrincipal'), value: formatINR(fcResult.outstanding), cls: '' },
                                                 { label: t('mortgage.foreclosureChargeLabel'), value: fcRateType === 'floating' ? t('mortgage.nilRBI') : formatINR(fcResult.charge), cls: 'text-red-500' },
                                                 { label: t('mortgage.interestYouSkip'), value: formatINR(fcResult.intSaved), cls: 'text-emerald-500' },
-                                                { label: t('mortgage.netBenefit'), value: formatINR(fcResult.netBenefit), cls: 'text-emerald-500' },
+                                                // A loss is never shown as a benefit: closing early can cost more than it saves.
+                                                fcResult.netBenefit >= 0
+                                                    ? { label: t('mortgage.netBenefit'), value: formatINR(fcResult.netBenefit), cls: 'text-emerald-500' }
+                                                    : { label: t('mortgage.closingCostsMore'), value: formatINR(-fcResult.netBenefit), cls: 'text-red-500' },
                                             ].map(item => (
                                                 <div key={item.label} className="p-3 rounded-xl text-center" style={{ backgroundColor: c.bg }}>
                                                     <p className="text-[9px] uppercase font-bold mb-1" style={{ color: c.textSecondary }}>{item.label}</p>
@@ -1199,9 +1279,9 @@ export default function AdvancedMortgageCalculator() {
                                             ))}
                                         </div>
 
-                                        <div className="p-4 rounded-xl text-center bg-gradient-to-br from-emerald-700 to-emerald-800">
-                                            <p className="text-emerald-100 text-[10px] uppercase font-bold tracking-wider mb-1">{t('mortgage.payBankTodayToClose')}</p>
-                                            <p className="text-2xl font-bold text-white">{formatINR(fcResult.settlement)}</p>
+                                        <div className="p-4 rounded-xl text-center border" style={{ backgroundColor: c.bg, borderColor: c.border }}>
+                                            <p className="text-[10px] uppercase font-bold tracking-wider mb-1" style={{ color: c.textSecondary }}>{t('mortgage.payBankTodayToClose')}</p>
+                                            <p className="text-2xl font-bold" style={{ color: c.text }}>{formatINR(fcResult.settlement)}</p>
                                         </div>
 
                                         <div className="p-3 rounded-xl" style={{ backgroundColor: c.bg, border: `1px solid ${c.border}` }}>
@@ -1215,8 +1295,8 @@ export default function AdvancedMortgageCalculator() {
                                                 <span className="text-xs font-bold" style={{ color: c.text }}>{formatINR(fcResult.totalCostFull)}</span>
                                             </div>
                                             <div className="border-t pt-2 flex justify-between items-center" style={{ borderColor: c.border }}>
-                                                <span className="text-xs font-bold text-emerald-500">{t('mortgage.youSave')}</span>
-                                                <span className="text-sm font-bold text-emerald-500">{formatINR(fcResult.saving)}</span>
+                                                <span className={`text-xs font-bold ${fcResult.saving >= 0 ? 'text-emerald-500' : 'text-red-500'}`}>{fcResult.saving >= 0 ? t('mortgage.youSave') : t('mortgage.closingCostsMore')}</span>
+                                                <span className={`text-sm font-bold ${fcResult.saving >= 0 ? 'text-emerald-500' : 'text-red-500'}`}>{formatINR(Math.abs(fcResult.saving))}</span>
                                             </div>
                                         </div>
 
@@ -1251,7 +1331,7 @@ export default function AdvancedMortgageCalculator() {
                                                                         </td>
                                                                         <td className="py-2 px-2">{formatINRShort(t.outstanding)}</td>
                                                                         <td className="py-2 px-2">{formatINRShort(t.settlement)}</td>
-                                                                        <td className="py-2 px-2 font-bold text-emerald-500">{formatINRShort(t.saving)}</td>
+                                                                        <td className={`py-2 px-2 font-bold ${t.saving >= 0 ? 'text-emerald-500' : 'text-red-500'}`}>{formatINRShort(t.saving)}</td>
                                                                     </tr>
                                                                 );
                                                             })}
@@ -1306,7 +1386,7 @@ export default function AdvancedMortgageCalculator() {
 
                                 <div className="grid grid-cols-2 gap-3">
                                     <NumberInput label={t('mortgage.newInterestRate')} value={wiRate}
-                                        onChange={setWiRate} min={4} max={20} step={0.1} suffix="%" />
+                                        onChange={setWiRate} min={1} max={20} step={0.1} suffix="%" />
                                     <NumberInput label={t('mortgage.newTenureYears')} value={wiTenure}
                                         onChange={setWiTenure} min={1} max={30} step={1} suffix={t('cagr.yr', 'Yr')} />
                                 </div>

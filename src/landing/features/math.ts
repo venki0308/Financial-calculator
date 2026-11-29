@@ -87,6 +87,27 @@ export type GoldPurity = keyof typeof GOLD_PURITY;
  * purity factor; the largest loan RBI allows on it is the app's goldLoanMaxLoan
  * (src/utils/calculations.ts), shared by the app screen and this website.
  */
+/**
+ * Largest bullet gold loan — src/pages/GoldLoanCalculator.tsx, computeTrueBullet + maxBulletPrincipal
+ * (G2-N1): nothing is paid monthly, interest is added every month (each month's interest rounded to the
+ * rupee) and paid with the principal at maturity. RBI counts that amount at maturity as the loan, so the
+ * largest principal is the one whose amount at maturity stays within `maturityCap` (the limit on the gold).
+ */
+export function goldBulletDue(principal: number, ratePct: number, months: number): number {
+    if (principal <= 0 || months <= 0 || ratePct < 0) return 0;
+    const r = ratePct / 12 / 100;
+    let balance = principal;
+    for (let m = 1; m <= months; m++) balance += Math.round(balance * r);
+    return balance;
+}
+export function goldBulletMaxPrincipal(maturityCap: number, ratePct: number, months: number): number {
+    if (!(maturityCap > 0)) return 0;
+    let p = Math.floor(maturityCap / Math.pow(1 + ratePct / 1200, months));
+    while (p > 0 && goldBulletDue(p, ratePct, months) > maturityCap) p--;
+    while (goldBulletDue(p + 1, ratePct, months) <= maturityCap) p++;
+    return p;
+}
+
 export function goldLoanEligibility(grams: number, rate24KPerGram: number, purity: GoldPurity) {
     const value = Math.round(grams * rate24KPerGram * GOLD_PURITY[purity]);
     const { ltv, maxLoan } = goldLoanMaxLoan(value);

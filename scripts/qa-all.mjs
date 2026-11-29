@@ -25,7 +25,7 @@ const opt = (n) => { const i = argv.indexOf(n); return i >= 0 ? argv[i + 1] : ''
 const ONLY = String(opt('--only') || '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean);
 
 /** Hard-coded colours: total, and screens + components. Lower these when the number goes down; never raise them. */
-const HEX_BUDGET = { total: 933, ui: 496 };
+const HEX_BUDGET = { total: 929, ui: 494 };
 
 const node = (script, ...args) => ({ cmd: process.execPath, args: [script, ...args] });
 const AUDITS = [
@@ -36,6 +36,9 @@ const AUDITS = [
     { name: 'expense tracker', ...node('scripts/qa-expense-tracker.mjs') },
     { name: 'export safety', ...node('scripts/qa-export-safety.mjs') },
     { name: 'quotes', ...node('scripts/qa-quotes.mjs') },
+    { name: 'locales (no duplicates, same keys, placeholders)', ...node('scripts/qa-locales.mjs') },
+    { name: 'saved calculations (fixed ids, migration in 6 languages)', ...node('scripts/qa-saved.mjs') },
+    { name: 'dated rule reviews (Budget 2027 from 1 Feb 2027)', ...node('scripts/qa-rule-reviews.mjs') },
     { name: 'notification times', ...node('scripts/qa-notification-times.mjs') },
     { name: 'remote rates', ...node('scripts/qa-remote-rates.mjs') },
     { name: 'no bank names', ...node('scripts/qa-no-bank-names.mjs') },
@@ -43,6 +46,7 @@ const AUDITS = [
     // From here on each audit drives Chrome: strictly one at a time.
     { name: 'ui audit (contrast, controls, layout, touch areas)', browser: true, ...node('scripts/qa-ui-audit.mjs', '--ci') },
     { name: 'routes (crawl, refresh, search, back arrows, tabs)', browser: true, ...node('scripts/qa-routes.mjs', '--ci') },
+    { name: 'meaning (mode names, independent results)', browser: true, ...node('scripts/qa-meaning.mjs') },
     { name: 'exported documents (EMI, SIP, expense report)', browser: true, ...node('scripts/qa-exports.mjs') },
     { name: 'landing (website)', browser: true, ...node('scripts/qa-landing.mjs') },
     { name: 'consent and network', browser: true, ...node('scripts/qa-consent-network.mjs') },

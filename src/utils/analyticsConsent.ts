@@ -14,8 +14,15 @@ export const ANALYTICS_QUEUE_KEY = 'fincalix_analytics_queue';
 /** Set to "1" by automated checks: their events are flagged as test traffic. */
 export const ANALYTICS_TEST_TRAFFIC_KEY = 'fincalix_analytics_test_traffic';
 
-/** Current disclaimer acceptance key (see GlobalDisclaimerModal). */
-export const DISCLAIMER_KEY = 'fincalix_disclaimer_accepted_v4';
+/**
+ * Current disclaimer acceptance key (see GlobalDisclaimerModal). v5 = 29 Nov 2026: the Hindi, Telugu and
+ * Kannada consent texts gained the clauses they had left out (not liable for any loss), and every
+ * language now says the English version applies. Shown once more to everyone: older acceptances did
+ * not record the language they were given in, so "only hi, te and kn users" could not be told apart.
+ */
+export const DISCLAIMER_KEY = 'fincalix_disclaimer_accepted_v5';
+/** The app language the current acceptance was given in (from v5 on), so a later text fix can be shown to just those users. */
+export const DISCLAIMER_LANG_KEY = 'fincalix_disclaimer_accepted_lang';
 
 /** False only for a test device that switched analytics off in an earlier test build. */
 export function hasAnalyticsConsent(): boolean {

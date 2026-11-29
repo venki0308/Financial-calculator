@@ -82,6 +82,18 @@ console.log('\n1. math.ts against independent formulas');
     }
     check('goldLoanEligibility: RBI limit by loan size, 60 cases incl. near ₹2.5L and ₹5L', bad.length === 0, bad.slice(0, 3).join(', '));
     check('GOLD_PURITY matches 24K 1, 22K 0.916, 20K 0.833, 18K 0.75', JSON.stringify(math.GOLD_PURITY) === JSON.stringify(purity));
+
+    // Bullet gold loan (G2-N1): the largest principal whose amount due at maturity (interest added monthly,
+    // each month rounded to the rupee) is within the limit. Independent: bisection over the principal with
+    // its own maturity loop, instead of the app's start-from-the-closed-form-and-step search.
+    const due = (p, rate, m) => { let b = p; for (let k = 0; k < m; k++) b += Math.round(b * rate / 1200); return b; };
+    const bulletMax = (cap, rate, m) => { let lo = 0, hi = cap + 1; while (hi - lo > 1) { const mid = Math.floor((lo + hi) / 2); if (due(mid, rate, m) <= cap) lo = mid; else hi = mid; } return lo; };
+    const badB = [];
+    for (const cap of [100000, 250000, 329760, 412200, 500000, 1000000]) for (const rate of [0, 9, 10, 11, 18]) for (const m of [3, 6, 12]) {
+        const a = math.goldBulletMaxPrincipal(cap, rate, m), b = bulletMax(cap, rate, m);
+        if (a !== b || math.goldBulletDue(a, rate, m) !== due(a, rate, m)) badB.push(`${cap}/${rate}%/${m}m: ${a} vs ${b}`);
+    }
+    check('goldBulletMaxPrincipal: amount due at maturity within the limit, 90 cases', badB.length === 0, badB.slice(0, 3).join(', '));
 }
 
 // ── 2. The app screens still hold the copied formulas ─────────────────────────────────────
@@ -90,7 +102,10 @@ console.log('\n2. App screens still contain the formulas math.ts copies');
     const has = (file, ...frags) => { const s = fs.readFileSync(file, 'utf8').replace(/\s+/g, ' '); return frags.every((f) => s.includes(f)); };
     check('SIPCalculator.tsx: step-up loop and goal-SIP denominator', has('src/pages/SIPCalculator.tsx', 'balance = (balance + monthlyAmt) * (1 + r)', 'monthlyAmt *= (1 + suStepUp / 100)', '((Math.pow(1 + r, n) - 1) / r) * (1 + r)'));
     check('SSYCalculator.tsx: 15 deposit years, 21 to maturity', has('src/pages/SSYCalculator.tsx', '15', '21'));
-    check('GoldLoanCalculator.tsx: purity factors; limit and gold-needed from the shared goldLoanMaxLoan / goldValueForLoan', has('src/pages/GoldLoanCalculator.tsx', '0.916', '0.833', '0.75', 'const computeTieredLTV = goldLoanMaxLoan', 'goldValueForLoan(loanAmountNeeded)'));
+    check('GoldLoanCalculator.tsx: purity factors; limit and gold-needed from the shared goldLoanMaxLoan / goldValueForLoan', has('src/pages/GoldLoanCalculator.tsx', '0.916', '0.833', '0.75', 'const computeTieredLTV = goldLoanMaxLoan', 'goldValueForLoan(isBullet ? dueAtMaturity(loanAmountNeeded) : loanAmountNeeded)'));
+    // (G2-N1, 30 Nov 2026: for a bullet loan the RBI limit applies to the amount due at maturity, Lending Against Gold
+    // and Silver Collateral Directions 2025 para 19 footnote 3; the gold needed is worked out from that amount.)
+    check('GoldLoanCalculator.tsx: bullet interest added monthly and the largest principal within the maturity limit (math.goldBulletMaxPrincipal copies it)', has('src/pages/GoldLoanCalculator.tsx', 'const interest = Math.round(balance * r);', 'let p = Math.floor(maturityCap / Math.pow(1 + interestRate / 1200, bulletMonths));', 'while (dueAtMaturity(p + 1) <= maturityCap) p++;'));
     check('POTDCalculator.tsx: shared calculatePOTD for the result and the tenure comparison; tracked TD paid yearly', has('src/pages/POTDCalculator.tsx', 'calculatePOTD(investment, rate, yr)', 'calculatePOTD(investment, rt, Number(y))', "payout: 'yearly'"));
     check('My Loans and Loan Detail: a tracked Post Office TD uses the yearly payout', has('src/pages/MyLoans.tsx', "matchType(type, 'potd', 'post office td') ? 'yearly'") && has('src/pages/LoanDetail.tsx', "mt('potd', 'post office td') ? 'yearly'", 'const yearlyPayout = mt('));
 }
@@ -153,12 +168,17 @@ console.log('\n4. Headline figures, computed independently, are on their pages (
     const sip15 = Math.round(1e7 * r / ((1 + r) ** k - 1) / (1 + r));
     const ccInt = 50000 * 0.42 / 365 * 30;
     const gold50 = Math.floor(Math.round(50 * GOLD24 * 0.916) * 0.8);
-    const td = Math.round(100000 * ((1 + 7.5 / 400) ** 4 - 1));
+    // Bullet example on the gold page: 50 g 22K, 10% for 12 months, interest added monthly (bisection, as in section 1).
+    const due12 = (p) => { let b = p; for (let k = 0; k < 12; k++) b += Math.round(b * 10 / 1200); return b; };
+    let bLo = 0, bHi = gold50 + 1; while (bHi - bLo > 1) { const mid = Math.floor((bLo + bHi) / 2); if (due12(mid) <= gold50) bLo = mid; else bHi = mid; }
+    const td =Math.round(100000 * ((1 + 7.5 / 400) ** 4 - 1));
     const want = [
         ['old-vs-new-tax-regime', inr(544000)],
         ['sip-for-1-crore', inr(sip15)],
         ['credit-card-interest', inr(ccInt * 1.18)],
         ['gold-loan-calculator', inr(gold50)],
+        ['gold-loan-calculator', inr(bLo)],
+        ['gold-loan-calculator', 'BS_ViewMasDirections.aspx?id=12859'],
         ['post-office-td', inr(td)],
         ['home-loan-prepayment', inr(derive.prepaymentScenario(3e6, 8.5, 20, 3e5, 36, 'reduce_tenure').saved)],
         ['income-tax-due-dates', '31 July 2027'],

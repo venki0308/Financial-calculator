@@ -5,7 +5,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { useTranslation } from 'react-i18next';
 import { useBudgetTrackerStore } from '../store/useBudgetTrackerStore';
 import { getBudgetForMonth, getEntriesForDateRange, getAllAccounts } from '../utils/expenseStorage';
-import { calculateSummary, getMonthRange } from '../utils/expenseCalculations';
+import { calculateSummary, getMonthRange, getUnloggedSubsForRange, getTodayStr } from '../utils/expenseCalculations';
 import { formatINR } from '../utils/calculations';
 import { Capacitor } from '@capacitor/core';
 import { App as CapApp } from '@capacitor/app';
@@ -60,7 +60,7 @@ type SearchGroup = { id: 'calc' | 'scheme' | 'tool'; best: number; items: Search
 export default function Home() {
     const navigate = useNavigate();
     const { t } = useTranslation();
-    const { monthlyIncome } = useBudgetTrackerStore();
+    const { monthlyIncome, subscriptions } = useBudgetTrackerStore();
     const { isDark } = useAppColors();
 
     const [recentPaths, setRecentPaths] = useState<string[]>([]);
@@ -137,7 +137,7 @@ export default function Home() {
     // (income less fixed costs, spending and investments). Then the tile is labelled
     // "Cash left after investments" and shows the month's investments under it (owner,
     // 28 Nov 2026); a total of the user's bank accounts keeps "Current Balance".
-    const balance = useMemo((): { value: number; invested: number | null } => {
+    const balance = useMemo((): { value: number; invested: number | null; income: number; empty: boolean } => {
         // Salary-cycle aware "this month" window. With the default month
         // start day (1) getMonthRange(0) yields exactly the calendar month:
         // key === 'YYYY-MM' of today and start/end are the calendar month
@@ -148,39 +148,33 @@ export default function Home() {
         const cycle = getMonthRange(0);
         const key = cycle.monthStr;
 
-        // Priority 1: sum of bank account balances (if user has set up accounts)
+        // Priority 1: the user's own accounts, as the Accounts screen totals them: every account's
+        // balance less the amount used on credit cards (money owed is not money the user has).
+        // The month's entries: the income tile is the income logged this month (owner, 29 Nov 2026:
+        // "Income this month", not the income planned in the Budget tab).
+        const entries = getEntriesForDateRange(cycle.start, cycle.end);
+        const summary = calculateSummary(entries);
         const accounts = getAllAccounts();
         if (accounts.length > 0) {
-            return { value: accounts.reduce((s, a) => s + a.manualBalance, 0), invested: null };
+            const net = accounts.reduce((s, a) => s + (a.accountType === 'credit_card' ? -a.manualBalance : a.manualBalance), 0);
+            return { value: net, invested: null, income: summary.totalIncome, empty: false };
         }
 
-        // Priority 2: derive from expenseStorage budget (same as BudgetTab)
-        const budget = getBudgetForMonth(key);
-        const budgetIncome = budget?.monthlyIncome ?? 0;
-        const fallbackIncome = budgetIncome > 0 ? budgetIncome : monthlyIncome;
-        if (fallbackIncome > 0) {
-            const budgetFixed = budget?.fixedExpenses.reduce((s, f) => s + f.amount, 0) ?? 0;
-            const entries = getEntriesForDateRange(cycle.start, cycle.end);
-            const summary = calculateSummary(entries);
-            // Cash balance = income − fixed − expenses − investments (invested
-            // money left the wallet too). Can go negative when the user has
-            // overspent — show the real number.
-            return { value: fallbackIncome - budgetFixed - summary.totalExpenses - summary.totalInvestments, invested: summary.totalInvestments };
+        // Priority 2: this month's entries, the same figure as the Monthly tab and the reports:
+        // income logged less expenses logged (plus subscription billings not logged) less
+        // investments. A planned budget is a plan, not money that came in or went out.
+        if (entries.length > 0) {
+            const subsBilled = getUnloggedSubsForRange(entries, subscriptions, cycle.start, cycle.end, getTodayStr());
+            return { value: summary.totalIncome - (summary.totalExpenses + subsBilled) - summary.totalInvestments, invested: summary.totalInvestments, income: summary.totalIncome, empty: false };
         }
-        return { value: 0, invested: null };
-    }, [monthlyIncome]);
+        // Nothing entered yet: no "₹0" that reads like a balance; the tiles ask for the first entry.
+        return { value: 0, invested: null, income: 0, empty: true };
+    }, [subscriptions]);
     const effectiveBalance = balance.value;
     const cashLeft = balance.invested !== null;
 
-    // Monthly income shown on the MY BUDGET card — expenseStorage is authoritative
-    // (BudgetTab saves there), old Zustand store is fallback for legacy users.
-    const displayMonthlyIncome = useMemo(() => {
-        // Same cycle-aware budget key as effectiveBalance — identical
-        // 'YYYY-MM' string when the month start day is the default 1.
-        const key = getMonthRange(0).monthStr;
-        const expenseIncome = getBudgetForMonth(key)?.monthlyIncome ?? 0;
-        return expenseIncome > 0 ? expenseIncome : monthlyIncome;
-    }, [monthlyIncome]);
+    // Income logged this month (same cycle as the Monthly tab).
+    const displayMonthlyIncome = balance.income;
 
     const defaultTiles = useMemo(() => defaultItems.map(item => {
         const listC = calcByPath(item.path);
@@ -341,7 +335,7 @@ export default function Home() {
                     <button onClick={() => navigate('/expenses')} className="text-brand-purple text-xs font-bold">{t('home.viewAll')}</button>
                 </div>
                 <div className="grid grid-cols-2 gap-3">
-                    <button type="button" className="p-4 rounded-2xl bg-card border border-border group active:scale-95 transition-transform cursor-pointer text-left min-w-0 flex flex-col" onClick={() => navigate('/expenses')}>
+                    <button type="button" className="p-4 rounded-2xl bg-card border border-border group active:scale-95 transition-transform cursor-pointer text-left min-w-0 flex flex-col" onClick={() => navigate(balance.empty ? '/expenses/accounts' : '/expenses')}>
                         <div className="flex items-center justify-between mb-2">
                             <div className="w-7 h-7 rounded-lg bg-indigo-50 dark:bg-brand-purple/10 flex items-center justify-center text-brand-purple">
                                 <Wallet size={14} />
@@ -349,20 +343,25 @@ export default function Home() {
                             <ChevronRight size={14} className="text-muted-foreground" />
                         </div>
                         {/* Label, then the month's investments, then the amount at the bottom: both tiles keep
-                            their amounts on one line whatever the label length (the reports' order too). */}
+                            their amounts on one line whatever the label length (the reports' order too).
+                            With nothing entered yet, the tile asks for the accounts instead of showing ₹0. */}
                         <p className={`text-[10px] text-muted-foreground uppercase font-bold tracking-tighter leading-tight break-words ${cashLeft ? '' : 'flex-1'}`}>{cashLeft ? t('expenses.cashLeft') : t('home.currentBalance')}</p>
                         {cashLeft && <p className="text-[10px] text-muted-foreground font-semibold break-words mt-1 flex-1">{t('expenses.investmentsLabel')}: {formatINR(balance.invested ?? 0)}</p>}
-                        <p className="text-base min-[400px]:text-lg font-bold text-foreground mt-0.5 break-words tabular-nums">{formatINR(effectiveBalance)}</p>
+                        {balance.empty
+                            ? <p className="text-sm font-bold text-foreground mt-0.5 break-words" data-home-prompt>{t('home.addAccounts')}</p>
+                            : <p className="text-base min-[400px]:text-lg font-bold text-foreground mt-0.5 break-words tabular-nums">{formatINR(effectiveBalance)}</p>}
                     </button>
-                    <button type="button" className="p-4 rounded-2xl bg-card border border-border group active:scale-95 transition-transform cursor-pointer text-left min-w-0 flex flex-col" onClick={() => navigate('/expenses')}>
+                    <button type="button" className="p-4 rounded-2xl bg-card border border-border group active:scale-95 transition-transform cursor-pointer text-left min-w-0 flex flex-col" onClick={() => navigate(balance.empty ? '/expenses?tab=daily' : '/expenses?tab=monthly')}>
                         <div className="flex items-center justify-between mb-2">
                             <div className="w-7 h-7 rounded-lg bg-emerald-50 dark:bg-brand-green/10 flex items-center justify-center text-brand-green">
                                 <TrendingUp size={14} />
                             </div>
                             <ChevronRight size={14} className="text-muted-foreground" />
                         </div>
-                        <p className="text-[10px] text-muted-foreground uppercase font-bold tracking-tighter leading-tight break-words flex-1">{t('home.monthlyIncome')}</p>
-                        <p className="text-base min-[400px]:text-lg font-bold text-foreground mt-0.5 break-words tabular-nums">{formatINR(displayMonthlyIncome)}</p>
+                        <p className="text-[10px] text-muted-foreground uppercase font-bold tracking-tighter leading-tight break-words flex-1">{t('home.incomeThisMonth')}</p>
+                        {balance.empty
+                            ? <p className="text-sm font-bold text-foreground mt-0.5 break-words" data-home-prompt>{t('home.addFirstEntry')}</p>
+                            : <p className="text-base min-[400px]:text-lg font-bold text-foreground mt-0.5 break-words tabular-nums">{formatINR(displayMonthlyIncome)}</p>}
                     </button>
                 </div>
             </section>

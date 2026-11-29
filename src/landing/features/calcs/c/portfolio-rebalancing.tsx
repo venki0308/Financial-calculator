@@ -32,7 +32,9 @@ export default function RebalanceCalc(p: Record<string, unknown>) {
     const plan = r.newInvestmentPlan;
     const rows: Row[] = mode === 'full'
         ? acts.map((a) => ({ label: `${NAMES[a.key as K]} (${a.currentPercent}% → ${a.targetPercent}%)`, value: a.action === 'HOLD' ? 'Hold' : `${a.action === 'BUY' ? 'Buy' : 'Sell'} ${inr(a.amount)}`, tone: a.action === 'SELL' ? 'warn' : a.action === 'BUY' ? 'money' : undefined }))
-        : keys.map((k) => ({ label: `${NAMES[k]} each month`, value: inr(plan?.allocationPerMonth[k] ?? 0) }));
+        : plan?.newMoneyNeeded === null
+            ? [{ label: 'Without selling', value: 'Not possible: an asset you hold has a target of 0%', tone: 'warn' }]
+            : [{ label: 'New money needed', value: inr(plan?.newMoneyNeeded ?? 0) }, ...keys.map((k) => ({ label: `${NAMES[k]} each month`, value: inr(plan?.allocationWithoutSelling[k] ?? 0) }))];
     const sold = acts.filter((a) => a.action === 'SELL').reduce((s, a) => s + a.amount, 0);
     return (
         <Shell campaign={String(p.campaign)} eyebrow="Your holdings now, and the mix you want"
@@ -49,8 +51,8 @@ export default function RebalanceCalc(p: Record<string, unknown>) {
                 {mode === 'newInvestment' && <Field label="New money each month" money prefix="₹" value={monthly} min={1000} max={1000000} step={1000} onChange={setMonthly} />}
             </>}
             label={mode === 'full' ? 'Amount to move' : 'Months to get back on target'}
-            figure={!ok ? '—' : mode === 'full' ? inr(sold) : String(plan?.monthsToRebalance ?? 0)}
-            words={mode === 'full' ? `out of ${inr(r.totalPortfolioValue)} in all` : `investing ${inr(monthly)} a month, selling nothing`}
+            figure={!ok ? '—' : mode === 'full' ? inr(sold) : plan?.monthsWithoutSelling == null ? '—' : String(plan.monthsWithoutSelling)}
+            words={mode === 'full' ? `out of ${inr(r.totalPortfolioValue)} in all` : plan?.monthsWithoutSelling == null ? 'give every asset you hold a target above 0%' : `investing ${inr(monthly)} a month, selling nothing`}
             rows={ok ? rows : [{ label: 'Targets', value: 'Must add up to 100% or less', tone: 'warn' }]}
             note="Same engine as the app's asset rebalancer. Selling can create capital gains tax; see the rules below." />
     );

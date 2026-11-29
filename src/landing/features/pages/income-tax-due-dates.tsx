@@ -12,6 +12,7 @@ const ACT = { label: 'Income-tax Act, 2025', url: 'https://egazette.gov.in/Write
 const FA26 = { label: 'Finance Act, 2026', url: 'https://egazette.gov.in/WriteReadData/2026/271439.pdf' };
 const RULES = { label: 'Income-tax Rules, 2026', url: 'https://www.incometax.gov.in/iec/foportal/sites/default/files/2026-03/En-Notified-IT-Rules-2026-20-03-2026.pdf' };
 const PORTAL = { label: 'Income Tax e-filing portal', url: 'https://www.incometax.gov.in/iec/foportal/' };
+const NEW_ACT = { label: 'Income Tax Department: objective and scope of the new Act (FAQ 8 and 9)', url: 'https://www.incometax.gov.in/iec/foportal/help/all-topics/e-filing-services/objective-and-scope-new-act' };
 
 /** Advance tax instalments (s.408): cumulative share of the year's tax due by each date. */
 const INSTALMENTS = [
@@ -27,7 +28,7 @@ function Body() {
     const steps = INSTALMENTS.map((i) => { const cum = (EX_TAX * i.share) / 100; const pay = cum - prev; prev = cum; return { ...i, cum, pay }; });
     return (
         <>
-            <Section title="Tax calendar for tax year 2026-27 (FY 2026-27)">
+            <Section title="Tax calendar for Tax Year 2026-27">
                 <DataTable
                     caption="Income-tax due dates for income earned from 1 April 2026 to 31 March 2027"
                     head={['Due date', 'What is due', 'Who it applies to']}
@@ -82,7 +83,7 @@ function Body() {
             </Section>
 
             <Rules checked="2026-11-17" items={[
-                { text: 'From 1 April 2026 the Income-tax Act, 2025 applies and the year is called tax year 2026-27; there is no assessment year 2027-28.', source: ACT },
+                { text: 'From 1 April 2026 the Income-tax Act, 2025 applies and the year is called Tax Year 2026-27. The Act has no assessment year, so there is no AY 2027-28.', source: NEW_ACT },
                 { text: 'Return due dates: 31 July for people without a business; 31 August for a business or profession whose accounts need no audit; 31 October for audit cases; 30 November for transfer-pricing cases. Belated returns within 9 months of the year end; revised returns within 12 months.', source: FA26 },
                 { text: 'Advance tax: 15%, 45%, 75% and 100% of the year’s tax by 15 June, 15 September, 15 December and 15 March; presumptive taxpayers pay 100% by 15 March.', source: ACT },
                 { text: 'TDS is deposited by the 7th of the next month (March by 30 April); TDS statements by 31 July, 31 October, 31 January and 31 May; the salary TDS certificate (Form No. 130) by 15 June.', source: RULES },
@@ -95,32 +96,32 @@ function Body() {
 
 export const incomeTaxDueDates: FeatureDef = {
     slug: 'income-tax-due-dates',
-    title: 'Income Tax Due Dates 2026-27: ITR, Advance Tax, TDS',
-    description: 'Every income-tax due date for tax year 2026-27: advance tax instalments, ITR deadlines, belated and revised returns, TDS, Form No. 130 and late fees.',
-    h1: 'Income tax due dates for FY 2026-27 (tax year 2026-27)',
+    title: 'Income Tax Due Dates for Tax Year 2026-27 (FY 2026-27)',
+    description: 'Every income-tax due date for Tax Year 2026-27 (FY 2026-27): advance tax, ITR deadlines, belated and revised returns, TDS, Form No. 130 and late fees.',
+    h1: 'Income tax due dates for Tax Year 2026-27 (FY 2026-27)',
     crumb: 'Income tax due dates',
     category: 'tax',
-    updated: '2026-11-17',
+    updated: '2026-11-30',
     analyticsTitle: 'Website - Income Tax Due Dates',
     eyebrow: 'Income tax · calendar',
     answer: (
         <>
-            <p>For FY 2026-27 (tax year 2026-27), the income-tax return is due by 31 July 2027 for salaried people, 31 August 2027 for a business without an audit and 31 October 2027 for audit cases. A belated return can be filed until 31 December 2027.</p>
+            <p>For Tax Year 2026-27 (earlier called FY 2026-27 / AY 2027-28), the income-tax return is due by 31 July 2027 for salaried people, 31 August 2027 for a business without an audit and 31 October 2027 for audit cases. A belated return can be filed until 31 December 2027.</p>
             <p>Advance tax is due in four instalments: 15% by 15 June 2026, 45% by 15 September, 75% by 15 December 2026 and 100% by 15 March 2027.</p>
         </>
     ),
     sources: [ACT, FA26, RULES],
     Body,
     faqs: [
-        { q: 'What is the last date to file ITR for FY 2026-27?', a: '31 July 2027 for salaried people and others without a business; 31 August 2027 if you have a business or profession that doesn’t need an audit; 31 October 2027 if your accounts are audited.' },
+        { q: 'What is the last date to file ITR for Tax Year 2026-27?', a: '31 July 2027 for salaried people and others without a business; 31 August 2027 if you have a business or profession that doesn’t need an audit; 31 October 2027 if your accounts are audited.' },
         { q: 'When is the next advance tax instalment due?', a: '15 December 2026, by which 75% of the year’s tax should be paid. The last instalment, 100%, is due on 15 March 2027.' },
         { q: 'What happens if I miss the ITR due date?', a: `You can file a belated return until 31 December 2027 with a late fee of ${inr(1000)} if your income is up to ${inr(500000)}, or ${inr(5000)} otherwise, plus 1% a month interest on any unpaid tax.` },
         { q: 'Until when can I revise my return?', a: 'Until 31 March 2028, twelve months after the end of the tax year. A revision after 31 December 2027 carries a fee.' },
-        { q: 'When will I get Form 16 for FY 2026-27?', a: 'The salary TDS certificate is now Form No. 130 under the Income-tax Rules, 2026. Employers must issue it by 15 June 2027.' },
+        { q: 'When will I get Form 16 for Tax Year 2026-27?', a: 'The salary TDS certificate is now Form No. 130 under the Income-tax Rules, 2026. Employers must issue it by 15 June 2027.' },
         { q: 'ITR filing last date 2027 kya hai?', a: 'Salaried logon ke liye 31 July 2027; bina audit wale business ya profession ke liye 31 August 2027; audit wale cases ke liye 31 October 2027. Chhoot jaaye to late fee ke saath 31 December 2027 tak belated return bhar sakte hain.' },
     ],
     related: [
-        { href: '/income-tax', label: 'Income tax calculator', note: 'Tax on your salary for 2026-27' },
+        { href: '/income-tax', label: 'Income tax calculator', note: 'Tax on your salary for Tax Year 2026-27' },
         { href: '/old-vs-new-tax-regime', label: 'Old vs new tax regime', note: 'Pick the regime before you file' },
         { href: '/capital-gains', label: 'Capital gains tax calculator', note: 'Tax on gains that may need advance tax' },
     ],

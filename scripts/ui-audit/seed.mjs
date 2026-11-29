@@ -102,7 +102,7 @@ export function profileStorage({ lang = 'en', dark = true, seeded = false, discl
         language: lang,
         'settings-storage': JSON.stringify({ state: { darkMode: dark, language: lang, notifications: { priceAlerts: true, newSchemes: true, calcReminders: true, appUpdates: true, dailyQuotes: true, logReminder: true } }, version: 0 }),
     };
-    if (disclaimerAccepted) store.fincalix_disclaimer_accepted_v4 = 'true';
+    if (disclaimerAccepted) store.fincalix_disclaimer_accepted_v5 = 'true';
     if (!seeded) return store;
 
     const { live, stored } = loans();

@@ -1,6 +1,6 @@
 /**
  * /gratuity calculator: wages × 15 × years ÷ 26 with the rules of src/pages/GratuityCalculator.tsx
- * (features/math-retire.gratuityCalc): part-year of 6 months or more counts as a year, wage base
+ * (features/math-retire.gratuityCalc): a part-year counts as a year only when it is more than 6 months, wage base
  * at least half of total pay under the Code on Social Security, ₹20 lakh ceiling, fixed-term
  * employees after 1 year.
  */
@@ -43,6 +43,6 @@ export default function GratuityCalcIsland(p: Record<string, unknown>) {
                 ...(g.floorApplied ? [{ label: 'Raised to 50% of total pay', value: 'Yes' }] : []),
                 ...(g.capped ? [{ label: 'Formula amount above the ₹20 lakh ceiling', value: inr(g.formulaGratuity), tone: 'warn' as const }] : []),
             ]}
-            note="Same formula as the app. Extra months count as a full year only above six. Government staff under their own service rules, and employers with a better scheme, may pay differently." />
+            note="Same formula as the app. Extra months count as a full year only above six. Central Government staff follow a different rule (see below; the app has a Government option), and employers with a better scheme may pay more." />
     );
 }

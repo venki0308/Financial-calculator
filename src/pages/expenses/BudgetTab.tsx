@@ -43,7 +43,7 @@ import { useBudgetTrackerStore } from '../../store/useBudgetTrackerStore';
 import { getAllCreditCards } from '../../utils/creditCardStorage';
 import { getUtilization, getDaysUntilDue } from '../../utils/creditCardCalculations';
 import { getAllBusinesses } from '../../utils/businessStorage';
-import { getActiveRulesCount } from '../../utils/recurringStorage';
+import { getActiveRulesCount, getAllRules } from '../../utils/recurringStorage';
 import { useBackClose } from '../../utils/backStack';
 
 // ── pre-filled fixed expense templates ────────────────────────
@@ -242,6 +242,20 @@ export default function BudgetTab() {
   // Recurring Transactions shortcut badge — active-rule count, re-read on mount.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const recurringCount = useMemo(() => getActiveRulesCount(), []);
+  // A repeating payment set up both as a Subscription and as a Recurring transaction is counted twice:
+  // the same amount and a similar name in both lists (owner, 29 Nov 2026, G7-31).
+  const subsForDup = useBudgetTrackerStore(s => s.subscriptions);
+  const likelyDuplicate = useMemo(() => {
+    const norm = (s: string | undefined) => (s || '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
+    const rules = getAllRules().filter(r => r.isActive && r.type === 'expense');
+    for (const sub of subsForDup.filter(s => s.isActive)) {
+      const a = norm(sub.name);
+      const hit = rules.find(r => Math.abs(r.amount - sub.amount) < 0.5 && a.length > 0
+        && (() => { const b = norm(r.note); return b.length > 0 && (a.includes(b) || b.includes(a)); })());
+      if (hit) return sub.name;
+    }
+    return null;
+  }, [subsForDup]);
 
   const ccTotals = useMemo(() => {
     let totalLimit = 0;
@@ -712,7 +726,7 @@ export default function BudgetTab() {
                   <span className="text-xs font-medium" style={{ color: theme.textSecondary }}>{src.label}</span>
                   <div className="flex items-center gap-2">
                     <span className="text-xs font-bold" style={{ color: theme.accentIncome }}>{fmtINR(src.amount)}</span>
-                    <button onClick={() => removeIncomeSource(src.id)} className="p-1">
+                    <button onClick={() => removeIncomeSource(src.id)} aria-label={t('common.delete')} className="p-1">
                       <Trash2 size={12} style={{ color: theme.accentExpense }} />
                     </button>
                   </div>
@@ -990,11 +1004,11 @@ export default function BudgetTab() {
                   </span>
                 )}
               </div>
-              {subscriptions.filter(s => s.isActive).length === 0 ? (
-                <p className="text-xs font-medium mt-0.5" style={{ color: theme.textMuted }}>
-                  {t('expenses.subsEmpty', 'Tap to manage recurring subscriptions')}
-                </p>
-              ) : (
+              {/* One line on what a subscription does, so it is not confused with a recurring transaction (G7-31). */}
+              <p className="text-xs font-medium mt-0.5 break-words" style={{ color: theme.textMuted }}>
+                {t('expenses.subsCardLine')}
+              </p>
+              {subscriptions.filter(s => s.isActive).length > 0 && (
                 <p className="font-extrabold text-xl mt-0.5" style={{ color: theme.accentGold }}>
                   {fmtINR(subscriptionMonthlyTotal)}<span className="text-xs font-semibold" style={{ color: theme.textMuted }}> /{t('expenses.mo', 'mo')}</span>
                 </p>
@@ -1046,14 +1060,19 @@ export default function BudgetTab() {
                   </span>
                 )}
               </div>
-              <p className="text-xs font-medium mt-0.5" style={{ color: theme.textMuted }}>
-                {t('recurring.budgetTabSub', 'Rent, EMI, salary logged automatically')}
+              <p className="text-xs font-medium mt-0.5 break-words" style={{ color: theme.textMuted }}>
+                {t('recurring.cardLine')}
               </p>
             </div>
             <ChevronRightArrow size={18} style={{ color: theme.textMuted }} />
           </div>
         </button>
       </motion.div>
+      {likelyDuplicate && (
+        <p className="text-xs font-semibold px-1 break-words" role="status" style={{ color: theme.accentExpense }} data-duplicate-warning>
+          {t('expenses.subsRecurringDuplicate', { name: likelyDuplicate })}
+        </p>
+      )}
 
       {/* ======================================================
           2.7 CREDIT CARDS — quick summary + navigate to tab
@@ -1251,7 +1270,7 @@ export default function BudgetTab() {
               { color: ALLOC_COLORS.variable.bg, label: t('expenses.categoryBudgetLimits'), pct: allocPcts.varPct },
               { color: ALLOC_COLORS.invest.bg, label: t('expenses.investments'), pct: allocPcts.invPct },
               { color: ALLOC_COLORS.subs.bg, label: t('expenses.subscriptions', 'Subscriptions'), pct: allocPcts.subsPct },
-              { color: allocPcts.isOver ? ALLOC_COLORS.over.bg : ALLOC_COLORS.unallocated.bg, label: allocPcts.isOver ? t('expenses.overallocated') : t('expenses.unallocated'), pct: allocPcts.freePct },
+              { color: allocPcts.isOver ? ALLOC_COLORS.over.bg : ALLOC_COLORS.unallocated.bg, label: allocPcts.isOver ? t('expenses.overallocated') : t('expenses.notPlannedYet'), pct: allocPcts.freePct },
             ]
               .filter(item => item.pct > 0)
               .map(item => (
@@ -1473,7 +1492,7 @@ export default function BudgetTab() {
                   style={{ backgroundColor: theme.bgIncome }}
                 >
                   <span className="text-[10px] font-bold uppercase tracking-wider" style={{ color: theme.accentIncome }}>
-                    {t('expenses.available')}: {fmtINR(Math.max(available, 0))}
+                    {t('expenses.leftForCategoryLimits')}: {fmtINR(Math.max(available, 0))}
                   </span>
                 </div>
 
@@ -2005,13 +2024,15 @@ export default function BudgetTab() {
                         }}
                       >
                         <span className="font-bold text-sm leading-tight break-words min-w-0" style={{ color: theme.textPrimary }}>
-                          {unallocatedTrue >= 0 ? t('expenses.cashLeft', 'Cash left after investments') : t('expenses.overallocated')}
+                          {/* A plan, not money logged: "Planned cash left after investments" (owner, 29 Nov 2026, G7-10). */}
+                          {unallocatedTrue >= 0 ? t('expenses.plannedCashLeft') : t('expenses.overallocated')}
                         </span>
                         <span
                           className="font-bold text-sm flex-shrink-0"
                           style={{ color: unallocatedTrue >= 0 ? theme.accentIncome : theme.accentExpense }}
                         >
-                          {unallocatedTrue >= 0 ? '+' : ''}{fmtINR(unallocatedTrue)}
+                          {/* "Overallocated by ₹5,000", not "by -₹5,000" */}
+                          {unallocatedTrue >= 0 ? '+' : ''}{fmtINR(Math.abs(unallocatedTrue))}
                         </span>
                       </motion.div>
 

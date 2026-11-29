@@ -17,7 +17,7 @@ export const jsonForScript = (o: unknown) => JSON.stringify(o).replace(/</g, '\\
 export const TITLE = 'FinCalix — EMI, SIP and Income Tax Calculators for India';
 
 export function description(d: LandingData) {
-    return `Free money calculators for India: EMI, SIP, FD, PPF and income tax for FY 2026-27 (New vs Old Regime), ${d.schemeCount} government schemes and an expense tracker. No login.`;
+    return `Free money calculators for India: EMI, SIP, FD, PPF and income tax for Tax Year 2026-27 (FY 2026-27), ${d.schemeCount} government schemes and an expense tracker. No login.`;
 }
 
 export function headTags(d: LandingData): string {

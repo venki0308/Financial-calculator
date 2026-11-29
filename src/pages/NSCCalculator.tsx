@@ -19,18 +19,27 @@ import { todayStr, parseLocalDate } from '../utils/dateUtils';
 import { formatDateUI } from '../utils/uiLocale';
 import LiveStatusCard from '../components/LiveStatusCard';
 import DisclaimerComponent from '../components/DisclaimerComponent';
-import { calculateNscStatus, type NscStatusInput } from '../utils/investmentStatusEngine';
-import { useHistoryTracker } from '../hooks/useHistoryTracker';
+import { calculateNscStatus } from '../utils/investmentStatusEngine';
+import NumberInput from '../components/NumberInput';
+import { useSavedPrefill, savedNumber } from '../hooks/useSavedPrefill';
 
 const fmtINR = (v: number) => formatINR(Math.round(v));
 const ITEMS_PER_PAGE = 5;
 const LOCK_IN = 5;
+// NSC Scheme 2019 para 3: at least ₹1,000 (multiples of ₹100), no upper limit.
+const MIN_DEPOSIT = 1000;
+// How the Saved and History screens name each stored figure: the same text as on this screen.
+const SAVED_LABELS: Record<string, string> = {
+    primary: 'nsc.maturityAmount5Years', investment: 'nsc.totalInvestment', rate: 'nsc.interestRatePA',
+    annualIncome: 'taxInput.totalAnnualIncome', inflation: 'nsc.expectedInflationRate',
+    maturity: 'nsc.maturityAmount5Years', totalInterest: 'nsc.interestEarned',
+};
 
 export default function NSCCalculator() {
     const liveRates = useLiveRates();
     const { t } = useTranslation();
     const navigate = useNavigate();
-    const { addSaved, removeSaved } = useCalculatorStore();
+    const { addSaved, removeSaved, addHistory, savedCalculations } = useCalculatorStore();
 
 
     const [investment, setInvestment] = useState(50000);
@@ -60,20 +69,25 @@ export default function NSCCalculator() {
             bal = newBal;
         }
 
-        // 80C Deduction: Investment in Year 1 up to 1.5L
-        const sec80cDeduction = Math.min(investment, 150000);
+        // Sec 80C / Sec 123 deduction (Income-tax Act 2025, Schedule XV): the deposit, up to ₹1.5 lakh,
+        // in the year it is made, and only in the old regime (s.202). None in the new regime.
+        const sec80cDeduction = taxRegime === 'old' ? Math.min(investment, 150000) : 0;
 
-        // Marginal tax rate: tax on (income + avg annual interest) minus tax on income, divided by interest
-        // NSC interest is taxable as IFOS in each year it accrues (deemed reinvestment rule)
+        // Tax on the interest: the person's marginal rate, worked out WITHOUT the deduction. Taking the
+        // deduction into the same sum made the "tax on interest" negative, shown as ₹0, in the old regime.
+        // NSC interest is taxable as IFOS in each year it accrues (deemed reinvestment rule).
         const avgAnnualInterest = totalInterest / LOCK_IN;
         const taxImpact = calculateAssetTax({
             annualIncome,
             regime: taxRegime,
             assetInterest: avgAnnualInterest,
-            deduction80c: sec80cDeduction
+            deduction80c: 0
         });
-        const effectiveRate = taxImpact.effectiveTaxRate / 100; // marginal rate on scheme interest
-        const taxSaving = taxImpact.taxSaved80C; // 80C upfront tax benefit
+        const effectiveRate = Math.max(0, taxImpact.effectiveTaxRate / 100); // marginal rate on scheme interest
+        // The deduction lowers the tax of the year the deposit is made; it is not paid with the maturity.
+        const taxSaving = sec80cDeduction > 0
+            ? Math.max(0, calculateAssetTax({ annualIncome, regime: taxRegime, assetInterest: avgAnnualInterest, deduction80c: sec80cDeduction }).taxSaved80C)
+            : 0;
 
         // Apply marginal rate to each year's accrued interest
         const table = rawTable.map(row => ({
@@ -82,8 +96,9 @@ export default function NSCCalculator() {
         }));
 
         const totalTaxOnInterest = table.reduce((s, r) => s + r.taxOnInterest, 0);
-        const postTaxMaturity = maturity - totalTaxOnInterest + taxSaving;
-        const postTaxCAGR = (Math.pow(postTaxMaturity / investment, 1 / LOCK_IN) - 1) * 100;
+        // What the Post Office pays at maturity, less the tax on the interest (the 80C saving is its own line).
+        const postTaxMaturity = maturity - totalTaxOnInterest;
+        const postTaxCAGR = investment > 0 ? (Math.pow(postTaxMaturity / investment, 1 / LOCK_IN) - 1) * 100 : 0;
         const realValue = postTaxMaturity / Math.pow(1 + inflation / 100, LOCK_IN);
         const realReturn = postTaxCAGR - inflation;
 
@@ -93,7 +108,32 @@ export default function NSCCalculator() {
         };
     }, [investment, rate, annualIncome, taxRegime, inflation]);
 
-    useHistoryTracker('NSC Calculator', { investment, rate }, { totalInterest: result.totalInterest }, result.maturity);
+    // Every input on the screen: what history and Save store, and what reopening a saved item
+    // (?saved=<id>) puts back. Saves from before 29 Nov 2026 kept investment, rate, annualIncome, taxRegime.
+    const savedInputs = useMemo<Record<string, unknown>>(() => ({
+        investment, rate, annualIncome, taxRegime, inflation, ...(nscPurchaseDate ? { purchaseDate: nscPurchaseDate } : {}),
+    }), [investment, rate, annualIncome, taxRegime, inflation, nscPurchaseDate]);
+    const savedResults = { primary: result.maturity, maturity: result.maturity, totalInterest: result.totalInterest };
+
+    useSavedPrefill('nsc', (v) => {
+        setInvestment(Math.max(MIN_DEPOSIT, savedNumber(v.investment, investment)));
+        if (typeof v.rate === 'number') setRate(v.rate);
+        setAnnualIncome(savedNumber(v.annualIncome, annualIncome));
+        if (v.taxRegime === 'old' || v.taxRegime === 'new') setTaxRegime(v.taxRegime);
+        setInflation(savedNumber(v.inflation, inflation));
+        setNscPurchaseDate(typeof v.purchaseDate === 'string' ? v.purchaseDate : '');
+        setSaved(false);
+    });
+
+    useEffect(() => {
+        if (!(result.maturity > 0)) return;
+        const timer = setTimeout(() => addHistory({
+            id: 'NSC_Calculator_hist', calculatorId: 'nsc', calculatorType: 'NSC Calculator',
+            inputValues: savedInputs, resultValues: savedResults, labels: SAVED_LABELS, units: { inflation: 'pct' }, timestamp: Date.now(),
+        }), 800);
+        return () => clearTimeout(timer);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [savedInputs, result.maturity]);
 
     const nscStatus = useMemo(() => {
         if (!nscPurchaseDate) return null;
@@ -114,14 +154,18 @@ export default function NSCCalculator() {
         const calcId = crypto.randomUUID();
         addSaved({
             id: calcId,
-            calculatorType: t('nsc.calculatorType'),
-            inputValues: { investment, rate, annualIncome, taxRegime },
-            resultValues: { primary: result.maturity, ...result },
+            calculatorId: 'nsc', calculatorType: 'NSC Calculator',
+            inputValues: savedInputs,
+            resultValues: savedResults, labels: SAVED_LABELS, units: { inflation: 'pct' },
             timestamp: Date.now()
         });
         setSaved(true);
         setLastSavedId(calcId);
     };
+
+    const isAlreadySaved = useMemo(() => savedCalculations.some((s) =>
+        s.calculatorId === 'nsc' && JSON.stringify(s.inputValues) === JSON.stringify(savedInputs),
+    ), [savedCalculations, savedInputs]);
 
     const handleRemove = () => {
         if (lastSavedId) {
@@ -146,8 +190,9 @@ export default function NSCCalculator() {
             results: [
                 { label: te('nsc.maturityAmountLabel', 'Maturity Amount'), value: `₹${Math.round(result.maturity).toLocaleString('en-IN')}` },
                 { label: te('nsc.totalInterestEarnedLabel', 'Total Interest Earned'), value: `₹${Math.round(result.totalInterest).toLocaleString('en-IN')}` },
-                { label: te('nsc.sec80CDeductionLabel', 'Sec 80C Deduction'), value: `₹${Math.round(result.sec80cDeduction).toLocaleString('en-IN')}` },
-                { label: te('nsc.taxSavingLabel', 'Tax Saving'), value: `₹${Math.round(result.taxSaving).toLocaleString('en-IN')}` },
+                { label: te('nsc.sec80CDeductionLabel', 'Sec 80C Deduction'), value: taxRegime === 'old' ? `₹${Math.round(result.sec80cDeduction).toLocaleString('en-IN')}` : te('nsc.notInNewRegime', 'Not available in the new regime') },
+                ...(taxRegime === 'old' ? [{ label: te('nsc.initialTaxSaving', 'Tax saved in the first year (old regime)'), value: `₹${Math.round(result.taxSaving).toLocaleString('en-IN')}` }] : []),
+                { label: te('nsc.totalTaxOnInterest5Yrs', 'Total Tax on Interest (5 Yrs)'), value: `₹${Math.round(result.taxOnInterest).toLocaleString('en-IN')}` },
                 { label: te('nsc.postTaxMaturityLabel', 'Post-Tax Maturity'), value: `₹${Math.round(result.postTaxMaturity).toLocaleString('en-IN')}` },
                 { label: te('nsc.inflationAdjustedValueLabel', 'Inflation-Adjusted Value'), value: `₹${Math.round(result.realValue).toLocaleString('en-IN')}` },
             ],
@@ -199,8 +244,9 @@ export default function NSCCalculator() {
             results: [
                 { label: te('nsc.maturityAmountLabel', 'Maturity Amount'), value: `₹${Math.round(result.maturity).toLocaleString('en-IN')}` },
                 { label: te('nsc.totalInterestEarnedLabel', 'Total Interest Earned'), value: `₹${Math.round(result.totalInterest).toLocaleString('en-IN')}` },
-                { label: te('nsc.sec80CDeductionLabel', 'Sec 80C Deduction'), value: `₹${Math.round(result.sec80cDeduction).toLocaleString('en-IN')}` },
-                { label: te('nsc.taxSavingLabel', 'Tax Saving'), value: `₹${Math.round(result.taxSaving).toLocaleString('en-IN')}` },
+                { label: te('nsc.sec80CDeductionLabel', 'Sec 80C Deduction'), value: taxRegime === 'old' ? `₹${Math.round(result.sec80cDeduction).toLocaleString('en-IN')}` : te('nsc.notInNewRegime', 'Not available in the new regime') },
+                ...(taxRegime === 'old' ? [{ label: te('nsc.initialTaxSaving', 'Tax saved in the first year (old regime)'), value: `₹${Math.round(result.taxSaving).toLocaleString('en-IN')}` }] : []),
+                { label: te('nsc.totalTaxOnInterest5Yrs', 'Total Tax on Interest (5 Yrs)'), value: `₹${Math.round(result.taxOnInterest).toLocaleString('en-IN')}` },
                 { label: te('nsc.postTaxMaturityLabel', 'Post-Tax Maturity'), value: `₹${Math.round(result.postTaxMaturity).toLocaleString('en-IN')}` },
                 { label: te('nsc.inflationAdjustedValueLabel', 'Inflation-Adjusted Value'), value: `₹${Math.round(result.realValue).toLocaleString('en-IN')}` },
             ],
@@ -243,7 +289,7 @@ export default function NSCCalculator() {
             <div className="sticky top-0 z-10 bg-background px-4 pt-14 pb-3 border-b border-border">
                 <div className="flex items-center justify-between mb-2">
                     <div className="flex items-center gap-3">
-                        <button onClick={() => navigate(-1)} className="p-2 rounded-xl bg-card border border-border">
+                        <button onClick={() => navigate(-1)} aria-label={t('common.back')} className="p-2 rounded-xl bg-card border border-border">
                             <ArrowLeft size={18} className="text-muted-foreground" />
                         </button>
                         <div>
@@ -251,17 +297,19 @@ export default function NSCCalculator() {
                             <p className="text-muted-foreground text-xs">{t('nsc.subtitle')}</p>
                         </div>
                     </div>
-                    {saved ? (
+                    {saved || isAlreadySaved ? (
                         <div className="flex gap-1">
-                            <div className="p-2 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-500">
+                            <div role="status" aria-label={t('common.saved')} className="p-2 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-500">
                                 <Check size={18} />
                             </div>
-                            <button onClick={handleRemove} className="p-2 rounded-xl bg-red-500/10 border border-red-500/20 text-red-500 transition-all active:scale-95">
-                                <Trash2 size={18} />
-                            </button>
+                            {lastSavedId && (
+                                <button onClick={handleRemove} aria-label={t('common.remove')} className="p-2 rounded-xl bg-red-500/10 border border-red-500/20 text-red-500 transition-all active:scale-95">
+                                    <Trash2 size={18} />
+                                </button>
+                            )}
                         </div>
                     ) : (
-                        <button onClick={handleSave} className="p-2 rounded-xl bg-card border border-border text-brand-gold">
+                        <button onClick={handleSave} aria-label={t('common.saveCalculation')} className="p-2 rounded-xl bg-card border border-border text-brand-gold">
                             <Save size={18} />
                         </button>
                     )}
@@ -271,21 +319,11 @@ export default function NSCCalculator() {
 
             <div className="px-4 pt-5 pb-28 space-y-4">
                 <div className="space-y-3">
+                    {/* The app's NumberInput: a blank, negative or too small amount goes back to the ₹1,000 minimum. */}
+                    <NumberInput label={t('nsc.totalInvestment')} value={investment} onChange={setInvestment} min={MIN_DEPOSIT} max={1000000000} prefix="₹" helperText={t('nsc.minDeposit')} />
                     <div>
-                        <label className="text-muted-foreground text-xs font-medium mb-1 block">{t('nsc.totalInvestment')}</label>
-                        <div className="relative">
-                            <span className="absolute left-4 top-1/2 -translate-y-1/2 text-muted-foreground font-medium">₹</span>
-                            <input type="number" value={investment} onChange={e => setInvestment(Number(e.target.value) || 0)} className={inputCls + " pl-8"} />
-                        </div>
-                    </div>
-                    <div>
-                        <label className="text-muted-foreground text-xs font-medium mb-1 block">{t('nsc.interestRatePA')}</label>
-                        <p className="text-muted-foreground text-[10px] mb-1">{t('nsc.currentRate', { rate: liveRates.smallSavings.rates.nsc, quarter: smallSavingsQuarterLabel() })}</p>
-                        <RatesAsOf className="text-muted-foreground text-[10px] mb-1" />
-                        <div className="relative">
-                            <input type="number" value={rate} step={0.1} onChange={e => setRate(Number(e.target.value) || 0)} className={inputCls + " pr-8"} />
-                            <span className="absolute right-4 top-1/2 -translate-y-1/2 text-muted-foreground text-sm">%</span>
-                        </div>
+                        <NumberInput label={t('nsc.interestRatePA')} value={rate} onChange={setRate} min={0} max={15} step={0.1} suffix="%" helperText={t('nsc.currentRate', { rate: liveRates.smallSavings.rates.nsc, quarter: smallSavingsQuarterLabel() })} />
+                        <RatesAsOf className="text-muted-foreground text-[10px] mt-1" />
                     </div>
                     {/* ── Already investing? (entry to the live tracker). NSC has a fixed 5-year term,
                         so the card closes the form, after the last input. ── */}
@@ -369,14 +407,18 @@ export default function NSCCalculator() {
                                         />
 
                                         <div className="space-y-2 bg-background p-3 rounded-xl border border-border">
-                                            <div className="flex items-center justify-between pb-2 mb-2 border-b border-border border-dashed">
+                                            <div className="flex items-center justify-between gap-3 pb-2 mb-2 border-b border-border border-dashed">
                                                 <span className="text-muted-foreground text-xs font-semibold">{t('nsc.sec80CDeduction')}</span>
-                                                <span className="text-brand-green font-bold text-xs">{fmtINR(result.sec80cDeduction)}</span>
+                                                {taxRegime === 'old'
+                                                    ? <span className="text-brand-green font-bold text-xs">{fmtINR(result.sec80cDeduction)}</span>
+                                                    : <span className="text-muted-foreground font-semibold text-xs text-right">{t('nsc.notInNewRegime')}</span>}
                                             </div>
-                                            <div className="flex items-center justify-between pb-2 mb-2 border-b border-border border-dashed">
-                                                <span className="text-muted-foreground text-xs">{t('nsc.initialTaxSaving')}</span>
-                                                <span className="text-brand-green font-bold text-xs">{fmtINR(result.taxSaving)}</span>
-                                            </div>
+                                            {taxRegime === 'old' && (
+                                                <div className="flex items-center justify-between gap-3 pb-2 mb-2 border-b border-border border-dashed">
+                                                    <span className="text-muted-foreground text-xs">{t('nsc.initialTaxSaving')}</span>
+                                                    <span className="text-brand-green font-bold text-xs">{fmtINR(result.taxSaving)}</span>
+                                                </div>
+                                            )}
                                             <div className="flex justify-between items-center py-1">
                                                 <span className="text-muted-foreground text-[11px]">{t('nsc.grossMaturity')}</span>
                                                 <span className="text-foreground font-medium text-[11px]">{fmtINR(result.maturity)}</span>
@@ -444,13 +486,13 @@ export default function NSCCalculator() {
                                         {/* Pagination */}
                                         {totalPages > 1 && (
                                             <div className="flex items-center justify-between pt-2">
-                                                <button onClick={() => setCurrentPage(p => Math.max(0, p - 1))} disabled={currentPage === 0} className="p-1 rounded-lg hover:bg-muted disabled:opacity-50">
+                                                <button onClick={() => setCurrentPage(p => Math.max(0, p - 1))} disabled={currentPage === 0} aria-label={t('common.previousPage')} className="p-1 rounded-lg hover:bg-muted disabled:opacity-50">
                                                     <ChevronLeft size={16} />
                                                 </button>
                                                 <span className="text-[10px] text-muted-foreground font-medium">
                                                     {t('nsc.page')} {currentPage + 1} {t('nsc.of')} {totalPages}
                                                 </span>
-                                                <button onClick={() => setCurrentPage(p => Math.min(totalPages - 1, p + 1))} disabled={currentPage === totalPages - 1} className="p-1 rounded-lg hover:bg-muted disabled:opacity-50">
+                                                <button onClick={() => setCurrentPage(p => Math.min(totalPages - 1, p + 1))} disabled={currentPage === totalPages - 1} aria-label={t('common.nextPage')} className="p-1 rounded-lg hover:bg-muted disabled:opacity-50">
                                                     <ChevronRight size={16} />
                                                 </button>
                                             </div>

@@ -72,6 +72,7 @@ const ROUTE_NAMES: Record<string, string> = {
     '/calculator/education-loan': 'Education Loan EMI Calculator',
     '/calculator/insurance': 'Insurance Calculator',
     '/insurance-compare': 'Health Insurance Compare',
+    '/health-cover-check': 'Health Cover Check',
     '/two-wheeler-loan': 'Two-Wheeler Loan Calculator',
     '/gold-loan': 'Gold Loan Calculator',
     '/cibil-score': 'CIBIL Score Calculator',

@@ -1,7 +1,7 @@
 import { useState, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { ArrowLeft, ChevronDown, ChevronUp, FileText, ChevronLeft, ChevronRight, BrainCircuit, AlertTriangle, ArrowRightLeft, TrendingUp, Landmark, Zap, Save, Check, Trash2 } from 'lucide-react';
+import { ArrowLeft, ChevronDown, ChevronUp, FileText, ChevronLeft, ChevronRight, BrainCircuit, AlertTriangle, ArrowRightLeft, TrendingUp, Landmark, Save, Check, Trash2 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { formatINR } from '../utils/calculations';
 import { exportToPDF, exportToExcel, type ExportConfig, dateTag } from '../utils/exportReport';
@@ -13,6 +13,7 @@ import DateInput from '../components/DateInput';
 import SaveNameDialog from '../components/SaveNameDialog';
 import DisclaimerComponent from '../components/DisclaimerComponent';
 import { useHistoryTracker } from '../hooks/useHistoryTracker';
+import { useSavedPrefill, savedNumber } from '../hooks/useSavedPrefill';
 import { calculateSTP, getSTPInsights, type STPInputs } from '../utils/stpCalculations';
 
 const fmtINR = (v: number) => formatINR(Math.round(v));
@@ -25,7 +26,7 @@ export default function STPCalculator() {
     const removeProfile = useLiveStatusStore(s => s.removeProfile);
 
     // STP Type
-    const [stpType, setStpType] = useState<'fixed' | 'capital' | 'flex'>('fixed');
+    const [stpType, setStpType] = useState<'fixed' | 'capital'>('fixed');
 
     // Core inputs
     const [initialAmount, setInitialAmount] = useState(1500000);
@@ -37,9 +38,8 @@ export default function STPCalculator() {
     const [exitLoadPercent, setExitLoadPercent] = useState(0);
     const [taxSlabPercent, setTaxSlabPercent] = useState(20);
 
-    // Flex-specific
-    const [flexBaseAmount, setFlexBaseAmount] = useState(50000);
-    const [flexMultiplier, setFlexMultiplier] = useState(1.5);
+    // (The Flex type, "dip multiplier on every 3rd transfer", was removed by the owner on 29 Nov 2026:
+    // the model has no market, so its dips were invented.)
 
     // Capital-specific
     const [capitalMinThreshold, setCapitalMinThreshold] = useState(500);
@@ -65,22 +65,45 @@ export default function STPCalculator() {
         exitLoadPercent,
         exitLoadFreeMonths: 12,
         taxSlabPercent,
-        flexBaseAmount: stpType === 'flex' ? flexBaseAmount : undefined,
-        flexMultiplier: stpType === 'flex' ? flexMultiplier : undefined,
         capitalMinThreshold: stpType === 'capital' ? capitalMinThreshold : undefined,
-    }), [initialAmount, transferAmount, frequency, sourceRate, targetRate, durationMonths, stpType, exitLoadPercent, taxSlabPercent, flexBaseAmount, flexMultiplier, capitalMinThreshold]);
+    }), [initialAmount, transferAmount, frequency, sourceRate, targetRate, durationMonths, stpType, exitLoadPercent, taxSlabPercent, capitalMinThreshold]);
 
     // Calculate
     const result = useMemo(() => calculateSTP(inputs), [inputs]);
     const insights = useMemo(() => getSTPInsights(inputs, result), [inputs, result]);
 
+    // Every input of the STP type on screen, with the type as `mode`: what history and Save store, and
+    // what reopening a saved item (?saved=<id>) puts back. Older saves carry `stpType` instead.
+    const savedInputs = useMemo<Record<string, unknown>>(() => ({
+        mode: stpType, initialAmount,
+        ...(stpType === 'fixed' ? { transferAmount } : { capitalMinThreshold }),
+        frequency, sourceRate, targetRate, durationMonths, exitLoadPercent, taxSlabPercent,
+    }), [stpType, initialAmount, transferAmount, capitalMinThreshold, frequency, sourceRate, targetRate, durationMonths, exitLoadPercent, taxSlabPercent]);
+    const savedLabels = {
+        primary: 'stp.totalPortfolio', initialAmount: 'stp.initialInvestment', transferAmount: 'stp.transferAmount',
+        capitalMinThreshold: 'stp.capitalMinThreshold', sourceRate: 'stp.sourceReturn', targetRate: 'stp.targetReturn', durationMonths: 'stp.duration',
+        exitLoadPercent: 'stp.exitLoad', taxSlabPercent: 'stp.taxSlab',
+        totalTransferred: 'stp.totalTransferred', finalTargetValue: 'stp.targetValue', finalSourceBalance: 'stp.sourceRemaining',
+    };
+    const savedResults = { primary: result.totalPortfolioValue, totalTransferred: result.totalTransferred, finalTargetValue: result.finalTargetValue, finalSourceBalance: result.finalSourceBalance };
+    useSavedPrefill('stp', (v) => {
+        // A Flex save from before 29 Nov 2026 opens as Fixed with its base amount.
+        const m = (['fixed', 'capital'] as const).find((x) => x === (v.mode ?? v.stpType)) ?? 'fixed';
+        setStpType(m);
+        setInitialAmount(savedNumber(v.initialAmount, initialAmount));
+        const tr = typeof v.transferAmount === 'number' ? v.transferAmount : v.flexBaseAmount;
+        if (typeof tr === 'number') setTransferAmount(tr);
+        if (typeof v.capitalMinThreshold === 'number') setCapitalMinThreshold(v.capitalMinThreshold);
+        if (v.frequency === 'weekly' || v.frequency === 'monthly' || v.frequency === 'quarterly') setFrequency(v.frequency);
+        setSourceRate(savedNumber(v.sourceRate, sourceRate)); setTargetRate(savedNumber(v.targetRate, targetRate));
+        setDurationMonths(savedNumber(v.durationMonths, durationMonths));
+        if (typeof v.exitLoadPercent === 'number') setExitLoadPercent(v.exitLoadPercent);
+        if (typeof v.taxSlabPercent === 'number') setTaxSlabPercent(v.taxSlabPercent);
+        setSaved(false);
+    });
+
     // History tracking
-    useHistoryTracker(
-        'STP Calculator',
-        { initialAmount, transferAmount, sourceRate, targetRate, durationMonths, stpType },
-        { totalPortfolio: result.totalPortfolioValue },
-        result.totalPortfolioValue,
-    );
+    useHistoryTracker('STP Calculator', savedInputs, savedResults, result.totalPortfolioValue, { calculatorId: 'stp', labels: savedLabels });
 
     const suggestedName = `STP — ${fmtINR(initialAmount)} × ${durationMonths}M`;
 
@@ -88,9 +111,11 @@ export default function STPCalculator() {
         const calcId = `stp-${Date.now()}`;
         addSaved({
             id: calcId,
+            calculatorId: 'stp',
             calculatorType: 'STP Calculator',
-            inputValues: { initialAmount, transferAmount, sourceRate, targetRate, durationMonths, stpType, name: customName },
-            resultValues: { primary: result.totalPortfolioValue, label: 'Total Portfolio', invested: initialAmount, returns: result.totalPortfolioValue - initialAmount },
+            labels: savedLabels,
+            inputValues: { ...savedInputs, name: customName },
+            resultValues: savedResults,
             timestamp: Date.now(),
         });
         addProfile({
@@ -147,7 +172,8 @@ export default function STPCalculator() {
                 { label: 'Source Fund Return', value: `${sourceRate}% p.a.` },
                 { label: 'Target Fund Return', value: `${targetRate}% p.a.` },
                 { label: 'Duration', value: `${durationMonths} months` },
-                { label: 'STP Type', value: stpType.charAt(0).toUpperCase() + stpType.slice(1) },
+                { label: 'STP Type', value: stpType === 'capital' ? 'Growth only' : 'Fixed' },
+                { label: 'Exit Load', value: exitLoadPercent > 0 ? `${exitLoadPercent}% on transfers in the first 12 months` : 'None' },
             ],
             results: [
                 { label: 'Total Portfolio Value', value: `INR ${result.totalPortfolioValue.toLocaleString('en-IN')}` },
@@ -216,8 +242,7 @@ export default function STPCalculator() {
 
     const tabConfig = [
         { key: 'fixed' as const, label: t('stp.fixed', 'Fixed'), icon: Landmark },
-        { key: 'capital' as const, label: t('stp.capitalAppreciation', 'Capital'), icon: TrendingUp },
-        { key: 'flex' as const, label: t('stp.flex', 'Flex'), icon: Zap },
+        { key: 'capital' as const, label: t('stp.capitalAppreciation'), icon: TrendingUp },
     ];
 
     const freqConfig = [
@@ -231,7 +256,7 @@ export default function STPCalculator() {
             {/* Header */}
             <div className="sticky top-0 z-20 bg-background/80 backdrop-blur-xl px-4 pt-14 pb-3 border-b border-border">
                 <div className="flex items-center gap-3">
-                    <button onClick={() => navigate(-1)} className="p-2 rounded-xl bg-card border border-border hover:bg-muted transition-all">
+                    <button onClick={() => navigate(-1)} aria-label={t('common.back')} className="p-2 rounded-xl bg-card border border-border hover:bg-muted transition-all">
                         <ArrowLeft size={18} className="text-muted-foreground" />
                     </button>
                     <div>
@@ -264,7 +289,6 @@ export default function STPCalculator() {
                     <p className="text-[11px] text-brand-blue font-medium leading-relaxed">
                         {stpType === 'fixed' && t('stp.fixedDesc', 'Transfers a fixed amount at every interval from source to target fund.')}
                         {stpType === 'capital' && t('stp.capitalDesc', 'Transfers only the capital appreciation (interest earned) from source fund.')}
-                        {stpType === 'flex' && t('stp.flexDesc', 'Adjusts transfer amount based on market conditions — transfers more when markets dip.')}
                     </p>
                 </div>
 
@@ -288,28 +312,6 @@ export default function STPCalculator() {
                             max={initialAmount}
                             prefix="₹"
                         />
-                    )}
-
-                    {stpType === 'flex' && (
-                        <>
-                            <NumberInput
-                                label={t('stp.flexBaseAmount', 'Base Transfer Amount')}
-                                value={flexBaseAmount}
-                                onChange={setFlexBaseAmount}
-                                min={500}
-                                max={initialAmount}
-                                prefix="₹"
-                            />
-                            <NumberInput
-                                label={t('stp.flexMultiplier', 'Dip Multiplier')}
-                                value={flexMultiplier}
-                                onChange={setFlexMultiplier}
-                                min={1}
-                                max={5}
-                                suffix="x"
-                                step={0.1}
-                            />
-                        </>
                     )}
 
                     {stpType === 'capital' && (
@@ -382,6 +384,7 @@ export default function STPCalculator() {
                             max={5}
                             suffix="%"
                             step={0.1}
+                            helperText={t('stp.exitLoadHelp')}
                         />
                         <NumberInput
                             label={t('stp.taxSlab', 'Tax Slab')}
@@ -395,7 +398,7 @@ export default function STPCalculator() {
                     </div>
                     {/* Start Date for Live Tracking */}
                     <DateInput
-                        label={t('stp.startDate', 'STP Start Date (for tracking)')}
+                        label={t('stp.startDate')}
                         value={planStartDate}
                         onChange={setPlanStartDate}
                     />
@@ -406,14 +409,14 @@ export default function STPCalculator() {
                     {!saved ? (
                         <button onClick={() => setShowNameDialog(true)}
                             className="flex-1 flex items-center justify-center gap-2 py-3.5 rounded-2xl bg-brand-blue/10 border border-brand-blue/20 text-brand-blue font-bold text-xs transition-all active:scale-95">
-                            <Save size={16} /> {t('stp.saveToMyLoans', 'Save to My Loans')}
+                            <Save size={16} /> {t('stp.savePlan')}
                         </button>
                     ) : (
                         <>
                             <div className="flex-1 flex items-center justify-center gap-2 py-3.5 rounded-2xl bg-brand-green/10 border border-brand-green/20 text-brand-green font-bold text-xs">
                                 <Check size={16} /> {t('common.saved', 'Saved')}
                             </div>
-                            <button onClick={handleRemove}
+                            <button onClick={handleRemove} aria-label={t('saved.remove')}
                                 className="px-4 py-3.5 rounded-2xl bg-red-500/10 border border-red-500/20 text-red-500 font-bold text-xs transition-all active:scale-95">
                                 <Trash2 size={16} />
                             </button>
@@ -446,7 +449,10 @@ export default function STPCalculator() {
                             <AlertTriangle size={16} className="text-amber-500 flex-shrink-0 mt-0.5" />
                             <div>
                                 <p className="text-[11px] font-black text-amber-600 dark:text-amber-400">
-                                    {t('stp.exhaustedHeadline', 'Source fund exhausted in month {{month}}', { month: result.exhaustionMonth })}
+                                    {/* Named by the transfer, with its month: weekly transfer 31 is in about month 7. */}
+                                    {frequency === 'monthly'
+                                        ? t('stp.exhaustedHeadline', { month: result.exhaustionMonth })
+                                        : t('stp.exhaustedHeadlineTransfer', { transfer: result.exhaustionTransfer, month: result.exhaustionMonth })}
                                 </p>
                                 <p className="text-[10px] text-amber-600 dark:text-amber-400 leading-snug mt-0.5">
                                     {t('stp.exhaustedHelp', 'Reduce transfer amount or shorten the STP duration to preserve source fund.')}
@@ -505,7 +511,7 @@ export default function STPCalculator() {
                         <p className={`text-xs font-bold ${stpBetter ? 'text-brand-green' : 'text-amber-500'}`}>
                             {stpBetter
                                 ? t('stp.stpWins', 'STP outperforms by {{amount}}', { amount: fmtINR(Math.abs(stpAdvantage)) })
-                                : t('stp.lumpsumWins', 'Lumpsum leads by {{amount}} — but STP reduces risk', { amount: fmtINR(Math.abs(stpAdvantage)) })
+                                : t('stp.lumpsumWins', { amount: fmtINR(Math.abs(stpAdvantage)) })
                             }
                         </p>
                     </div>
@@ -678,13 +684,13 @@ export default function STPCalculator() {
                                         {/* Pagination */}
                                         {result.schedule.length > 12 && (
                                             <div className="bg-muted px-3 py-2.5 flex justify-between items-center border-t border-border">
-                                                <button disabled={page === 1} onClick={() => setPage(p => p - 1)} className="p-1.5 rounded bg-background border border-border disabled:opacity-50 text-foreground transition-opacity">
+                                                <button disabled={page === 1} onClick={() => setPage(p => p - 1)} aria-label={t('common.previousPage')} className="p-1.5 rounded bg-background border border-border disabled:opacity-50 text-foreground transition-opacity">
                                                     <ChevronLeft size={14} />
                                                 </button>
                                                 <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider">
                                                     {t('stp.pageOf', 'Page {{current}} of {{total}}', { current: page, total: Math.ceil(result.schedule.length / 12) })}
                                                 </p>
-                                                <button disabled={page === Math.ceil(result.schedule.length / 12)} onClick={() => setPage(p => p + 1)} className="p-1.5 rounded bg-background border border-border disabled:opacity-50 text-foreground transition-opacity">
+                                                <button disabled={page === Math.ceil(result.schedule.length / 12)} onClick={() => setPage(p => p + 1)} aria-label={t('common.nextPage')} className="p-1.5 rounded bg-background border border-border disabled:opacity-50 text-foreground transition-opacity">
                                                     <ChevronRight size={14} />
                                                 </button>
                                             </div>

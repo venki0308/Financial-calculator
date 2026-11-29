@@ -13,7 +13,7 @@ import NumberInput from '../components/NumberInput';
 import TrackerStartCard, { TrackerFullSection } from '../components/TrackerStartCard';
 import LiveStatusCard from '../components/LiveStatusCard';
 import DisclaimerComponent from '../components/DisclaimerComponent';
-import { toLocalDateStr, todayStr, parseLocalDate } from '../utils/dateUtils';
+import { todayStr, parseLocalDate } from '../utils/dateUtils';
 import { formatDateUI } from '../utils/uiLocale';
 
 import SmartInsight from '../components/SmartInsight';
@@ -23,10 +23,9 @@ import { calculateFD, formatINR } from '../utils/calculations';
 import { calculateFdStatus, type FdStatusInput } from '../utils/investmentStatusEngine';
 import { useCalculatorStore } from '../store/useCalculatorStore';
 import { exportToPDF, exportToExcel, ExportConfig } from '../utils/exportReport';
-import { triggerCalcNotification } from '../services/calcNotifications';
 import { useAppColors } from '../theme/useAppColors';
 import { lightColors } from '../theme/colors';
-import { useHistoryTracker } from '../hooks/useHistoryTracker';
+import { useSavedPrefill, savedNumber } from '../hooks/useSavedPrefill';
 
 ChartJS.register(ArcElement, Tooltip, Legend, CategoryScale, LinearScale, BarElement, PointElement, LineElement, Title);
 
@@ -34,10 +33,22 @@ export default function FDCalculator() {
     const { t } = useTranslation();
     useTrackCalculator();
     const navigate = useNavigate();
-    const { addSaved, removeSaved, savedCalculations } = useCalculatorStore();
+    const { addSaved, removeSaved, savedCalculations, addHistory } = useCalculatorStore();
     const [principal, setPrincipal] = useState(100000);
     const [rate, setRate] = useState(6.5);
-    const [years, setYears] = useState(5);
+    // Tenure in years or in months (an FD is often for 6, 15 or 18 months): 1 month to 20 years.
+    const [tenureUnit, setTenureUnit] = useState<'years' | 'months'>('years');
+    const [tenureValue, setTenureValue] = useState(5);
+    const tenureMonths = tenureUnit === 'years' ? tenureValue * 12 : tenureValue;
+    const years = tenureMonths / 12;
+    const periodText = tenureUnit === 'years'
+        ? `${tenureValue} ${t('common.years', 'years')}`
+        : `${tenureValue} ${t('common.months', 'months')}`;
+    const changeTenureUnit = (u: 'years' | 'months') => {
+        if (u === tenureUnit) return;
+        setTenureValue(u === 'months' ? Math.min(240, Math.round(tenureMonths)) : Math.min(20, Math.max(1, Math.round(tenureMonths / 12))));
+        setTenureUnit(u);
+    };
     const [compounding, setCompounding] = useState<number>(4);
     const [inflation, setInflation] = useState(5); // RBI FY 2025-26 CPI ~4.8%
     const [isSeniorCitizen, setIsSeniorCitizen] = useState(false);
@@ -58,25 +69,26 @@ export default function FDCalculator() {
         return calculateFdStatus({
             principal,
             annualRate: effectiveRate,
-            tenureMonths: years * 12,
+            tenureMonths,
             startDate: fdStartDate,
             compoundingFreq: compounding,
         });
-    }, [fdStartDate, principal, effectiveRate, years, compounding]);
+    }, [fdStartDate, principal, effectiveRate, tenureMonths, compounding]);
 
     const result = useMemo(() => calculateFD(principal, effectiveRate, years, compounding), [principal, effectiveRate, years, compounding]);
-    useHistoryTracker('FD Calculator', { principal, rate, years, compounding }, { interest: result.interest }, result.amount);
 
-    // TDS Calculation: 10% TDS if annual interest exceeds threshold
+    // TDS (Income-tax Act 2025, s.393(1) Table Sl. No. 5(ii), from 1 Apr 2026; was s.194A): a bank deducts
+    // TDS on the ENTIRE interest once the interest it credits in the tax year is above ₹50,000 (₹1,00,000
+    // for a senior citizen), at the rate in force (10%). A deposit shorter than a year counts all its
+    // interest in one year. The limit counts all deposits with the same bank; here only this one is known.
     const tdsInfo = useMemo(() => {
-        const annualInterest = result.interest / years;
-        const threshold = isSeniorCitizen ? 100000 : 50000; // Sec 194A FY 2026-27: Rs 1L for seniors, Rs 50K for others
+        const annualInterest = result.interest / Math.max(1, years);
+        const threshold = isSeniorCitizen ? 100000 : 50000;
         const isTdsApplicable = annualInterest > threshold;
         const annualTds = isTdsApplicable ? Math.round(annualInterest * 0.1) : 0;
-        const totalTds = annualTds * years;
+        const totalTds = Math.round(annualTds * Math.max(1, years));
         const netInterest = result.interest - totalTds;
-        const form15 = isSeniorCitizen ? '15H' : '15G';
-        return { annualInterest: Math.round(annualInterest), threshold, isTdsApplicable, annualTds, totalTds, netInterest, form15 };
+        return { annualInterest: Math.round(annualInterest), threshold, isTdsApplicable, annualTds, totalTds, netInterest };
     }, [result, years, isSeniorCitizen]);
 
     // Removed automatic notification trigger
@@ -96,22 +108,28 @@ export default function FDCalculator() {
     }, [principal, rate, years, isSeniorCitizen]);
 
     // Year-wise growth
+    // One row per year; a tenure that is not whole years ends with a row at maturity (e.g. "18 months").
     const yearWise = useMemo(() => {
-        const data = [];
-        for (let y = 1; y <= years; y++) {
-            const mat = principal * Math.pow(1 + effectiveRate / (100 * compounding), y * compounding);
-            data.push({ year: y, value: Math.round(mat), interest: Math.round(mat - principal) });
+        const data: { year: number; months: number; value: number; interest: number }[] = [];
+        for (let y = 1; y <= Math.ceil(tenureMonths / 12); y++) {
+            const m = Math.min(12 * y, tenureMonths);
+            const mat = principal * Math.pow(1 + effectiveRate / (100 * compounding), (m / 12) * compounding);
+            data.push({ year: y, months: m, value: Math.round(mat), interest: Math.round(mat - principal) });
         }
         return data;
-    }, [principal, rate, years, compounding, isSeniorCitizen]);
+    }, [principal, effectiveRate, tenureMonths, compounding]);
+    const rowLabel = (r: { year: number; months: number }) => (r.months % 12 === 0 ? `Year ${r.year}` : `${r.months} months`);
 
-    // Inflation-adjusted return
+    // Inflation-adjusted return. Both "total" figures are for the whole tenure; the yearly real return is
+    // (1 + the yield a year after compounding) / (1 + inflation) − 1.
     const inflationAdj = useMemo(() => {
         const realValue = result.amount / Math.pow(1 + inflation / 100, years);
         const nominalReturn = ((result.amount / principal) - 1) * 100;
-        const realReturn = ((realValue / principal) - 1) * 100; // accurate: deflated maturity vs principal
-        return { inflation, nominalReturn: nominalReturn.toFixed(1), realReturn: realReturn.toFixed(1), realValue: Math.round(realValue) };
-    }, [result, principal, years, inflation]);
+        const realReturn = ((realValue / principal) - 1) * 100; // deflated maturity vs principal, whole tenure
+        const yieldPa = Math.pow(1 + effectiveRate / (100 * compounding), compounding) - 1;
+        const realPa = ((1 + yieldPa) / (1 + inflation / 100) - 1) * 100;
+        return { inflation, nominalReturn: nominalReturn.toFixed(1), realReturn: realReturn.toFixed(1), realValue: Math.round(realValue), realPa: realPa.toFixed(1) };
+    }, [result, principal, years, inflation, effectiveRate, compounding]);
 
     const chartData = {
         labels: [t('fd.invested'), t('fd.interestEarned')],
@@ -127,19 +145,50 @@ export default function FDCalculator() {
         ]
     }), [yearWise, principal, c.chartPrincipal, c.chartInterest]);
 
+    // Every input, with the compounding as the mode: what history and Save store, and what reopening a saved
+    // item (?saved=<id>) puts back. Saves before 29 Nov 2026 stored { principal, rate, years, compounding }.
+    const MODE_BY_FREQ: Record<number, string> = { 4: 'quarterly', 12: 'monthly', 1: 'yearly' };
+    const savedInputs = useMemo<Record<string, unknown>>(() => ({
+        mode: MODE_BY_FREQ[compounding] ?? 'quarterly', principal, rate, tenure: tenureValue, tenureUnit, inflation, senior: isSeniorCitizen,
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    }), [compounding, principal, rate, tenureValue, tenureUnit, inflation, isSeniorCitizen]);
+    const savedLabels = useMemo(() => ({
+        principal: 'fd.depositAmount', rate: 'fd.interestRate', tenure: tenureUnit === 'months' ? 'fd.tenureMonths' : 'fd.tenure',
+        inflation: 'fd.assumedInflation', senior: 'fd.seniorCitizen', primary: 'fd.maturityAmount', interest: 'fd.interest',
+    }), [tenureUnit]);
+    const savedResults = useMemo(() => ({ primary: result.amount, interest: result.interest }), [result]);
+
+    useSavedPrefill('fd', (v) => {
+        const freq = v.mode === 'monthly' ? 12 : v.mode === 'yearly' ? 1 : v.mode === 'quarterly' ? 4 : savedNumber(v.compounding, 4);
+        setCompounding([1, 4, 12].includes(freq) ? freq : 4);
+        setPrincipal(savedNumber(v.principal, principal));
+        setRate(savedNumber(v.rate, rate));
+        if (v.tenureUnit === 'months' || v.tenureUnit === 'years') { setTenureUnit(v.tenureUnit); setTenureValue(savedNumber(v.tenure, tenureValue)); }
+        else if (typeof v.years === 'number') {
+            // older saves: whole years, or a fraction of a year written as years
+            if (Number.isInteger(v.years)) { setTenureUnit('years'); setTenureValue(v.years); }
+            else { setTenureUnit('months'); setTenureValue(Math.max(1, Math.round(v.years * 12))); }
+        }
+        if (typeof v.inflation === 'number') setInflation(v.inflation);
+        if (typeof v.senior === 'boolean') setIsSeniorCitizen(v.senior);
+        setSaved(false);
+    });
+
+    useEffect(() => {
+        if (!(result.amount > 0)) return;
+        const timer = setTimeout(() => {
+            addHistory({ id: 'FD_Calculator_hist', calculatorId: 'fd', calculatorType: 'FD Calculator', inputValues: savedInputs, labels: savedLabels, resultValues: savedResults, timestamp: Date.now() });
+        }, 800);
+        return () => clearTimeout(timer);
+    }, [savedInputs, savedLabels, savedResults, addHistory]);
+
+    // Saving a calculation is not an FD the user holds, so no maturity reminder is scheduled here (the old
+    // "FD Matures in 7 Days" bell gave a date 5 years away, in English, the moment Save was tapped).
     const handleSave = () => {
         const calcId = `FD-${Date.now()}`;
-        addSaved({ id: calcId, calculatorType: 'FD Calculator', inputValues: { principal, rate, years, compounding }, resultValues: { primary: result.amount, ...result }, timestamp: Date.now() });
+        addSaved({ id: calcId, calculatorId: 'fd', calculatorType: 'FD Calculator', inputValues: savedInputs, labels: savedLabels, resultValues: savedResults, timestamp: Date.now() });
         setSaved(true);
         setLastSavedId(calcId);
-        triggerCalcNotification({
-            type: 'fd_maturity',
-            metadata: {
-                amount: result.amount,
-                rate: rate,
-                date: toLocalDateStr(new Date(Date.now() + years * 31536000000))
-            }
-        });
     };
 
     const handleRemove = () => {
@@ -151,8 +200,8 @@ export default function FDCalculator() {
     };
 
     const isAlreadySaved = useMemo(() => {
-        return savedCalculations.some(s => s.calculatorType === 'FD Calculator' && JSON.stringify(s.inputValues) === JSON.stringify({ principal, rate, years, compounding }));
-    }, [savedCalculations, principal, rate, years, compounding]);
+        return savedCalculations.some(s => (s.calculatorId === 'fd' || s.calculatorType === 'FD Calculator') && JSON.stringify(s.inputValues) === JSON.stringify(savedInputs));
+    }, [savedCalculations, savedInputs]);
 
     // PDF: English labels — jsPDF Helvetica doesn't support Indian scripts
     const handleDownloadPDF = async () => {
@@ -164,7 +213,7 @@ export default function FDCalculator() {
             inputs: [
                 { label: 'Deposit Amount', value: `INR ${principal.toLocaleString('en-IN')}` },
                 { label: 'Interest Rate', value: `${effectiveRate}% p.a.` },
-                { label: 'Tenure', value: `${years} Years` },
+                { label: 'Tenure', value: tenureUnit === 'years' ? `${tenureValue} Years` : `${tenureValue} Months` },
                 { label: 'Compounding Frequency', value: compLabel },
                 { label: 'Senior Citizen (60+)', value: isSeniorCitizen ? 'Yes' : 'No' },
                 { label: 'Assumed Inflation', value: `${inflation}% p.a.` },
@@ -178,7 +227,8 @@ export default function FDCalculator() {
                     { label: 'Net Interest After TDS', value: `INR ${tdsInfo.netInterest.toLocaleString('en-IN')}` },
                 ] : []),
                 { label: 'Inflation-Adjusted Value', value: `INR ${Math.round(inflationAdj.realValue).toLocaleString('en-IN')}` },
-                { label: 'Real Return Rate', value: `${inflationAdj.realReturn}%` },
+                { label: `Total Real Return (${tenureUnit === 'years' ? `${tenureValue} years` : `${tenureValue} months`})`, value: `${inflationAdj.realReturn}%` },
+                { label: 'Real Return a Year', value: `${inflationAdj.realPa}%` },
             ],
             chart: {
                 type: 'pie',
@@ -189,8 +239,8 @@ export default function FDCalculator() {
             },
             projectionTitle: 'Year-Wise FD Growth',
             projectionColumns: ['Year', 'Opening Balance', 'Interest Earned', 'Closing Balance'],
-            projectionRows: yearWise.map((r: any) => [
-                `Year ${r.year}`,
+            projectionRows: yearWise.map((r) => [
+                rowLabel(r),
                 `INR ${Math.round(r.value - r.interest).toLocaleString('en-IN')}`,
                 `INR ${Math.round(r.interest).toLocaleString('en-IN')}`,
                 `INR ${Math.round(r.value).toLocaleString('en-IN')}`,
@@ -224,7 +274,7 @@ export default function FDCalculator() {
             inputs: [
                 { label: 'Deposit Amount', value: `INR ${principal.toLocaleString('en-IN')}` },
                 { label: 'Interest Rate', value: `${effectiveRate}% p.a.` },
-                { label: 'Tenure', value: `${years} Years` },
+                { label: 'Tenure', value: tenureUnit === 'years' ? `${tenureValue} Years` : `${tenureValue} Months` },
                 { label: 'Compounding Frequency', value: compLabel },
             ],
             results: [
@@ -233,7 +283,7 @@ export default function FDCalculator() {
             ],
             projectionTitle: 'Year-Wise FD Growth',
             projectionColumns: ['Year', 'Opening Balance', 'Interest Earned', 'Closing Balance'],
-            projectionRows: yearWise.map((r: any) => [r.year, Math.round(r.value - r.interest), Math.round(r.interest), Math.round(r.value)]),
+            projectionRows: yearWise.map((r) => [rowLabel(r), Math.round(r.value - r.interest), Math.round(r.interest), Math.round(r.value)]),
             additionalTables: [
                 ...(fdStatus ? [{
                     title: `Live Status (${new Date().toLocaleDateString('en-IN')})`,
@@ -254,7 +304,7 @@ export default function FDCalculator() {
     };
 
     const handleShare = async () => {
-        const text = `🏦 ${t('fd.myFdInvestment')}\n\n💰 ${t('fd.deposit')}: ${formatINR(principal)}\n📈 ${t('fd.rate')}: ${rate}%\n📅 ${t('fd.tenure')}: ${years} ${t('fd.years')}\n\n✅ ${t('fd.maturity')}: ${formatINR(result.amount)}\n💵 ${t('fd.interest')}: ${formatINR(result.interest)}\n📉 ${t('fd.afterInflation')}: ${formatINR(inflationAdj.realValue)}\n\nCalculated with FinCalix 🧮`;
+        const text = `🏦 ${t('fd.myFdInvestment')}\n\n💰 ${t('fd.deposit')}: ${formatINR(principal)}\n📈 ${t('fd.rate')}: ${rate}%\n📅 ${t('fd.tenureShort')}: ${periodText}\n\n✅ ${t('fd.maturity')}: ${formatINR(result.amount)}\n💵 ${t('fd.interest')}: ${formatINR(result.interest)}\n📉 ${t('fd.afterInflation')}: ${formatINR(inflationAdj.realValue)}\n\nCalculated with FinCalix 🧮`;
         await nativeShare('FD Calculation – FinCalix', text);
     };
 
@@ -262,7 +312,7 @@ export default function FDCalculator() {
         <div className="min-h-dvh bg-background animate-fade-in">
             <div className="sticky top-0 z-10 bg-background  px-4 pt-14 pb-3 border-b border-border">
                 <div className="flex items-center gap-3">
-                    <button onClick={() => navigate(-1)} className="p-2 rounded-xl bg-card border border-border"><ArrowLeft size={18} className="text-muted-foreground" /></button>
+                    <button onClick={() => navigate(-1)} aria-label={t('common.back')} className="p-2 rounded-xl bg-card border border-border"><ArrowLeft size={18} className="text-muted-foreground" /></button>
                     <div><h1 className="text-lg font-bold text-foreground">{t('fd.fdCalculator')}</h1><p className="text-muted-foreground text-xs">{t('fd.fixedDepositReturns')}</p></div>
                 </div>
             </div>
@@ -270,7 +320,8 @@ export default function FDCalculator() {
             <DisclaimerComponent module="fd" />
 
             <div className="px-4 pb-28 pt-4 space-y-5">
-                {/* Compounding Tabs */}
+                {/* Compounding Tabs: how often interest is added to the deposit (not a payout) */}
+                <p className="text-xs font-medium text-muted-foreground -mb-3">{t('fd.compoundingHeading')}</p>
                 <div className="flex rounded-2xl bg-card border border-border p-1">
                     {([{ label: t('fd.quarterly'), val: 4 }, { label: t('fd.monthly'), val: 12 }, { label: t('fd.yearly'), val: 1 }] as any[]).map((opt: any) => (
                         <button key={opt.val} onClick={() => setCompounding(opt.val)}
@@ -288,12 +339,24 @@ export default function FDCalculator() {
                             <span className="text-xs font-medium text-foreground">{t('fd.seniorCitizen')}</span>
                             <p className="text-[10px] text-muted-foreground">{t('fd.seniorCitizenExtraRate')}</p>
                         </div>
-                        <button onClick={() => setIsSeniorCitizen(!isSeniorCitizen)}
+                        <button onClick={() => setIsSeniorCitizen(!isSeniorCitizen)} role="switch" aria-checked={isSeniorCitizen} aria-label={t('fd.seniorCitizen')}
                             className={`w-12 h-6 rounded-full transition-all relative ${isSeniorCitizen ? 'bg-emerald-500' : 'bg-slate-300 dark:bg-slate-600'}`}>
                             <span className={`absolute top-0.5 w-5 h-5 rounded-full bg-white shadow transition-all ${isSeniorCitizen ? 'left-[26px]' : 'left-0.5'}`} />
                         </button>
                     </div>
-                    <NumberInput label={t('fd.tenure')} value={years} onChange={setYears} min={1} max={20} suffix={` ${t('common.years', 'years')}`} />
+                    <div className="space-y-2">
+                        <div className="flex rounded-xl bg-card border border-border p-1" role="group" aria-label={t('fd.tenureShort')}>
+                            {(['years', 'months'] as const).map((u) => (
+                                <button key={u} onClick={() => changeTenureUnit(u)} aria-pressed={tenureUnit === u}
+                                    className={`flex-1 py-2 rounded-lg text-xs font-bold ${tenureUnit === u ? 'bg-brand-purple text-white' : 'text-muted-foreground'}`}>
+                                    {u === 'years' ? t('fd.years') : t('fd.monthsUnit')}
+                                </button>
+                            ))}
+                        </div>
+                        {tenureUnit === 'years'
+                            ? <NumberInput key="years" label={t('fd.tenure')} value={tenureValue} onChange={setTenureValue} min={1} max={20} suffix={` ${t('common.years', 'years')}`} />
+                            : <NumberInput key="months" label={t('fd.tenureMonths')} value={tenureValue} onChange={setTenureValue} min={1} max={240} suffix={` ${t('common.months', 'months')}`} />}
+                    </div>
                     {/* ── Already investing? (entry to the live tracker) ── */}
                     <TrackerStartCard
                         kind="investment"
@@ -338,13 +401,13 @@ export default function FDCalculator() {
                         </p>
                         {tdsInfo.isTdsApplicable ? (
                             <div className="space-y-1">
-                                <p className="text-xs text-foreground">{t('fd.annualInterestExceeds', { amount: formatINR(tdsInfo.annualInterest), threshold: `₹${(tdsInfo.threshold / 1000).toFixed(0)}K` })}</p>
+                                <p className="text-xs text-foreground">{t('fd.annualInterestExceeds', { amount: formatINR(tdsInfo.annualInterest), threshold: formatINR(tdsInfo.threshold) })}</p>
                                 <p className="text-xs text-amber-800 dark:text-amber-400 font-bold">{t('fd.tdsAtTenPercent')}: {formatINR(tdsInfo.annualTds)}/{t('fd.yr')} · {t('fd.total')}: {formatINR(tdsInfo.totalTds)}</p>
                                 <p className="text-xs text-foreground font-medium">{t('fd.netInterestAfterTds')}: {formatINR(tdsInfo.netInterest)}</p>
-                                <p className="text-[10px] text-muted-foreground mt-1">{t('fd.submitFormToAvoidTds', { form: tdsInfo.form15 })}</p>
+                                <p className="text-[10px] text-muted-foreground mt-1">{t('fd.submitFormToAvoidTds')}</p>
                             </div>
                         ) : (
-                            <p className="text-xs text-emerald-800 dark:text-emerald-400">{t('fd.noTds', { annualInterest: `₹${tdsInfo.annualInterest.toLocaleString('en-IN')}`, threshold: `₹${(tdsInfo.threshold / 1000).toFixed(0)}K` })}</p>
+                            <p className="text-xs text-emerald-800 dark:text-emerald-400">{t('fd.noTds', { annualInterest: formatINR(tdsInfo.annualInterest), threshold: formatINR(tdsInfo.threshold) })}</p>
                         )}
                     </div>
 
@@ -359,7 +422,7 @@ export default function FDCalculator() {
                             <div className="flex-1 py-3 rounded-2xl text-sm font-bold flex items-center justify-center gap-2 bg-emerald-500/10 text-emerald-500 border border-emerald-500/20">
                                 <Check size={16} /> {t('common.saved')}
                             </div>
-                            <button onClick={handleRemove}
+                            <button onClick={handleRemove} aria-label={t('common.remove')}
                                 className="px-4 py-3 rounded-2xl text-sm font-bold flex items-center justify-center gap-2 bg-red-500/10 text-red-500 border border-red-500/20 transition-all active:scale-95">
                                 <Trash2 size={16} />
                             </button>
@@ -380,8 +443,9 @@ export default function FDCalculator() {
                             <h3 className="text-foreground font-bold text-xs">{t('fd.inflationAdjustedReturn')}</h3>
                             <p className="text-muted-foreground text-[11px] mt-1">{t('fd.afterAccountingForInflation', { inflation })}</p>
                             <div className="grid grid-cols-2 gap-2 mt-2">
-                                <div><p className="text-muted-foreground text-[9px] uppercase font-bold">{t('fd.nominalReturn')}</p><p className="text-foreground font-bold text-xs">{inflationAdj.nominalReturn}%</p></div>
-                                <div><p className="text-muted-foreground text-[9px] uppercase font-bold">{t('fd.realReturn')}</p><p className={`font-bold text-xs ${Number(inflationAdj.realReturn) > 0 ? 'text-brand-green' : 'text-red-400'}`}>{inflationAdj.realReturn}%</p></div>
+                                <div><p className="text-muted-foreground text-[9px] uppercase font-bold">{t('fd.totalGrowthIn', { period: periodText })}</p><p className="text-foreground font-bold text-xs">{inflationAdj.nominalReturn}%</p></div>
+                                <div><p className="text-muted-foreground text-[9px] uppercase font-bold">{t('fd.totalGrowthAfterInflation')}</p><p className={`font-bold text-xs ${Number(inflationAdj.realReturn) > 0 ? 'text-brand-green' : 'text-red-400'}`}>{inflationAdj.realReturn}%</p></div>
+                                <div className="col-span-2"><p className="text-muted-foreground text-[9px] uppercase font-bold">{t('fd.realReturnPerYear')}</p><p className={`font-bold text-xs ${Number(inflationAdj.realPa) > 0 ? 'text-brand-green' : 'text-red-400'}`}>{inflationAdj.realPa}%</p></div>
                                 <div className="col-span-2"><p className="text-muted-foreground text-[9px] uppercase font-bold">{t('fd.realValueToday')}</p><p className="text-amber-400 font-bold text-sm">{formatINR(inflationAdj.realValue)}</p></div>
                             </div>
                         </div>
@@ -439,14 +503,16 @@ export default function FDCalculator() {
                     sliders={[
                         { key: 'principal', label: t('fd.depositAmount'), min: 10000, max: 5000000, step: 10000, prefix: '₹' },
                         { key: 'rate', label: t('fd.interestRateShort'), min: 3, max: 12, step: 0.25, suffix: '%' },
-                        { key: 'years', label: t('fd.tenureShort'), min: 1, max: 20, step: 1, suffix: ` ${t('si.yrs', 'yrs')}` },
+                        tenureUnit === 'years'
+                            ? { key: 'tenure', label: t('fd.tenureShort'), min: 1, max: 20, step: 1, suffix: ` ${t('si.yrs', 'yrs')}` }
+                            : { key: 'tenure', label: t('fd.tenureShort'), min: 1, max: 240, step: 1, suffix: ` ${t('rd.moAbbr', 'mo')}` },
                     ]}
-                    currentInputs={{ principal, rate, years }}
-                    calculateResult={(inputs) => Math.round(inputs.principal * Math.pow(1 + inputs.rate / (100 * compounding), inputs.years * compounding))}
+                    currentInputs={{ principal, rate, tenure: tenureValue }}
+                    calculateResult={(inputs) => Math.round(inputs.principal * Math.pow(1 + inputs.rate / (100 * compounding), (tenureUnit === 'years' ? inputs.tenure : inputs.tenure / 12) * compounding))}
                     resultLabel={t('fd.maturityAmount')}
                 />
 
-                <SmartInsight calculatorType="fd" inputs={{ principal, rate, years }} results={{ amount: result.amount, interest: result.interest }} />
+                <SmartInsight calculatorType="fd" inputs={{ principal, rate, years, compounding, inflation }} results={{ amount: result.amount, interest: result.interest }} />
 
                 {/* Export & Share */}
                 <div className="grid grid-cols-3 gap-3">
@@ -459,12 +525,12 @@ export default function FDCalculator() {
                 <ShareableCard
                     title={t('fd.myFdInvestment')}
                     highlight={formatINR(result.amount)}
-                    subtitle={`${years} ${t('fd.yearsAt')} ${rate}% ${compounding === 4 ? t('fd.quarterly') : compounding === 12 ? t('fd.monthly') : t('fd.yearly')} ${t('fd.compounding')}`}
+                    subtitle={`${periodText} · ${rate}% · ${compounding === 4 ? t('fd.quarterly') : compounding === 12 ? t('fd.monthly') : t('fd.yearly')} ${t('fd.compounding')}`}
                     details={[
                         { label: t('fd.deposit'), value: formatINR(principal) },
                         { label: t('fd.interest'), value: formatINR(result.interest) },
                         { label: t('fd.realValue'), value: formatINR(inflationAdj.realValue) },
-                        { label: t('fd.realReturn'), value: `${inflationAdj.realReturn}%` },
+                        { label: t('fd.realReturnPerYear'), value: `${inflationAdj.realPa}%` },
                     ]}
                     gradient="from-indigo-600 via-purple-500 to-pink-500"
                 />
@@ -474,9 +540,9 @@ export default function FDCalculator() {
                 {fdStatus && (
                     <LiveStatusCard
                         calculatorType="FD Calculator"
-                        profileData={{ principal, annualRate: effectiveRate, tenureMonths: years * 12, startDate: fdStartDate, compoundingFreq: compounding }}
+                        profileData={{ principal, annualRate: effectiveRate, tenureMonths, startDate: fdStartDate, compoundingFreq: compounding }}
                         title={t('liveStatus.liveFdStatus')}
-                        subtitle={`${years} ${t('fd.yearsAt')} ${effectiveRate}%`}
+                        subtitle={`${periodText} · ${effectiveRate}%`}
                         startDate={fdStartDate}
                         metrics={[
                             { label: t('fd.invested'), value: formatINR(principal) },
@@ -485,7 +551,7 @@ export default function FDCalculator() {
                         ]}
                         progressPercent={fdStatus.percentComplete}
                         progressLabel={t('liveStatus.tenureProgress', { percent: fdStatus.percentComplete.toFixed(1), done: fdStatus.daysInvested, total: fdStatus.daysInvested + fdStatus.daysRemaining })}
-                        insightText={fdStatus.daysRemaining > 0 ? t('liveStatus.fdPrematureInsight', { date: fdStatus.maturityDate }) : t('liveStatus.fdMaturedInsight', { value: formatINR(fdStatus.maturityValue) })}
+                        insightText={fdStatus.daysRemaining > 0 ? t('liveStatus.fdPrematureInsight', { date: formatDateUI(parseLocalDate(fdStatus.maturityDate), { day: 'numeric', month: 'short', year: 'numeric' }) }) : t('liveStatus.fdMaturedInsight', { value: formatINR(fdStatus.maturityValue) })}
                     />
                 )}
                 </TrackerFullSection>

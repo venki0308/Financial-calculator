@@ -20,9 +20,17 @@ import DisclaimerComponent from '../components/DisclaimerComponent';
 import { calculateFdStatus, type FdStatusInput } from '../utils/investmentStatusEngine';
 import { todayStr, parseLocalDate } from '../utils/dateUtils';
 import { formatDateUI } from '../utils/uiLocale';
-import { useHistoryTracker } from '../hooks/useHistoryTracker';
+import NumberInput from '../components/NumberInput';
+import { useSavedPrefill, savedNumber } from '../hooks/useSavedPrefill';
 
 const fmtINR = (v: number) => formatINR(Math.round(v));
+// NSTD Scheme 2019 para 4: at least ₹1,000 (multiples of ₹100), no upper limit.
+const MIN_DEPOSIT = 1000;
+const SAVED_LABELS: Record<string, string> = {
+    primary: 'potd.totalReceived', investment: 'potd.totalInvestment', years: 'potd.tenure',
+    userIncome: 'taxInput.totalAnnualIncome', inflation: 'potd.inflationRate',
+    maturity: 'potd.totalReceived', totalInterest: 'potd.totalInterest',
+};
 
 // Current Post Office TD Rates (Q1 FY 2026-27, April-June 2026)
 
@@ -32,7 +40,7 @@ export default function POTDCalculator() {
     const TD_RATES: Record<string, number> = { '1': ss.td1y, '2': ss.td2y, '3': ss.td3y, '5': ss.td5y }; // 5-year TD is eligible for 80C / Sec 123
     const { t } = useTranslation();
     const navigate = useNavigate();
-    const { addSaved, removeSaved } = useCalculatorStore();
+    const { addSaved, removeSaved, addHistory, savedCalculations } = useCalculatorStore();
 
 
     const [investment, setInvestment] = useState(100000);
@@ -86,19 +94,28 @@ export default function POTDCalculator() {
         const is5Year = years === '5';
         const eligible80C = is5Year ? Math.min(investment, 150000) : 0;
 
-        // Tax Engine
+        // Tax Engine. The interest is taxed every year in both regimes, at the person's marginal rate,
+        // worked out WITHOUT the 80C deduction: taking the deduction into the same sum made the tax on the
+        // interest negative, shown as ₹0, in the old regime.
         const taxImpact = calculateAssetTax({
             annualIncome: userIncome,
             regime: taxRegime,
             assetInterest: totalInterest / yr, // Approximating annual interest added to income
-            deduction80c: eligible80C
+            deduction80c: 0
         });
 
         const taxOnInterest = Math.max(0, taxImpact.taxPayableOnAsset) * yr;
-        const taxBenefit80C = taxImpact.taxSaved80C;
+        // 5-year TD (Income-tax Act 2025 Schedule XV, old regime only): the deposit lowers the tax of the
+        // year it is made. It is its own line, never added to what the Post Office pays.
+        const taxBenefit80C = taxRegime === 'old' && eligible80C > 0
+            ? Math.max(0, calculateAssetTax({ annualIncome: userIncome, regime: taxRegime, assetInterest: totalInterest / yr, deduction80c: eligible80C }).taxSaved80C)
+            : 0;
 
-        const postTaxMaturity = maturity - taxOnInterest + taxBenefit80C;
-        const postTaxCAGR = ((Math.pow(postTaxMaturity / investment, 1 / yr) - 1) * 100);
+        const postTaxMaturity = maturity - taxOnInterest;
+        // The interest is paid out every year (not reinvested), so the return after tax is a plain yearly
+        // figure: (interest − tax) ÷ deposit ÷ years. A compound "post-tax CAGR" looked lower than the
+        // yield even with no tax at all.
+        const postTaxCAGR = investment > 0 ? ((totalInterest - taxOnInterest) / investment / yr) * 100 : 0;
 
         // Inflation-adjusted real maturity
         const realPrincipalValue = investment / Math.pow(1 + inflation / 100, yr);
@@ -108,16 +125,16 @@ export default function POTDCalculator() {
         // Bank FD comparison (same tenure, quarterly compounding)
         const fdMaturity = investment * Math.pow(1 + fdRate / 400, 4 * yr);
         const fdInterest = fdMaturity - investment;
-        
+
         const fdTaxImpact = calculateAssetTax({
             annualIncome: userIncome,
             regime: taxRegime,
             assetInterest: fdInterest / yr,
-            deduction80c: eligible80C // Bank 5Y FD is also 80C eligible
+            deduction80c: 0 // the same 80C saving applies to a 5-year tax-saving FD: left out of both
         });
 
         const fdTaxOnInterest = Math.max(0, fdTaxImpact.taxPayableOnAsset) * yr;
-        const fdPostTaxMaturity = fdMaturity - fdTaxOnInterest + fdTaxImpact.taxSaved80C;
+        const fdPostTaxMaturity = fdMaturity - fdTaxOnInterest;
 
         return {
             maturity, totalInterest, effectiveYield, table, comparison,
@@ -127,7 +144,38 @@ export default function POTDCalculator() {
             cagr
         };
     }, [investment, years, rate, userIncome, taxRegime, inflation, fdRate, liveRates]);
-    useHistoryTracker('Post Office TD', { investment, years, rate }, { totalInterest: result.totalInterest }, result.maturity);
+    // Every input on the screen: what history and Save store, and what reopening a saved item puts back.
+    // Saves from before 29 Nov 2026 kept investment, years, rate, userIncome, taxRegime (the rate follows the tenure).
+    const savedInputs = useMemo<Record<string, unknown>>(() => ({
+        investment, years: Number(years), userIncome, taxRegime, inflation, fdRate, ...(potdStartDate ? { startDate: potdStartDate } : {}),
+    }), [investment, years, userIncome, taxRegime, inflation, fdRate, potdStartDate]);
+    const savedResults = { primary: result.maturity, maturity: result.maturity, totalInterest: result.totalInterest };
+
+    useSavedPrefill('potd', (v) => {
+        setInvestment(Math.max(MIN_DEPOSIT, savedNumber(v.investment, investment)));
+        const y = String(v.years);
+        if (y === '1' || y === '2' || y === '3' || y === '5') setYears(y);
+        setUserIncome(savedNumber(v.userIncome, userIncome));
+        if (v.taxRegime === 'old' || v.taxRegime === 'new') setTaxRegime(v.taxRegime);
+        setInflation(savedNumber(v.inflation, inflation));
+        setFdRate(savedNumber(v.fdRate, fdRate));
+        setPotdStartDate(typeof v.startDate === 'string' ? v.startDate : '');
+        setSaved(false);
+    });
+
+    useEffect(() => {
+        if (!(result.maturity > 0)) return;
+        const timer = setTimeout(() => addHistory({
+            id: 'Post_Office_TD_hist', calculatorId: 'potd', calculatorType: 'Post Office TD',
+            inputValues: savedInputs, resultValues: savedResults, labels: SAVED_LABELS, units: { inflation: 'pct', years: 'number' }, timestamp: Date.now(),
+        }), 800);
+        return () => clearTimeout(timer);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [savedInputs, result.maturity]);
+
+    const isAlreadySaved = useMemo(() => savedCalculations.some((s) =>
+        s.calculatorId === 'potd' && JSON.stringify(s.inputValues) === JSON.stringify(savedInputs),
+    ), [savedCalculations, savedInputs]);
 
 
     const riskConfig = DecisionEngine.getRiskConfig('POTD');
@@ -144,9 +192,9 @@ export default function POTDCalculator() {
         const calcId = crypto.randomUUID();
         addSaved({
             id: calcId,
-            calculatorType: t('potd.calculatorType'),
-            inputValues: { investment, years, rate, userIncome, taxRegime },
-            resultValues: { primary: result.maturity, totalInterest: result.totalInterest },
+            calculatorId: 'potd', calculatorType: 'Post Office TD',
+            inputValues: savedInputs,
+            resultValues: savedResults, labels: SAVED_LABELS, units: { inflation: 'pct', years: 'number' },
             timestamp: Date.now()
         });
         setSaved(true);
@@ -166,7 +214,7 @@ export default function POTDCalculator() {
         const dt = new Date();
         const tag = `${String(dt.getDate()).padStart(2,'0')}${String(dt.getMonth()+1).padStart(2,'0')}${dt.getFullYear()}`;
         await exportToPDF({
-            title: te('potd.exportReportTitle', `Post Office Time Deposit Report (${years}Y)`),
+            title: te('potd.exportReportTitle', `Post Office Time Deposit Report (${years}Y)`, { years }),
             inputs: [
                 { label: te('potd.investmentAmountLabel', 'Investment Amount'), value: `₹${Math.round(investment).toLocaleString('en-IN')}` },
                 { label: te('potd.tenureLabel', 'Tenure'), value: `${years} ${years === '1' ? 'Year' : 'Years'}` },
@@ -174,11 +222,13 @@ export default function POTDCalculator() {
                 { label: te('potd.sec80C123EligibleLabel', 'Sec 80C Eligible'), value: result.is5Year ? te('potd.yes5YearDeposit', 'Yes (5-Year Deposit)') : te('potd.no', 'No') },
             ],
             results: [
-                { label: te('potd.maturityAmountLabel', 'Maturity Amount'), value: `₹${Math.round(result.maturity).toLocaleString('en-IN')}` },
+                { label: te('potd.totalReceived', 'Total received (deposit + all interest)'), value: `₹${Math.round(result.maturity).toLocaleString('en-IN')}` },
                 { label: te('potd.totalInterestEarnedLabel', 'Total Interest Earned'), value: `₹${Math.round(result.totalInterest).toLocaleString('en-IN')}` },
                 { label: te('potd.effectiveAnnualYieldLabel', 'Effective Annual Yield'), value: `${result.effectiveYield.toFixed(2)}%` },
                 { label: te('potd.cagrLabel', 'CAGR'), value: `${result.cagr.toFixed(2)}%` },
-                { label: te('potd.postTaxMaturityLabel', 'Post-Tax Maturity'), value: `₹${Math.round(result.postTaxMaturity).toLocaleString('en-IN')}` },
+                { label: te('potd.estTaxOnInterest', 'Est. Tax on Interest'), value: `₹${Math.round(result.taxOnInterest).toLocaleString('en-IN')}` },
+                ...(result.taxBenefit80C > 0 ? [{ label: te('potd.upfrontSec80CTaxSaving', 'Tax saved in the first year (old regime)'), value: `₹${Math.round(result.taxBenefit80C).toLocaleString('en-IN')}` }] : []),
+                { label: te('potd.netPostTaxMaturity', 'Total received after tax'), value: `₹${Math.round(result.postTaxMaturity).toLocaleString('en-IN')}` },
             ],
             chart: {
                 type: 'pie',
@@ -197,7 +247,7 @@ export default function POTDCalculator() {
             ]),
             additionalTables: [
                 ...(potdStatus ? [{
-                    title: te('potd.liveStatusAsOf', `Live Status (as of ${new Date().toLocaleDateString('en-IN')})`),
+                    title: te('potd.liveStatusAsOf', `Live Status (as of ${new Date().toLocaleDateString('en-IN')})`, { date: new Date().toLocaleDateString('en-IN') }),
                     columns: [te('potd.metricCol', 'Metric'), te('potd.valueCol', 'Value')],
                     rows: [
                         [te('potd.daysInvested', 'Days Invested'), String(potdStatus.daysInvested)],
@@ -218,7 +268,7 @@ export default function POTDCalculator() {
         const dt = new Date();
         const tag = `${String(dt.getDate()).padStart(2,'0')}${String(dt.getMonth()+1).padStart(2,'0')}${dt.getFullYear()}`;
         await exportToExcel({
-            title: te('potd.exportReportTitle', `Post Office Time Deposit Report (${years}Y)`),
+            title: te('potd.exportReportTitle', `Post Office Time Deposit Report (${years}Y)`, { years }),
             inputs: [
                 { label: te('potd.investmentAmountLabel', 'Investment Amount'), value: `₹${Math.round(investment).toLocaleString('en-IN')}` },
                 { label: te('potd.tenureLabel', 'Tenure'), value: `${years} ${years === '1' ? 'Year' : 'Years'}` },
@@ -226,11 +276,13 @@ export default function POTDCalculator() {
                 { label: te('potd.sec80C123EligibleLabel', 'Sec 80C Eligible'), value: result.is5Year ? te('potd.yes5YearDeposit', 'Yes (5-Year Deposit)') : te('potd.no', 'No') },
             ],
             results: [
-                { label: te('potd.maturityAmountLabel', 'Maturity Amount'), value: `₹${Math.round(result.maturity).toLocaleString('en-IN')}` },
+                { label: te('potd.totalReceived', 'Total received (deposit + all interest)'), value: `₹${Math.round(result.maturity).toLocaleString('en-IN')}` },
                 { label: te('potd.totalInterestEarnedLabel', 'Total Interest Earned'), value: `₹${Math.round(result.totalInterest).toLocaleString('en-IN')}` },
                 { label: te('potd.effectiveAnnualYieldLabel', 'Effective Annual Yield'), value: `${result.effectiveYield.toFixed(2)}%` },
                 { label: te('potd.cagrLabel', 'CAGR'), value: `${result.cagr.toFixed(2)}%` },
-                { label: te('potd.postTaxMaturityLabel', 'Post-Tax Maturity'), value: `₹${Math.round(result.postTaxMaturity).toLocaleString('en-IN')}` },
+                { label: te('potd.estTaxOnInterest', 'Est. Tax on Interest'), value: `₹${Math.round(result.taxOnInterest).toLocaleString('en-IN')}` },
+                ...(result.taxBenefit80C > 0 ? [{ label: te('potd.upfrontSec80CTaxSaving', 'Tax saved in the first year (old regime)'), value: `₹${Math.round(result.taxBenefit80C).toLocaleString('en-IN')}` }] : []),
+                { label: te('potd.netPostTaxMaturity', 'Total received after tax'), value: `₹${Math.round(result.postTaxMaturity).toLocaleString('en-IN')}` },
             ],
             projectionTitle: te('potd.yearWiseTDGrowth', 'Year-wise TD Growth'),
             projectionColumns: [te('potd.yearCol', 'Year'), te('potd.openingBalanceCol', 'Opening Balance'), te('potd.interestEarnedCol', 'Interest Earned'), te('potd.closingBalanceCol', 'Closing Balance')],
@@ -242,7 +294,7 @@ export default function POTDCalculator() {
             ]),
             additionalTables: [
                 ...(potdStatus ? [{
-                    title: te('potd.liveStatusAsOf', `Live Status (as of ${new Date().toLocaleDateString('en-IN')})`),
+                    title: te('potd.liveStatusAsOf', `Live Status (as of ${new Date().toLocaleDateString('en-IN')})`, { date: new Date().toLocaleDateString('en-IN') }),
                     columns: [te('potd.metricCol', 'Metric'), te('potd.valueCol', 'Value')],
                     rows: [
                         [te('potd.daysInvested', 'Days Invested'), String(potdStatus.daysInvested)],
@@ -265,7 +317,7 @@ export default function POTDCalculator() {
             <div className="sticky top-0 z-10 bg-background px-4 pt-14 pb-3 border-b border-border">
                 <div className="flex items-center justify-between mb-2">
                     <div className="flex items-center gap-3">
-                        <button onClick={() => navigate(-1)} className="p-2 rounded-xl bg-card border border-border">
+                        <button onClick={() => navigate(-1)} aria-label={t('common.back')} className="p-2 rounded-xl bg-card border border-border">
                             <ArrowLeft size={18} className="text-muted-foreground" />
                         </button>
                         <div>
@@ -273,17 +325,19 @@ export default function POTDCalculator() {
                             <p className="text-muted-foreground text-xs">{t('potd.subtitle')}</p>
                         </div>
                     </div>
-                    {saved ? (
+                    {saved || isAlreadySaved ? (
                         <div className="flex gap-1">
-                            <div className="p-2 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-500">
+                            <div role="status" aria-label={t('common.saved')} className="p-2 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-500">
                                 <Check size={18} />
                             </div>
-                            <button onClick={handleRemove} className="p-2 rounded-xl bg-red-500/10 border border-red-500/20 text-red-500 transition-all active:scale-95">
-                                <Trash2 size={18} />
-                            </button>
+                            {lastSavedId && (
+                                <button onClick={handleRemove} aria-label={t('common.remove')} className="p-2 rounded-xl bg-red-500/10 border border-red-500/20 text-red-500 transition-all active:scale-95">
+                                    <Trash2 size={18} />
+                                </button>
+                            )}
                         </div>
                     ) : (
-                        <button onClick={handleSave} className="p-2 rounded-xl bg-card border border-border text-brand-blue">
+                        <button onClick={handleSave} aria-label={t('common.saveCalculation')} className="p-2 rounded-xl bg-card border border-border text-brand-blue">
                             <Save size={18} />
                         </button>
                     )}
@@ -330,18 +384,14 @@ export default function POTDCalculator() {
                         detailsId="tracker-full"
                     />
 
-                    <div>
-                        <label className="text-muted-foreground text-xs font-medium mb-1 block">{t('potd.totalInvestment')}</label>
-                        <div className="relative">
-                            <span className="absolute left-4 top-1/2 -translate-y-1/2 text-muted-foreground font-medium">₹</span>
-                            <input type="number" value={investment} onChange={e => setInvestment(Number(e.target.value) || 0)} className={inputCls + " pl-8"} />
-                        </div>
-                    </div>
+                    {/* The app's NumberInput: a blank, negative or too small amount goes back to the ₹1,000 minimum. */}
+                    <NumberInput label={t('potd.totalInvestment')} value={investment} onChange={setInvestment} min={MIN_DEPOSIT} max={1000000000} prefix="₹" helperText={t('nsc.minDeposit')} />
                 </div>
 
                 <div className="rounded-2xl bg-gradient-to-br from-brand-blue/20 to-blue-500/10 border border-brand-blue/30 p-5">
                     {/* On the tinted card: secondary text for labels and a darker green, so both pass in the light theme. */}
-                    <p className="text-slate-400 text-xs font-medium mb-1">{t('potd.maturityAmount')}</p>
+                    {/* The interest is paid out every year: this is everything received over the term, not one payment at the end. */}
+                    <p className="text-slate-400 text-xs font-medium mb-1">{t('potd.totalReceived')}</p>
                     <p className="text-foreground font-bold text-3xl">{fmtINR(result.maturity)}</p>
                     <div className="mt-3 flex flex-wrap gap-x-3 gap-y-2">
                         <div className="flex-1 basis-[28%]">

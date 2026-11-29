@@ -19,12 +19,16 @@ import { formatINR } from '../utils/calculations';
 import { exportToPDF, exportToExcel, ExportConfig } from '../utils/exportReport';
 import { useCalculatorStore } from '../store/useCalculatorStore';
 import { useLiveStatusStore } from '../store/useLiveStatusStore';
-import DateInput from '../components/DateInput';
-import LiveInvestmentTracker from '../components/LiveInvestmentTracker';
+import TrackerStartCard from '../components/TrackerStartCard';
 import SaveNameDialog from '../components/SaveNameDialog';
 import { useAppColors } from '../theme/useAppColors';
 import { lightColors } from '../theme/colors';
-import { useHistoryTracker } from '../hooks/useHistoryTracker';
+import { useSavedPrefill, savedNumber } from '../hooks/useSavedPrefill';
+import { retirementTrackerFigures, monthsSince } from '../utils/retirementTracker';
+import { todayStr } from '../utils/dateUtils';
+
+/** Corpus up to which PFRDA allows the whole amount as a lump sum (no annuity), All Citizen and Corporate. */
+const NPS_FULL_LUMPSUM_LIMIT = 800000;
 
 ChartJS.register(ArcElement, Tooltip, Legend, CategoryScale, LinearScale, BarElement, Title, PointElement, LineElement);
 
@@ -34,7 +38,7 @@ export default function NPSCalculator() {
     const { t } = useTranslation();
     useTrackCalculator();
     const navigate = useNavigate();
-    const { addSaved, removeSaved } = useCalculatorStore();
+    const { addSaved, removeSaved, addHistory, savedCalculations } = useCalculatorStore();
     const addProfile = useLiveStatusStore(s => s.addProfile);
     const removeProfile = useLiveStatusStore(s => s.removeProfile);
     const chartRef = useRef<any>(null);
@@ -57,14 +61,8 @@ export default function NPSCalculator() {
     const [accountStartDate, setAccountStartDate] = useState('');
     const [showNameDialog, setShowNameDialog] = useState(false);
 
-    // When equity allocation changes, auto-update the expected return to blended rate
-    // Equity ~13%, Corporate Bonds ~9.5%, Govt Securities ~8.5%
-    useEffect(() => {
-        const eqW = equityPct / 100;
-        const debtW = 1 - eqW;
-        const blended = eqW * 13 + debtW * 0.6 * 9.5 + debtW * 0.4 * 8.5;
-        setRate(Math.round(blended * 10) / 10);
-    }, [equityPct]);
+    // The equity slider only shows the mix: the figures always use the Expected Return the user typed
+    // (moving the slider used to replace that return silently with a made-up blended rate).
 
     const result = useMemo(() => {
         const years = Math.max(retireAge - age, 1);
@@ -94,7 +92,48 @@ export default function NPSCalculator() {
     }), [result, c.card, c.chartPrincipal, c.chartReturns, t]);
     const chartTooltip = { backgroundColor: c.card, titleColor: c.text, bodyColor: c.text, borderColor: c.border, borderWidth: 1 };
 
-    useHistoryTracker('NPS Calculator', { monthly, rate, age, retireAge }, { pension: result.monthlyPension }, result.corpus);
+    // Every input on the screen: what history and Save store, and what reopening a saved item
+    // (?saved=<id>) puts back. Saves from before 29 Nov 2026 have fewer keys; missing ones keep the defaults.
+    const savedInputs = useMemo<Record<string, number>>(() => (
+        { monthly, rate, age, retireAge, annuityPct, annuityRate, equityPct }
+    ), [monthly, rate, age, retireAge, annuityPct, annuityRate, equityPct]);
+    const savedMeta = {
+        calculatorId: 'nps',
+        labels: {
+            monthly: 'nps.monthlyContribution', rate: 'nps.expectedReturn', age: 'nps.currentAge', retireAge: 'nps.retirementAge',
+            annuityPct: 'nps.annuityPurchase', annuityRate: 'nps.annuityReturnRate', equityPct: 'nps.equityAllocation',
+            primary: 'nps.totalCorpusAtRetirement', invested: 'nps.totalInvested', lumpsum: 'saved.label.lumpsum', monthlyPension: 'nps.monthlyPension',
+        },
+        units: { rate: 'pct', age: 'number', retireAge: 'number', annuityPct: 'pct', annuityRate: 'pct', equityPct: 'pct' } as Record<string, 'inr' | 'pct' | 'number'>,
+    };
+    const savedResults = { primary: result.corpus, invested: result.invested, lumpsum: result.lumpsum, monthlyPension: result.monthlyPension };
+
+    useSavedPrefill('nps', (v) => {
+        setMonthly(savedNumber(v.monthly, monthly));
+        setRate(savedNumber(v.rate, rate));
+        setAge(savedNumber(v.age, age));
+        setRetireAge(savedNumber(v.retireAge, retireAge));
+        setAnnuityPct(savedNumber(v.annuityPct, annuityPct));
+        setAnnuityRate(savedNumber(v.annuityRate, annuityRate));
+        setEquityPct(savedNumber(v.equityPct, equityPct));
+        setSaved(false);
+    });
+
+    useEffect(() => {
+        if (!(result.corpus > 0)) return;
+        const timer = setTimeout(() => {
+            addHistory({ id: 'NPS_Calculator_hist', calculatorType: 'NPS Calculator', ...savedMeta, inputValues: savedInputs, resultValues: savedResults, timestamp: Date.now() });
+        }, 800);
+        return () => clearTimeout(timer);
+        // savedMeta and savedResults follow savedInputs and the corpus.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [savedInputs, result.corpus, addHistory]);
+
+    const isAlreadySaved = useMemo(() => savedCalculations.some((s) => {
+        if (s.calculatorId !== 'nps') return false;
+        const { name: _name, ...rest } = (s.inputValues || {}) as Record<string, unknown>;
+        return JSON.stringify(rest) === JSON.stringify(savedInputs);
+    }), [savedCalculations, savedInputs]);
 
     const corpusChart = useMemo(() => ({
         labels: result.timeline.map(row => `${t('nps.age')} ${row.age}`),
@@ -108,7 +147,7 @@ export default function NPSCalculator() {
 
     const handleSave = (customName: string) => {
         const calcId = `nps-${Date.now()}`;
-        addSaved({ id: calcId, calculatorType: t('nps.calculatorType'), inputValues: { monthly, rate, age, retireAge, annuityPct, name: customName }, resultValues: { primary: result.corpus }, timestamp: Date.now() });
+        addSaved({ id: calcId, calculatorType: 'NPS Calculator', ...savedMeta, inputValues: { ...savedInputs, name: customName }, resultValues: savedResults, timestamp: Date.now() });
         // Mirror into live tracker store so it appears in My Loans
         addProfile({
             id: calcId,
@@ -121,11 +160,12 @@ export default function NPSCalculator() {
                 retireAge,
                 annuityPct,
                 annuityRate,
-                years: result.years,
+                // Years from the opening date to retirement, so My Loans ends the plan at retirement.
+                years: Math.round((accountStartDate ? monthsSince(accountStartDate) / 12 : 0) + result.years),
                 totalInvested: result.invested,
                 corpus: result.corpus,
                 monthlyPension: result.monthlyPension,
-                startDate: accountStartDate || new Date().toISOString().slice(0, 10),
+                startDate: accountStartDate || todayStr(),
             },
             createdAt: Date.now(),
             updatedAt: Date.now(),
@@ -161,7 +201,7 @@ export default function NPSCalculator() {
                 { label: 'Total Corpus at Retirement', value: `INR ${Math.round(result.corpus).toLocaleString('en-IN')}` },
                 { label: 'Total Invested', value: `INR ${Math.round(result.invested).toLocaleString('en-IN')}` },
                 { label: 'Wealth Gained', value: `INR ${Math.round(result.wealthGained).toLocaleString('en-IN')}` },
-                { label: `Lump Sum (${100 - annuityPct}%)`, value: `INR ${Math.round(result.lumpsum).toLocaleString('en-IN')}` },
+                { label: `Lump sum at ${retireAge} (${100 - annuityPct}%)`, value: `INR ${Math.round(result.lumpsum).toLocaleString('en-IN')}` },
                 { label: `Annuity Amount (${annuityPct}%)`, value: `INR ${Math.round(result.annuity).toLocaleString('en-IN')}` },
                 { label: 'Est. Monthly Pension', value: `INR ${Math.round(result.monthlyPension).toLocaleString('en-IN')}` },
             ],
@@ -201,7 +241,7 @@ export default function NPSCalculator() {
             results: [
                 { label: 'Total Corpus at Retirement', value: `INR ${Math.round(result.corpus).toLocaleString('en-IN')}` },
                 { label: 'Monthly Pension', value: `INR ${Math.round(result.monthlyPension).toLocaleString('en-IN')}` },
-                { label: 'Lumpsum at 60', value: `INR ${Math.round(result.lumpsum).toLocaleString('en-IN')}` },
+                { label: `Lump sum at ${retireAge}`, value: `INR ${Math.round(result.lumpsum).toLocaleString('en-IN')}` },
             ],
             projectionTitle: 'Yearly Growth',
             projectionColumns: ['Year', 'Age', 'Annual Contribution', 'Cumulative Contribution', 'Total Corpus'],
@@ -220,7 +260,7 @@ export default function NPSCalculator() {
         <div className="min-h-dvh bg-background animate-fade-in">
             <div className="sticky top-0 z-10 bg-background  px-4 pt-14 pb-3 border-b border-border">
                 <div className="flex items-center gap-3">
-                    <button onClick={() => navigate(-1)} className="p-2 rounded-xl bg-card border border-border"><ArrowLeft size={18} className="text-muted-foreground" /></button>
+                    <button onClick={() => navigate(-1)} aria-label={t('common.back')} className="p-2 rounded-xl bg-card border border-border"><ArrowLeft size={18} className="text-muted-foreground" /></button>
                     <div className="flex-1"><h1 className="text-lg font-bold text-foreground">{t('nps.title')}</h1><p className="text-muted-foreground text-xs">{t('nps.subtitle')}</p></div>
                 </div>
             </div>
@@ -230,7 +270,24 @@ export default function NPSCalculator() {
                     <NumberInput label={t('nps.expectedReturn')} value={rate} onChange={setRate} min={4} max={14} suffix="%" step={0.5} />
                     <NumberInput label={t('nps.currentAge')} value={age} onChange={setAge} min={18} max={55} suffix={` ${t('nps.years')}`} />
                     <NumberInput label={t('nps.retirementAge')} value={retireAge} onChange={setRetireAge} min={55} max={70} suffix={` ${t('nps.years')}`} />
-                    <NumberInput label={t('nps.annuityPurchase')} value={annuityPct} onChange={setAnnuityPct} min={20} max={100} suffix="%" helperText={t('nps.annuityPurchaseHelper')} />
+                    {/* ── Already investing? The opening date gives the years saved so far and the retirement date. ── */}
+                    <TrackerStartCard
+                        kind="investment"
+                        calculatorId="nps"
+                        date={accountStartDate}
+                        onDateChange={setAccountStartDate}
+                        maxDate={todayStr()}
+                        dateLabel={t('tracker.npsOpenDate')}
+                        line={t('tracker.retireLine')}
+                        figures={accountStartDate ? retirementTrackerFigures(t, accountStartDate, result.years) : undefined}
+                    />
+                    {/* PFRDA exit rules (Exits and Withdrawals Regulations, amended 16 Dec 2025): All Citizen and
+                        Corporate at least 20% annuity, government at least 40%; a corpus of ₹8 lakh or less may be
+                        taken entirely as a lump sum. So 0% is allowed here, with a line when the corpus is above ₹8 lakh. */}
+                    <NumberInput label={t('nps.annuityPurchase')} value={annuityPct} onChange={setAnnuityPct} min={0} max={100} suffix="%" helperText={t('nps.annuityPurchaseHelper')} />
+                    {annuityPct < 20 && result.corpus > NPS_FULL_LUMPSUM_LIMIT && (
+                        <p role="status" className="text-[11px] text-warning px-1 -mt-1 leading-snug">{t('nps.annuityBelowMin')}</p>
+                    )}
                     <NumberInput label={t('nps.annuityReturnRate')} value={annuityRate} onChange={setAnnuityRate} min={4} max={9} step={0.25} suffix="%" helperText={t('nps.annuityReturnHelper')} />
 
                     {/* PFRDA Active Choice — equity allocation cap.
@@ -266,6 +323,7 @@ export default function NPSCalculator() {
                                     step={5}
                                     value={Math.min(equityPct, equityCap)}
                                     onChange={e => setEquityPct(Number(e.target.value))}
+                                    aria-label={t('nps.equityAllocation', 'Equity allocation (Active Choice)')}
                                     className="w-full h-12 -my-4"
                                 />
                                 <div className="flex items-center justify-between mt-1">
@@ -277,6 +335,7 @@ export default function NPSCalculator() {
                                         ⚠ {t('nps.cappedNotice', 'Capped at {{cap}}% per PFRDA glide path', { cap: equityCap })}
                                     </p>
                                 )}
+                                <p className="text-[11px] text-foreground mt-1.5 leading-snug">{t('nps.equityMixNote')}</p>
                                 <p className="text-[9px] text-muted-foreground mt-1.5 leading-snug">
                                     {t('nps.pfrdaNote', 'PFRDA caps equity at 75% till age 50, then 2.5%/year decline to 50% at age 60. Auto-Choice (default) follows this glide automatically.')}
                                 </p>
@@ -293,40 +352,10 @@ export default function NPSCalculator() {
                     <div className="grid grid-cols-2 gap-3">
                         <div><p className="text-slate-400 text-[10px] uppercase font-bold">{t('nps.totalInvested')}</p><p className="text-foreground font-bold text-sm">{formatINR(result.invested)}</p></div>
                         <div><p className="text-slate-400 text-[10px] uppercase font-bold">{t('nps.wealthGained')}</p><p className="text-emerald-800 dark:text-emerald-400 font-bold text-sm">{formatINR(result.wealthGained)}</p></div>
-                        <div><p className="text-slate-400 text-[10px] uppercase font-bold">{t('nps.lumpsumAt60')}</p><p className="text-blue-700 dark:text-blue-400 font-bold text-sm">{formatINR(result.lumpsum)}</p></div>
+                        <div><p className="text-slate-400 text-[10px] uppercase font-bold">{t('nps.lumpsumAtAge', { age: retireAge })}</p><p className="text-blue-700 dark:text-blue-400 font-bold text-sm">{formatINR(result.lumpsum)}</p></div>
                         <div><p className="text-slate-400 text-[10px] uppercase font-bold">{t('nps.monthlyPension')}</p><p className="text-amber-800 dark:text-amber-400 font-bold text-sm">{formatINR(result.monthlyPension)}</p></div>
                     </div>
-                    {!saved && (
-                        <div className="mt-4 p-4 rounded-2xl border border-border bg-card">
-                            <label className="text-[10px] uppercase font-bold tracking-wider text-muted-foreground mb-2 block">
-                                {t('common.investmentDate', 'Investment Date (optional)')}
-                            </label>
-                            <DateInput
-                                value={accountStartDate}
-                                onChange={setAccountStartDate}
-                                max={new Date().toISOString().slice(0, 10)}
-                                className="w-full px-4 py-3 rounded-xl bg-background border border-border text-sm text-foreground"
-                            />
-                            <p className="text-[10px] text-muted-foreground mt-1.5">
-                                {t('saveUi.investmentDateHint', 'Used for tracking in My Loans')}
-                            </p>
-                        </div>
-                    )}
-                    {/* LIVE NPS TRACKER — appears the moment user picks a date */}
-                    {accountStartDate && (
-                        <div className="mt-4">
-                            <LiveInvestmentTracker
-                                mode="recurring"
-                                startDate={accountStartDate}
-                                totalYears={result.years}
-                                rate={rate}
-                                monthlyContribution={monthly}
-                                projectedMaturity={result.corpus}
-                                label={t('nps.liveTracker', 'Live NPS Tracker')}
-                            />
-                        </div>
-                    )}
-                    {saved ? (
+                    {saved || isAlreadySaved ? (
                         <div className="flex gap-2 mt-4">
                             <div className="flex-1 py-3 rounded-2xl text-sm font-bold flex items-center justify-center gap-2 bg-emerald-500/10 text-emerald-500 border border-emerald-500/20">
                                 <Check size={16} /> {t('common.saved')}
@@ -335,10 +364,10 @@ export default function NPSCalculator() {
                                 className="px-4 py-3 rounded-2xl text-sm font-bold flex items-center justify-center gap-2 bg-blue-500/10 text-blue-400 border border-blue-500/20 transition-all active:scale-95">
                                 {t('common.viewInMyLoans', 'View')}
                             </button>
-                            <button onClick={handleRemove}
+                            {saved && <button onClick={handleRemove} aria-label={t('common.remove')}
                                 className="px-4 py-3 rounded-2xl text-sm font-bold flex items-center justify-center gap-2 bg-red-500/10 text-red-500 border border-red-500/20 transition-all active:scale-95">
                                 <Trash2 size={16} />
-                            </button>
+                            </button>}
                         </div>
                     ) : (
                         <motion.button whileTap={{ scale: 0.95 }} onClick={() => setShowNameDialog(true)} className="mt-4 w-full flex items-center justify-center gap-2 py-3 rounded-xl bg-white/10 text-foreground font-bold text-sm">
@@ -398,7 +427,7 @@ export default function NPSCalculator() {
                 <WhatIfSimulator
                     sliders={[
                         { key: 'monthly', label: t('nps.monthlyContribution'), min: 500, max: 100000, step: 500, prefix: '₹' },
-                        { key: 'rate', label: t('nps.expectedReturn'), min: 6, max: 14, step: 0.5, suffix: '%' },
+                        { key: 'rate', label: t('nps.expectedReturn'), min: 4, max: 14, step: 0.5, suffix: '%' },
                     ]}
                     currentInputs={{ monthly, rate, years: result.years }}
                     calculateResult={(inputs) => {
@@ -409,7 +438,7 @@ export default function NPSCalculator() {
                     resultLabel={t('nps.totalCorpus')}
                 />
 
-                <SmartInsight calculatorType="nps" inputs={{ monthly, rate, years: result.years }} results={{ corpus: result.corpus, invested: result.invested }} />
+                <SmartInsight calculatorType="nps" inputs={{ monthly, rate, years: result.years, annuityPct }} results={{ corpus: result.corpus, invested: result.invested }} />
 
                 {/* Tax Benefit Section */}
                 <button onClick={() => setShowTaxInfo(!showTaxInfo)} className="w-full flex items-center justify-between py-3.5 px-4 rounded-2xl bg-card border border-border text-foreground font-bold text-sm">
@@ -420,16 +449,14 @@ export default function NPSCalculator() {
                     {showTaxInfo && (
                         <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }} className="overflow-hidden">
                             <div className="p-4 rounded-2xl bg-card border border-border space-y-3">
+                                {/* Income-tax Act, 2025 (in force from 1 Apr 2026): s.124(1)-(2) employer contribution
+                                    (10% / 14%; 14% for everyone in the new regime, s.124(2) with s.202(2)(a)(xii)),
+                                    s.124(3) own contribution up to ₹50,000 (not in the new regime), Schedule II Sl. 6
+                                    closure payment exempt up to 60%, s.124(6)(b) annuity pension taxable. */}
                                 {[
-                                    { title: t('nps.taxSec80CCD1Title'), desc: t('nps.taxSec80CCD1Desc') },
-                                    { title: t('nps.taxSec80CCD1BTitle'), desc: t('nps.taxSec80CCD1BDesc') },
                                     { title: t('nps.taxSec80CCD2Title'), desc: t('nps.taxSec80CCD2Desc') },
+                                    { title: t('nps.taxSec80CCD1BTitle'), desc: t('nps.taxSec80CCD1BDesc') },
                                     { title: t('nps.taxFreeLumpsumTitle'), desc: t('nps.taxFreeLumpsumDesc') },
-                                    {
-                                        title: t('nps.phasedLumpsumTitle', 'Phased withdrawal — heads up'),
-                                        desc: t('nps.phasedLumpsumDesc', 'The 60% lump-sum is tax-free only when taken at retirement (one-shot or via SLW until age 85 per PFRDA 2026 rules). Pre-retirement partial withdrawals (Tier-1) are tax-free up to 25% of own contribution. Annuity payouts are fully taxable as income.'),
-                                    },
-                                    { title: t('nps.totalPotentialSavingTitle'), desc: t('nps.totalPotentialSavingDesc', { amount: Math.min(monthly * 12, 200000).toLocaleString('en-IN') }) },
                                 ].map((item, i) => (
                                     <div key={i} className="flex items-start gap-3">
                                         <Shield size={14} className="text-green-400 flex-shrink-0 mt-1" />

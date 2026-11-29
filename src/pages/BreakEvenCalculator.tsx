@@ -18,15 +18,22 @@ import { formatINR } from '../utils/calculations';
 import { exportToPDF, exportToExcel, getEnglishT, type ExportConfig } from '../utils/exportReport';
 import { useCalculatorStore } from '../store/useCalculatorStore';
 import { useAppColors } from '../theme/useAppColors';
-import { useHistoryTracker } from '../hooks/useHistoryTracker';
+import { useSavedPrefill, savedNumber } from '../hooks/useSavedPrefill';
 
 ChartJS.register(ArcElement, Tooltip, Legend, CategoryScale, LinearScale, BarElement, PointElement, LineElement, Title);
+
+// The headline of a saved break-even is a number of units, never rupees.
+const SAVED_LABELS: Record<string, string> = {
+    primary: 'breakeven.unitsToBreakEven', fixed: 'breakeven.fixedCosts', price: 'breakeven.sellingPricePerUnit', variable: 'breakeven.variableCostPerUnit',
+    breakEvenSales: 'breakeven.breakEvenRevenue', contribution: 'breakeven.marginPerUnit', marginPct: 'breakeven.contributionMargin',
+};
+const SAVED_UNITS = { fixed: 'inr', price: 'inr', variable: 'inr', breakEvenSales: 'inr', contribution: 'inr', marginPct: 'pct' } as const;
 
 export default function BreakEvenCalculator() {
     useTrackCalculator();
     const { t } = useTranslation();
     const navigate = useNavigate();
-    const { addSaved, removeSaved } = useCalculatorStore();
+    const { addSaved, removeSaved, addHistory, savedCalculations } = useCalculatorStore();
     const chartRef = useRef<any>(null);
     const c = useAppColors();
 
@@ -43,7 +50,8 @@ export default function BreakEvenCalculator() {
         const neverBreaksEven = contribution <= 0;
         const breakEvenUnits = contribution > 0 ? Math.ceil(fixed / contribution) : 0;
         const breakEvenSales = breakEvenUnits * price;
-        const marginPct = contribution > 0 ? ((contribution / price) * 100).toFixed(1) : '0';
+        // The real contribution margin, also when it is negative (price ₹10, cost ₹12 → −20.0%).
+        const marginPct = price > 0 ? ((contribution / price) * 100).toFixed(1) : '0';
 
         // Profit projection table — units from 0 to 2x breakeven
         const projection = [];
@@ -59,8 +67,30 @@ export default function BreakEvenCalculator() {
         return { breakEvenUnits, breakEvenSales, contribution, marginPct, projection, neverBreaksEven };
     }, [fixed, price, variable]);
 
-    // Revenue timeline chart
-    useHistoryTracker('Break-Even Calculator', { fixed, price, variable }, { breakEvenUnits: result.breakEvenUnits, marginPct: result.marginPct }, result.breakEvenSales);
+    // Every input: what history and Save store, and what reopening a saved item puts back (same keys as before).
+    const savedInputs = useMemo(() => ({ fixed, price, variable }), [fixed, price, variable]);
+    const savedResults = { primary: result.breakEvenUnits, breakEvenSales: result.breakEvenSales, contribution: result.contribution, marginPct: Number(result.marginPct) };
+
+    useSavedPrefill('break-even', (v) => {
+        setFixed(savedNumber(v.fixed, fixed));
+        setPrice(savedNumber(v.price, price));
+        setVariable(savedNumber(v.variable, variable));
+        setSaved(false);
+    });
+
+    useEffect(() => {
+        if (result.neverBreaksEven || !(result.breakEvenUnits > 0)) return;
+        const timer = setTimeout(() => addHistory({
+            id: 'Break-Even_Calculator_hist', calculatorId: 'break-even', calculatorType: 'Break-Even Calculator',
+            inputValues: savedInputs, resultValues: savedResults, labels: SAVED_LABELS, units: SAVED_UNITS, primaryFormat: 'number', timestamp: Date.now(),
+        }), 800);
+        return () => clearTimeout(timer);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [savedInputs, result.breakEvenUnits]);
+
+    const isAlreadySaved = useMemo(() => savedCalculations.some((s) =>
+        s.calculatorId === 'break-even' && JSON.stringify(s.inputValues) === JSON.stringify(savedInputs),
+    ), [savedCalculations, savedInputs]);
 
     const chartData = useMemo(() => ({
         labels: result.projection.map(p => `${p.units}`),
@@ -85,7 +115,7 @@ export default function BreakEvenCalculator() {
 
     const handleSave = () => {
         const calcId = `be-${Date.now()}`;
-        addSaved({ id: calcId, calculatorType: t('breakeven.calculatorType'), inputValues: { fixed, price, variable }, resultValues: { primary: result.breakEvenUnits }, timestamp: Date.now() });
+        addSaved({ id: calcId, calculatorId: 'break-even', calculatorType: 'Break-Even Calculator', inputValues: savedInputs, resultValues: savedResults, labels: SAVED_LABELS, units: SAVED_UNITS, primaryFormat: 'number', timestamp: Date.now() });
         setSaved(true);
         setLastSavedId(calcId);
     };
@@ -110,8 +140,8 @@ export default function BreakEvenCalculator() {
                 { label: te('breakeven.variableCostPerUnit', 'Variable Cost per Unit'), value: `₹${Math.round(variable).toLocaleString('en-IN')}` },
             ],
             results: [
-                { label: te('breakeven.breakEvenUnits', 'Break-Even Units'), value: `${Math.round(result.breakEvenUnits).toLocaleString('en-IN')} ${te('breakeven.units', 'units')}` },
-                { label: te('breakeven.breakEvenRevenue', 'Break-Even Revenue'), value: `₹${Math.round(result.breakEvenSales).toLocaleString('en-IN')}` },
+                { label: te('breakeven.breakEvenUnits', 'Break-Even Units'), value: result.neverBreaksEven ? te('breakeven.noBreakEvenShare', 'No break-even: the price must be more than the variable cost') : `${Math.round(result.breakEvenUnits).toLocaleString('en-IN')} ${te('breakeven.units', 'units')}` },
+                { label: te('breakeven.breakEvenRevenue', 'Break-Even Revenue'), value: result.neverBreaksEven ? '-' : `₹${Math.round(result.breakEvenSales).toLocaleString('en-IN')}` },
                 { label: te('breakeven.contributionMarginPerUnit', 'Contribution Margin per Unit'), value: `₹${Math.round(result.contribution).toLocaleString('en-IN')}` },
                 { label: te('breakeven.contributionMarginPercent', 'Contribution Margin %'), value: `${result.marginPct}%` },
             ],
@@ -140,8 +170,8 @@ export default function BreakEvenCalculator() {
                 { label: te('breakeven.variableCostPerUnit', 'Variable Cost per Unit'), value: `₹${variable}` },
             ],
             results: [
-                { label: te('breakeven.breakEvenUnits', 'Break-Even Units'), value: String(Math.round(result.breakEvenUnits)) },
-                { label: te('breakeven.breakEvenRevenue', 'Break-Even Revenue'), value: `₹${Math.round(result.breakEvenSales).toLocaleString('en-IN')}` },
+                { label: te('breakeven.breakEvenUnits', 'Break-Even Units'), value: result.neverBreaksEven ? te('breakeven.noBreakEvenShare', 'No break-even: the price must be more than the variable cost') : String(Math.round(result.breakEvenUnits)) },
+                { label: te('breakeven.breakEvenRevenue', 'Break-Even Revenue'), value: result.neverBreaksEven ? '-' : `₹${Math.round(result.breakEvenSales).toLocaleString('en-IN')}` },
                 { label: te('breakeven.contributionMarginPercent', 'Contribution Margin %'), value: `${result.marginPct}%` },
             ],
             projectionTitle: te('breakeven.profitLossProjection', 'Profit / Loss Projection'),
@@ -158,7 +188,11 @@ export default function BreakEvenCalculator() {
     };
 
     const handleShare = async () => {
-        const text = `📊 ${t('breakeven.breakEvenAnalysis')}\n\n🔧 ${t('breakeven.fixedCosts')}: ${formatINR(fixed)}\n💰 ${t('breakeven.pricePerUnit')}: ${formatINR(price)}\n📦 ${t('breakeven.variableCostSlash')}: ${formatINR(variable)}\n\n✅ ${t('breakeven.breakEvenUnits')}: ${result.breakEvenUnits} ${t('breakeven.units')}\n💵 ${t('breakeven.revenueNeeded')}: ${formatINR(result.breakEvenSales)}\n📈 ${t('breakeven.marginPercent')}: ${result.marginPct}%\n\n${t('breakeven.calculatedWith')} 🧮`;
+        // With the price at or below the variable cost there is no break-even: the text says so, with no "0 units".
+        const outcome = result.neverBreaksEven
+            ? `⚠️ ${t('breakeven.noBreakEvenShare')}`
+            : `✅ ${t('breakeven.breakEvenUnits')}: ${result.breakEvenUnits} ${t('breakeven.units')}\n💵 ${t('breakeven.revenueNeeded')}: ${formatINR(result.breakEvenSales)}\n📈 ${t('breakeven.contributionMargin')}: ${result.marginPct}%`;
+        const text = `📊 ${t('breakeven.breakEvenAnalysis')}\n\n🔧 ${t('breakeven.fixedCosts')}: ${formatINR(fixed)}\n💰 ${t('breakeven.pricePerUnit')}: ${formatINR(price)}\n📦 ${t('breakeven.variableCostSlash')}: ${formatINR(variable)}\n\n${outcome}\n\n${t('breakeven.calculatedWith')} 🧮`;
         await nativeShare(`${t('breakeven.breakEvenAnalysis')} – FinCalix`, text);
     };
 
@@ -166,7 +200,7 @@ export default function BreakEvenCalculator() {
         <div className="min-h-dvh bg-background animate-fade-in">
             <div className="sticky top-0 z-10 bg-background  px-4 pt-14 pb-3 border-b border-border">
                 <div className="flex items-center gap-3">
-                    <button onClick={() => navigate(-1)} className="p-2 rounded-xl bg-card border border-border"><ArrowLeft size={18} className="text-muted-foreground" /></button>
+                    <button onClick={() => navigate(-1)} aria-label={t('common.back')} className="p-2 rounded-xl bg-card border border-border"><ArrowLeft size={18} className="text-muted-foreground" /></button>
                     <div><h1 className="text-lg font-bold text-foreground">{t('breakeven.title')}</h1><p className="text-muted-foreground text-xs">{t('breakeven.subtitle')}</p></div>
                 </div>
             </div>
@@ -184,7 +218,7 @@ export default function BreakEvenCalculator() {
                 {/* Result Card */}
                 <motion.div initial={{ opacity: 0, y: 15 }} animate={{ opacity: 1, y: 0 }} className={`p-5 rounded-2xl border ${result.neverBreaksEven ? 'bg-red-500/10 border-red-500/30' : 'bg-gradient-to-br from-green-600/20 to-emerald-600/20 border-green-500/20'}`}>
                     {result.neverBreaksEven ? (
-                        <p className="text-red-500 font-bold text-sm mb-4">{t('breakeven.neverBreaksEven', 'Selling price must exceed variable cost — this business can never break even')}</p>
+                        <p className="text-red-500 font-bold text-sm mb-4">{t('breakeven.neverBreaksEven')}</p>
                     ) : (
                         <>
                             <p className="text-foreground/70 text-[10px] font-bold uppercase tracking-wider mb-1">{t('breakeven.unitsToBreakEven')}</p>
@@ -193,22 +227,25 @@ export default function BreakEvenCalculator() {
                     )}
                     <div className="grid grid-cols-2 gap-3">
                         {/* On the green tint the usual label and value shades fall under 4.5:1 in the light theme: darker shades there. */}
-                        <div className="min-w-0"><p className="text-foreground/70 text-[10px] uppercase font-bold break-words">{t('breakeven.breakEvenRevenue')}</p><p className={`${c.isDark ? 'text-emerald-400' : 'text-emerald-800'} font-bold text-sm break-words`}>{formatINR(result.breakEvenSales)}</p></div>
-                        <div className="min-w-0"><p className="text-foreground/70 text-[10px] uppercase font-bold break-words">{t('breakeven.marginPerUnit')}</p><p className={`${c.isDark ? 'text-blue-400' : 'text-blue-700'} font-bold text-sm break-words`}>{formatINR(result.contribution)}</p></div>
-                        <div className="min-w-0"><p className="text-foreground/70 text-[10px] uppercase font-bold break-words">{t('breakeven.contributionMargin')}</p><p className={`${c.isDark ? 'text-amber-400' : 'text-amber-800'} font-bold text-sm break-words`}>{result.marginPct}%</p></div>
-                        <div className="min-w-0"><p className="text-foreground/70 text-[10px] uppercase font-bold break-words">{t('breakeven.fixedCostRecovery')}</p><p className="text-foreground font-bold text-sm break-words">{formatINR(fixed)}</p></div>
+                        {/* No break-even revenue when there is no break-even: ₹0 would read as "break even at once". */}
+                        {!result.neverBreaksEven && <div className="min-w-0"><p className="text-foreground/70 text-[10px] uppercase font-bold break-words">{t('breakeven.breakEvenRevenue')}</p><p className={`${c.isDark ? 'text-emerald-400' : 'text-emerald-800'} font-bold text-sm break-words`}>{formatINR(result.breakEvenSales)}</p></div>}
+                        <div className="min-w-0"><p className="text-foreground/70 text-[10px] uppercase font-bold break-words">{t('breakeven.marginPerUnit')}</p><p className={`${result.contribution < 0 ? 'text-red-600 dark:text-red-400' : c.isDark ? 'text-blue-400' : 'text-blue-700'} font-bold text-sm break-words`}>{formatINR(result.contribution)}</p></div>
+                        <div className="min-w-0"><p className="text-foreground/70 text-[10px] uppercase font-bold break-words">{t('breakeven.contributionMargin')}</p><p className={`${result.contribution < 0 ? 'text-red-600 dark:text-red-400' : c.isDark ? 'text-amber-400' : 'text-amber-800'} font-bold text-sm break-words`}>{result.marginPct}%</p></div>
+                        {!result.neverBreaksEven && <div className="min-w-0"><p className="text-foreground/70 text-[10px] uppercase font-bold break-words">{t('breakeven.fixedCostRecovery')}</p><p className="text-foreground font-bold text-sm break-words">{formatINR(fixed)}</p></div>}
                     </div>
-                    {saved ? (
+                    {saved || isAlreadySaved ? (
                         <div className="flex gap-2 mt-4">
                             <div className="flex-1 py-3 rounded-2xl text-sm font-bold flex items-center justify-center gap-2 bg-emerald-500/10 text-emerald-500 border border-emerald-500/20">
                                 <Check size={16} /> {t('common.saved')}
                             </div>
-                            <button onClick={handleRemove}
-                                className="px-4 py-3 rounded-2xl text-sm font-bold flex items-center justify-center gap-2 bg-red-500/10 text-red-500 border border-red-500/20 transition-all active:scale-95">
-                                <Trash2 size={16} />
-                            </button>
+                            {lastSavedId && (
+                                <button onClick={handleRemove} aria-label={t('common.remove')}
+                                    className="px-4 py-3 rounded-2xl text-sm font-bold flex items-center justify-center gap-2 bg-red-500/10 text-red-500 border border-red-500/20 transition-all active:scale-95">
+                                    <Trash2 size={16} />
+                                </button>
+                            )}
                         </div>
-                    ) : (
+                    ) : result.neverBreaksEven ? null : (
                         <motion.button whileTap={{ scale: 0.95 }} onClick={handleSave} className="mt-4 w-full flex items-center justify-center gap-2 py-3 rounded-xl bg-foreground/10 text-foreground font-bold text-sm">
                             <Save size={16} /> {t('breakeven.saveCalculation')}
                         </motion.button>
@@ -228,7 +265,7 @@ export default function BreakEvenCalculator() {
                             plugins: { legend: { labels: { color: c.textSecondary, font: { size: 10 } } }, tooltip: chartTooltip }
                         }} />
                     </div>
-                    <p className="text-muted-foreground text-[10px] mt-2 text-center">{t('breakeven.chartDescription', { units: result.breakEvenUnits })}</p>
+                    <p className="text-muted-foreground text-[10px] mt-2 text-center">{result.neverBreaksEven ? t('breakeven.noBreakEvenShare') : t('breakeven.chartDescription', { units: result.breakEvenUnits })}</p>
                 </div>
 
                 {/* Profit/Loss Bar Chart */}
@@ -292,18 +329,21 @@ export default function BreakEvenCalculator() {
                     resultPrefix=""
                 />
 
-                <ShareableCard
-                    title={t('breakeven.breakEvenAnalysis')}
-                    highlight={`${result.breakEvenUnits} ${t('breakeven.units')}`}
-                    subtitle={`${t('breakeven.revenueTarget')}: ${formatINR(result.breakEvenSales)}`}
-                    details={[
-                        { label: t('breakeven.fixedCosts'), value: formatINR(fixed) },
-                        { label: t('breakeven.pricePerUnit'), value: formatINR(price) },
-                        { label: t('breakeven.marginPerUnit'), value: formatINR(result.contribution) },
-                        { label: t('breakeven.marginPercent'), value: `${result.marginPct}%` },
-                    ]}
-                    gradient="from-green-600 via-emerald-500 to-teal-500"
-                />
+                {/* No share card when there is no break-even: it would show "0 Units" and a ₹0 revenue target. */}
+                {!result.neverBreaksEven && (
+                    <ShareableCard
+                        title={t('breakeven.breakEvenAnalysis')}
+                        highlight={`${result.breakEvenUnits} ${t('breakeven.units')}`}
+                        subtitle={`${t('breakeven.revenueTarget')}: ${formatINR(result.breakEvenSales)}`}
+                        details={[
+                            { label: t('breakeven.fixedCosts'), value: formatINR(fixed) },
+                            { label: t('breakeven.pricePerUnit'), value: formatINR(price) },
+                            { label: t('breakeven.marginPerUnit'), value: formatINR(result.contribution) },
+                            { label: t('breakeven.contributionMargin'), value: `${result.marginPct}%` },
+                        ]}
+                        gradient="from-green-600 via-emerald-500 to-teal-500"
+                    />
+                )}
             </div>
         </div>
     );

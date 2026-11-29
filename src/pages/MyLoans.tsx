@@ -16,6 +16,7 @@ import {
 import { getAllCreditCards } from '../utils/creditCardStorage';
 import { getUtilization, getUtilizationBarColor, getDaysUntilDue } from '../utils/creditCardCalculations';
 import { parseLocalDate } from '../utils/dateUtils';
+import { epfMonthlyIntoAccount, balanceAtSameMonthly } from '../utils/salarySplit';
 import { formatDateUI } from '../utils/uiLocale';
 import { calculatorRouteForSaved } from '../utils/trackerSave';
 import { useBackClose } from '../utils/backStack';
@@ -171,11 +172,14 @@ function computeMetrics(p: SavedLiveProfile, t: (key: string, opts?: any) => str
                 const totalMonths = d.tenureMonths || 0;
                 const elapsedMonths = Math.floor(yearsSince(d.disbursementDate || d.startDate, totalMonths / 12) * 12);
                 const progress = totalMonths > 0 ? Math.min(100, Math.max(0, (elapsedMonths / totalMonths) * 100)) : 0;
+                // No EMI on these loans: a bullet loan shows what is due at the end, an interest-only
+                // loan its monthly interest.
+                const bullet = d.repaymentMode === 'bullet';
                 return {
                     label1: t('myLoans.metricAmount'),
                     value1: formatINR(principal),
-                    label2: t('myLoans.metricEmi'),
-                    value2: formatINR(monthlyInt),
+                    label2: bullet ? t('goldLoan.dueAtEnd') : t('goldLoan.monthlyInterest'),
+                    value2: formatINR(bullet ? (d.finalPayment || principal + totalInt) : monthlyInt),
                     label3: t('myLoans.metricInterest'),
                     value3: formatINR(totalInt),
                     progress,
@@ -211,7 +215,7 @@ function computeMetrics(p: SavedLiveProfile, t: (key: string, opts?: any) => str
             return { label1: t('myLoans.metricOutstanding'), value1: formatINR(s.principalOutstanding), label2: t('myLoans.metricEmisPaid'), value2: `${s.emisPaid}/${lp.tenureMonths}`, label3: t('myLoans.metricNextEmi'), value3: fmtDate(s.nextEmiDate), progress: s.percentComplete, statusText: `${s.percentComplete.toFixed(1)}%` };
         }
         if (matchType(type, 'sip', 'sip calculator')) {
-            const s = calculateSipStatus({ monthlySip: d.monthlySip || d.monthlyAmount || 0, annualReturn: d.annualReturn || 12, startDate: d.startDate });
+            const s = calculateSipStatus({ monthlySip: d.monthlySip || d.monthlyAmount || 0, annualReturn: d.annualReturn || 12, stepUpPct: d.stepUpPct, startDate: d.startDate });
             return { label1: t('myLoans.metricInvested'), value1: formatINR(s.totalInvested), label2: t('myLoans.metricValue'), value2: formatINR(s.currentValue), label3: t('myLoans.metricGain'), value3: formatINR(s.wealthGained), progress: Math.min(100, s.monthsInvested), statusText: `${s.sipRunningYears}${t('liveStatus.yShort', 'Y')} ${s.sipRunningMonths}${t('liveStatus.mShort', 'M')}` };
         }
         if (matchType(type, 'fd', 'fd calculator', 'potd', 'post office td')) {
@@ -224,7 +228,7 @@ function computeMetrics(p: SavedLiveProfile, t: (key: string, opts?: any) => str
         }
         if (matchType(type, 'ppf', 'ppf calculator')) {
             const s = calculatePpfStatus({ yearlyDeposit: d.yearlyDeposit || 0, rate: d.rate || d.annualRate || 7.1, openingDate: d.openingDate || d.startDate });
-            return { label1: t('myLoans.metricDeposited'), value1: formatINR(s.totalDeposited), label2: t('myLoans.metricBalance'), value2: formatINR(s.balanceToday), label3: t('myLoans.metricInterest'), value3: formatINR(s.interestEarned), progress: Math.min(100, (s.yearsCompleted / 15) * 100), statusText: t('myLoans.metricYearOf15', { year: s.currentYear }) };
+            return { label1: t('myLoans.metricDeposited'), value1: formatINR(s.totalDeposited), label2: t('myLoans.metricBalance'), value2: formatINR(s.balanceToday), label3: t('myLoans.metricInterest'), value3: formatINR(s.interestEarned), progress: Math.min(100, (s.yearsCompleted / s.totalYears) * 100), statusText: t('myLoans.metricYearOfTotal', { year: s.currentYear, total: s.totalYears }) };
         }
         if (matchType(type, 'ssy', 'ssy calculator')) {
             const s = calculateSsyStatus({ yearlyDeposit: d.yearlyDeposit || 0, rate: d.rate || d.annualRate || 8.2, openingDate: d.openingDate || d.startDate, girlDob: d.girlDob || d.openingDate || d.startDate });
@@ -324,12 +328,13 @@ function computeMetrics(p: SavedLiveProfile, t: (key: string, opts?: any) => str
         }
         if (matchType(type, 'insurance')) {
             const sumInsured = d.sumInsured || 0;
-            const premiumMin = d.premiumMin || 0;
-            const premiumMax = d.premiumMax || premiumMin;
+            // Owner, 29 Nov 2026: no premium estimates. New profiles store the yearly premium the user typed in
+            // both fields; older builds stored an estimated range (min ≠ max), which is not shown.
+            const premium = d.premiumMin > 0 && d.premiumMin === d.premiumMax ? d.premiumMin : 0;
             return {
                 label1: t('myLoans.metricValue'), value1: formatINR(sumInsured),
-                label2: t('myLoans.metricMonthly'), value2: `${formatINR(premiumMin)} – ${formatINR(premiumMax)}`,
-                label3: t('myLoans.metricStatus'), value3: d.tab === 'life' ? 'Life' : 'Health',
+                label2: t('ins.health.yourPremium'), value2: premium ? formatINR(premium) : t('expenses.notSet'),
+                label3: t('myLoans.metricStatus'), value3: d.tab === 'life' ? t('liveStatus.lifeCoverStatus', 'Life Cover') : t('liveStatus.healthCoverStatus', 'Health Cover'),
                 progress: 100, statusText: d.tab === 'life' ? t('liveStatus.lifeCoverStatus', 'Life Cover') : t('liveStatus.healthCoverStatus', 'Health Cover'),
             };
         }
@@ -447,17 +452,15 @@ function computeMetrics(p: SavedLiveProfile, t: (key: string, opts?: any) => str
             let corpusToday: number;
             let progress: number;
             let statusText: string;
+            let estimated = false;
             if (elapsedY > 0 && basic > 0) {
-                // Both employee and employer contribute (each 12% of basic by default)
-                const monthlyContrib = basic * (empPct / 100) * 2;
-                const elapsedMonths = Math.floor(elapsedY * 12);
-                const r = rate / 12 / 100;
-                let bal = 0;
-                for (let i = 0; i < elapsedMonths; i++) {
-                    bal = bal * (1 + r) + monthlyContrib;
-                }
-                investedSoFar = monthlyContrib * elapsedMonths;
-                corpusToday = bal;
+                // An estimate: the saved basic for every month since the start (the app does not know past
+                // salaries), and only what reaches the EPF account (employee share + employer 12% less EPS).
+                // The old figure counted the employer's whole 12%, pension part included.
+                const est = balanceAtSameMonthly(epfMonthlyIntoAccount(basic, empPct), rate, Math.floor(elapsedY * 12));
+                investedSoFar = est.paidIn;
+                corpusToday = est.balance;
+                estimated = true;
                 progress = totalYears > 0 ? Math.min(100, (elapsedY / totalYears) * 100) : 100;
                 statusText = t('loanUi.yOfY', { defaultValue: '{{x}}Y of {{y}}Y', x: elapsedY.toFixed(1), y: totalYears });
             } else {
@@ -468,8 +471,8 @@ function computeMetrics(p: SavedLiveProfile, t: (key: string, opts?: any) => str
             }
             const interest = corpusToday - investedSoFar;
             return {
-                label1: t('myLoans.metricInvested'), value1: formatINR(investedSoFar),
-                label2: t('myLoans.metricBalance'), value2: formatINR(corpusToday),
+                label1: estimated ? t('myLoans.metricPaidInTodayPay') : t('myLoans.metricInvested'), value1: formatINR(investedSoFar),
+                label2: estimated ? t('myLoans.metricBalanceTodayPay') : t('myLoans.metricBalance'), value2: formatINR(corpusToday),
                 label3: t('myLoans.metricInterest'), value3: formatINR(interest),
                 progress, statusText,
             };
@@ -484,15 +487,13 @@ function computeMetrics(p: SavedLiveProfile, t: (key: string, opts?: any) => str
             let corpusToday: number;
             let progress: number;
             let statusText: string;
+            let estimated = false;
             if (elapsedY > 0 && monthly > 0) {
-                const elapsedMonths = Math.floor(elapsedY * 12);
-                const r = rate / 12 / 100;
-                let bal = 0;
-                for (let i = 0; i < elapsedMonths; i++) {
-                    bal = bal * (1 + r) + monthly;
-                }
-                investedSoFar = monthly * elapsedMonths;
-                corpusToday = bal;
+                // An estimate: the saved monthly contribution for every month since the start.
+                const est = balanceAtSameMonthly(monthly, rate, Math.floor(elapsedY * 12));
+                investedSoFar = est.paidIn;
+                corpusToday = est.balance;
+                estimated = true;
                 progress = totalYears > 0 ? Math.min(100, (elapsedY / totalYears) * 100) : 100;
                 statusText = t('loanUi.yOfY', { defaultValue: '{{x}}Y of {{y}}Y', x: elapsedY.toFixed(1), y: totalYears });
             } else {
@@ -503,8 +504,8 @@ function computeMetrics(p: SavedLiveProfile, t: (key: string, opts?: any) => str
             }
             const monthlyPension = d.monthlyPension || 0;
             return {
-                label1: t('myLoans.metricInvested'), value1: formatINR(investedSoFar),
-                label2: t('myLoans.metricBalance'), value2: formatINR(corpusToday),
+                label1: estimated ? t('myLoans.metricPaidInSameMonthly') : t('myLoans.metricInvested'), value1: formatINR(investedSoFar),
+                label2: estimated ? t('myLoans.metricBalanceSameMonthly') : t('myLoans.metricBalance'), value2: formatINR(corpusToday),
                 label3: t('myLoans.metricMonthly'), value3: formatINR(monthlyPension),
                 progress, statusText,
             };
@@ -720,7 +721,7 @@ export default function MyLoans() {
                         >
                             {t('myLoans.viewDetails')} <ChevronRight size={12} />
                         </button>
-                        <button onClick={(e) => { e.stopPropagation(); setMenuProfile(p); }} className="p-1.5 rounded-lg bg-red-500/10 text-red-400 border border-red-500/20">
+                        <button onClick={(e) => { e.stopPropagation(); setMenuProfile(p); }} aria-label={t('myLoans.deleteTracker')} className="p-1.5 rounded-lg bg-red-500/10 text-red-400 border border-red-500/20">
                             <Trash2 size={12} />
                         </button>
                     </div>
@@ -736,7 +737,7 @@ export default function MyLoans() {
             {/* Header */}
             <div className="sticky top-0 z-10 px-4 pt-14 pb-3 border-b" style={{ backgroundColor: c.bg, borderColor: c.border }}>
                 <div className="flex items-center gap-3">
-                    <button onClick={() => navigate(-1)} className="p-2 rounded-xl border" style={{ backgroundColor: c.card, borderColor: c.border }}>
+                    <button onClick={() => navigate(-1)} aria-label={t('common.back')} className="p-2 rounded-xl border" style={{ backgroundColor: c.card, borderColor: c.border }}>
                         <ArrowLeft size={18} style={{ color: c.textSecondary }} />
                     </button>
                     <div>

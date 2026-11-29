@@ -22,6 +22,7 @@ import type { PaymentMethod } from '../../types/expense';
 import {
   DEFAULT_EXPENSE_CATEGORIES,
   DEFAULT_INCOME_CATEGORIES,
+  DEFAULT_INVESTMENT_CATEGORIES,
   PAYMENT_METHOD_LABELS,
 } from '../../types/expense';
 
@@ -66,7 +67,8 @@ const PRESETS: {
 // ── helpers ───────────────────────────────────────────────────
 const catFor = (id: string) =>
   DEFAULT_EXPENSE_CATEGORIES.find(c => c.id === id)
-  ?? DEFAULT_INCOME_CATEGORIES.find(c => c.id === id);
+  ?? DEFAULT_INCOME_CATEGORIES.find(c => c.id === id)
+  ?? DEFAULT_INVESTMENT_CATEGORIES.find(c => c.id === id);
 
 /** First due date on/after startDate for the chosen frequency + anchor. */
 function computeFirstDue(
@@ -104,7 +106,7 @@ function daysUntil(dateStr: string): number {
 
 // ── form state shape ──────────────────────────────────────────
 interface FormState {
-  type: 'expense' | 'income';
+  type: 'expense' | 'income' | 'investment';
   amount: string;
   category: string;
   paymentMethod: PaymentMethod;
@@ -160,7 +162,8 @@ export default function RecurringTransactions() {
     let income = 0;
     for (const r of activeRules) {
       if (r.type === 'expense') expense += monthlyEq(r);
-      else income += monthlyEq(r);
+      else if (r.type === 'income') income += monthlyEq(r);
+      // investment rules are neither: they are logged as investments, not counted as income or spending
     }
     return { expense, income };
   }, [activeRules]);
@@ -171,7 +174,7 @@ export default function RecurringTransactions() {
   );
 
   const formCats = useMemo(
-    () => (form.type === 'income' ? DEFAULT_INCOME_CATEGORIES : DEFAULT_EXPENSE_CATEGORIES),
+    () => (form.type === 'income' ? DEFAULT_INCOME_CATEGORIES : form.type === 'investment' ? DEFAULT_INVESTMENT_CATEGORIES : DEFAULT_EXPENSE_CATEGORIES),
     [form.type],
   );
 
@@ -435,7 +438,7 @@ export default function RecurringTransactions() {
                 : d === 0
                 ? t('recurring.dueToday', 'Due today')
                 : t('recurring.dueInDays', 'In {{n}}d', { n: d });
-              const amountColor = rule.type === 'income' ? theme.accentIncome : theme.accentExpense;
+              const amountColor = rule.type === 'income' ? theme.accentIncome : rule.type === 'investment' ? theme.accentInvestment : theme.accentExpense;
               return (
                 <motion.div
                   key={rule.id}
@@ -490,7 +493,7 @@ export default function RecurringTransactions() {
                         {rule.type === 'income' ? '+' : '−'}{fmtINR(rule.amount)}
                       </p>
                       <p className="text-[9px] uppercase tracking-wider mt-1" style={{ color: theme.textMuted }}>
-                        {rule.type === 'income' ? t('expenses.income', 'Income') : t('expenses.expense', 'Expense')}
+                        {rule.type === 'income' ? t('expenses.income', 'Income') : rule.type === 'investment' ? t('expenses.investment', 'Investment') : t('expenses.expense', 'Expense')}
                       </p>
                     </div>
                   </div>
@@ -614,24 +617,24 @@ export default function RecurringTransactions() {
               <div className="flex-1 overflow-y-auto px-6 pb-4 space-y-5">
 
                 {/* Type toggle */}
-                <div className="grid grid-cols-2 gap-2">
-                  {(['expense', 'income'] as const).map(tp => {
+                <div className="grid grid-cols-3 gap-2">
+                  {(['expense', 'income', 'investment'] as const).map(tp => {
                     const active = form.type === tp;
-                    const color = tp === 'income' ? theme.accentIncome : theme.accentExpense;
+                    const color = tp === 'income' ? theme.accentIncome : tp === 'investment' ? theme.accentInvestment : theme.accentExpense;
                     return (
                       <motion.button
                         key={tp}
                         whileTap={{ scale: 0.95 }}
                         onClick={() => set({
                           type: tp,
-                          category: tp === 'income' ? 'salary' : 'rent_housing',
+                          category: tp === 'income' ? 'salary' : tp === 'investment' ? 'inv_mutual_fund' : 'rent_housing',
                         })}
                         className="py-2.5 rounded-xl text-center text-xs font-bold"
                         style={active
                           ? { backgroundColor: color, color: theme.onAccent }
                           : { backgroundColor: theme.bgCard, border: `1.5px solid ${theme.borderSubtle}`, color: theme.textMuted }}
                       >
-                        {tp === 'income' ? `💰 ${t('expenses.income', 'Income')}` : `💸 ${t('expenses.expense', 'Expense')}`}
+                        {tp === 'income' ? `💰 ${t('expenses.income', 'Income')}` : tp === 'investment' ? `📈 ${t('expenses.investment', 'Investment')}` : `💸 ${t('expenses.expense', 'Expense')}`}
                       </motion.button>
                     );
                   })}

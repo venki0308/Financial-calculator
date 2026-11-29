@@ -182,6 +182,8 @@ export default function Settings() {
             'fincalix_disclaimer_accepted_v2',
             'fincalix_disclaimer_accepted_v3',
             'fincalix_disclaimer_accepted_v4',
+            'fincalix_disclaimer_accepted_v5',
+            'fincalix_disclaimer_accepted_lang',
             // 'fincalix_analytics_consent' is kept: a test device that switched
             // analytics off in an earlier test build stays off (no public user has it).
             'fincalix_privacy_accepted',

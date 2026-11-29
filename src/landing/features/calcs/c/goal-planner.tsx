@@ -26,6 +26,10 @@ export default function GoalPlannerCalc(p: Record<string, unknown>) {
             words={`to have ${inr(g.targetFV)} in ${years} years`}
             rows={[
                 { label: 'Cost when you need it', value: inr(g.targetFV) },
+                ...(saved > 0 ? [
+                    { label: 'Your current savings grow to', value: inr(g.savingsFV) },
+                    { label: 'Left to reach the target', value: inr(Math.max(0, g.targetFV - g.savingsFV)) },
+                ] : []),
                 { label: 'You invest in total', value: inr(g.totalInvested) },
                 { label: 'Or one lump sum today, in all', value: inr(lump), tone: 'money' },
             ]}

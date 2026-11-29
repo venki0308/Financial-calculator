@@ -10,10 +10,10 @@ export interface Method { area: string; how: string; fn: string; checked: string
 export const METHODS: readonly Method[] = [
     { area: 'Loan EMI and schedules', how: 'Reducing balance: EMI = P × r × (1 + r)^n ÷ ((1 + r)^n − 1), with r the yearly rate ÷ 12 and n the months; the EMI is rounded up to the next rupee and the last instalment clears the balance.', fn: 'calculateReducingEMI, calculateAdvancedMortgage', checked: 'qa-calculators, qa-loan-engine' },
     { area: 'SIP, step-up SIP, lump sum', how: 'Monthly SIP paid at the start of each month, compounded monthly at the assumed yearly return ÷ 12; a lump sum compounds yearly. Returns are assumptions, never promises.', fn: 'calculateSIP, calculateCompoundInterest', checked: 'qa-calculators, qa-feature-pages' },
-    { area: 'Income tax (FY 2026-27, tax year 2026-27)', how: 'Income-tax Act, 2025 and Finance Act, 2026: slabs of both regimes, standard deduction, rebate under section 156 with marginal relief, surcharge with marginal relief, then 4% health and education cess.', fn: 'compareSalaryTax', checked: 'qa-calculators (3,184 cases against an independent re-implementation)' },
+    { area: 'Income tax, Tax Year 2026-27 (earlier called FY 2026-27 / AY 2027-28)', how: 'Income-tax Act, 2025 and Finance Act, 2026: slabs of both regimes, standard deduction, rebate under section 156 with marginal relief, surcharge with marginal relief, then 4% health and education cess.', fn: 'compareSalaryTax', checked: 'qa-calculators (3,184 cases against an independent re-implementation)' },
     { area: 'Post Office and small-savings schemes', how: 'The interest rule of each scheme as notified (e.g. a Time Deposit compounds quarterly within the year and pays out yearly), at the rate the Government notifies for the quarter.', fn: 'calculatePOTD and the scheme formulas; rates in SMALL_SAVINGS', checked: 'qa-calculators, qa-feature-pages' },
     { area: 'Credit cards', how: 'Daily-balance interest (balance × yearly rate ÷ 365 × days) with 18% GST on the interest; payoff plans month by month.', fn: 'getTrueCost, getPayoffMonths, getTotalInterest', checked: 'qa-feature-pages' },
-    { area: 'Gold loans', how: 'Gold value = weight × 24K rate × purity; the largest loan is the one RBI allows for the loan’s own size (85% up to ₹2.5 lakh, 80% up to ₹5 lakh, 75% above), in whole rupees rounded down.', fn: 'goldLoanMaxLoan, goldValueForLoan', checked: 'qa-calculators' },
+    { area: 'Gold loans', how: 'Gold value = weight × 24K rate × purity; the largest loan is the one RBI allows for the loan’s own size (85% up to ₹2.5 lakh, 80% up to ₹5 lakh, 75% above), in whole rupees rounded down. For a bullet loan the limit applies to the amount due at the end, with interest added every month.', fn: 'goldLoanMaxLoan, goldValueForLoan; goldBulletMaxPrincipal (copied from the app’s gold loan screen)', checked: 'qa-calculators, qa-feature-pages' },
 ];
 
 /** The steps every page goes through before it is published. */
@@ -30,6 +30,36 @@ export interface Update { date: string; title: string; items: string[] }
 
 /** Dated change log (newest first). Only changes that affect what readers see. */
 export const UPDATES: readonly Update[] = [
+    {
+        date: '2026-11-30',
+        title: 'Calculator pages now say what the app does',
+        items: [
+            'Portfolio rebalancing: no expected return, volatility or 10-year projection any more, because they came from fixed guesses. The health score is out of 100 and looks only at the split. Rebalancing without selling works only when every asset you hold keeps a target above 0%, and the page shows how much new money that takes.',
+            'SIP: the value in today’s money now uses an inflation rate you can change, starting at 5% (it was a fixed 6%), so those figures are a little higher.',
+            'SIP, lumpsum, compound interest and STP: the return you enter is an assumption, and markets can give more, less or a loss. No page says that spreading money out lowers your risk. The STP page shows the app’s two kinds, Fixed and Growth only.',
+            'Gold loan: the bullet loan example adds interest every month, as the app does, and the RBI link now opens the full Master Direction. Fees in the app start at 0.',
+            'PPF: the account matures on 1 April after 15 full financial years that follow the year you open it, so it runs 16 financial years. The page shows the dates.',
+            'Gratuity: a new section for Central Government staff: a quarter of a month’s Basic + DA for each six months of service, at most 16½ months and ₹25 lakh.',
+            'Capital gains: gold ETFs and listed bonds are long-term after 12 months and taxed at 12.5%. GST: the app’s five tabs and its 0%, 3%, 5%, 18% and 40% buttons; extra input credit is carried forward, not refunded.',
+            'Property: the registration fee limit (₹30,000 in Maharashtra) and a reminder to check your state’s current fees. FD and SCSS: Form 121 replaces Form 15G and 15H. SCSS closed in the first year earns no interest.',
+            'Income tax and salary hike: from a CTC, each PF share is at most ₹3,000 a month under the ₹25,000 wage ceiling; the salary hike page lists what the take-home assumes. EPF uses the rate in the app’s rates file.',
+            'Loans: the close-today figure is an estimate and leaves out any fixed-rate charge; two-wheeler running costs use your own figures and count insurance from the second year; the home loan page treats 40% of income only as an example.',
+            'Planning: the expense tracker’s Budget tab replaces the separate Budget Tracker, and money left is “cash left after investments”. The Smart Planner’s savings rate is on take-home pay and its retirement need grows with inflation (5% to start).',
+            'Insurance: the term insurance page shows one life cover figure built from your income, loans and each child’s school or college fees; income × 15 or × 20 is only a quick rule of thumb. The health insurance page describes the app’s Health Cover Check, which shows no premiums and names no insurer.',
+            'CIBIL: the page is a guide to score bands and what usually moves a score, with no predicted score, points or timelines. Only CIBIL can tell you your actual score.',
+            'Credit cards: the minimum due trap is worked out as the app does, with the minimum falling as the balance falls, and a payoff plan never pays more than your budget. Card compare uses the fee and reward rate of your own cards.',
+            'Personal loan: the calculator’s processing fee starts at 0; enter the fee in your loan offer. The 2% on the page is a worked example.',
+        ],
+    },
+    {
+        date: '2026-11-30',
+        title: 'Tax Year 2026-27 is the new name for this year',
+        items: [
+            'The Income-tax Act, 2025 applies from 1 April 2026. It calls the year a "tax year" and has no assessment year. So the tax pages now say Tax Year 2026-27 (earlier called FY 2026-27 / AY 2027-28) for the year from 1 April 2026 to 31 March 2027.',
+            'The old name appears once on each page, next to the new one, so you can still find what you know. Earlier years, such as FY 2025-26 (AY 2026-27), keep their old names, because their returns are still filed under the 1961 Act.',
+            'Only the wording changed. Every tax figure, slab and due date is the same as before.',
+        ],
+    },
     {
         date: '2026-11-28',
         title: 'Easier to read in dark and light',
@@ -99,7 +129,7 @@ export const UPDATES: readonly Update[] = [
         date: '2026-11-17',
         title: 'First calculator guides with live calculators',
         items: [
-            'Old vs new tax regime, income tax FY 2026-27, income tax due dates, home loan prepayment, SIP for ₹1 crore, step-up SIP, Sukanya Samriddhi, credit card interest, gold loan and Post Office Time Deposit: each with a working calculator, worked examples and official sources.',
+            'Old vs new tax regime, income tax for Tax Year 2026-27, income tax due dates, home loan prepayment, SIP for ₹1 crore, step-up SIP, Sukanya Samriddhi, credit card interest, gold loan and Post Office Time Deposit: each with a working calculator, worked examples and official sources.',
         ],
     },
     {

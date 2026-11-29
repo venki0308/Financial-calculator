@@ -17,6 +17,7 @@ const S393 = { label: 'Income-tax Act, 2025: section 393 (TDS)', url: 'https://w
 const FA26 = { label: 'Finance Act, 2026 (First Schedule, Part II)', url: 'https://egazette.gov.in/WriteReadData/2026/271439.pdf' };
 const DICGC = { label: 'DICGC: deposit insurance FAQs', url: 'https://dicgc.org.in/FAQs' };
 const SCH15 = { label: 'Income-tax Act, 2025: Schedule XV (section 123)', url: 'https://www.incometaxindia.gov.in/w/schedule-xv-3' };
+const NEW_ACT = { label: 'Income Tax Department: objective and scope of the new Act (FAQ 8 and 9)', url: 'https://www.incometax.gov.in/iec/foportal/help/all-topics/e-filing-services/objective-and-scope-new-act' };
 const FORM121 = { label: 'Form No. 121 guidance note (Income Tax Department)', url: 'https://www.incometaxindia.gov.in/documents/d/guest/fn-121' };
 
 const RATE = 6.5;                      // example bank rate (an input, not a market figure)
@@ -103,8 +104,9 @@ function Body() {
 
             <Rules checked="2026-11-17" items={[
                 { text: `TDS on interest from a bank, co-operative bank or post office applies when the year's interest from that payer exceeds ${inr(50000)} (${inr(100000)} for a senior citizen).`, source: S393 },
-                { text: 'TDS rate in force on interest (other than interest on securities) for resident individuals: 10% in tax year 2026-27.', source: FA26 },
-                { text: 'A depositor whose tax for the year will be nil can give the bank a declaration under section 393(6) in Form No. 121, and no tax is deducted. Below 60, the year\'s interest must also be within the amount not chargeable to tax.', source: FORM121 },
+                { text: 'TDS rate in force on interest (other than interest on securities) for resident individuals: 10% in Tax Year 2026-27 (earlier called FY 2026-27 / AY 2027-28).', source: FA26 },
+                { text: 'The TDS limit is counted over the tax year, which under the new Act runs from 1 April to 31 March and replaces the "previous year".', source: NEW_ACT },
+                { text: 'A depositor whose tax for the year will be nil can give the bank a declaration under section 393(6) in Form No. 121 (earlier Form 15G or 15H; Form 121 replaces both from 1 April 2026), and no tax is deducted. Below 60, the year\'s interest must also be within the amount not chargeable to tax.', source: FORM121 },
                 { text: 'A term deposit of five years or more with a scheduled bank, under the notified scheme, counts towards the ₹1.5 lakh deduction under section 123 — old regime only.', source: SCH15 },
                 { text: 'Deposit insurance covers up to ₹5 lakh per depositor per bank, principal and interest together, with all branches counted as one.', source: DICGC },
             ]} />
@@ -119,9 +121,9 @@ export const fd: FeatureDef = {
     h1: 'FD calculator: maturity, monthly payout and TDS on interest',
     crumb: 'FD calculator',
     category: 'investments',
-    updated: '2026-11-27',
+    updated: '2026-11-30',
     analyticsTitle: 'Website - FD',
-    eyebrow: 'Bank fixed deposits · tax year 2026-27',
+    eyebrow: 'Bank fixed deposits · Tax Year 2026-27 (FY 2026-27)',
     answer: (
         <>
             <p>A {amt(P)} fixed deposit for 5 years at {RATE}% a year, compounded quarterly, matures at {inr(main.amount)} — {inr(main.interest)} of interest before tax.</p>

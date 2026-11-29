@@ -35,21 +35,25 @@ export const REF_UNITS = ['cent', 'gunta', 'ankanam', 'gajam', 'marla', 'kanal',
 // registration is 4% (7% + 4% = 11%, India's highest). womenStampDelta = %
 // SUBTRACTED from stamp when the buyer is a woman (well-attested states only;
 // several states have value caps — the UI notes this). All values user-editable.
-export const STATE_RATES: Record<string, { name: string; stamp: number; reg: number; transfer: number; womenStampDelta?: number }> = {
-    telangana: { name: 'Telangana', stamp: 4, reg: 0.5, transfer: 1.5 },
-    andhra: { name: 'Andhra Pradesh', stamp: 5, reg: 1, transfer: 1.5 },
-    karnataka: { name: 'Karnataka', stamp: 5, reg: 2, transfer: 0 },
-    tamilnadu: { name: 'Tamil Nadu', stamp: 7, reg: 4, transfer: 0 },
-    maharashtra: { name: 'Maharashtra', stamp: 5, reg: 1, transfer: 1, womenStampDelta: 1 },
-    delhi: { name: 'Delhi', stamp: 6, reg: 1, transfer: 0, womenStampDelta: 2 },
-    gujarat: { name: 'Gujarat', stamp: 4.9, reg: 1, transfer: 0, womenStampDelta: 1.5 },
-    rajasthan: { name: 'Rajasthan', stamp: 6, reg: 1, transfer: 0, womenStampDelta: 1 },
-    kerala: { name: 'Kerala', stamp: 8, reg: 2, transfer: 0 },
-    westbengal: { name: 'West Bengal', stamp: 6, reg: 1, transfer: 0 },
-    uttarpradesh: { name: 'Uttar Pradesh', stamp: 7, reg: 1, transfer: 0, womenStampDelta: 1 },
-    haryana: { name: 'Haryana', stamp: 7, reg: 1, transfer: 0, womenStampDelta: 2 },
-    punjab: { name: 'Punjab', stamp: 7, reg: 1, transfer: 0 },
-    madhyapradesh: { name: 'Madhya Pradesh', stamp: 7.5, reg: 1, transfer: 0 },
+// regCap = the most the registration fee can be (₹), where the state caps it; site = the state's official
+// registration / stamps department, shown with "State fees change…" under the editable fields.
+// Maharashtra: IGR registration fee table, Article 1 (3-A)/(4): conveyance ₹100 + ₹10 per ₹1,000 above ₹10,000,
+// "subject to the maximum of Rs.30,000/-" (igrmaharashtra.gov.in/pdf/eodb/3.1Registration fee table.pdf).
+export const STATE_RATES: Record<string, { name: string; stamp: number; reg: number; transfer: number; womenStampDelta?: number; regCap?: number; site?: string }> = {
+    telangana: { name: 'Telangana', stamp: 4, reg: 0.5, transfer: 1.5, site: 'https://registration.telangana.gov.in' },
+    andhra: { name: 'Andhra Pradesh', stamp: 5, reg: 1, transfer: 1.5, site: 'https://registration.ap.gov.in' },
+    karnataka: { name: 'Karnataka', stamp: 5, reg: 2, transfer: 0, site: 'https://igr.karnataka.gov.in' },
+    tamilnadu: { name: 'Tamil Nadu', stamp: 7, reg: 4, transfer: 0, site: 'https://tnreginet.gov.in' },
+    maharashtra: { name: 'Maharashtra', stamp: 5, reg: 1, transfer: 1, womenStampDelta: 1, regCap: 30000, site: 'https://igrmaharashtra.gov.in' },
+    delhi: { name: 'Delhi', stamp: 6, reg: 1, transfer: 0, womenStampDelta: 2, site: 'https://revenue.delhi.gov.in' },
+    gujarat: { name: 'Gujarat', stamp: 4.9, reg: 1, transfer: 0, womenStampDelta: 1.5, site: 'https://garvi.gujarat.gov.in' },
+    rajasthan: { name: 'Rajasthan', stamp: 6, reg: 1, transfer: 0, womenStampDelta: 1, site: 'https://igrs.rajasthan.gov.in' },
+    kerala: { name: 'Kerala', stamp: 8, reg: 2, transfer: 0, site: 'https://keralaregistration.gov.in/pearlpublic/index.php' },
+    westbengal: { name: 'West Bengal', stamp: 6, reg: 1, transfer: 0, site: 'https://wbregistration.gov.in' },
+    uttarpradesh: { name: 'Uttar Pradesh', stamp: 7, reg: 1, transfer: 0, womenStampDelta: 1, site: 'https://igrsup.gov.in' },
+    haryana: { name: 'Haryana', stamp: 7, reg: 1, transfer: 0, womenStampDelta: 2, site: 'https://revenueharyana.gov.in' },
+    punjab: { name: 'Punjab', stamp: 7, reg: 1, transfer: 0, site: 'https://revenue.punjab.gov.in' },
+    madhyapradesh: { name: 'Madhya Pradesh', stamp: 7.5, reg: 1, transfer: 0, site: 'https://mpigr.gov.in' },
 };
 
 // ─── Construction Grades ─────────────────────────────────────────────────────

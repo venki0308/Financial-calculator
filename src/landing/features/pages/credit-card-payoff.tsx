@@ -31,6 +31,12 @@ const order = (r: PayoffResult) => r.payoffOrder.map((p) => `${p.name} (month ${
 /** Two cards with very different rates. */
 const DUO = [card('h', 'High-rate card', 150000, 43.2), card('l', 'Low-rate card', 20000, 24)];
 const duoA = calculateAvalanche(DUO, 15000), duoS = calculateSnowball(DUO, 15000);
+/** One card on a tight budget (G6-01): the budget equals the first minimum due on the balance you type. */
+const ONE = [card('o', 'One card', 50000, 42)];
+const TIGHT = ONE[0].minDue;
+const tight = calculateAvalanche(ONE, TIGHT);
+/** The month's minimum the app warns about: worked out on the balance after a month of interest + GST (CreditCardPayoffCalculator.tsx, firstMonthMinimum). */
+const tightFirstMin = getMinimumDue(ONE[0].balance * (1 + (ONE[0].apr / 1200) * 1.18), ONE[0].apr);
 
 function Body() {
     const budgets = [8000, 10000, 12000, 15000, 20000, 30000];
@@ -42,7 +48,9 @@ function Body() {
             <Section title="Avalanche and snowball, side by side">
                 <p>
                     Both methods pay the minimum due on every card each month and send whatever is left of your budget to one
-                    card at a time. They differ only in which card gets the extra money first:
+                    card at a time. The app never pays more than your budget: if a month’s minimums add up to more, it shares the
+                    budget between the cards in proportion to their minimums. The two methods differ only in which card gets the
+                    extra money first:
                 </p>
                 <ul>
                     <li><strong>Avalanche:</strong> the card with the highest interest rate. It costs the least.</li>
@@ -78,7 +86,7 @@ function Body() {
             <Section title="How the payoff calculator works it out">
                 <ol className="steps">
                     <li>Start of each month: every card adds a month of interest — balance × yearly rate ÷ 12 — plus 18% GST on that interest. The {CARDS[0].name.toLowerCase()} adds {inr(CARDS[0].balance * CARDS[0].apr / 1200 * 1.18)} in month one.</li>
-                    <li>Pay each card’s minimum due, recalculated on its new balance: the larger of 5% of the balance or the month’s interest plus 1% of the balance, at least ₹200. In month one the three minimums come to about {inr(MIN_TOTAL)}.</li>
+                    <li>Pay each card’s minimum due, recalculated on its new balance: the larger of 5% of the balance or the month’s interest plus 1% of the balance, at least ₹200. If the minimums add up to more than your budget, only the budget is paid, shared in proportion to the minimums.</li>
                     <li>Whatever is left of the {inr(BUDGET)} goes to the priority card — the highest rate for avalanche, the smallest balance for snowball.</li>
                     <li>When a card reaches zero, its minimum is freed up and joins the extra payment for the next card in line.</li>
                     <li>Repeat until every balance is zero: {yearsMonths(av.totalMonths)} and {inr(av.totalInterest)} of interest and GST with the avalanche.</li>
@@ -91,6 +99,7 @@ function Body() {
                     { title: `Paying only the minimum due on all three cards`, body: <>The minimums shrink as the balances shrink, so the debt drags on for {yearsMonths(minOnly.totalMonths)} and costs {amt(minOnly.totalInterest)} in interest and GST — about {Math.round(minOnly.totalInterest / av.totalInterest)} times what the {inr(BUDGET)}-a-month avalanche costs.</> },
                     { title: `Doubling the budget to ${inr(20000)} a month`, body: <>The avalanche clears the same {amt(TOTAL)} in {yearsMonths(a20.totalMonths)} with {inr(a20.totalInterest)} of interest and GST, {inr(av.totalInterest - a20.totalInterest)} less than at {inr(BUDGET)}.</> },
                     { title: `${amt(1.5e5)} at 43.2% and ${inr(20000)} at 24%, paying ${inr(15000)} a month`, body: <>When the small card is also the cheap one, the methods pull apart: avalanche {inr(duoA.totalInterest)} over {yearsMonths(duoA.totalMonths)}, snowball {inr(duoS.totalInterest)} over {yearsMonths(duoS.totalMonths)}.</> },
+                    { title: `One card of ${inr(ONE[0].balance)} at ${ONE[0].apr}%, paying ${inr(TIGHT)} a month`, body: <>{inr(TIGHT)} is the first minimum due on the balance you type, but after a month of interest and GST the bill asks for {inr(tightFirstMin)}. The app pays your {inr(TIGHT)}, warns that it is below this month’s minimum due, and clears the card in {yearsMonths(tight.totalMonths)} with {inr(tight.totalInterest)} of interest and GST. A budget no bigger than a month’s interest and GST never clears the balance, and the app says so.</> },
                     { title: 'Splitting the extra money across all cards', body: <>Spreading the surplus in proportion to each balance (the app’s “equal” option) costs {inr(e.totalInterest)} at {inr(BUDGET)} a month — between the two methods. The app’s “hybrid” option, which goes smallest-first only among cards whose rates are within 2 points, comes to {inr(h.totalInterest)} here.</> },
                 ]} />
             </Section>
@@ -120,7 +129,7 @@ export const creditCardPayoff: FeatureDef = {
     h1: 'Credit card payoff calculator: avalanche or snowball for several cards',
     crumb: 'Credit card payoff',
     category: 'cards',
-    updated: '2026-11-27',
+    updated: '2026-11-30',
     analyticsTitle: 'Website - Credit Card Payoff',
     eyebrow: 'Credit cards · clearing more than one card',
     answer: (

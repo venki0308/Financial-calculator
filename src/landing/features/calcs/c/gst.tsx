@@ -16,7 +16,7 @@ const rs = (n: number) => {
 export default function GstCalc(p: Record<string, unknown>) {
     const [dir, setDir] = useState<'add' | 'remove'>(p.direction === 'remove' ? 'remove' : 'add');
     const [amount, setAmount] = useState(Number(p.amount ?? 10000));
-    const [rate, setRate] = useState<'5' | '18' | '40' | '3'>((String(p.rate ?? '18') as '5' | '18' | '40' | '3'));
+    const [rate, setRate] = useState<'0' | '5' | '18' | '40' | '3'>((String(p.rate ?? '18') as '0' | '5' | '18' | '40' | '3'));
     const r = gstStandard(amount, Number(rate), dir);
     return (
         <Shell campaign={String(p.campaign)} eyebrow="GST rates in force since 22 September 2025"
@@ -25,7 +25,7 @@ export default function GstCalc(p: Record<string, unknown>) {
                     options={[{ id: 'add', label: 'Price before GST (add GST)' }, { id: 'remove', label: 'Total with GST (remove GST)' }]} />
                 <Field label={dir === 'add' ? 'Price before GST' : 'Total including GST'} money prefix="₹" value={amount} min={1} max={10000000} step={100} onChange={setAmount} />
                 <Toggle label="GST rate" value={rate} onChange={setRate}
-                    options={[{ id: '5', label: '5%' }, { id: '18', label: '18%' }, { id: '40', label: '40%' }, { id: '3', label: '3% (gold, silver)' }]} />
+                    options={[{ id: '0', label: '0%' }, { id: '5', label: '5%' }, { id: '18', label: '18%' }, { id: '40', label: '40%' }, { id: '3', label: '3% (gold, silver)' }]} />
             </>}
             label={dir === 'add' ? 'Total with GST' : 'Price before GST'}
             figure={r ? rs(dir === 'add' ? r.total : r.base) : '₹0'}

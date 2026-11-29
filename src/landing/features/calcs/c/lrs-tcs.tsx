@@ -15,7 +15,7 @@ export default function LrsTcsCalc(p: Record<string, unknown>) {
     const usesThreshold = purpose === 'eduMedical' || purpose === 'other';
     const r = computeLrsTcs(purpose, amount, usesThreshold ? already : 0);
     return (
-        <Shell campaign={String(p.campaign)} eyebrow="Remittance from 1 April 2026 · tax year 2026-27"
+        <Shell campaign={String(p.campaign)} eyebrow="Remittance from 1 April 2026 · Tax Year 2026-27"
             inputs={<>
                 <Toggle label="Purpose" value={purpose} onChange={setPurpose}
                     options={[

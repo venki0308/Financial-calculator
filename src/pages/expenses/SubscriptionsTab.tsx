@@ -30,15 +30,16 @@ const COLOR_TAGS = [
     '#ec4899', // Pink
 ];
 
+// Generic kinds only (owner, 29 Nov 2026): no brand names and no prices; the user types the amount.
 const QUICK_ADD_SUGGESTIONS = [
-    { name: 'Netflix', amount: 499, color: '#ef4444', category: 'entertainment' },
-    { name: 'Spotify', amount: 119, color: '#10b981', category: 'entertainment' },
-    { name: 'Amazon Prime', amount: 299, color: '#06b6d4', category: 'entertainment' },
-    { name: 'YouTube Premium', amount: 129, color: '#ef4444', category: 'entertainment' },
-    { name: 'Gym Membership', amount: 1500, color: '#f59e0b', category: 'healthcare' },
-    { name: 'Hotstar', amount: 299, color: '#3b82f6', category: 'entertainment' },
-    { name: 'Swiggy One', amount: 399, color: '#f97316', category: 'food' },
-    { name: 'ChatGPT Plus', amount: 1650, color: '#8b5cf6', category: 'education' },
+    { key: 'appUi.sub.chipStreaming', color: '#ef4444', category: 'entertainment' },
+    { key: 'appUi.sub.chipMusic', color: '#10b981', category: 'entertainment' },
+    { key: 'appUi.sub.chipMobile', color: '#06b6d4', category: 'others' },
+    { key: 'appUi.sub.chipInternet', color: '#3b82f6', category: 'others' },
+    { key: 'appUi.sub.chipGym', color: '#f59e0b', category: 'healthcare' },
+    { key: 'appUi.sub.chipFoodDelivery', color: '#f97316', category: 'food' },
+    { key: 'appUi.sub.chipCloud', color: '#8b5cf6', category: 'others' },
+    { key: 'appUi.sub.chipNews', color: '#ec4899', category: 'education' },
 ];
 
 const BILLING_CYCLES = [
@@ -193,13 +194,13 @@ export default function SubscriptionsTab() {
         }
     };
 
-    // Quick-add chip names: brand names stay; the generic one is shown (and pre-filled) in the user's language.
-    const subNameUI = (name: string) => name === 'Gym Membership' ? t('appUi.sub.gym', 'Gym Membership') : name;
+    // Quick-add chip names, shown (and pre-filled) in the user's language.
+    const subNameUI = (key: string) => t(key as any);
     // Yearly projection sentence with the amount in bold (word order differs per language).
     const [yearSpendA, yearSpendB] = t('appUi.sub.yearSpend', { amount: '@@', defaultValue: "You'll spend @@ on subscriptions this year." }).split('@@');
     // Quick-add: opens pre-filled form (not direct add) to let user verify
     const handleQuickAdd = (s: typeof QUICK_ADD_SUGGESTIONS[0]) => {
-        openAddForm({ name: subNameUI(s.name), amount: s.amount, colorTag: s.color, category: s.category });
+        openAddForm({ name: subNameUI(s.key), colorTag: s.color, category: s.category });
     };
 
     const updateField = (patch: Partial<Subscription>) => {
@@ -354,14 +355,13 @@ export default function SubscriptionsTab() {
                         <div className="flex overflow-x-auto gap-2.5 pb-2 scrollbar-hide">
                             {QUICK_ADD_SUGGESTIONS.map(s => (
                                 <motion.button
-                                    key={s.name}
+                                    key={s.key}
                                     whileTap={{ scale: 0.95 }}
                                     onClick={() => handleQuickAdd(s)}
                                     className="flex-shrink-0 flex items-center gap-2 bg-white dark:bg-white/5 border border-slate-200 dark:border-white/10 rounded-xl px-4 py-2.5"
                                 >
                                     <div className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: s.color }} />
-                                    <span className="font-bold text-sm text-slate-800 dark:text-foreground whitespace-nowrap">{subNameUI(s.name)}</span>
-                                    <span className="text-muted-foreground text-xs font-semibold">₹{s.amount}</span>
+                                    <span className="font-bold text-sm text-slate-800 dark:text-foreground whitespace-nowrap">{subNameUI(s.key)}</span>
                                 </motion.button>
                             ))}
                         </div>
@@ -380,13 +380,13 @@ export default function SubscriptionsTab() {
                         <div className="flex overflow-x-auto gap-2.5 pb-1 scrollbar-hide">
                             {QUICK_ADD_SUGGESTIONS.map(s => (
                                 <motion.button
-                                    key={s.name}
+                                    key={s.key}
                                     whileTap={{ scale: 0.95 }}
                                     onClick={() => handleQuickAdd(s)}
                                     className="flex-shrink-0 flex items-center gap-2 bg-white dark:bg-white/5 border border-slate-200 dark:border-white/10 rounded-xl px-3 py-2"
                                 >
                                     <div className="w-2 h-2 rounded-full" style={{ backgroundColor: s.color }} />
-                                    <span className="font-bold text-xs text-slate-800 dark:text-foreground whitespace-nowrap">{subNameUI(s.name)}</span>
+                                    <span className="font-bold text-xs text-slate-800 dark:text-foreground whitespace-nowrap">{subNameUI(s.key)}</span>
                                 </motion.button>
                             ))}
                         </div>

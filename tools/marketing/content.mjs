@@ -56,7 +56,7 @@ export function build(F) {
 
     const playCopy = {
         en: [
-            ['income-tax', 'tax', 'Old vs New Regime, compared', 'Income tax for FY 2026-27 in seconds'],
+            ['income-tax', 'tax', 'Old vs New Regime, compared', 'Income tax for Tax Year 2026-27 (FY 2026-27)'],
             ['emi-prepayment', 'foreclosure', 'Plan your EMI and prepayment', 'See the interest saved before you prepay'],
             ['sip-investments', 'sip', 'See your SIP grow', 'SIP, FD, RD, PPF and more'],
             ['expense-tracker', 'expenses-monthly', 'Track every rupee you spend', 'Monthly budgets and yearly reports'],
@@ -66,7 +66,7 @@ export function build(F) {
             ['languages-offline', 'settings-language', 'Works offline in 6 languages', 'No login. Your financial data stays on your device.'],
         ],
         te: [
-            ['income-tax', 'tax', 'పాత vs కొత్త పన్ను విధానం', 'FY 2026-27 ఆదాయపు పన్ను, క్షణాల్లో'],
+            ['income-tax', 'tax', 'పాత vs కొత్త పన్ను విధానం', 'పన్ను సంవత్సరం 2026-27 (FY 2026-27) ఆదాయపు పన్ను'],
             ['emi-prepayment', 'foreclosure', 'EMI, ముందస్తు చెల్లింపు ప్లాన్', 'ముందే చెల్లిస్తే ఎంత వడ్డీ ఆదా అవుతుందో చూడండి'],
             ['sip-investments', 'sip', 'మీ SIP ఎలా పెరుగుతుందో చూడండి', 'SIP, FD, RD, PPF ఇంకా మరెన్నో'],
             ['expense-tracker', 'expenses-monthly', 'ప్రతి రూపాయి ఖర్చును ట్రాక్ చేయండి', 'నెలవారీ బడ్జెట్‌లు, వార్షిక నివేదికలు'],
@@ -76,7 +76,7 @@ export function build(F) {
             ['languages-offline', 'settings-language', '6 భాషల్లో, ఆఫ్‌లైన్‌లో పనిచేస్తుంది', 'లాగిన్ అవసరం లేదు. మీ ఆర్థిక డేటా మీ ఫోన్‌లోనే.'],
         ],
         hi: [
-            ['income-tax', 'tax', 'पुरानी बनाम नई कर व्यवस्था', 'FY 2026-27 का आयकर, सेकंडों में'],
+            ['income-tax', 'tax', 'पुरानी बनाम नई कर व्यवस्था', 'कर वर्ष 2026-27 (FY 2026-27) का आयकर'],
             ['emi-prepayment', 'foreclosure', 'EMI और प्रीपेमेंट की योजना', 'प्रीपेमेंट से कितना ब्याज बचेगा, पहले देखें'],
             ['sip-investments', 'sip', 'देखें आपकी SIP कैसे बढ़ती है', 'SIP, FD, RD, PPF और भी बहुत कुछ'],
             ['expense-tracker', 'expenses-monthly', 'हर रुपये के खर्च पर नज़र', 'मासिक बजट और सालाना रिपोर्ट'],
@@ -87,7 +87,7 @@ export function build(F) {
         ],
     };
     const playClaims = [
-        ['FY 2026-27 tax rules'], [], [], [], [], [], ['PDF and Excel export'],
+        ['Tax Year 2026-27 tax rules'], [], [], [], [], [], ['PDF and Excel export'],
         ['6 languages', 'Works offline', 'No login', 'Your financial data stays on your device'],
     ];
     for (const lang of ['en', 'te', 'hi']) {
@@ -103,13 +103,13 @@ export function build(F) {
         channel: 'Instagram / Facebook post', lockupNote: 'Free on Google Play', ...data,
     });
     post('income-tax', {
-        eyebrow: 'Income tax · FY 2026-27', headline: 'Old or New Regime? *Know in seconds.*',
+        eyebrow: 'Income tax · Tax Year 2026-27 (FY 2026-27)', headline: 'Old or New Regime? *Know in seconds.*',
         sub: 'Enter your salary and deductions. FinCalix compares both regimes side by side.',
-        points: ['FY 2026-27 slabs and rebate', 'Old vs New, side by side', 'Save the result as a PDF'],
+        points: ['Tax Year 2026-27 slabs and rebate', 'Old vs New, side by side', 'Save the result as a PDF'],
         stat: { label: `New Regime tax on a ${F('tax.salary')} salary`, value: F('tax.newRegimeTax') },
         screen: S('tax'), disclaimer: true,
-        caption: `Old Regime or New Regime? Put in your salary and deductions and see both, side by side, for FY 2026-27. For estimation only: consult a CA before you file. ${TAGS} #IncomeTax #NewTaxRegime`,
-        claims: ['FY 2026-27 tax rules', 'PDF export'], sources: [SRC.app, SRC.slabs],
+        caption: `Old Regime or New Regime? Put in your salary and deductions and see both, side by side, for Tax Year 2026-27 (earlier called FY 2026-27 / AY 2027-28). For estimation only: consult a CA before you file. ${TAGS} #IncomeTax #NewTaxRegime`,
+        claims: ['Tax Year 2026-27 tax rules', 'PDF export'], sources: [SRC.app, SRC.slabs],
     });
     post('emi', {
         eyebrow: 'Home loan EMI', headline: 'Know your EMI *before the bank tells you.*',
@@ -172,7 +172,7 @@ export function build(F) {
         stat: { label: 'Tax-free HRA a month in this example', value: F('hra.exempt') },
         screen: S('hra'), disclaimer: true,
         caption: `Paying rent? See how much of your HRA is exempt under the Old Regime. For estimation only: consult a CA. ${TAGS} #HRA #IncomeTax`,
-        claims: ['FY 2026-27 tax rules'], sources: [SRC.app, SRC.hra],
+        claims: ['Tax Year 2026-27 tax rules'], sources: [SRC.app, SRC.hra],
     });
     post('gst', {
         eyebrow: 'GST calculator', headline: 'Add or remove GST *in one tap.*',
@@ -279,18 +279,18 @@ export function build(F) {
         channel: 'Instagram / Facebook square', accent: 'gold', ...data,
     });
     tip('zero-tax-12-75-lakh', {
-        figure: `${F('tax.zeroTaxNewRegimeTax')} tax`, headline: `on a salary of *${F('tax.zeroTaxSalary')}* in FY 2026-27`,
+        figure: `${F('tax.zeroTaxNewRegimeTax')} tax`, headline: `on a salary of *${F('tax.zeroTaxSalary')}* in Tax Year 2026-27 (FY 2026-27)`,
         sub: 'New Regime: income up to ₹12 lakh is tax-free after the rebate, and salaried people also get a ₹75,000 standard deduction.',
         sourceLine: 'Income-tax Act, 2025 (s.202, s.156, s.19); FinCalix', disclaimer: true,
-        caption: `Did you know? Under the New Regime, a salaried person pays zero income tax up to ₹12.75 lakh in FY 2026-27. For estimation only: consult a CA. ${TAGS} #IncomeTax #NewTaxRegime`,
-        claims: ['FY 2026-27 tax rules'], sources: [SRC.app, SRC.slabs, SRC.rebate, SRC.stdDed],
+        caption: `Did you know? Under the New Regime, a salaried person pays zero income tax up to ₹12.75 lakh in Tax Year 2026-27 (earlier called FY 2026-27 / AY 2027-28). For estimation only: consult a CA. ${TAGS} #IncomeTax #NewTaxRegime`,
+        claims: ['Tax Year 2026-27 tax rules'], sources: [SRC.app, SRC.slabs, SRC.rebate, SRC.stdDed],
     });
     tip('standard-deduction', {
         figure: '₹75,000', headline: 'standard deduction in the *New Regime*',
         sub: 'Salaried people and pensioners get it without any proof. In the Old Regime it is ₹50,000.',
         sourceLine: 'Income-tax Act, 2025, section 19', disclaimer: true,
         caption: `The standard deduction is ₹75,000 in the New Regime and ₹50,000 in the Old Regime. For estimation only: consult a CA. ${TAGS} #IncomeTax`,
-        claims: ['FY 2026-27 tax rules'], sources: [SRC.stdDed],
+        claims: ['Tax Year 2026-27 tax rules'], sources: [SRC.stdDed],
     });
     tip('ppf-eee', {
         figure: 'EEE', headline: 'PPF is tax-free *three times over*',
@@ -304,7 +304,7 @@ export function build(F) {
         sub: 'PPF, ELSS, EPF, life insurance and home-loan principal all share this one limit. Old Regime only.',
         sourceLine: 'Income-tax Act, 2025, section 123', disclaimer: true,
         caption: `One limit, many options: ₹1.5 lakh a year under Section 123 (earlier 80C), in the Old Regime. For estimation only: consult a CA. ${TAGS} #TaxSaving`,
-        claims: ['FY 2026-27 tax rules'], sources: [SRC.s123],
+        claims: ['Tax Year 2026-27 tax rules'], sources: [SRC.s123],
     });
     tip('emi-to-income', {
         figure: '40%', headline: 'A common thumb rule for *all your EMIs together*',
@@ -339,14 +339,14 @@ export function build(F) {
         sub: '₹50,000 if you are a senior citizen. Section 126 (earlier 80D), Old Regime only.',
         sourceLine: 'Income-tax Act, 2025, section 126', disclaimer: true,
         caption: `Health insurance premiums: up to ₹25,000 deduction (₹50,000 for senior citizens) in the Old Regime. For estimation only: consult a CA. ${TAGS} #HealthInsurance #TaxSaving`,
-        claims: ['FY 2026-27 tax rules'], sources: [SRC.s126],
+        claims: ['Tax Year 2026-27 tax rules'], sources: [SRC.s126],
     });
     tip('hra-exemption', {
         figure: F('hra.exempt'), headline: 'of HRA a month is *tax-free* in this example',
         sub: 'Basic ₹60,000, HRA ₹24,000 and rent ₹22,000 a month in a metro. The exemption is the lowest of three amounts. Old Regime only.',
         sourceLine: 'FinCalix; Income-tax Rules, 2026, Rule 279', disclaimer: true,
         caption: `HRA exemption is the lowest of three amounts. Try your own salary and rent. For estimation only: consult a CA. ${TAGS} #HRA #IncomeTax`,
-        claims: ['FY 2026-27 tax rules'], sources: [SRC.app, SRC.hra],
+        claims: ['Tax Year 2026-27 tax rules'], sources: [SRC.app, SRC.hra],
     });
 
     // ── C. Carousels (3 × 5 slides, 1080×1350) ────────────────────────────
@@ -359,27 +359,27 @@ export function build(F) {
         claims: ['45+ calculators', 'Free', 'No login'], sources: [SRC.badge],
     });
 
-    const taxCap = `Old Regime or New Regime? A worked example on a ${F('tax.salary')} salary for FY 2026-27. For estimation only: consult a CA. ${TAGS} #IncomeTax #NewTaxRegime`;
+    const taxCap = `Old Regime or New Regime? A worked example on a ${F('tax.salary')} salary for Tax Year 2026-27 (earlier called FY 2026-27 / AY 2027-28). For estimation only: consult a CA. ${TAGS} #IncomeTax #NewTaxRegime`;
     slide('old-vs-new-regime', 1, 'hook', {
-        eyebrow: 'Income tax · FY 2026-27', headline: 'Old Regime or New Regime: *which one saves you more?*',
+        eyebrow: 'Income tax · Tax Year 2026-27 (FY 2026-27)', headline: 'Old Regime or New Regime: *which one saves you more?*',
         sub: `A worked example on a ${F('tax.salary')} salary.`, disclaimer: true,
-        caption: taxCap, claims: ['FY 2026-27 tax rules'], sources: [SRC.app, SRC.slabs],
+        caption: taxCap, claims: ['Tax Year 2026-27 tax rules'], sources: [SRC.app, SRC.slabs],
     });
     slide('old-vs-new-regime', 2, 'post', {
         eyebrow: 'Step 1', headline: 'Enter your salary', sub: 'Annual salary and how you are employed. That is all the New Regime needs.',
-        points: ['FY 2026-27 slabs built in', '₹75,000 standard deduction applied'], screen: S('tax-2'), disclaimer: true,
-        caption: taxCap, claims: ['FY 2026-27 tax rules'], sources: [SRC.app, SRC.stdDed],
+        points: ['Tax Year 2026-27 slabs built in', '₹75,000 standard deduction applied'], screen: S('tax-2'), disclaimer: true,
+        caption: taxCap, claims: ['Tax Year 2026-27 tax rules'], sources: [SRC.app, SRC.stdDed],
     });
     slide('old-vs-new-regime', 3, 'post', {
         eyebrow: 'Step 2', headline: 'Add your deductions', sub: 'For the Old Regime. This example: ₹1.5 lakh of investments, ₹25,000 health insurance, ₹2 lakh home-loan interest.',
         points: ['Section 123 (earlier 80C)', 'Health insurance, home loan, HRA'], screen: S('tax-3'), disclaimer: true,
-        caption: taxCap, claims: ['FY 2026-27 tax rules'], sources: [SRC.app, SRC.s123, SRC.s126],
+        caption: taxCap, claims: ['Tax Year 2026-27 tax rules'], sources: [SRC.app, SRC.s123, SRC.s126],
     });
     slide('old-vs-new-regime', 4, 'post', {
         eyebrow: 'Step 3', headline: 'Compare *both regimes*', sub: 'Side by side, with the difference worked out.',
         points: [`New Regime: ${F('tax.newRegimeTax')}`, `Old Regime: ${F('tax.oldRegimeTax')}`],
         stat: { label: 'Better for this example', value: F('tax.betterRegime'), note: `Saves ${F('tax.saving')}` }, screen: S('tax'), disclaimer: true,
-        caption: taxCap, claims: ['FY 2026-27 tax rules'], sources: [SRC.app],
+        caption: taxCap, claims: ['Tax Year 2026-27 tax rules'], sources: [SRC.app],
     });
     cta('old-vs-new-regime', taxCap);
 
@@ -456,16 +456,16 @@ export function build(F) {
         channel: 'Instagram / Facebook post', lockupNote: 'Free on Google Play',
         eyebrow: 'Now on Google Play', headline: 'Meet FinCalix. *Money maths, made simple.*',
         sub: '45+ calculators for loans, tax, savings and investments, built for India.',
-        points: ['Income tax for FY 2026-27', 'EMI, SIP, PPF, FD and more', 'Free. No login. No ads.'], screen: S('home'),
+        points: ['Income tax for Tax Year 2026-27 (FY 2026-27)', 'EMI, SIP, PPF, FD and more', 'Free. No login. No ads.'], screen: S('home'),
         caption: `Meet FinCalix: 45+ calculators for loans, tax, savings and investments, built for India. Free on Google Play. ${TAGS} #NewApp #MadeInIndia`,
-        claims: ['45+ calculators', 'FY 2026-27 tax rules', 'Free', 'No login', 'No ads'], sources: ['47 calculators in src/data/calculatorList.ts'],
+        claims: ['45+ calculators', 'Tax Year 2026-27 tax rules', 'Free', 'No login', 'No ads'], sources: ['47 calculators in src/data/calculatorList.ts'],
     });
     add('social/launch', 'launch', 'made-in-india', 1080, 1080, 'center', {
         channel: 'Instagram / Facebook square', tricolour: true,
         headline: 'Made in India, *for Indian money decisions*',
-        sub: '₹ in lakhs and crores · 6 Indian languages · FY 2026-27 tax rules', url: 'fincalix.com',
+        sub: '₹ in lakhs and crores · 6 Indian languages · Tax Year 2026-27 (FY 2026-27) tax rules', url: 'fincalix.com',
         caption: `Built in India for the way India counts: lakhs and crores, six Indian languages, and this year's tax rules. ${TAGS} #MadeInIndia`,
-        claims: ['Made in India', '6 languages', 'FY 2026-27 tax rules'], sources: ['"Made in India" statement in the app (dataSafety.footerMade)'],
+        claims: ['Made in India', '6 languages', 'Tax Year 2026-27 tax rules'], sources: ['"Made in India" statement in the app (dataSafety.footerMade)'],
     });
     add('social/launch', 'launch', 'privacy-offline', 1080, 1350, 'post', {
         channel: 'Instagram / Facebook post',
@@ -492,7 +492,7 @@ export function build(F) {
 
     // ── F. Channel variants ───────────────────────────────────────────────
     const story = (topic, data) => add('social/stories', 'story', topic, 1080, 1920, 'story', { channel: 'Story / Reel cover / WhatsApp status', ...data });
-    story('income-tax', { eyebrow: 'Income tax · FY 2026-27', headline: 'Old or New Regime? *Know in seconds.*', sub: 'Both regimes, side by side.', screen: S('tax'), disclaimer: true, caption: taxCap, claims: ['FY 2026-27 tax rules'], sources: [SRC.app, SRC.slabs] });
+    story('income-tax', { eyebrow: 'Income tax · Tax Year 2026-27 (FY 2026-27)', headline: 'Old or New Regime? *Know in seconds.*', sub: 'Both regimes, side by side.', screen: S('tax'), disclaimer: true, caption: taxCap, claims: ['Tax Year 2026-27 tax rules'], sources: [SRC.app, SRC.slabs] });
     story('emi', { eyebrow: 'Home loan EMI', headline: `${F('emi.principal')} loan. *EMI ${F('emi.emi')}.*`, sub: `${F('emi.rate')} for ${F('emi.tenure')}. Try your own numbers.`, screen: S('emi-2'), caption: loanCap, claims: [], sources: [SRC.app] });
     story('prepayment', { eyebrow: 'Prepayment planner', headline: 'Prepay now. *See what you save.*', sub: `${F('foreclosure.interestSaved')} of interest saved in this example.`, screen: S('foreclosure'), caption: loanCap, claims: [], sources: [SRC.app] });
     story('sip', { eyebrow: 'SIP calculator', headline: `${F('sip.monthly')} a month. *${F('sip.maturity')}.*`, sub: `${F('sip.years')} at an assumed ${F('sip.rate')}. Not guaranteed.`, screen: S('sip'), caption: sipCap, claims: [], sources: [SRC.app] });
@@ -504,17 +504,17 @@ export function build(F) {
     story('privacy', { eyebrow: 'Your data', headline: PRIVACY[0].replace('stays on your device', '*stays on your device*'), sub: 'No login. No ads. Works offline.', screen: S('data-privacy'), caption: `${PRIVACY.join('. ')}. ${TAGS}`, claims: PRIVACY, sources: ['Claims audit of build 22'] });
 
     const li = (topic, data) => add('social/linkedin', 'linkedin', topic, 1200, 627, 'wide', { channel: 'LinkedIn', ...data });
-    li('income-tax', { eyebrow: 'Income tax · FY 2026-27', headline: 'Old or New Regime? *Compare both in seconds.*', sub: 'Salary and deductions in. Both regimes out, side by side.', screen: S('tax'), disclaimer: true, caption: taxCap, claims: ['FY 2026-27 tax rules'], sources: [SRC.app, SRC.slabs] });
+    li('income-tax', { eyebrow: 'Income tax · Tax Year 2026-27 (FY 2026-27)', headline: 'Old or New Regime? *Compare both in seconds.*', sub: 'Salary and deductions in. Both regimes out, side by side.', screen: S('tax'), disclaimer: true, caption: taxCap, claims: ['Tax Year 2026-27 tax rules'], sources: [SRC.app, SRC.slabs] });
     li('prepayment', { eyebrow: 'Home loan', headline: 'One part payment. *A much smaller interest bill.*', sub: `₹5,00,000 after 3 years on a ${F('emi.principal')} home loan.`, stat: { label: 'Interest saved', value: F('foreclosure.interestSaved') }, screen: S('foreclosure'), caption: loanCap, claims: [], sources: [SRC.app] });
     li('expense-tracker', { eyebrow: 'Expense tracker', headline: 'Know where the salary went, *every month.*', sub: 'Budgets by category, monthly and yearly reports, PDF and Excel export.', screen: S('expenses-monthly'), caption: `A clear monthly picture of your spending, with PDF and Excel export. ${TAGS} #Budgeting`, claims: ['PDF and Excel export'], sources: ['Sample data shown in the app screen'] });
 
     const x = (topic, data) => add('social/x', 'x', topic, 1600, 900, 'wide', { channel: 'X / Twitter', ...data });
     x('sip', { eyebrow: 'SIP calculator', headline: `${F('sip.monthly')} a month for ${F('sip.years')}: *${F('sip.maturity')}*`, sub: `At an assumed ${F('sip.rate')} a year. Returns are not guaranteed.`, screen: S('sip'), caption: sipCap, claims: [], sources: [SRC.app] });
-    x('zero-tax', { eyebrow: 'Income tax · FY 2026-27', headline: `${F('tax.zeroTaxNewRegimeTax')} tax on a salary of *${F('tax.zeroTaxSalary')}*`, sub: 'New Regime: ₹12 lakh rebate limit plus the ₹75,000 standard deduction.', screen: S('tax-zero'), disclaimer: true, caption: `Zero income tax up to ₹12.75 lakh of salary under the New Regime in FY 2026-27. For estimation only: consult a CA. ${TAGS} #IncomeTax`, claims: ['FY 2026-27 tax rules'], sources: [SRC.app, SRC.slabs, SRC.rebate, SRC.stdDed] });
+    x('zero-tax', { eyebrow: 'Income tax · Tax Year 2026-27 (FY 2026-27)', headline: `${F('tax.zeroTaxNewRegimeTax')} tax on a salary of *${F('tax.zeroTaxSalary')}*`, sub: 'New Regime: ₹12 lakh rebate limit plus the ₹75,000 standard deduction.', screen: S('tax-zero'), disclaimer: true, caption: `Zero income tax up to ₹12.75 lakh of salary under the New Regime in Tax Year 2026-27 (earlier called FY 2026-27 / AY 2027-28). For estimation only: consult a CA. ${TAGS} #IncomeTax`, claims: ['Tax Year 2026-27 tax rules'], sources: [SRC.app, SRC.slabs, SRC.rebate, SRC.stdDed] });
     x('all-calculators', { eyebrow: '45+ calculators', headline: 'One app for *every money question*', sub: 'No login. No ads. Works offline.', screen: S('calculators'), caption: `45+ calculators. ${PRIVACY.slice(1).join('. ')}. ${TAGS}`, claims: ['45+ calculators', ...PRIVACY.slice(1)], sources: ['47 calculators in src/data/calculatorList.ts'] });
 
     const yt = (topic, data) => add('social/youtube', 'youtube', topic, 1280, 720, 'wide', { channel: 'YouTube thumbnail', big: true, ...data });
-    yt('old-vs-new-regime', { headline: 'Old vs New Regime: *which saves more?*', screen: S('tax'), disclaimer: true, caption: taxCap, claims: ['FY 2026-27 tax rules'], sources: [SRC.app] });
+    yt('old-vs-new-regime', { headline: 'Old vs New Regime: *which saves more?*', screen: S('tax'), disclaimer: true, caption: taxCap, claims: ['Tax Year 2026-27 tax rules'], sources: [SRC.app] });
     yt('sip-growth', { headline: `${F('sip.monthly')} SIP → *${F('sip.maturity')}*`, screen: S('sip'), caption: sipCap, claims: [], sources: [SRC.app] });
     yt('prepay-home-loan', { headline: 'Prepay your home loan? *Do the maths first*', screen: S('foreclosure'), caption: loanCap, claims: [], sources: [SRC.app] });
 

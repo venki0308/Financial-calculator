@@ -48,7 +48,7 @@ export function PlayCta({ placement, note = 'Free on Google Play for Android', q
 export interface NavLink { href: string; label: string }
 export const PAGE_NAV: NavLink[] = [
     { href: '/calculators', label: 'Calculators' },
-    { href: '/income-tax', label: 'Tax 2026-27' },
+    { href: '/income-tax', label: 'Tax Year 2026-27' },
     { href: '/schemes', label: 'Schemes' },
     { href: '/privacy-policy', label: 'Privacy' },
 ];

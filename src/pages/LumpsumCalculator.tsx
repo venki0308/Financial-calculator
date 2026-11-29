@@ -14,6 +14,7 @@ import DisclaimerComponent from '../components/DisclaimerComponent';
 import SaveNameDialog from '../components/SaveNameDialog';
 import PostTaxBanner from '../components/PostTaxBanner';
 import { useHistoryTracker } from '../hooks/useHistoryTracker';
+import { useSavedPrefill, savedNumber } from '../hooks/useSavedPrefill';
 
 const fmtINR = (v: number) => formatINR(Math.round(v));
 
@@ -57,17 +58,13 @@ export default function LumpsumCalculator() {
         const iDecimal = inflation / 100;
         
         const fv = principal * Math.pow(1 + rDecimal, years);
-        const wealthRatio = fv / principal;
+        // No amount: no multiple (0 ÷ 0); shown as a dash.
+        const wealthRatio = principal > 0 ? fv / principal : NaN;
         
         const cagr = rate; // Fixed lumpsum assumption
         const realRate = ((1 + rDecimal) / (1 + iDecimal)) - 1;
         const realValue = principal * Math.pow(1 + realRate, years);
         const wealthErosion = fv - realValue;
-
-        // Risk Indicator (<6% Low, 6-12% Moderate, >12% High)
-        let riskLevel = t('lumpsum.riskLow'); let riskColor = 'text-brand-green'; let riskBg = 'bg-brand-green/10 border-brand-green/20';
-        if (rate >= 6 && rate <= 12) { riskLevel = t('lumpsum.riskModerate'); riskColor = 'text-amber-500'; riskBg = 'bg-amber-500/10 border-amber-500/20'; }
-        else if (rate > 12) { riskLevel = t('lumpsum.riskHigh'); riskColor = 'text-rose-500'; riskBg = 'bg-rose-500/10 border-rose-500/20'; }
 
         // Year-by-year table
         const table: { year: number; value: number; gain: number; yearlyGain: number }[] = [];
@@ -78,26 +75,38 @@ export default function LumpsumCalculator() {
             prev = v;
         }
 
-        return { fv, cagr, realRate, realValue, wealthRatio, table, wealthErosion, riskLevel, riskColor, riskBg };
-    }, [principal, rate, years, inflation, t]);
+        return { fv, cagr, realRate, realValue, wealthRatio, table, wealthErosion };
+    }, [principal, rate, years, inflation]);
 
-    useHistoryTracker('Lumpsum Calculator', { principal, rate, years }, { interest: result.fv - principal }, result.fv);
+    // Every input, as history and Save store it and as reopening a saved item (?saved=<id>) puts it back.
+    const savedInputs = useMemo(() => ({ principal, rate, years, inflation, targetAmount }), [principal, rate, years, inflation, targetAmount]);
+    const savedLabels = { primary: 'lumpsum.maturityValue', principal: 'lumpsum.totalInvestment', rate: 'lumpsum.returnRate', years: 'lumpsum.timeYears', inflation: 'lumpsum.inflationRate', targetAmount: 'lumpsum.whatIsYourTargetAmount', invested: 'lumpsum.invested', returns: 'lumpsum.wealthGained' };
+    useSavedPrefill('lumpsum', (v) => {
+        setPrincipal(savedNumber(v.principal, principal)); setRate(savedNumber(v.rate, rate)); setYears(savedNumber(v.years, years));
+        if (typeof v.inflation === 'number') setInflation(v.inflation);
+        if (typeof v.targetAmount === 'number') setTargetAmount(v.targetAmount);
+        setSaved(false);
+    });
+    useHistoryTracker('Lumpsum Calculator', savedInputs, { invested: principal, returns: result.fv - principal }, result.fv, { calculatorId: 'lumpsum', labels: savedLabels });
 
     // 2. GOAL MATCHING ENGINE
     const goalData = useMemo(() => {
-        if (targetAmount <= principal) return { requiredYears: 0, requiredRate: 0, gap: 0, achievable: true };
-        
+        // The one-time amount that grows to the target in the years entered, at the rate entered.
+        const investToday = targetAmount > 0 && rate > -100 ? targetAmount / Math.pow(1 + rate / 100, years) : 0;
+        if (targetAmount <= principal) return { requiredYears: 0 as number | null, requiredRate: 0, gap: 0, achievable: true, investToday };
+        if (!(principal > 0)) return { requiredYears: null, requiredRate: 0, gap: targetAmount - result.fv, achievable: false, investToday };
+
         const reqYears = rate > 0 ? Math.log(targetAmount / principal) / Math.log(1 + (rate / 100)) : Infinity;
         const reqRate = years > 0 ? (Math.pow(targetAmount / principal, 1 / years) - 1) * 100 : 0;
         const gap = targetAmount - result.fv;
 
         return {
-            // Finite guard: at 0% return the target is never reached, so show 0
-            // (rendered as "—"-equivalent) instead of a literal "Infinity yrs".
-            requiredYears: Number.isFinite(reqYears) && reqYears > 0 ? reqYears : 0,
+            // At 0% (or a loss) the target is never reached: null, shown as "Not reached at this rate".
+            requiredYears: Number.isFinite(reqYears) && reqYears > 0 ? reqYears : null,
             requiredRate: Number.isFinite(reqRate) && reqRate > 0 ? reqRate : 0,
             gap,
-            achievable: gap <= 0
+            achievable: gap <= 0,
+            investToday,
         };
     }, [targetAmount, principal, rate, years, result.fv]);
 
@@ -108,8 +117,12 @@ export default function LumpsumCalculator() {
 
     // 4. SMART INSIGHTS
     const insight = useMemo(() => {
+        if (!(principal > 0)) return { msg: t('lumpsum.enterAmount'), type: 'warn' };
         if (!goalData.achievable && showGoal && targetAmount > 0) {
-            return { msg: t('lumpsum.insightGoalShortfall', { gap: fmtINR(goalData.gap), years: goalData.requiredYears.toFixed(1), rate: goalData.requiredRate.toFixed(1) }), type: 'warn' };
+            // Without a time that reaches the goal (0% or a loss), only the rate part is said.
+            return goalData.requiredYears === null
+                ? { msg: t('lumpsum.insightGoalShortfallRateOnly', { gap: fmtINR(goalData.gap), rate: goalData.requiredRate.toFixed(1) }), type: 'warn' }
+                : { msg: t('lumpsum.insightGoalShortfall', { gap: fmtINR(goalData.gap), years: goalData.requiredYears.toFixed(1), rate: goalData.requiredRate.toFixed(1) }), type: 'warn' };
         }
         if (rate > 0 && result.realRate <= 0) {
             return { msg: t('lumpsum.insightInflationEroding', { inflation, minRate: inflation + 2 }), type: 'warn' };
@@ -118,7 +131,7 @@ export default function LumpsumCalculator() {
             return { msg: t('lumpsum.insightLongTerm'), type: 'success' };
         }
         return { msg: t('lumpsum.insightInflationImpact', { erosion: fmtINR(result.wealthErosion), years }), type: 'info' };
-    }, [rate, result.realRate, inflation, years, result.wealthErosion, goalData, showGoal, targetAmount, t]);
+    }, [principal, rate, result.realRate, inflation, years, result.wealthErosion, goalData, showGoal, targetAmount, t]);
 
 
     const suggestedName = `Lumpsum — ${formatINR(principal)} × ${years}Y`;
@@ -127,9 +140,11 @@ export default function LumpsumCalculator() {
         const calcId = `lump-${Date.now()}`;
         addSaved({
             id: calcId,
+            calculatorId: 'lumpsum',
             calculatorType: 'lumpsum',
-            inputValues: { principal, rate, years, name: customName },
-            resultValues: { primary: result.fv, label: t('lumpsum.wealthGenerated'), invested: principal, returns: result.fv - principal },
+            labels: savedLabels,
+            inputValues: { ...savedInputs, name: customName },
+            resultValues: { primary: result.fv, invested: principal, returns: result.fv - principal },
             timestamp: Date.now(),
         });
         // Also save to live tracker store so it appears in My Loans / Trackers
@@ -176,7 +191,7 @@ export default function LumpsumCalculator() {
             results: [
                 { label: 'Maturity Value', value: `₹${Math.round(result.fv).toLocaleString('en-IN')}` },
                 { label: 'Wealth Gained', value: `₹${Math.round(result.fv - principal).toLocaleString('en-IN')}` },
-                { label: 'Wealth Multiplier', value: `${result.wealthRatio.toFixed(2)}x` },
+                { label: 'Wealth Multiplier', value: Number.isFinite(result.wealthRatio) ? `${result.wealthRatio.toFixed(2)}x` : '-' },
                 { label: 'Effective CAGR', value: `${result.cagr.toFixed(2)}%` },
                 { label: 'Real Maturity Value', value: `₹${Math.round(result.realValue).toLocaleString('en-IN')}` },
             ],
@@ -230,7 +245,7 @@ export default function LumpsumCalculator() {
             {/* Header */}
             <div className="sticky top-0 z-20 bg-background/80 backdrop-blur-xl px-4 pt-14 pb-3 border-b border-border">
                 <div className="flex items-center gap-3">
-                    <button onClick={() => navigate(-1)} className="p-2 rounded-xl bg-card border border-border hover:bg-muted transition-all">
+                    <button onClick={() => navigate(-1)} aria-label={t('common.back')} className="p-2 rounded-xl bg-card border border-border hover:bg-muted transition-all">
                         <ArrowLeft size={18} className="text-muted-foreground" />
                     </button>
                     <div>
@@ -247,7 +262,7 @@ export default function LumpsumCalculator() {
                         <label className="text-muted-foreground text-[10px] uppercase font-bold mb-1.5 block">{t('lumpsum.totalInvestment')}</label>
                         <div className="relative">
                             <span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground font-medium">₹</span>
-                            <input type="number" value={principal} onChange={e => setPrincipal(Number(e.target.value)||0)} className={inputCls + " pl-7"} />
+                            <input type="number" min={0} value={principal} onChange={e => setPrincipal(Math.max(0, Number(e.target.value) || 0))} className={inputCls + " pl-7"} />
                         </div>
                     </div>
                     <div className="grid grid-cols-2 gap-3">
@@ -257,7 +272,7 @@ export default function LumpsumCalculator() {
                         </div>
                         <div>
                             <label className="text-muted-foreground text-[10px] uppercase font-bold mb-1.5 block">{t('lumpsum.timeYears')}</label>
-                            <input type="number" value={years} onChange={e => setYears(Number(e.target.value)||0)} className={inputCls} />
+                            <input type="number" min={0} value={years} onChange={e => setYears(Math.max(0, Number(e.target.value) || 0))} className={inputCls} />
                         </div>
                     </div>
                 </div>
@@ -266,9 +281,7 @@ export default function LumpsumCalculator() {
                 <motion.div layout className="p-6 rounded-3xl bg-card border border-border shadow-sm">
                     <div className="flex justify-between items-start mb-4">
                         <p className="text-muted-foreground text-[11px] uppercase tracking-wider font-bold">{t('lumpsum.maturityValue')}</p>
-                        <div className={`px-2 py-0.5 rounded text-[9px] font-bold uppercase tracking-wider border ${result.riskBg} ${result.riskColor}`}>
-                            {result.riskLevel} {t('lumpsum.risk')}
-                        </div>
+                        {/* No risk badge (owner, 29 Nov 2026, G3-13): it only restated the return the user typed. */}
                     </div>
                     
                     <p className="text-5xl font-black text-brand-blue tracking-tighter mb-5">
@@ -280,11 +293,20 @@ export default function LumpsumCalculator() {
                             <p className="text-muted-foreground text-[10px] uppercase font-bold mb-0.5">{t('lumpsum.invested')}</p>
                             <p className="text-foreground font-black text-sm">{fmtINR(principal)}</p>
                         </div>
-                        <div className="p-3.5 rounded-2xl bg-brand-green/10 border border-brand-green/20">
-                            <p className="text-brand-green text-[10px] uppercase font-bold mb-0.5">{t('lumpsum.wealthGained')}</p>
-                            <p className="text-brand-green font-black text-sm">{fmtINR(result.fv - principal)}</p>
-                        </div>
+                        {/* A loss (a negative rate) is a loss, in the danger colour; a gain in the gain colour. */}
+                        {result.fv < principal ? (
+                            <div className="p-3.5 rounded-2xl bg-red-500/10 border border-red-500/20">
+                                <p className="text-[10px] uppercase font-bold mb-0.5" style={{ color: 'var(--danger-text)' }}>{t('lumpsum.loss')}</p>
+                                <p className="font-black text-sm" style={{ color: 'var(--danger-text)' }}>{fmtINR(result.fv - principal)}</p>
+                            </div>
+                        ) : (
+                            <div className="p-3.5 rounded-2xl bg-brand-green/10 border border-brand-green/20">
+                                <p className="text-brand-green text-[10px] uppercase font-bold mb-0.5">{t('lumpsum.wealthGained')}</p>
+                                <p className="text-brand-green font-black text-sm">{fmtINR(result.fv - principal)}</p>
+                            </div>
+                        )}
                     </div>
+                    {!(principal > 0) && <p className="text-xs font-bold mt-3" style={{ color: 'var(--warning-text)' }} role="status">{t('lumpsum.enterAmount')}</p>}
                 </motion.div>
 
                 {/* After-tax preview — collapsible. Shows equity LTCG @ 12.5%
@@ -313,7 +335,7 @@ export default function LumpsumCalculator() {
                             className="w-full px-4 py-3 rounded-xl bg-background border border-border text-sm text-foreground"
                         />
                         <p className="text-[10px] text-muted-foreground mt-1.5">
-                            {t('saveUi.investmentDateHint', 'Used for tracking in My Loans')}
+                            {t('saveUi.investDateHint')}
                         </p>
                     </div>
                 )}
@@ -341,7 +363,7 @@ export default function LumpsumCalculator() {
                             className="px-4 py-3 rounded-2xl text-sm font-bold flex items-center justify-center gap-2 bg-brand-blue/10 text-brand-blue border border-brand-blue/20 transition-all active:scale-95">
                             {t('common.viewInMyLoans', 'View')}
                         </button>
-                        <button onClick={handleRemove}
+                        <button onClick={handleRemove} aria-label={t('saved.remove')}
                             className="px-4 py-3 rounded-2xl text-sm font-bold flex items-center justify-center gap-2 bg-red-500/10 text-red-500 border border-red-500/20 transition-all active:scale-95">
                             <Trash2 size={16} />
                         </button>
@@ -386,8 +408,8 @@ export default function LumpsumCalculator() {
                                         </div>
                                         <div className="p-4 rounded-2xl bg-background border border-border text-center">
                                             <p className="text-muted-foreground text-[10px] uppercase font-bold tracking-wider mb-0.5">{t('lumpsum.wealthMultiplier')}</p>
-                                            <p className="text-brand-green font-black text-xl mb-1">{result.wealthRatio.toFixed(1)}x</p>
-                                            <p className="text-muted-foreground text-[9px] leading-tight px-1">{t('lumpsum.moneyGrewTimes', { times: result.wealthRatio.toFixed(1) })}</p>
+                                            <p className="text-brand-green font-black text-xl mb-1">{Number.isFinite(result.wealthRatio) ? `${result.wealthRatio.toFixed(1)}x` : '–'}</p>
+                                            <p className="text-muted-foreground text-[9px] leading-tight px-1">{Number.isFinite(result.wealthRatio) ? t('lumpsum.moneyGrewTimes', { times: result.wealthRatio.toFixed(1) }) : t('lumpsum.enterAmount')}</p>
                                         </div>
                                     </div>
 
@@ -397,7 +419,7 @@ export default function LumpsumCalculator() {
                                             <p className="text-foreground text-xs font-bold flex items-center gap-1.5"><ShieldAlert size={14} className="text-amber-500"/> {t('lumpsum.inflationImpact')}</p>
                                             <div className="flex items-center gap-1.5 bg-card border border-border px-2 py-1 rounded-lg">
                                                 <span className="text-[10px] text-muted-foreground font-bold uppercase">{t('lumpsum.rate')}</span>
-                                                <input type="number" className="w-8 bg-transparent text-xs font-bold text-amber-500 outline-none p-0 text-center" value={inflation} onChange={e => setInflation(Number(e.target.value)||0)} />
+                                                <input type="number" inputMode="decimal" min={0} max={20} step={0.1} aria-label={t('lumpsum.inflationRate')} className="w-10 bg-transparent text-xs font-bold text-foreground outline-none p-0 text-center" value={inflation} onChange={e => setInflation(Math.max(0, Math.min(20, Number(e.target.value) || 0)))} />
                                                 <span className="text-[10px] text-muted-foreground font-bold">%</span>
                                             </div>
                                         </div>
@@ -405,7 +427,7 @@ export default function LumpsumCalculator() {
                                         <div className="p-3 rounded-xl bg-card border border-border/50 grid grid-cols-2 gap-2 mt-2">
                                             <div>
                                                 <p className="text-muted-foreground text-[9px] uppercase font-bold mb-0.5">{t('lumpsum.realReturnRate')}</p>
-                                                <p className={`font-black text-sm ${result.realRate > 0 ? 'text-brand-green' : 'text-red-500'}`}>{result.realRate.toFixed(2)}%</p>
+                                                <p className={`font-black text-sm ${result.realRate > 0 ? 'text-brand-green' : 'text-red-500'}`}>{(result.realRate * 100).toFixed(2)}%</p>
                                             </div>
                                             <div className="text-right">
                                                 <p className="text-muted-foreground text-[9px] uppercase font-bold mb-0.5">{t('lumpsum.realPurchasingPower')}</p>
@@ -463,13 +485,23 @@ export default function LumpsumCalculator() {
                                                 <div className="grid grid-cols-2 gap-2">
                                                     <div className="bg-card border border-border/50 p-2.5 rounded-xl text-center">
                                                         <p className="text-muted-foreground text-[9px] uppercase font-bold mb-0.5">{t('lumpsum.requiredTime')}</p>
-                                                        <p className="text-foreground font-black text-sm">{goalData.requiredYears.toFixed(1)} <span className="text-[10px] font-bold">{t('lumpsum.yrs')}</span></p>
+                                                        {goalData.requiredYears === null
+                                                            ? <p className="text-foreground font-bold text-xs break-words">{t('lumpsum.notReachedAtRate')}</p>
+                                                            : <p className="text-foreground font-black text-sm">{goalData.requiredYears.toFixed(1)} <span className="text-[10px] font-bold">{t('lumpsum.yrs')}</span></p>}
                                                     </div>
                                                     <div className="bg-card border border-border/50 p-2.5 rounded-xl text-center">
                                                         <p className="text-muted-foreground text-[9px] uppercase font-bold mb-0.5">{t('lumpsum.requiredRate')}</p>
                                                         <p className="text-foreground font-black text-sm">{goalData.requiredRate.toFixed(1)} <span className="text-[10px] font-bold">{t('lumpsum.percentPA')}</span></p>
                                                     </div>
                                                 </div>
+                                                {/* The one-time amount that reaches the target in the same years at the same rate. */}
+                                                {goalData.investToday > 0 && rate > 0 && (
+                                                    <div className="bg-card border border-border/50 p-2.5 rounded-xl text-center">
+                                                        <p className="text-muted-foreground text-[9px] uppercase font-bold mb-0.5">{t('lumpsum.orInvestToday')}</p>
+                                                        <p className="text-foreground font-black text-sm">{fmtINR(goalData.investToday)}</p>
+                                                        <p className="text-muted-foreground text-[10px] mt-0.5 break-words">{t('lumpsum.orInvestTodayNote', { years, rate })}</p>
+                                                    </div>
+                                                )}
                                             </div>
                                         )}
                                     </div>
@@ -565,11 +597,11 @@ export default function LumpsumCalculator() {
                                         {/* Pagination */}
                                         {result.table.length > 10 && (
                                             <div className="bg-muted px-3 py-2.5 flex justify-between items-center border-t border-border">
-                                                <button disabled={page === 1} onClick={() => setPage(p => p - 1)} className="p-1.5 rounded bg-background border border-border disabled:opacity-50 text-foreground transition-opacity">
+                                                <button disabled={page === 1} onClick={() => setPage(p => p - 1)} aria-label={t('common.previousPage')} className="p-1.5 rounded bg-background border border-border disabled:opacity-50 text-foreground transition-opacity">
                                                     <ChevronLeft size={14} />
                                                 </button>
                                                 <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider">{t('lumpsum.page')} {page} {t('lumpsum.of')} {Math.ceil(result.table.length / 10)}</p>
-                                                <button disabled={page === Math.ceil(result.table.length / 10)} onClick={() => setPage(p => p + 1)} className="p-1.5 rounded bg-background border border-border disabled:opacity-50 text-foreground transition-opacity">
+                                                <button disabled={page === Math.ceil(result.table.length / 10)} onClick={() => setPage(p => p + 1)} aria-label={t('common.nextPage')} className="p-1.5 rounded bg-background border border-border disabled:opacity-50 text-foreground transition-opacity">
                                                     <ChevronRight size={14} />
                                                 </button>
                                             </div>

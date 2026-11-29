@@ -17,6 +17,7 @@ import type { FeatureDef } from '../types';
 const ACT = { label: 'Income-tax Act, 2025 (s. 123, Schedule XV; s. 202)', url: 'https://egazette.gov.in/WriteReadData/2025/265620.pdf' };
 const SEBI_ELSS = { label: 'SEBI circular on scheme categories (ELSS)', url: 'https://www.sebi.gov.in/legal/circulars/oct-2017/categorization-and-rationalization-of-mutual-fund-schemes_36199.html' };
 const ACT198 = { label: 'Income-tax Act, 2025 (s. 198)', url: 'https://egazette.gov.in/WriteReadData/2025/265620.pdf' };
+const NEW_ACT = { label: 'Income Tax Department: objective and scope of the new Act (FAQ 8 and 9)', url: 'https://www.incometax.gov.in/iec/foportal/help/all-topics/e-filing-services/objective-and-scope-new-act' };
 
 const SAL = 1500000, MONTHLY = 12500, R = 12;
 const main = elssTaxSaved(SAL, MONTHLY * 12, 0);
@@ -36,7 +37,7 @@ function Body() {
         <>
             <Section title="Tax an ELSS saves, by salary">
                 <DataTable
-                    caption={`₹1.5 lakh a year in ELSS, salaried and below 60, FY 2026-27 — no other deductions`}
+                    caption={`₹1.5 lakh a year in ELSS, salaried and below 60, Tax Year 2026-27, no other deductions`}
                     head={['Salary', 'Old Regime, no ELSS', 'Old Regime, with ELSS', 'Saved in the Old Regime', 'New Regime tax', 'Old Regime wins only with deductions of']}
                     rows={salaries.map((s) => {
                         const t = elssTaxSaved(s, SEC123_LIMIT, 0);
@@ -84,6 +85,7 @@ function Body() {
                 { text: 'The New Regime (section 202) is computed without Chapter VIII deductions other than sections 124(1)-(2), 125(2) and 146, so section 123 does not apply in it.', source: ACT },
                 { text: 'An ELSS must keep at least 80% of its assets in equity and carries a statutory lock-in of 3 years.', source: SEBI_ELSS },
                 { text: 'ELSS units are held at least 3 years, so a gain on redemption is long-term: taxed at 12.5% on such gains above ₹1.25 lakh in a tax year.', source: ACT198 },
+                { text: 'Figures here are for Tax Year 2026-27, 1 April 2026 to 31 March 2027. The new Act uses this name instead of "previous year" and has no assessment year.', source: NEW_ACT },
             ]} />
         </>
     );
@@ -91,17 +93,17 @@ function Body() {
 
 export const elssPage: FeatureDef = {
     slug: 'elss',
-    title: 'ELSS Calculator: Tax Saving and Returns, FY 2026-27',
+    title: 'ELSS Calculator: Tax Saving, Tax Year 2026-27 (FY 2026-27)',
     description: 'ELSS tax saving under section 123 (old 80C) by salary, Old vs New Regime, what an ELSS SIP could grow to and the 3-year lock-in.',
     h1: 'ELSS calculator: tax saved and what your ELSS SIP grows to',
     crumb: 'ELSS calculator',
     category: 'investments',
-    updated: '2026-11-17',
+    updated: '2026-11-30',
     analyticsTitle: 'Website - ELSS',
     eyebrow: 'Tax-saving mutual funds · section 123 (old 80C)',
     answer: (
         <>
-            <p>Investing {inr(MONTHLY)} a month (₹1.5 lakh a year) in an ELSS cuts Old Regime tax on a {amt(SAL)} salary by {inr(main.saved)} for FY 2026-27. At {R}% that SIP could be worth {inr(grow3.futureValue)} when the first 3 years are up.</p>
+            <p>Investing {inr(MONTHLY)} a month (₹1.5 lakh a year) in an ELSS cuts Old Regime tax on a {amt(SAL)} salary by {inr(main.saved)} for Tax Year 2026-27 (earlier called FY 2026-27 / AY 2027-28). At {R}% that SIP could be worth {inr(grow3.futureValue)} when the first 3 years are up.</p>
             <p>But the deduction exists only in the Old Regime. On the same salary the New Regime tax is {inr(main.newTax)}, lower than the Old Regime’s {inr(main.oldWith)} even with ELSS; the Old Regime wins only with about {be15 === null ? 'very large' : amt(be15)} of deductions (Income-tax Act, 2025, sections 123 and 202).</p>
         </>
     ),
@@ -118,10 +120,10 @@ export const elssPage: FeatureDef = {
     ],
     related: [
         { href: '/old-vs-new-tax-regime', label: 'Old vs new tax regime', note: 'Which regime costs less for your salary' },
-        { href: '/income-tax', label: 'Income tax calculator', note: 'Tax on your salary for FY 2026-27' },
+        { href: '/income-tax', label: 'Income tax calculator', note: 'Tax on your salary for Tax Year 2026-27' },
         { href: '/sip', label: 'SIP calculator', note: 'Growth of any monthly SIP' },
         { href: '/ppf', label: 'PPF calculator', note: 'Fixed-rate option under the same limit' },
         { href: '/nps', label: 'NPS calculator', note: 'Another tax-linked retirement option' },
     ],
-    disclaimer: { text: 'Tax figures are estimates for a resident salaried individual below 60 for FY 2026-27 (tax year 2026-27 under the Income-tax Act, 2025), with no deductions other than those entered. ELSS returns are assumptions, not promises: mutual fund investments are subject to market risks; read all scheme-related documents carefully. FinCalix is not a SEBI-registered investment advisor or a tax advisor and does not recommend any scheme.' },
+    disclaimer: { text: 'Tax figures are estimates for a resident salaried individual below 60 for Tax Year 2026-27 under the Income-tax Act, 2025, with no deductions other than those entered. ELSS returns are assumptions, not promises: mutual fund investments are subject to market risks; read all scheme-related documents carefully. FinCalix is not a SEBI-registered investment advisor or a tax advisor and does not recommend any scheme.' },
 };

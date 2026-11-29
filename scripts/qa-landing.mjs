@@ -416,7 +416,7 @@ async function main() {
                     await pg.locator('button', { hasText: LEGAL_LANGS[code] }).last().click();
                     await pg.waitForTimeout(300);
                 };
-                const ref = await profile(dev.base, {}, { fincalix_analytics_consent: 'denied', fincalix_disclaimer_accepted_v4: 'true' });
+                const ref = await profile(dev.base, {}, { fincalix_analytics_consent: 'denied', fincalix_disclaimer_accepted_v5: 'true' });
                 await ref.page.goto(dev.base + '/', { waitUntil: 'networkidle' });
                 for (const p of seo.LEGAL_PAGES) {
                     await ref.page.evaluate((path) => { history.pushState({}, '', path); window.dispatchEvent(new PopStateEvent('popstate')); }, '/' + p);
@@ -593,14 +593,14 @@ async function main() {
                 // Dev mode (?dev=true) is the app: its own theme (settings-storage, dark by default), never the website's.
                 const app = {};
                 for (const [scheme, web] of [['light', 'light'], ['dark', 'light'], ['light', 'dark']]) {
-                    const { ctx, page } = await profile(dev.base, { colorScheme: scheme }, { fincalix_analytics_consent: 'denied', fincalix_disclaimer_accepted_v4: 'true', fincalix_web_theme: web });
+                    const { ctx, page } = await profile(dev.base, { colorScheme: scheme }, { fincalix_analytics_consent: 'denied', fincalix_disclaimer_accepted_v5: 'true', fincalix_web_theme: web });
                     await page.goto(dev.base + '/', { waitUntil: 'networkidle' });
                     await page.waitForFunction(() => !!document.querySelector('#root > *'));
                     await page.waitForTimeout(500);
                     app[`device ${scheme}, site ${web}`] = await page.evaluate(() => document.documentElement.classList.contains('dark') ? 'dark' : 'light');
                     await ctx.close();
                 }
-                const { ctx, page } = await profile(dev.base, { colorScheme: 'dark' }, { fincalix_analytics_consent: 'denied', fincalix_disclaimer_accepted_v4: 'true', fincalix_web_theme: 'dark', 'settings-storage': JSON.stringify({ state: { darkMode: false }, version: 0 }) });
+                const { ctx, page } = await profile(dev.base, { colorScheme: 'dark' }, { fincalix_analytics_consent: 'denied', fincalix_disclaimer_accepted_v5: 'true', fincalix_web_theme: 'dark', 'settings-storage': JSON.stringify({ state: { darkMode: false }, version: 0 }) });
                 await page.goto(dev.base + '/', { waitUntil: 'networkidle' });
                 await page.waitForTimeout(500);
                 app['app set to light, site dark'] = await page.evaluate(() => document.documentElement.classList.contains('dark') ? 'dark' : 'light');

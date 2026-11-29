@@ -6,11 +6,12 @@ import { ArrowLeft, Info, Share2, Save, Check, Trash2 } from 'lucide-react';
 import { nativeShare } from '../utils/nativeShare';
 import { motion } from 'framer-motion';
 import NumberInput from '../components/NumberInput';
-import DateInput from '../components/DateInput';
-import LiveInvestmentTracker from '../components/LiveInvestmentTracker';
+import TrackerStartCard, { type TrackerFigure } from '../components/TrackerStartCard';
 import SaveNameDialog from '../components/SaveNameDialog';
 import DisclaimerComponent from '../components/DisclaimerComponent';
-import { useHistoryTracker } from '../hooks/useHistoryTracker';
+import { useCalculatorStore } from '../store/useCalculatorStore';
+import { useSavedPrefill, savedNumber } from '../hooks/useSavedPrefill';
+import { parseLocalDate, todayStr } from '../utils/dateUtils';
 
 import { formatINR } from '../utils/calculations';
 import { formatDateUI } from '../utils/uiLocale';
@@ -35,6 +36,26 @@ interface PeriodRow {
     cumulative: number;
 }
 
+/**
+ * The same day `n` months after `d`; when that month is shorter (the 29th, 30th or 31st), its last day.
+ * Each date is counted from the start, so a short month does not move the later dates (31 Jan → 28 Feb
+ * → 31 Mar), unlike Date.setMonth, which rolls 29 Feb 2027 over to 1 Mar.
+ */
+function addMonthsKeepDay(d: Date, n: number): Date {
+    const last = new Date(d.getFullYear(), d.getMonth() + n + 1, 0).getDate();
+    return new Date(d.getFullYear(), d.getMonth() + n, Math.min(d.getDate(), last));
+}
+
+/** Months from `start` to `end` (whole months plus the part of the current month), never below 0. */
+function monthsElapsed(start: Date, end: Date): number {
+    let m = (end.getFullYear() - start.getFullYear()) * 12 + (end.getMonth() - start.getMonth());
+    if (addMonthsKeepDay(start, m) > end) m -= 1;
+    if (m < 0) return 0;
+    const from = addMonthsKeepDay(start, m);
+    const to = addMonthsKeepDay(start, m + 1);
+    return m + (end.getTime() - from.getTime()) / (to.getTime() - from.getTime());
+}
+
 function buildPeriodTable(
     principal: number,
     monthlyInterest: number,
@@ -45,17 +66,16 @@ function buildPeriodTable(
     const rows: PeriodRow[] = [];
     let cumulative = 0;
     const totalPeriods = Math.ceil(tenure / freqMonths);
-    let months = new Date(startDate);
 
     for (let p = 1; p <= totalPeriods; p++) {
         const monthsInPeriod = Math.min(freqMonths, tenure - (p - 1) * freqMonths);
         const interest = monthlyInterest * monthsInPeriod;
         cumulative += interest;
-        months.setMonth(months.getMonth() + freqMonths);
+        const due = addMonthsKeepDay(startDate, Math.min(p * freqMonths, tenure));
         rows.push({
             period: p,
-            dueDate: months.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }),
-            due: new Date(months),
+            dueDate: due.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }),
+            due,
             interest,
             cumulative,
         });
@@ -176,7 +196,74 @@ export default function SimpleInterestCalculator() {
         return { interest: Math.round(r.compoundInterest), totalPayable: Math.round(r.totalPayable), rateLabel: interestFree ? t('si.interestFree', 'Interest-free') : `${annualRate}% (cmpd)` };
     }, [mode, result, flatRate, annualRate, interestFree, t]);
 
-    useHistoryTracker('Interest Calculator', { principal, mode, tenure }, { interest: trackerSnapshot.interest }, trackerSnapshot.totalPayable);
+    // Every input of the current mode, with the mode itself: what history stores and what reopening a
+    // history entry (?saved=<id>) puts back. Keys stay stable; older entries ({ principal, mode, tenure }) are read below.
+    const savedInputs = useMemo<Record<string, unknown>>(() => (
+        mode === 'flat'
+            ? { mode, principal, flatRate, tenure, interestFree, payFreq }
+            : mode === 'simple'
+                ? { mode, principal, annualRate, tenure, interestFree, payFreq }
+                : { mode, principal, annualRate, tenure, interestFree, compoundFreq }
+    ), [mode, principal, flatRate, annualRate, tenure, interestFree, payFreq, compoundFreq]);
+
+    useSavedPrefill('simple-interest', (v) => {
+        const m = (['flat', 'simple', 'compound'] as const).find((x) => x === v.mode) ?? 'flat';
+        setMode(m);
+        setPrincipal(savedNumber(v.principal, principal));
+        setTenure(savedNumber(v.tenure, tenure));
+        if (typeof v.flatRate === 'number') setFlatRate(v.flatRate);
+        if (typeof v.annualRate === 'number') setAnnualRate(v.annualRate);
+        setInterestFree(v.interestFree === true);
+        if ([1, 3, 6, 12].includes(v.payFreq)) setPayFreq(v.payFreq as FrequencyMonths);
+        if ([1, 2, 4, 12].includes(v.compoundFreq)) setCompoundFreq(v.compoundFreq);
+    });
+
+    const addHistory = useCalculatorStore((s) => s.addHistory);
+    useEffect(() => {
+        if (!(trackerSnapshot.totalPayable > 0)) return;
+        const timer = setTimeout(() => {
+            addHistory({
+                id: 'Interest_Calculator_hist',
+                calculatorId: 'simple-interest',
+                calculatorType: 'Interest Calculator',
+                inputValues: savedInputs,
+                resultValues: { primary: trackerSnapshot.totalPayable, interest: trackerSnapshot.interest },
+                labels: {
+                    primary: 'si.totalPayable', principal: 'si.loanPrincipalAmount', flatRate: 'si.flatRateLabel',
+                    annualRate: 'si.annualInterestRate', tenure: 'si.tenureMonths', interestFree: 'si.interestFreeTitle', interest: 'si.interest',
+                },
+                units: { flatRate: 'number', annualRate: 'pct', tenure: 'number', interest: 'inr' },
+                timestamp: Date.now(),
+            });
+        }, 800);
+        return () => clearTimeout(timer);
+    }, [savedInputs, trackerSnapshot.totalPayable, trackerSnapshot.interest, addHistory]);
+
+    // ── Already paying this loan? Today's position from the start date, by this mode's own formula ──
+    // flat: P/100 × r a month; simple: P × R × t; compound: P(1 + R/n)^(n t), t = months so far / 12.
+    // Nothing is assumed to be paid back yet; a date older than the tenure shows a message instead.
+    const loanToday = useMemo(() => {
+        if (!loanStartDate || loanStartDate > todayStr()) return null;
+        const start = parseLocalDate(loanStartDate);
+        const now = parseLocalDate(todayStr());
+        const due = addMonthsKeepDay(start, tenure);
+        if (now >= due) return { ended: true as const, due };
+        const m = Math.min(tenure, monthsElapsed(start, now));
+        let interest = 0;
+        if (!interestFree) {
+            if (mode === 'flat') interest = (principal / 100) * flatRate * m;
+            else if (mode === 'simple') interest = principal * annualRate / 100 * (m / 12);
+            else interest = principal * Math.pow(1 + annualRate / 100 / compoundFreq, compoundFreq * m / 12) - principal;
+        }
+        return { ended: false as const, due, interest, owed: principal + interest };
+    }, [loanStartDate, tenure, mode, principal, flatRate, annualRate, compoundFreq, interestFree]);
+    const fmtDate = (d: Date) => formatDateUI(d, { day: 'numeric', month: 'short', year: 'numeric' });
+    const trackerFigures: TrackerFigure[] | undefined = loanToday && !loanToday.ended ? [
+        { label: t('si.trackerBorrowed'), value: formatINR(principal) },
+        { label: t('si.trackerInterestSoFar'), value: formatINR(loanToday.interest), tone: 'warn' },
+        { label: t('si.trackerOwedToday'), value: formatINR(loanToday.owed) },
+        { label: t('si.trackerRepayBy'), value: fmtDate(loanToday.due) },
+    ] : undefined;
 
     const suggestedName = `Simple Interest — ${formatINR(principal)} × ${tenure}M`;
 
@@ -247,8 +334,10 @@ export default function SimpleInterestCalculator() {
         const monthlyInterest = mode === 'flat'
             ? (principal / 100) * (interestFree ? 0 : flatRate)
             : ((principal * (interestFree ? 0 : annualRate)) / 100) / 12;
-        return buildPeriodTable(principal, monthlyInterest, new Date(), tenure, payFreq);
-    }, [mode, principal, flatRate, annualRate, tenure, payFreq, interestFree]);
+        // Due dates count from the loan start date when one is entered, else from today.
+        const from = loanStartDate ? parseLocalDate(loanStartDate) : parseLocalDate(todayStr());
+        return buildPeriodTable(principal, monthlyInterest, from, tenure, payFreq);
+    }, [mode, principal, flatRate, annualRate, tenure, payFreq, interestFree, loanStartDate]);
 
     const handleDownloadPDF = async () => {
         const dt = new Date();
@@ -285,10 +374,10 @@ export default function SimpleInterestCalculator() {
             results.push(
                 { label: 'Total Interest (SI)', value: `₹${Math.round(r.totalInterest).toLocaleString('en-IN')}` },
                 { label: 'Total Amount', value: `₹${Math.round(r.totalAmount).toLocaleString('en-IN')}` },
-                { label: 'Monthly EMI', value: `₹${Math.round(r.monthlyEMI).toLocaleString('en-IN')}` },
+                { label: 'Equal Monthly Payment (flat)', value: `₹${Math.round(r.monthlyEMI).toLocaleString('en-IN')}` },
             );
         } else {
-            const r = result as { compoundInterest: number; totalPayable: number; monthlyEMI: number };
+            const r = result as { compoundInterest: number; totalPayable: number };
             const compFreqLabel = compFreqOptions.find(f => f.val === compoundFreq)?.label || 'Monthly';
             inputs.push(
                 { label: 'Annual Rate', value: `${annualRate}%` },
@@ -298,7 +387,6 @@ export default function SimpleInterestCalculator() {
             results.push(
                 { label: 'Compound Interest', value: `₹${Math.round(r.compoundInterest).toLocaleString('en-IN')}` },
                 { label: 'Total Payable', value: `₹${Math.round(r.totalPayable).toLocaleString('en-IN')}` },
-                { label: 'Avg. Monthly Payment', value: `₹${Math.round(r.monthlyEMI).toLocaleString('en-IN')}` },
             );
         }
 
@@ -347,10 +435,10 @@ export default function SimpleInterestCalculator() {
             results.push(
                 { label: 'Total Interest', value: `₹${Math.round(r.totalInterest).toLocaleString('en-IN')}` },
                 { label: 'Total Amount', value: `₹${Math.round(r.totalAmount).toLocaleString('en-IN')}` },
-                { label: 'Monthly EMI', value: `₹${Math.round(r.monthlyEMI).toLocaleString('en-IN')}` },
+                { label: 'Equal Monthly Payment (flat)', value: `₹${Math.round(r.monthlyEMI).toLocaleString('en-IN')}` },
             );
         } else {
-            const r = result as { compoundInterest: number; totalPayable: number; monthlyEMI: number };
+            const r = result as { compoundInterest: number; totalPayable: number };
             inputs.push(
                 { label: 'Rate (%)', value: String(annualRate) },
                 { label: 'Tenure (Months)', value: String(tenure) },
@@ -358,7 +446,6 @@ export default function SimpleInterestCalculator() {
             results.push(
                 { label: 'Compound Interest', value: `₹${Math.round(r.compoundInterest).toLocaleString('en-IN')}` },
                 { label: 'Total Payable', value: `₹${Math.round(r.totalPayable).toLocaleString('en-IN')}` },
-                { label: 'Monthly EMI', value: `₹${Math.round(r.monthlyEMI).toLocaleString('en-IN')}` },
             );
         }
 
@@ -393,7 +480,7 @@ export default function SimpleInterestCalculator() {
             <div className="sticky top-0 z-10 bg-white dark:bg-background  px-4 pt-14 pb-3 border-b border-slate-200 dark:border-border">
                 <div className="flex items-center justify-between">
                     <div className="flex items-center gap-3">
-                        <button onClick={() => navigate(-1)} className="p-2 rounded-xl bg-slate-100 dark:bg-card border border-slate-200 dark:border-border">
+                        <button onClick={() => navigate(-1)} aria-label={t('common.back')} className="p-2 rounded-xl bg-slate-100 dark:bg-card border border-slate-200 dark:border-border">
                             <ArrowLeft size={18} className="text-muted-foreground dark:text-muted-foreground" />
                         </button>
                         <div>
@@ -402,10 +489,11 @@ export default function SimpleInterestCalculator() {
                         </div>
                     </div>
                     <div className="flex gap-2">
-                        <button onClick={() => setShowInfo(true)} className="p-2 rounded-xl bg-slate-100 dark:bg-card border border-slate-200 dark:border-border">
+                        <button onClick={() => setShowInfo(true)} aria-label={t('calcInfo.aboutTitle')} className="p-2 rounded-xl bg-slate-100 dark:bg-card border border-slate-200 dark:border-border">
                             <Info size={16} className="text-muted-foreground" />
                         </button>
                         <button
+                            aria-label={t('common.share')}
                             className="p-2 rounded-xl bg-slate-100 dark:bg-card border border-slate-200 dark:border-border"
                             onClick={() => nativeShare(t('si.shareTitle'), t('si.shareText'), window.location.href)}
                         >
@@ -450,6 +538,7 @@ export default function SimpleInterestCalculator() {
                     {/* Interest-free toggle — available in all three modes */}
                     <button
                         onClick={() => setInterestFree(v => !v)}
+                        aria-pressed={interestFree}
                         className={`w-full flex items-center gap-3 p-3 rounded-2xl border transition-all ${interestFree
                             ? 'border-emerald-500/40 bg-emerald-500/10'
                             : 'border-slate-200 dark:border-border bg-white dark:bg-card'}`}
@@ -501,6 +590,18 @@ export default function SimpleInterestCalculator() {
                         max={600}
                         suffix={` ${t('si.months')}`}
                         helperText={t('si.tenureRange')}
+                    />
+
+                    {/* ── Already paying this loan? (the only place the start date is entered) ── */}
+                    <TrackerStartCard
+                        kind="loan"
+                        calculatorId="simple-interest"
+                        date={loanStartDate}
+                        onDateChange={setLoanStartDate}
+                        maxDate={todayStr()}
+                        line={t('si.trackerLine')}
+                        figures={trackerFigures}
+                        message={loanToday?.ended ? t('si.trackerEnded', { date: fmtDate(loanToday.due) }) : null}
                     />
 
                     {mode === 'compound' && !interestFree && (
@@ -726,8 +827,9 @@ export default function SimpleInterestCalculator() {
                                             </div>
                                             <div className="flex justify-between pt-2 border-t border-slate-200 dark:border-border">
                                                 <span className="text-slate-900 dark:text-foreground text-xs font-bold">{t('si.monthlyEMI')}</span>
-                                                <span className="font-bold text-sm text-brand-green">{formatINR(r.monthlyEMI)}</span>
+                                                <span className="font-bold text-sm text-slate-900 dark:text-foreground">{formatINR(r.monthlyEMI)}</span>
                                             </div>
+                                            <p className="text-muted-foreground text-[10px] leading-tight">{t('si.flatPaymentNote')}</p>
                                         </>
                                     )}
                                 </div>
@@ -809,11 +911,8 @@ export default function SimpleInterestCalculator() {
                                                 <span className="text-muted-foreground text-xs">{t('si.villageRate')}</span>
                                                 <span className="font-semibold text-sm text-amber-400">₹{(annualRate / 12).toFixed(2)}</span>
                                             </div>
-                                            <div className="flex justify-between pt-2 border-t border-slate-200 dark:border-border">
-                                                <span className="text-slate-900 dark:text-foreground text-xs font-bold">{t('si.avgMonthlyPayment')}</span>
-                                                <span className="font-bold text-sm text-brand-green">{formatINR(r.monthlyEMI)}</span>
-                                            </div>
-                                            <p className="text-muted-foreground text-[10px] leading-tight">{t('si.avgPaymentNote')}</p>
+                                            {/* No "Avg. Monthly Payment" row (owner, G4-10): with compound interest nothing is
+                                                paid each month; the interest compounds because the whole amount is repaid at the end. */}
                                         </>
                                     )}
                                 </div>
@@ -865,36 +964,6 @@ export default function SimpleInterestCalculator() {
 
                 {/* Save to My Loans */}
                 <div className="mb-3">
-                    {!trackerSaved && (
-                        <div className="p-4 rounded-2xl border border-border bg-card mb-3">
-                            <label className="text-[10px] uppercase font-bold tracking-wider text-muted-foreground mb-2 block">
-                                {t('common.investmentDate', 'Investment Date (optional)')}
-                            </label>
-                            <DateInput
-                                value={loanStartDate}
-                                onChange={setLoanStartDate}
-                                max={new Date().toISOString().slice(0, 10)}
-                                className="w-full px-4 py-3 rounded-xl bg-background border border-border text-sm text-foreground text-left"
-                            />
-                            <p className="text-[10px] text-muted-foreground mt-1.5">
-                                {t('saveUi.investmentDateHint', 'Used for tracking in My Loans')}
-                            </p>
-                        </div>
-                    )}
-                    {/* LIVE INVESTMENT TRACKER — appears the moment user picks a date */}
-                    {loanStartDate && (
-                        <div className="mb-3">
-                            <LiveInvestmentTracker
-                                mode="simple"
-                                startDate={loanStartDate}
-                                totalYears={tenure / 12}
-                                rate={mode === 'flat' ? flatRate * 12 : annualRate}
-                                principal={principal}
-                                projectedMaturity={trackerSnapshot.totalPayable}
-                                label={t('si.liveTracker', 'Live Simple Interest Tracker')}
-                            />
-                        </div>
-                    )}
                     {trackerSaved ? (
                         <div className="flex gap-2">
                             <div className="flex-1 py-3 rounded-2xl text-sm font-bold flex items-center justify-center gap-2 bg-emerald-500/10 text-emerald-500 border border-emerald-500/20">
@@ -904,7 +973,7 @@ export default function SimpleInterestCalculator() {
                                 className="px-4 py-3 rounded-2xl text-sm font-bold flex items-center justify-center gap-2 bg-brand-purple/10 text-brand-purple border border-brand-purple/20">
                                 {t('common.viewInMyLoans', 'View')}
                             </button>
-                            <button onClick={handleTrackerRemove}
+                            <button onClick={handleTrackerRemove} aria-label={t('common.remove')}
                                 className="px-4 py-3 rounded-2xl text-sm font-bold flex items-center justify-center gap-2 bg-red-500/10 text-red-500 border border-red-500/20">
                                 <Trash2 size={16} />
                             </button>
@@ -944,7 +1013,7 @@ export default function SimpleInterestCalculator() {
                 <CalculatorInfoModal
                     isOpen={showInfo}
                     onClose={() => setShowInfo(false)}
-                    calculatorTitle={t('si.simpleInterest')}
+                    calculatorTitle="Simple Interest"
                 />
             </div>
         </div>

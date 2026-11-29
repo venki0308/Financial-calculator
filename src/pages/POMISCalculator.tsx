@@ -18,10 +18,18 @@ import DisclaimerComponent from '../components/DisclaimerComponent';
 import LiveStatusCard from '../components/LiveStatusCard';
 import TrackerStartCard, { TrackerFullSection } from '../components/TrackerStartCard';
 import { todayStr, parseLocalDate } from '../utils/dateUtils';
-import { calculatePomisStatus, type PomisStatusInput } from '../utils/investmentStatusEngine';
-import { useHistoryTracker } from '../hooks/useHistoryTracker';
+import { calculatePomisStatus } from '../utils/investmentStatusEngine';
+import NumberInput from '../components/NumberInput';
+import { useSavedPrefill, savedNumber } from '../hooks/useSavedPrefill';
 
 const fmtINR = (v: number) => formatINR(Math.round(v));
+// MIS Scheme 2019 para 4: at least ₹1,000; at most ₹9 lakh single, ₹15 lakh joint (G.S.R. 239(E), 31.03.2023).
+const MIN_DEPOSIT = 1000;
+const SAVED_LABELS: Record<string, string> = {
+    primary: 'pomis.grossMonthlyIncome', investment: 'pomis.totalInvestment', rate: 'pomis.interestRate', isJoint: 'pomis.jointAccount',
+    userIncome: 'taxInput.totalAnnualIncome', inflation: 'pomis.inflationRate', reinvestRate: 'pomis.postalRDRate', fdRate: 'pomis.fdRate',
+    monthlyIncome: 'pomis.grossMonthlyIncome', totalInterest: 'pomis.totalEarnings5y',
+};
 const LOCK_IN_YEARS = 5;
 const ITEMS_PER_PAGE = 12;
 
@@ -29,7 +37,7 @@ export default function POMISCalculator() {
     const liveRates = useLiveRates();
     const { t } = useTranslation();
     const navigate = useNavigate();
-    const { addSaved, removeSaved } = useCalculatorStore();
+    const { addSaved, removeSaved, addHistory, savedCalculations } = useCalculatorStore();
 
 
     const [investment, setInvestment] = useState(450000);
@@ -40,7 +48,8 @@ export default function POMISCalculator() {
     const [userIncome, setUserIncome] = useState(1200000);
     const [taxRegime, setTaxRegime] = useState<TaxRegime>('new');
     const [inflation, setInflation] = useState(5.0); // RBI FY 2025-26 CPI ~4.8%
-    const [reinvestRate, setReinvestRate] = useLiveDefault(liveRates.smallSavings.rates.ppf);
+    // "Postal RD Rate": the Government-notified 5-year Recurring Deposit rate (was the PPF rate by mistake).
+    const [reinvestRate, setReinvestRate] = useLiveDefault(liveRates.smallSavings.rates.rd5y);
     const [fdRate, setFdRate] = useState(7.0);
 
     const [showAdvanced, setShowAdvanced] = useState(false);
@@ -103,9 +112,10 @@ export default function POMISCalculator() {
         
         const realReturn = postTaxYield - inflation;
 
-        // FD comparison (quarterly compounding, same tenure)
-        const fdMaturity = clampedInvestment * Math.pow(1 + fdRate / 400, 4 * LOCK_IN_YEARS);
-        const fdInterest = fdMaturity - clampedInvestment;
+        // FD comparison, like with like: an FD that pays its interest out every month, as MIS does (no
+        // interest on interest in either). The cumulative FD compared before made a lower FD rate look better.
+        const fdInterest = clampedInvestment * fdRate / 100 * LOCK_IN_YEARS;
+        const fdMaturity = clampedInvestment + fdInterest;
         // FD tax assuming IFOS at same marginal rate via TaxEngine
         const fdTaxImpact = calculateAssetTax({
             annualIncome: userIncome,
@@ -126,7 +136,39 @@ export default function POMISCalculator() {
         };
     }, [investment, rate, isJoint, maxLimit, userIncome, taxRegime, reinvestRate, inflation, fdRate]);
 
-    useHistoryTracker('POMIS Calculator', { investment, rate }, { totalInterest: result.totalInterest }, result.monthlyIncome);
+    // Every input on the screen: what history and Save store, and what reopening a saved item puts back.
+    // Saves from before 29 Nov 2026 kept investment, rate, isJoint, userIncome, taxRegime.
+    const savedInputs = useMemo<Record<string, unknown>>(() => ({
+        investment, rate, isJoint, userIncome, taxRegime, inflation, reinvestRate, fdRate, ...(pomisStartDate ? { startDate: pomisStartDate } : {}),
+    }), [investment, rate, isJoint, userIncome, taxRegime, inflation, reinvestRate, fdRate, pomisStartDate]);
+    const savedResults = { primary: result.monthlyIncome, monthlyIncome: result.monthlyIncome, totalInterest: result.totalInterest };
+
+    useSavedPrefill('pomis', (v) => {
+        setInvestment(Math.max(MIN_DEPOSIT, savedNumber(v.investment, investment)));
+        if (typeof v.rate === 'number') setRate(v.rate);
+        setIsJoint(v.isJoint === true);
+        setUserIncome(savedNumber(v.userIncome, userIncome));
+        if (v.taxRegime === 'old' || v.taxRegime === 'new') setTaxRegime(v.taxRegime);
+        setInflation(savedNumber(v.inflation, inflation));
+        if (typeof v.reinvestRate === 'number') setReinvestRate(v.reinvestRate);
+        setFdRate(savedNumber(v.fdRate, fdRate));
+        setPomisStartDate(typeof v.startDate === 'string' ? v.startDate : '');
+        setSaved(false);
+    });
+
+    useEffect(() => {
+        if (!(result.monthlyIncome > 0)) return;
+        const timer = setTimeout(() => addHistory({
+            id: 'POMIS_Calculator_hist', calculatorId: 'pomis', calculatorType: 'POMIS Calculator',
+            inputValues: savedInputs, resultValues: savedResults, labels: SAVED_LABELS, units: { inflation: 'pct' }, timestamp: Date.now(),
+        }), 800);
+        return () => clearTimeout(timer);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [savedInputs, result.monthlyIncome]);
+
+    const isAlreadySaved = useMemo(() => savedCalculations.some((s) =>
+        s.calculatorId === 'pomis' && JSON.stringify(s.inputValues) === JSON.stringify(savedInputs),
+    ), [savedCalculations, savedInputs]);
 
     const pomisStatus = useMemo(() => {
         if (!pomisStartDate) return null;
@@ -147,9 +189,9 @@ export default function POMISCalculator() {
         const calcId = crypto.randomUUID();
         addSaved({
             id: calcId,
-            calculatorType: 'Post Office MIS',
-            inputValues: { investment, rate, isJoint, userIncome, taxRegime },
-            resultValues: { primary: result.monthlyIncome, totalInterest: result.totalInterest },
+            calculatorId: 'pomis', calculatorType: 'Post Office MIS',
+            inputValues: savedInputs,
+            resultValues: savedResults, labels: SAVED_LABELS, units: { inflation: 'pct' },
             timestamp: Date.now()
         });
         setSaved(true);
@@ -263,7 +305,7 @@ export default function POMISCalculator() {
             <div className="sticky top-0 z-10 bg-background px-4 pt-14 pb-3 border-b border-border">
                 <div className="flex items-center justify-between mb-2">
                     <div className="flex items-center gap-3">
-                        <button onClick={() => navigate(-1)} className="p-2 rounded-xl bg-card border border-border">
+                        <button onClick={() => navigate(-1)} aria-label={t('common.back')} className="p-2 rounded-xl bg-card border border-border">
                             <ArrowLeft size={18} className="text-muted-foreground" />
                         </button>
                         <div>
@@ -271,17 +313,19 @@ export default function POMISCalculator() {
                             <p className="text-muted-foreground text-xs">{t('pomis.subtitle')}</p>
                         </div>
                     </div>
-                    {saved ? (
+                    {saved || isAlreadySaved ? (
                         <div className="flex gap-1">
-                            <div className="p-2 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-500">
+                            <div role="status" aria-label={t('common.saved')} className="p-2 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-500">
                                 <Check size={18} />
                             </div>
-                            <button onClick={handleRemove} className="p-2 rounded-xl bg-red-500/10 border border-red-500/20 text-red-500 transition-all active:scale-95">
-                                <Trash2 size={18} />
-                            </button>
+                            {lastSavedId && (
+                                <button onClick={handleRemove} aria-label={t('common.remove')} className="p-2 rounded-xl bg-red-500/10 border border-red-500/20 text-red-500 transition-all active:scale-95">
+                                    <Trash2 size={18} />
+                                </button>
+                            )}
                         </div>
                     ) : (
-                        <button onClick={handleSave} className="p-2 rounded-xl bg-card border border-border text-brand-blue">
+                        <button onClick={handleSave} aria-label={t('common.saveCalculation')} className="p-2 rounded-xl bg-card border border-border text-brand-blue">
                             <Save size={18} />
                         </button>
                     )}
@@ -292,23 +336,16 @@ export default function POMISCalculator() {
             <div className="px-4 pt-5 pb-28 space-y-4">
                 <div className="space-y-3">
                     <div>
-                        <div className="flex justify-between items-center mb-1">
-                            <label className="text-muted-foreground text-xs font-medium">{t('pomis.totalInvestment')}</label>
-                            <p className="text-brand-blue text-[10px] font-medium">{t('pomis.max')}: {isJoint ? '₹15L' : '₹9L'}</p>
-                        </div>
-                        <div className="relative">
-                            <span className="absolute left-4 top-1/2 -translate-y-1/2 text-muted-foreground font-medium">₹</span>
-                            <input type="number" value={investment} onChange={e => setInvestment(Number(e.target.value) || 0)} className={inputCls + " pl-8"} />
-                        </div>
+                        {/* The app's NumberInput: a blank, negative or too small amount goes back to the ₹1,000 minimum.
+                            Above the cap the figures use the cap, and the line under the field says so. */}
+                        <NumberInput label={t('pomis.totalInvestment')} value={investment} onChange={setInvestment} min={MIN_DEPOSIT} max={100000000} prefix="₹" helperText={`${t('pomis.max')}: ${isJoint ? '₹15L' : '₹9L'}`} />
+                        {investment > maxLimit && (
+                            <p role="status" className="text-amber-700 dark:text-amber-400 text-[11px] font-medium mt-1.5 px-1">{t('pomis.capUsed', { amount: fmtINR(maxLimit) })}</p>
+                        )}
                     </div>
                     <div>
-                        <label className="text-muted-foreground text-xs font-medium mb-1 block">{t('pomis.interestRate')}</label>
-                        <p className="text-muted-foreground text-[10px] mb-1">{t('pomis.currentRate', { rate: liveRates.smallSavings.rates.pomis, quarter: smallSavingsQuarterLabel() })}</p>
-                        <RatesAsOf className="text-muted-foreground text-[10px] mb-1" />
-                        <div className="relative">
-                            <input type="number" value={rate} step={0.1} onChange={e => setRate(Number(e.target.value) || 0)} className={inputCls + " pr-8"} />
-                            <span className="absolute right-4 top-1/2 -translate-y-1/2 text-muted-foreground text-sm">%</span>
-                        </div>
+                        <NumberInput label={t('pomis.interestRate')} value={rate} onChange={setRate} min={0} max={15} step={0.1} suffix="%" helperText={t('pomis.currentRate', { rate: liveRates.smallSavings.rates.pomis, quarter: smallSavingsQuarterLabel() })} />
+                        <RatesAsOf className="text-muted-foreground text-[10px] mt-1" />
                     </div>
 
                     {/* Account type toggle */}
@@ -317,7 +354,7 @@ export default function POMISCalculator() {
                             <p className="text-foreground font-medium text-sm">{t('pomis.jointAccount')}</p>
                             <p className="text-muted-foreground text-xs">{t('pomis.jointAccountDesc')}</p>
                         </div>
-                        <button onClick={() => setIsJoint(p => !p)}
+                        <button onClick={() => setIsJoint(p => !p)} role="switch" aria-checked={isJoint} aria-label={t('pomis.jointAccount')}
                             className={`w-12 h-7 rounded-full p-0.5 transition-colors ${isJoint ? 'bg-brand-blue' : 'bg-muted-foreground/30'}`}>
                             <motion.div layout className={`w-6 h-6 rounded-full bg-white shadow ${isJoint ? 'ml-auto' : 'ml-0'}`} />
                         </button>
@@ -482,6 +519,7 @@ export default function POMISCalculator() {
                                             <RotateCw size={14} /> {t('pomis.bankFDComparison')}
                                         </h3>
                                         <div className="bg-muted border border-border rounded-xl p-3">
+                                            <p className="text-muted-foreground text-[10px] mb-2">{t('pomis.fdCompareNote')}</p>
                                             <div className="flex items-center justify-between mb-3">
                                                 <span className="text-muted-foreground text-[10px] font-medium">{t('pomis.fdRate')}</span>
                                                 <div className="relative">
@@ -541,13 +579,13 @@ export default function POMISCalculator() {
                                         {/* Pagination */}
                                         {totalPages > 1 && (
                                             <div className="flex items-center justify-between pt-2">
-                                                <button onClick={() => setCurrentPage(p => Math.max(0, p - 1))} disabled={currentPage === 0} className="p-1 rounded-lg hover:bg-muted disabled:opacity-50">
+                                                <button onClick={() => setCurrentPage(p => Math.max(0, p - 1))} disabled={currentPage === 0} aria-label={t('common.previousPage')} className="p-1 rounded-lg hover:bg-muted disabled:opacity-50">
                                                     <ChevronLeft size={16} />
                                                 </button>
                                                 <span className="text-[10px] text-muted-foreground font-medium">
                                                     {t('pomis.pageOf', { current: currentPage + 1, total: totalPages })}
                                                 </span>
-                                                <button onClick={() => setCurrentPage(p => Math.min(totalPages - 1, p + 1))} disabled={currentPage === totalPages - 1} className="p-1 rounded-lg hover:bg-muted disabled:opacity-50">
+                                                <button onClick={() => setCurrentPage(p => Math.min(totalPages - 1, p + 1))} disabled={currentPage === totalPages - 1} aria-label={t('common.nextPage')} className="p-1 rounded-lg hover:bg-muted disabled:opacity-50">
                                                     <ChevronRight size={16} />
                                                 </button>
                                             </div>

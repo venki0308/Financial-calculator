@@ -15,6 +15,7 @@ import { breakEvenDeductions, prepaymentScenario, stepUpStartFor, yearsMonths } 
 import type { PrepayMode } from '../derive';
 import { goalSip, goldLoanEligibility, poTd, ssyProjection, stepUpSip } from '../math';
 import type { GoldPurity } from '../math';
+import { minimumDueTrap } from '../math-credit';
 
 export type CalcProps = { campaign: string } & Record<string, number | string | boolean>;
 type P = CalcProps;
@@ -29,7 +30,7 @@ function TaxRegimeCalc(p: P) {
     const be = breakEvenDeductions(salary);
     const tie = c.oldTax.totalTax === c.newTax.totalTax;
     return (
-        <Shell campaign={p.campaign} eyebrow="Salaried, below 60, FY 2026-27"
+        <Shell campaign={p.campaign} eyebrow="Salaried, below 60, Tax Year 2026-27"
             inputs={<>
                 <Field label="Yearly salary (gross)" money prefix="₹" value={salary} min={300000} max={10000000} step={25000} onChange={setSalary} />
                 <Field label="Old Regime deductions" money prefix="₹" value={ded} min={0} max={1500000} step={5000}
@@ -54,7 +55,7 @@ function IncomeTaxCalc(p: P) {
     const c = compareSalaryTax(salary, ded);
     const eff = salary > 0 ? (c.newTax.totalTax / salary) * 100 : 0;
     return (
-        <Shell campaign={p.campaign} eyebrow="Salaried, below 60, FY 2026-27"
+        <Shell campaign={p.campaign} eyebrow="Salaried, below 60, Tax Year 2026-27"
             inputs={<>
                 <Field label="Yearly salary (gross)" money prefix="₹" value={salary} min={0} max={10000000} step={25000} onChange={setSalary} />
                 <Field label="Old Regime deductions" money prefix="₹" value={ded} min={0} max={1500000} step={5000}
@@ -199,6 +200,7 @@ function CcInterestCalc(p: P) {
     const minDue = getMinimumDue(balance, apr);
     const months = getPayoffMonths(balance, apr, pay);
     const totalInt = getTotalInterest(balance, apr, pay);
+    const trap = minimumDueTrap(balance, apr);
     return (
         <Shell campaign={p.campaign} eyebrow="Interest on a carried balance"
             inputs={<>
@@ -214,6 +216,7 @@ function CcInterestCalc(p: P) {
                 { label: 'Minimum due (the app’s estimate)', value: inr(minDue) },
                 { label: `Time to clear at ${inr(pay)}/month`, value: months === Infinity ? 'Never (payment is below the interest)' : yearsMonths(months), tone: months === Infinity ? 'warn' : undefined },
                 { label: 'Interest + GST paid till then', value: totalInt === Infinity ? '—' : inr(totalInt), tone: 'warn' },
+                { label: 'Paying only the minimum due', value: !trap ? '—' : trap.neverEnds ? 'Not paid off in 100 years' : `${yearsMonths(trap.months)} · ${inr(trap.totalInterest)}`, tone: 'warn' },
             ]}
             note="Daily-balance method with 18% GST, as in the app. If you don't pay the full bill, interest can run from each purchase date; your card's MITC is final." />
     );

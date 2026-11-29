@@ -19,11 +19,19 @@ import TrackerStartCard, { TrackerFullSection } from '../components/TrackerStart
 import { todayStr, parseLocalDate } from '../utils/dateUtils';
 import LiveStatusCard from '../components/LiveStatusCard';
 import DisclaimerComponent from '../components/DisclaimerComponent';
-import { calculateKvpStatus, type KvpStatusInput } from '../utils/investmentStatusEngine';
-import { useHistoryTracker } from '../hooks/useHistoryTracker';
+import { calculateKvpStatus } from '../utils/investmentStatusEngine';
+import NumberInput from '../components/NumberInput';
+import { useSavedPrefill, savedNumber } from '../hooks/useSavedPrefill';
 
 const fmtINR = (v: number) => formatINR(Math.round(v));
 const ITEMS_PER_PAGE = 5;
+// KVP Scheme 2019 para 4: at least ₹1,000 (multiples of ₹100), no upper limit.
+const MIN_DEPOSIT = 1000;
+const SAVED_LABELS: Record<string, string> = {
+    primary: 'kvp.maturityAmountDoubled', investment: 'kvp.investmentAmount', rate: 'kvp.interestRatePA',
+    annualIncome: 'taxInput.totalAnnualIncome', inflation: 'kvp.inflationRate',
+    maturity: 'kvp.maturityAmountDoubled', doublesIn: 'kvp.doublesIn',
+};
 
 // Current KVP rate: 7.5% p.a. -> doubles in 115 months
 // Premature encashment is allowed after 2.5 years (30 months)
@@ -33,7 +41,7 @@ export default function KVPCalculator() {
     const liveRates = useLiveRates();
     const { t } = useTranslation();
     const navigate = useNavigate();
-    const { addSaved, removeSaved } = useCalculatorStore();
+    const { addSaved, removeSaved, addHistory, savedCalculations } = useCalculatorStore();
 
 
     const [investment, setInvestment] = useState(50000);
@@ -48,11 +56,15 @@ export default function KVPCalculator() {
     const [currentPage, setCurrentPage] = useState(0);
     const [kvpPurchaseDate, setKvpPurchaseDate] = useState('');
 
+    // The Government fixes the months to double with each rate (KVP Scheme 2019 para 5(2)); at the notified
+    // rate the screen and the tracker use those months (115 at 7.5%), at the user's own rate the formula's.
+    const notifiedMonths = rate === liveRates.smallSavings.rates.kvp ? liveRates.smallSavings.rates.kvpMaturityMonths : undefined;
+
     const result = useMemo(() => {
         // Exact doubling time using annual compounding: t = ln(2) / ln(1 + r/100)
         if (rate <= 0) return { doublingMonths: 0, doublingYearsTotal: 0, maturity: investment, yearTable: [], premature: [], cagr: 0, taxLiable: 0, postTaxMaturity: investment, postTaxCAGR: 0, realMaturity: investment, realReturn: 0, totalInterest: 0 };
         const doublingYearsExact = Math.log(2) / Math.log(1 + rate / 100);
-        const doublingMonths = Math.round(doublingYearsExact * 12);
+        const doublingMonths = notifiedMonths ?? Math.round(doublingYearsExact * 12);
         const maturity = investment * 2;
         const doublingYearsTotal = doublingMonths / 12;
 
@@ -110,17 +122,48 @@ export default function KVPCalculator() {
             maturity, doublingMonths, doublingYearsTotal, yearTable, premature, 
             cagr, taxLiable, postTaxMaturity, postTaxCAGR, realMaturity, realReturn, totalInterest
         };
-    }, [investment, rate, annualIncome, taxRegime, inflation]);
-
-    useHistoryTracker('KVP Calculator', { investment }, { totalInterest: result.totalInterest }, result.maturity);
+    }, [investment, rate, annualIncome, taxRegime, inflation, notifiedMonths]);
 
     const kvpStatus = useMemo(() => {
-        if (!kvpPurchaseDate) return null;
-        return calculateKvpStatus({ principal: investment, rate, purchaseDate: kvpPurchaseDate });
-    }, [investment, rate, kvpPurchaseDate]);
+        if (!kvpPurchaseDate || rate <= 0) return null;
+        // Same doubling months as the result card above, so the maturity date matches "Doubles In".
+        return calculateKvpStatus({ principal: investment, rate, purchaseDate: kvpPurchaseDate, doublingMonths: result.doublingMonths });
+    }, [investment, rate, kvpPurchaseDate, result.doublingMonths]);
 
     const doublingYears = Math.floor(result.doublingMonths / 12);
     const doublingMonthsRem = result.doublingMonths % 12;
+
+    // Every input on the screen: what history and Save store, and what reopening a saved item puts back.
+    // Saves from before 29 Nov 2026 kept investment, rate, annualIncome, taxRegime.
+    const savedInputs = useMemo<Record<string, unknown>>(() => ({
+        investment, rate, annualIncome, taxRegime, inflation, ...(kvpPurchaseDate ? { purchaseDate: kvpPurchaseDate } : {}),
+    }), [investment, rate, annualIncome, taxRegime, inflation, kvpPurchaseDate]);
+    // Only named figures: the doubling time is written in years and months, never as rupees.
+    const savedResults = { primary: result.maturity, maturity: result.maturity, doublesIn: `${doublingYears}y ${doublingMonthsRem}m` };
+
+    useSavedPrefill('kvp', (v) => {
+        setInvestment(Math.max(MIN_DEPOSIT, savedNumber(v.investment, investment)));
+        if (typeof v.rate === 'number') setRate(v.rate);
+        setAnnualIncome(savedNumber(v.annualIncome, annualIncome));
+        if (v.taxRegime === 'old' || v.taxRegime === 'new') setTaxRegime(v.taxRegime);
+        setInflation(savedNumber(v.inflation, inflation));
+        setKvpPurchaseDate(typeof v.purchaseDate === 'string' ? v.purchaseDate : '');
+        setSaved(false);
+    });
+
+    useEffect(() => {
+        if (rate <= 0 || !(result.maturity > 0)) return;
+        const timer = setTimeout(() => addHistory({
+            id: 'KVP_Calculator_hist', calculatorId: 'kvp', calculatorType: 'KVP Calculator',
+            inputValues: savedInputs, resultValues: savedResults, labels: SAVED_LABELS, units: { inflation: 'pct' }, timestamp: Date.now(),
+        }), 800);
+        return () => clearTimeout(timer);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [savedInputs, result.maturity, result.doublingMonths]);
+
+    const isAlreadySaved = useMemo(() => savedCalculations.some((s) =>
+        s.calculatorId === 'kvp' && JSON.stringify(s.inputValues) === JSON.stringify(savedInputs),
+    ), [savedCalculations, savedInputs]);
 
     const riskConfig = DecisionEngine.getRiskConfig('KVP');
     const recommendation = useMemo(() => DecisionEngine.getRecommendation({
@@ -136,9 +179,9 @@ export default function KVPCalculator() {
         const calcId = crypto.randomUUID();
         addSaved({
             id: calcId,
-            calculatorType: 'KVP Calculator',
-            inputValues: { investment, rate, annualIncome, taxRegime },
-            resultValues: { primary: result.maturity, ...result },
+            calculatorId: 'kvp', calculatorType: 'KVP Calculator',
+            inputValues: savedInputs,
+            resultValues: savedResults, labels: SAVED_LABELS, units: { inflation: 'pct' },
             timestamp: Date.now()
         });
         setSaved(true);
@@ -262,7 +305,7 @@ export default function KVPCalculator() {
             <div className="sticky top-0 z-10 bg-background px-4 pt-14 pb-3 border-b border-border">
                 <div className="flex items-center justify-between mb-2">
                     <div className="flex items-center gap-3">
-                        <button onClick={() => navigate(-1)} className="p-2 rounded-xl bg-card border border-border">
+                        <button onClick={() => navigate(-1)} aria-label={t('common.back')} className="p-2 rounded-xl bg-card border border-border">
                             <ArrowLeft size={18} className="text-muted-foreground" />
                         </button>
                         <div>
@@ -270,41 +313,33 @@ export default function KVPCalculator() {
                             <p className="text-muted-foreground text-xs">{t('kvp.subtitle')}</p>
                         </div>
                     </div>
-                    {saved ? (
+                    {saved || isAlreadySaved ? (
                         <div className="flex gap-1">
-                            <div className="p-2 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-500">
+                            <div role="status" aria-label={t('common.saved')} className="p-2 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-500">
                                 <Check size={18} />
                             </div>
-                            <button onClick={handleRemove} className="p-2 rounded-xl bg-red-500/10 border border-red-500/20 text-red-500 transition-all active:scale-95">
-                                <Trash2 size={18} />
-                            </button>
+                            {lastSavedId && (
+                                <button onClick={handleRemove} aria-label={t('common.remove')} className="p-2 rounded-xl bg-red-500/10 border border-red-500/20 text-red-500 transition-all active:scale-95">
+                                    <Trash2 size={18} />
+                                </button>
+                            )}
                         </div>
-                    ) : (
-                        <button onClick={handleSave} className="p-2 rounded-xl bg-card border border-border text-brand-green">
+                    ) : rate > 0 ? (
+                        <button onClick={handleSave} aria-label={t('common.saveCalculation')} className="p-2 rounded-xl bg-card border border-border text-brand-green">
                             <Save size={18} />
                         </button>
-                    )}
+                    ) : null}
                 </div>
                 <RiskCategoryTags risk={riskConfig.risk} categories={riskConfig.categories} />
             </div>
 
             <div className="px-4 pt-5 pb-28 space-y-4">
                 <div className="space-y-3">
+                    {/* The app's NumberInput: a blank, negative or too small amount goes back to the ₹1,000 minimum. */}
+                    <NumberInput label={t('kvp.investmentAmount')} value={investment} onChange={setInvestment} min={MIN_DEPOSIT} max={1000000000} prefix="₹" helperText={t('nsc.minDeposit')} />
                     <div>
-                        <label className="text-muted-foreground text-xs font-medium mb-1 block">{t('kvp.investmentAmount')}</label>
-                        <div className="relative">
-                            <span className="absolute left-4 top-1/2 -translate-y-1/2 text-muted-foreground font-medium">₹</span>
-                            <input type="number" value={investment} onChange={e => setInvestment(Number(e.target.value) || 0)} className={inputCls + " pl-8"} />
-                        </div>
-                    </div>
-                    <div>
-                        <label className="text-muted-foreground text-xs font-medium mb-1 block">{t('kvp.interestRatePA')}</label>
-                        <p className="text-muted-foreground text-[10px] mb-1">{t('kvp.currentRate', { rate: liveRates.smallSavings.rates.kvp, quarter: smallSavingsQuarterLabel() })}</p>
-                        <RatesAsOf className="text-muted-foreground text-[10px] mb-1" />
-                        <div className="relative">
-                            <input type="number" value={rate} step={0.1} onChange={e => setRate(Number(e.target.value) || 0)} className={inputCls + " pr-8"} />
-                            <span className="absolute right-4 top-1/2 -translate-y-1/2 text-muted-foreground text-sm">%</span>
-                        </div>
+                        <NumberInput label={t('kvp.interestRatePA')} value={rate} onChange={setRate} min={0} max={15} step={0.1} suffix="%" helperText={t('kvp.currentRate', { rate: liveRates.smallSavings.rates.kvp, quarter: smallSavingsQuarterLabel() })} />
+                        <RatesAsOf className="text-muted-foreground text-[10px] mt-1" />
                     </div>
                     {/* ── Already investing? (entry to the live tracker). KVP has no tenure input (it runs
                         until the money doubles), so the card closes the form, after the last input. ── */}
@@ -325,6 +360,12 @@ export default function KVPCalculator() {
                     />
                 </div>
 
+                {rate <= 0 ? (
+                    // At 0% the money never doubles: no "doubled" amount and no "0y 0m".
+                    <div className="rounded-2xl bg-card border border-border p-5">
+                        <p className="text-foreground font-semibold text-sm">{t('kvp.enterRateAboveZero')}</p>
+                    </div>
+                ) : (
                 <div className="rounded-2xl bg-gradient-to-br from-brand-green/20 to-emerald-500/10 border border-brand-green/30 p-5">
                     {/* On the tinted card: secondary text for labels, so they pass in the light theme. */}
                     <p className="text-slate-400 text-xs font-medium mb-1">{t('kvp.maturityAmountDoubled')}</p>
@@ -340,7 +381,9 @@ export default function KVPCalculator() {
                         </div>
                     </div>
                 </div>
+                )}
 
+                {rate > 0 && (
                 <div className="rounded-2xl border border-border bg-card overflow-hidden">
                     <button onClick={() => setShowAdvanced(p => !p)} className="w-full flex items-center justify-between p-4 bg-muted/30">
                         <div className="flex items-center gap-2">
@@ -477,13 +520,13 @@ export default function KVPCalculator() {
                                         {/* Pagination */}
                                         {totalPages > 1 && (
                                             <div className="flex items-center justify-between pt-2">
-                                                <button onClick={() => setCurrentPage(p => Math.max(0, p - 1))} disabled={currentPage === 0} className="p-1 rounded-lg hover:bg-muted disabled:opacity-50">
+                                                <button onClick={() => setCurrentPage(p => Math.max(0, p - 1))} disabled={currentPage === 0} aria-label={t('common.previousPage')} className="p-1 rounded-lg hover:bg-muted disabled:opacity-50">
                                                     <ChevronLeft size={16} />
                                                 </button>
                                                 <span className="text-[10px] text-muted-foreground font-medium">
                                                     {t('kvp.page')} {currentPage + 1} {t('kvp.of')} {totalPages}
                                                 </span>
-                                                <button onClick={() => setCurrentPage(p => Math.min(totalPages - 1, p + 1))} disabled={currentPage === totalPages - 1} className="p-1 rounded-lg hover:bg-muted disabled:opacity-50">
+                                                <button onClick={() => setCurrentPage(p => Math.min(totalPages - 1, p + 1))} disabled={currentPage === totalPages - 1} aria-label={t('common.nextPage')} className="p-1 rounded-lg hover:bg-muted disabled:opacity-50">
                                                     <ChevronRight size={16} />
                                                 </button>
                                             </div>
@@ -518,6 +561,7 @@ export default function KVPCalculator() {
                         )}
                     </AnimatePresence>
                 </div>
+                )}
             </div>
 
             {/* The purchase date is entered once, in the card at the end of the form; this is the full view. */}

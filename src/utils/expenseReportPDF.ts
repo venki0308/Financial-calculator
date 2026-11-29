@@ -2932,7 +2932,7 @@ export interface AllCategoriesReportData {
     subscriptions?: PDFSubscription[];
     creditCards?: CCCard[];
     accounts?: BankAccount[];
-    recurring?: Array<{ label: string; type: 'expense' | 'income'; frequency: string; amount: number; nextDueDate: string }>;
+    recurring?: Array<{ label: string; type: 'expense' | 'income' | 'investment'; frequency: string; amount: number; nextDueDate: string }>;
     /** Per-business totals for the selected period. */
     businesses?: Array<{ name: string; typeLabel: string; income: number; expenses: number }>;
 }
@@ -3037,7 +3037,7 @@ export async function generateAllCategoriesPDF(data: AllCategoriesReportData): P
         yPos = drawSectionHeader(doc, 'Recurring Transactions (auto-logged)', yPos);
         const recBody: (string | number)[][] = data.recurring.map(r => [
             s(r.label),
-            r.type === 'income' ? 'Income' : 'Expense',
+            r.type === 'income' ? 'Income' : r.type === 'investment' ? 'Investment' : 'Expense',
             s(r.frequency.charAt(0).toUpperCase() + r.frequency.slice(1)),
             formatINR(r.amount),
             r.nextDueDate ? shortDate(r.nextDueDate) : '—',
@@ -3132,7 +3132,7 @@ export interface AppSectionReportData {
     endDate: string;           // YYYY-MM-DD inclusive
     subscriptions?: PDFSubscription[];
     /** Recurring rules + the auto-logged entries in range (entries with recurringId). */
-    recurring?: Array<{ label: string; type: 'expense' | 'income'; frequency: string; amount: number; nextDueDate: string }>;
+    recurring?: Array<{ label: string; type: 'expense' | 'income' | 'investment'; frequency: string; amount: number; nextDueDate: string }>;
     recurringEntries?: Entry[];
     creditCards?: CCCard[];
     /** One item per business with its entries inside the range. */
@@ -3254,7 +3254,7 @@ export async function generateAppSectionPDF(data: AppSectionReportData): Promise
                 head: [['Name', 'Type', 'Frequency', 'Amount', 'Next Due']],
                 body: rules.map(r => [
                     s(r.label),
-                    r.type === 'income' ? 'Income' : 'Expense',
+                    r.type === 'income' ? 'Income' : r.type === 'investment' ? 'Investment' : 'Expense',
                     s(r.frequency.charAt(0).toUpperCase() + r.frequency.slice(1)),
                     formatINR(r.amount),
                     r.nextDueDate ? shortDate(r.nextDueDate) : '—',
@@ -4123,7 +4123,10 @@ export async function generateHealthReportPDF(data: HealthReportData): Promise<v
             ['Savings Rate', String(data.health.breakdown.savingsScore), '25', scoreStatus(data.health.breakdown.savingsScore, 25)],
             ['Debt Control', String(data.health.breakdown.debtScore), '25', scoreStatus(data.health.breakdown.debtScore, 25)],
             ['Investments', String(data.health.breakdown.investmentScore), '25', scoreStatus(data.health.breakdown.investmentScore, 25)],
-            ['Budget Adherence', String(data.health.breakdown.budgetScore), '25', scoreStatus(data.health.breakdown.budgetScore, 25)],
+            // No budget planned: the part is not measured and not in the total (scaled from the other three).
+            data.health.metrics.budgetSet === false
+                ? ['Budget Adherence', 'Not set', '', 'Not in the total']
+                : ['Budget Adherence', String(data.health.breakdown.budgetScore), '25', scoreStatus(data.health.breakdown.budgetScore, 25)],
             ['TOTAL', String(overall), '100', `Grade ${grade}`],
         ],
         startY: yPos,

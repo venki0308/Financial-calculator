@@ -16,7 +16,7 @@
 import { useState, useMemo, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { ArrowLeft, Download, ChevronDown, ChevronUp, Lightbulb, Info, Save, Check, Share2, Gem, Coins, ShieldCheck, MapPin } from 'lucide-react';
+import { ArrowLeft, Download, ChevronDown, ChevronUp, Lightbulb, Info, Save, Check, Share2, Gem, Coins, ShieldCheck, Trash2 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Chart as ChartJS, ArcElement, Tooltip, Legend } from 'chart.js';
 import { Pie } from 'react-chartjs-2';
@@ -24,8 +24,9 @@ import { useAppColors } from '../theme/useAppColors';
 import { lightColors } from '../theme/colors';
 import NumberInput from '../components/NumberInput';
 import LoanTrackerCard from '../components/LoanTrackerCard';
-import { TrackerFullSection } from '../components/TrackerStartCard';
+import { TrackerFullSection, scrollToId } from '../components/TrackerStartCard';
 import { useLoanPrefill } from '../hooks/useLoanPrefill';
+import { useSavedPrefill, savedNumber } from '../hooks/useSavedPrefill';
 import DisclaimerComponent from '../components/DisclaimerComponent';
 import CibilBadge from '../components/CibilBadge';
 import CibilAdvisoryCard from '../components/CibilAdvisoryCard';
@@ -174,7 +175,7 @@ export default function GoldLoanCalculator() {
     const navigate = useNavigate();
     const c = useAppColors();
     useTrackCalculator();
-    const { addHistory } = useCalculatorStore();
+    const { addHistory, addSaved, removeSaved, savedCalculations } = useCalculatorStore();
     const { profile: cibilProfile } = useCibil();
     const addLiveProfile = useLiveStatusStore(s => s.addProfile);
 
@@ -207,9 +208,10 @@ export default function GoldLoanCalculator() {
 
     // Charges (collapsible)
     const [showCharges, setShowCharges] = useState(false);
-    const [processingFeePct, setProcessingFeePct] = useState(0.5);
-    const [valuationCharges, setValuationCharges] = useState(200);
-    const [storageMonthly, setStorageMonthly] = useState(100);
+    // Lender fees: no starting figures (owner, G2-37); the user types the fees in their loan offer.
+    const [processingFeePct, setProcessingFeePct] = useState(0);
+    const [valuationCharges, setValuationCharges] = useState(0);
+    const [storageMonthly, setStorageMonthly] = useState(0);
 
     // UI toggles
     const [showAmort, setShowAmort] = useState(false);
@@ -234,18 +236,41 @@ export default function GoldLoanCalculator() {
 
     // ── Computed values ──
 
+    /**
+     * Bullet loans: RBI counts the amount payable at maturity as the loan, for the LTV limit and for the
+     * tier (Lending Against Gold and Silver Collateral Directions, 2025, Para 19 and its footnote 3:
+     * "In case of Bullet repayment loans, the loan amount shall be the total amount payable at maturity").
+     * So the largest bullet loan is the largest principal whose amount at maturity (the same monthly
+     * compounding as computeTrueBullet) stays within the limit for that maturity amount.
+     */
+    const isBullet = repaymentMode === 'bullet';
+    const bulletMonths = Math.min(tenureMonths, BULLET_MAX_MONTHS);
+    const dueAtMaturity = (p: number) => computeTrueBullet(p, interestRate, bulletMonths).totalPayment;
+    const maxBulletPrincipal = (maturityCap: number) => {
+        if (!(maturityCap > 0)) return 0;
+        let p = Math.floor(maturityCap / Math.pow(1 + interestRate / 1200, bulletMonths));
+        while (p > 0 && dueAtMaturity(p) > maturityCap) p--;
+        while (dueAtMaturity(p + 1) <= maturityCap) p++;
+        return p;
+    };
+
     /** Gold market value based on inputs (mode A primary, mode B reverse) */
     const goldValue = useMemo(() => {
         if (mode === 'byWeight') {
             return Math.round(goldWeight * goldRate24K * purityFactor);
         }
-        // Mode B: the smallest gold value on which RBI allows the loan the user needs
-        // (the cap of the loan's own tier; shared with the website).
-        return goldValueForLoan(loanAmountNeeded);
-    }, [mode, goldWeight, goldRate24K, purityFactor, loanAmountNeeded]);
+        // Mode B: the smallest gold value on which RBI allows the loan the user needs (the cap of the
+        // loan's own tier; shared with the website). Bullet: the loan is the amount at maturity.
+        return goldValueForLoan(isBullet ? dueAtMaturity(loanAmountNeeded) : loanAmountNeeded);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [mode, goldWeight, goldRate24K, purityFactor, loanAmountNeeded, isBullet, interestRate, bulletMonths]);
 
-    /** RBI 2026 tier outcome */
-    const tierResult = useMemo(() => computeTieredLTV(goldValue), [goldValue]);
+    /** RBI 2026 tier outcome; for a bullet loan, the tier of the amount at maturity and the largest principal under it */
+    const tierResult = useMemo(() => {
+        const cap = computeTieredLTV(goldValue);
+        return isBullet ? { ltv: cap.ltv, maxLoan: maxBulletPrincipal(cap.maxLoan) } : cap;
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [goldValue, isBullet, interestRate, bulletMonths]);
 
     /** Final loan amount: in mode A use max eligible; in mode B use what user needs */
     const loanAmount = useMemo(() => {
@@ -279,6 +304,15 @@ export default function GoldLoanCalculator() {
 
     /** Result for whichever non-EMI mode is selected */
     const modeResult = repaymentMode === 'bullet' ? trueBulletResult : bulletResult;
+    /**
+     * What the EMI comparison sets EMI against: the mode the user picked when it is Bullet, else Interest
+     * Only. Each figure carries its own mode's name (Bullet = nothing monthly, all at the end; Interest
+     * Only = the month's interest every month, the loan at the end).
+     */
+    const otherIsBullet = repaymentMode === 'bullet';
+    const otherResult = otherIsBullet ? trueBulletResult : bulletResult;
+    const otherLabel = otherIsBullet ? t('goldLoan.modeBullet') : t('goldLoan.modeInterestOnly');
+    const modeName = (rm: RepaymentMode) => rm === 'emi' ? t('goldLoan.modeEmi') : rm === 'bullet' ? t('goldLoan.modeBullet') : t('goldLoan.modeInterestOnly');
 
     /** Active result based on selected repayment mode */
     const activeResult = useMemo(() => {
@@ -327,9 +361,11 @@ export default function GoldLoanCalculator() {
             const rate = Math.round(goldRate24K * (1 + d / 100));
             const value = Math.round((mode === 'byWeight' ? goldWeight : requiredGoldGrams) * rate * purityFactor);
             const tier = computeTieredLTV(value);
-            return { delta: d, rate, value, ltv: tier.ltv, maxLoan: tier.maxLoan, isCurrent: d === 0 };
+            // Bullet: the largest principal whose amount at maturity fits the limit (RBI footnote 3)
+            return { delta: d, rate, value, ltv: tier.ltv, maxLoan: isBullet ? maxBulletPrincipal(tier.maxLoan) : tier.maxLoan, isCurrent: d === 0 };
         });
-    }, [goldRate24K, mode, goldWeight, requiredGoldGrams, purityFactor]);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [goldRate24K, mode, goldWeight, requiredGoldGrams, purityFactor, isBullet, interestRate, bulletMonths]);
 
     /** Charges & true cost */
     const charges = useMemo(() => {
@@ -379,31 +415,77 @@ export default function GoldLoanCalculator() {
 
     // ── Handlers ──
 
+    // Every input of the current mode, with the mode itself: what history and Save store, and what
+    // reopening a saved item (?saved=<id>) puts back. Keys stay stable; older saves are read below.
+    const savedInputs = useMemo<Record<string, unknown>>(() => ({
+        mode,
+        ...(mode === 'byWeight' ? { goldWeight } : { loanAmountNeeded }),
+        purity, goldRate24K, repaymentMode, interestRate, tenureMonths, processingFeePct, valuationCharges, storageMonthly,
+    }), [mode, goldWeight, loanAmountNeeded, purity, goldRate24K, repaymentMode, interestRate, tenureMonths, processingFeePct, valuationCharges, storageMonthly]);
+    /** The headline as on the screen: the EMI, the month's interest, or (Bullet) the amount due at the end. */
+    const headlineKey = activeResult.isEmi ? 'goldLoan.monthlyEmi' : repaymentMode === 'bullet' ? 'goldLoan.dueAtEnd' : 'goldLoan.monthlyInterest';
+    const headlineValue = repaymentMode === 'bullet' ? activeResult.totalPayment : activeResult.monthly;
+    const savedLabels: Record<string, string> = {
+        primary: headlineKey, goldWeight: 'goldLoan.weight', loanAmountNeeded: 'goldLoan.loanNeeded', purity: 'goldLoan.purity',
+        goldRate24K: 'goldLoan.goldRate24K', interestRate: 'goldLoan.rate', tenureMonths: 'saved.label.months',
+        processingFeePct: 'goldLoan.processingFeePct', valuationCharges: 'goldLoan.valuationCharges', storageMonthly: 'goldLoan.storageMonthly',
+        goldValue: 'goldLoan.goldValue', requiredGold: 'goldLoan.requiredGold', loanAmount: 'goldLoan.loanAmount',
+        totalInterest: 'goldLoan.totalInterest', totalPayment: 'goldLoan.totalPayment',
+    };
+    const savedUnits: Record<string, 'inr' | 'pct' | 'number'> = {
+        goldWeight: 'number', interestRate: 'pct', tenureMonths: 'number', processingFeePct: 'pct', requiredGold: 'number',
+        goldRate24K: 'inr', valuationCharges: 'inr', storageMonthly: 'inr', loanAmountNeeded: 'inr',
+    };
+    const savedResults = {
+        primary: headlineValue, goldValue, ...(mode === 'byAmount' ? { requiredGold: requiredGoldGrams } : {}),
+        loanAmount, totalInterest: activeResult.totalInterest, totalPayment: activeResult.totalPayment,
+    };
+
+    useSavedPrefill('gold-loan', (v) => {
+        setMode(v.mode === 'byAmount' ? 'byAmount' : 'byWeight');
+        setGoldWeight(savedNumber(v.goldWeight, goldWeight));
+        setLoanAmountNeeded(savedNumber(v.loanAmountNeeded, loanAmountNeeded));
+        if (v.purity === '24K' || v.purity === '22K' || v.purity === '20K' || v.purity === '18K') setPurity(v.purity);
+        if (typeof v.goldRate24K === 'number' && v.goldRate24K > 0) setGoldRate24K(v.goldRate24K);
+        if (v.repaymentMode === 'emi' || v.repaymentMode === 'bullet' || v.repaymentMode === 'interestOnly') setRepaymentMode(v.repaymentMode);
+        setInterestRate(savedNumber(v.interestRate, interestRate));
+        setTenureMonths(savedNumber(v.tenureMonths, tenureMonths));
+        setProcessingFeePct(savedNumber(v.processingFeePct, processingFeePct));
+        setValuationCharges(savedNumber(v.valuationCharges, valuationCharges));
+        setStorageMonthly(savedNumber(v.storageMonthly, storageMonthly));
+        setCalculated(true);
+    });
+
+    // "Saved" means a saved item with exactly these inputs; any change offers Save again.
+    const matchingSaved = useMemo(() => savedCalculations.find((s) =>
+        (s.calculatorId === 'gold-loan' || s.calculatorType === 'Gold Loan Calculator') && JSON.stringify(s.inputValues) === JSON.stringify(savedInputs),
+    ), [savedCalculations, savedInputs]);
+
+    const entry = (id: string) => ({
+        id, calculatorId: 'gold-loan', calculatorType: 'Gold Loan Calculator', timestamp: Date.now(),
+        inputValues: savedInputs, resultValues: savedResults, labels: savedLabels, units: savedUnits,
+    });
     const handleCalculate = () => {
         setCalculated(true);
-        addHistory({
-            id: Date.now().toString(),
-            calculatorType: t('goldLoan.title'),
-            timestamp: Date.now(),
-            inputValues: { mode, goldWeight, purity, goldRate24K, interestRate, tenureMonths, repaymentMode, loanAmountNeeded },
-            resultValues: { loanAmount, monthly: activeResult.monthly, totalInterest: activeResult.totalInterest, totalPayment: activeResult.totalPayment },
-        });
+        addHistory(entry(`GoldLoan-${Date.now()}`));
     };
+    const handleSaveCalc = () => addSaved(entry(`GoldLoan-Save-${Date.now()}`));
 
     const handleShare = async () => {
         const lines = [
             `🥇 ${t('goldLoan.title')}`,
             ``,
-            `${t('goldLoan.weight')}: ${goldWeight} ${t('loanUi.gramShort', 'g')} (${purity})`,
+            // In "By Loan Amount" the weight field is not used: the gold needed is what is shared.
+            mode === 'byWeight'
+                ? `${t('goldLoan.weight')}: ${goldWeight} ${t('loanUi.gramShort', 'g')} (${purity})`
+                : `${t('goldLoan.requiredGold')}: ${requiredGoldGrams} ${t('loanUi.gramShort', 'g')} (${purity})`,
             `${t('goldLoan.goldValue')}: ${formatINR(goldValue)}`,
             `${t('goldLoan.applicableLTV')}: ${tierResult.ltv}%`,
             `${t('goldLoan.loanAmount')}: ${formatINR(loanAmount)}`,
             `${t('goldLoan.rate')}: ${interestRate}%`,
             `${t('goldLoan.tenure')}: ${tenureMonths} ${t('goldLoan.months')}`,
             ``,
-            activeResult.isEmi
-                ? `${t('goldLoan.monthlyEmi')}: ${formatINR(activeResult.monthly)}`
-                : `${t('goldLoan.monthlyInterest')}: ${formatINR(activeResult.monthly)}`,
+            `${t(headlineKey)}: ${formatINR(headlineValue)}`,
             `${t('goldLoan.totalInterest')}: ${formatINR(activeResult.totalInterest)}`,
             `${t('goldLoan.totalPayment')}: ${formatINR(activeResult.totalPayment)}`,
             ``,
@@ -432,7 +514,11 @@ export default function GoldLoanCalculator() {
      * The nickName drops the gram count for Mode B (where the user entered
      * loan amount, not weight) and uses the loan amount instead.
      */
+    // My Loans needs the date the loan started (never today as a guess: a plan being explored is not a
+    // running loan). Without a date the screen asks for it, or offers Save Calculation.
+    const startDateOk = !!loanStartDate && loanStartDate <= todayStr();
     const handleSaveToMyLoans = (customName: string) => {
+        if (!startDateOk) return;
         const id = generateLoanId();
         const nick = customName;
 
@@ -444,7 +530,7 @@ export default function GoldLoanCalculator() {
             annualRate: interestRate,
             tenureMonths,
             emiAmount: activeResult.monthly,
-            disbursementDate: loanStartDate || todayStr(),
+            disbursementDate: loanStartDate,
             emiDueDay,
             loanType: 'fixed',
             // Gold-specific fields used by MyLoans' gold branch
@@ -460,7 +546,10 @@ export default function GoldLoanCalculator() {
             totalInterest: activeResult.totalInterest,
             totalPayment: activeResult.totalPayment,
             monthlyPayment: activeResult.monthly,
-            startDate: loanStartDate || todayStr(),
+            // Bullet / Interest Only: what is paid at the end (Bullet: loan + all the interest;
+            // Interest Only: the loan + the last month's interest). EMI: the last EMI.
+            finalPayment: repaymentMode === 'emi' ? (emiResult?.schedule?.[emiResult.schedule.length - 1]?.emi ?? activeResult.monthly) : modeResult.finalMonthPayment,
+            startDate: loanStartDate,
         };
         addLiveProfile({
             id,
@@ -489,7 +578,7 @@ export default function GoldLoanCalculator() {
                 tenureMonths,
                 emiAmount: activeResult.monthly,
                 rateType: 'fixed',
-                disbursementDate: loanStartDate || todayStr(),
+                disbursementDate: loanStartDate,
                 emiDueDay,
                 createdAt: new Date().toISOString(),
                 updatedAt: new Date().toISOString(),
@@ -503,12 +592,16 @@ export default function GoldLoanCalculator() {
     const buildExportConfig = (): ExportConfig => {
         const te = getEnglishT();
         const tag = todayStr();
+        const teMode = (rm: RepaymentMode) => rm === 'emi' ? te('goldLoan.modeEmi', 'EMI') : rm === 'bullet' ? te('goldLoan.modeBullet', 'Bullet') : te('goldLoan.modeInterestOnly', 'Interest Only');
+        // The gold in the report is the gold this loan uses: the weight typed in, or (By Loan Amount)
+        // the gold needed; the hidden weight field is not printed.
+        const gramsUsed = mode === 'byWeight' ? goldWeight : requiredGoldGrams;
         const inputs: { label: string; value: string }[] = [
             { label: te('goldLoan.mode', 'Mode'), value: mode === 'byWeight' ? te('goldLoan.byWeight', 'By Gold Weight') : te('goldLoan.byAmount', 'By Loan Amount') },
-            { label: te('goldLoan.weight', 'Gold Weight'), value: `${goldWeight} g` },
+            ...(mode === 'byWeight' ? [{ label: te('goldLoan.weight', 'Gold Weight'), value: `${goldWeight} g` }] : []),
             { label: te('goldLoan.purity', 'Purity'), value: `${purity} (${PURITY_OPTIONS.find(p => p.id === purity)?.factorText})` },
             { label: te('goldLoan.goldRate24K', 'Gold Rate (24K)'), value: `${formatINR(goldRate24K)} / g` },
-            { label: te('goldLoan.repaymentMode', 'Repayment Mode'), value: repaymentMode === 'emi' ? te('goldLoan.modeEmi', 'EMI') : repaymentMode === 'bullet' ? te('goldLoan.modeBullet', 'Bullet') : te('goldLoan.modeInterestOnly', 'Interest Only') },
+            { label: te('goldLoan.repaymentMode', 'Repayment Mode'), value: teMode(repaymentMode) },
             { label: te('goldLoan.rate', 'Interest Rate'), value: `${interestRate}% p.a.` },
             { label: te('goldLoan.tenure', 'Tenure'), value: `${tenureMonths} ${te('goldLoan.months', 'months')}` },
         ];
@@ -522,7 +615,7 @@ export default function GoldLoanCalculator() {
             { label: te('goldLoan.applicableLTV', 'Applicable LTV'), value: `${tierResult.ltv}%` },
             { label: te('goldLoan.maxEligible', 'Max Eligible Loan'), value: formatINR(tierResult.maxLoan) },
             { label: te('goldLoan.loanAmount', 'Loan Amount'), value: formatINR(loanAmount) },
-            { label: activeResult.isEmi ? te('goldLoan.monthlyEmi', 'Monthly EMI') : te('goldLoan.monthlyInterest', 'Monthly Interest'), value: formatINR(activeResult.monthly) },
+            { label: te(headlineKey), value: formatINR(headlineValue) },
             { label: te('goldLoan.totalInterest', 'Total Interest'), value: formatINR(activeResult.totalInterest) },
             { label: te('goldLoan.totalPayment', 'Total Payment'), value: formatINR(activeResult.totalPayment) },
             { label: te('goldLoan.processingFee', 'Processing Fee'), value: formatINR(charges.procFee) },
@@ -536,12 +629,12 @@ export default function GoldLoanCalculator() {
                 rows: sensitivity.map(s => [`${formatINR(s.rate)}/g${s.isCurrent ? ' *' : ''}`, formatINR(s.value), `${s.ltv}%`, formatINR(s.maxLoan)]),
             },
             {
-                title: te('goldLoan.comparisonTitle', 'EMI vs Bullet Comparison'),
-                columns: [te('goldLoan.colMetric', 'Metric'), te('goldLoan.modeEmi', 'EMI'), te('goldLoan.modeBullet', 'Bullet')],
+                title: te('goldLoan.comparisonTitleVs', 'EMI vs other', { other: teMode(otherIsBullet ? 'bullet' : 'interestOnly') }),
+                columns: [te('goldLoan.colMetric', 'Metric'), te('goldLoan.modeEmi', 'EMI'), teMode(otherIsBullet ? 'bullet' : 'interestOnly')],
                 rows: [
-                    [te('goldLoan.monthlyOutflow', 'Monthly Outflow'), formatINR(emiResult?.emi || 0), formatINR(bulletResult.monthlyInterest)],
-                    [te('goldLoan.totalInterest', 'Total Interest'), formatINR(emiResult?.totalInterest || 0), formatINR(bulletResult.totalInterest)],
-                    [te('goldLoan.totalPayment', 'Total Payment'), formatINR(emiResult?.totalPayment || 0), formatINR(bulletResult.totalPayment)],
+                    [te('goldLoan.monthlyOutflow', 'Monthly Outflow'), formatINR(emiResult?.emi || 0), formatINR(otherResult.monthlyInterest)],
+                    [te('goldLoan.totalInterest', 'Total Interest'), formatINR(emiResult?.totalInterest || 0), formatINR(otherResult.totalInterest)],
+                    [te('goldLoan.totalPayment', 'Total Payment'), formatINR(emiResult?.totalPayment || 0), formatINR(otherResult.totalPayment)],
                 ],
             },
         ];
@@ -563,7 +656,7 @@ export default function GoldLoanCalculator() {
 
         return {
             title: te('goldLoan.title', 'Gold Loan Calculator'),
-            subtitle: `${goldWeight}g ${purity} • ${repaymentMode === 'emi' ? te('goldLoan.modeEmi', 'EMI') : repaymentMode === 'bullet' ? te('goldLoan.modeBullet', 'Bullet') : te('goldLoan.modeInterestOnly', 'Interest Only')}`,
+            subtitle: `${gramsUsed} g ${purity} • ${teMode(repaymentMode)}`,
             inputs,
             results,
             chart: { type: 'pie', segments: [
@@ -592,7 +685,7 @@ export default function GoldLoanCalculator() {
             {/* ── Header ── */}
             <div className="sticky top-0 z-10 px-4 pt-14 pb-3 border-b" style={{ backgroundColor: c.bg, borderColor: c.border }}>
                 <div className="flex items-center gap-3">
-                    <button onClick={() => navigate(-1)} className="p-2 rounded-xl border" style={{ backgroundColor: c.card, borderColor: c.border }}>
+                    <button onClick={() => navigate(-1)} aria-label={t('common.back')} className="p-2 rounded-xl border" style={{ backgroundColor: c.card, borderColor: c.border }}>
                         <ArrowLeft size={18} style={{ color: c.textSecondary }} />
                     </button>
                     <div className="flex-1 min-w-0">
@@ -603,7 +696,7 @@ export default function GoldLoanCalculator() {
                         <p className="text-[10px] truncate" style={{ color: c.textSecondary }}>{t('goldLoan.subtitle')}</p>
                     </div>
                     {calculated && (
-                        <button onClick={handleShare} className="p-2 rounded-xl border" style={{ backgroundColor: c.card, borderColor: c.border }}>
+                        <button onClick={handleShare} aria-label={t('common.share')} className="p-2 rounded-xl border" style={{ backgroundColor: c.card, borderColor: c.border }}>
                             <Share2 size={16} style={{ color: c.textSecondary }} />
                         </button>
                     )}
@@ -676,7 +769,7 @@ export default function GoldLoanCalculator() {
                     </div>
 
                     {/* Gold rate */}
-                    <NumberInput label={t('goldLoan.goldRate24K')} value={goldRate24K} onChange={setGoldRate24K} min={1000} max={20000} prefix="₹" suffix={t('loanUi.perGram', '/g')} helperText={t('goldLoan.rateSourceHelper', { rate: liveRates.gold.rate24k.toLocaleString('en-IN'), date: goldRateDate, defaultValue: "Reference price: the IBJA 24K (999) rate of ₹{{rate}}/g on {{date}}. You can change it to today's rate from IBJA or your lender." })} />
+                    <NumberInput label={t('goldLoan.goldRate24K')} value={goldRate24K} onChange={setGoldRate24K} min={1000} max={50000} prefix="₹" suffix={t('loanUi.perGram', '/g')} helperText={t('goldLoan.rateSourceHelper', { rate: liveRates.gold.rate24k.toLocaleString('en-IN'), date: goldRateDate, defaultValue: "Reference price: the IBJA 24K (999) rate of ₹{{rate}}/g on {{date}}. You can change it to today's rate from IBJA or your lender." })} />
 
                     {/* Reverse-mode required gold display */}
                     {mode === 'byAmount' && (
@@ -684,6 +777,12 @@ export default function GoldLoanCalculator() {
                             <p className="text-[10px] uppercase font-bold tracking-wider text-amber-600 dark:text-amber-400">{t('goldLoan.requiredGold')}</p>
                             <p className="text-2xl font-black text-amber-600 dark:text-amber-400">{requiredGoldGrams} {t('loanUi.gramShort', 'g')}</p>
                             <p className="text-[10px] mt-0.5" style={{ color: c.textSecondary }}>{t('goldLoan.requiredGoldNote', { purity })}</p>
+                            {/* RBI: at most 1 kg of jewellery per borrower; say so, with the most 1 kg can raise. */}
+                            {requiredGoldGrams > MAX_GOLD_WEIGHT && (
+                                <p role="status" className="text-[10px] mt-2 font-medium leading-snug text-[color:var(--warning-text)]">
+                                    {t('goldLoan.overMaxGold', { purity, max: formatINR(((m: number) => (isBullet ? maxBulletPrincipal(m) : m))(computeTieredLTV(Math.round(MAX_GOLD_WEIGHT * goldRate24K * purityFactor)).maxLoan)) })}
+                                </p>
+                            )}
                         </div>
                     )}
 
@@ -773,9 +872,9 @@ export default function GoldLoanCalculator() {
                                         <p className="text-[9px] uppercase font-bold text-blue-500">{t('goldLoan.applicableLTV')}</p>
                                         <p className="text-sm font-black text-blue-500">{tierResult.ltv}%</p>
                                     </div>
-                                    <div className="p-3 rounded-xl bg-emerald-500/10">
-                                        <p className="text-[9px] uppercase font-bold text-emerald-500">{t('goldLoan.maxEligible')}</p>
-                                        <p className="text-sm font-black text-emerald-500">{formatINR(tierResult.maxLoan)}</p>
+                                    <div className="p-3 rounded-xl bg-muted/40">
+                                        <p className="text-[9px] uppercase font-bold" style={{ color: c.textSecondary }}>{t('goldLoan.maxEligible')}</p>
+                                        <p className="text-sm font-black" style={{ color: c.text }}>{formatINR(tierResult.maxLoan)}</p>
                                     </div>
                                     <div className="p-3 rounded-xl bg-violet-500/10">
                                         <p className="text-[9px] uppercase font-bold text-violet-500">{t('goldLoan.loanAmount')}</p>
@@ -787,6 +886,10 @@ export default function GoldLoanCalculator() {
                                         <span className="text-[10px]" style={{ color: c.textSecondary }}>{t('goldLoan.youNeedToPledge')} </span>
                                         <span className="text-xs font-black text-amber-500">{requiredGoldGrams} {t('loanUi.gramShort', 'g')} {purity}</span>
                                     </div>
+                                )}
+                                {/* RBI Directions 2025, Para 19 footnote 3: for bullet loans the loan amount is the amount payable at maturity. */}
+                                {isBullet && (
+                                    <p className="text-[10px] mt-2 leading-snug" style={{ color: c.textSecondary }}>{t('goldLoan.bulletLimitNote')}</p>
                                 )}
                             </div>
 
@@ -802,11 +905,14 @@ export default function GoldLoanCalculator() {
                             )}
 
                             {/* ── Headline Repayment Result ── */}
-                            <div className="p-5 rounded-2xl border-2 shadow-sm text-center" style={{ backgroundColor: c.card, borderColor: c.success }}>
+                            {/* EMI: the EMI. Interest Only: the month's interest. Bullet: nothing is paid monthly
+                                (interest still builds up), so the headline is the amount due at the end.
+                                An amount the borrower pays: normal text colour, never green. */}
+                            <div className="p-5 rounded-2xl border-2 shadow-sm text-center" style={{ backgroundColor: c.card, borderColor: c.accent }}>
                                 <p className="text-[10px] uppercase font-bold tracking-wider mb-1" style={{ color: c.textSecondary }}>
-                                    {activeResult.isEmi ? t('goldLoan.monthlyEmi') : t('goldLoan.monthlyInterest')}
+                                    {t(headlineKey)}
                                 </p>
-                                <p className="text-3xl font-black text-emerald-500">{formatINR(activeResult.monthly)}</p>
+                                <p className="text-3xl font-black" style={{ color: c.text }}>{formatINR(headlineValue)}</p>
                                 {/* Three in a row while the amounts fit; a tile moves to the next row at large text sizes. */}
                                 <div className="flex flex-wrap gap-2 mt-4">
                                     <div className="flex-1 basis-[30%] p-2 rounded-xl bg-blue-500/10">
@@ -817,14 +923,16 @@ export default function GoldLoanCalculator() {
                                         <p className="text-[8px] uppercase font-bold text-amber-500">{t('goldLoan.totalInterest')}</p>
                                         <p className="text-[11px] font-black text-amber-500 whitespace-nowrap">{formatINR(activeResult.totalInterest)}</p>
                                     </div>
-                                    <div className="flex-1 basis-[30%] p-2 rounded-xl bg-emerald-500/10">
-                                        <p className="text-[8px] uppercase font-bold text-emerald-500">{t('goldLoan.totalPayment')}</p>
-                                        <p className="text-[11px] font-black text-emerald-500 whitespace-nowrap">{formatINR(activeResult.totalPayment)}</p>
+                                    <div className="flex-1 basis-[30%] p-2 rounded-xl bg-muted/40">
+                                        <p className="text-[8px] uppercase font-bold" style={{ color: c.textSecondary }}>{t('goldLoan.totalPayment')}</p>
+                                        <p className="text-[11px] font-black whitespace-nowrap" style={{ color: c.text }}>{formatINR(activeResult.totalPayment)}</p>
                                     </div>
                                 </div>
                                 {!activeResult.isEmi && (
                                     <p className="text-[10px] mt-2" style={{ color: c.textSecondary }}>
-                                        {t('goldLoan.bulletFinalNote', { final: formatINR(modeResult.finalMonthPayment) })}
+                                        {repaymentMode === 'bullet'
+                                            ? t('goldLoan.bulletDueNote', { principal: formatINR(loanAmount), interest: formatINR(activeResult.totalInterest) })
+                                            : t('goldLoan.interestOnlyFinalNote', { final: formatINR(modeResult.finalMonthPayment), principal: formatINR(loanAmount) })}
                                     </p>
                                 )}
                             </div>
@@ -848,23 +956,24 @@ export default function GoldLoanCalculator() {
                                 DECISION ASSISTANT — Advisory sections
                                 ══════════════════════════════════════════════ */}
 
-                            {/* ── Decision Summary (Hero Advisory Card) ── */}
+                            {/* ── Summary: the two monthly options side by side as facts; no recommended mode (owner, G2-39) ── */}
                             <div className="p-4 rounded-2xl bg-gradient-to-br from-amber-500/10 to-yellow-500/10 border-2 border-amber-500/20">
-                                <div className="flex items-center gap-2 mb-3"><Gem className="w-4 h-4 text-amber-500" /><h3 className="text-sm font-bold text-amber-700 dark:text-amber-400">{t('goldLoan.decisionSummary', 'Decision Summary')}</h3></div>
-                                <div className="grid grid-cols-2 gap-2 mb-3">
-                                    <div className="p-2 rounded-xl text-center bg-emerald-500/5">
-                                        <p className="text-[9px] uppercase font-bold text-emerald-500">{t('goldLoan.recMode', 'Recommended Mode')}</p>
-                                        <p className="text-xs font-black text-emerald-600">{tenureMonths <= 6 ? t('goldLoan.bullet', 'Bullet') : t('goldLoan.emiMode', 'EMI')}</p>
-                                    </div>
+                                <div className="flex items-center gap-2 mb-3"><Gem className="w-4 h-4 text-amber-500" /><h3 className="text-sm font-bold text-amber-700 dark:text-amber-400">{t('goldLoan.summaryTitle')}</h3></div>
+                                <div className="grid grid-cols-1 gap-2 mb-3">
                                     <div className="p-2 rounded-xl text-center" style={{ background: c.card, border: `1px solid ${ltvRiskColor}40` }}>
                                         <p className="text-[9px] uppercase font-bold" style={{ color: ltvRiskColor }}>{t('goldLoan.riskLevel', 'Risk Level')}</p>
                                         <p className="text-xs font-black" style={{ color: ltvRiskColor }}>{tierResult.ltv >= 85 ? t('goldLoan.riskHigher', 'Higher') : tierResult.ltv >= 80 ? t('goldLoan.riskModerate', 'Moderate') : t('goldLoan.riskLower', 'Lower')}</p>
                                     </div>
                                 </div>
                                 <p className="text-[11px] leading-relaxed" style={{ color: c.textSecondary }}>
-                                    {tenureMonths <= 6
-                                        ? t('goldLoan.bulletAdvice', { months: tenureMonths, bullet: formatINR(bulletResult.monthlyInterest), emi: formatINR(emiResult?.emi || 0), lump: formatINR(loanAmount), defaultValue: '💡 For {{months}}-month tenure, bullet keeps monthly outflow low at {{bullet}}/mo vs {{emi}}/mo EMI. Ensure lump sum ({{lump}}) ready at end.' })
-                                        : t('goldLoan.emiAdvice', { months: tenureMonths, saved: formatINR(Math.max(0, bulletResult.totalInterest - (emiResult?.totalInterest || 0))), defaultValue: '💡 For {{months}}-month tenure, EMI mode recommended — pay off principal gradually and save {{saved}} vs bullet.' })}
+                                    {/* EMI and interest-only over the same months (interest-only is capped at 12 months, as the RBI cap for bullet loans) */}
+                                    {tenureMonths <= BULLET_MAX_MONTHS
+                                        ? t('goldLoan.modeFacts', {
+                                            months: tenureMonths,
+                                            emi: formatINR(emiResult?.emi || 0), emiInt: formatINR(emiResult?.totalInterest || 0),
+                                            io: formatINR(bulletResult.monthlyInterest), ioInt: formatINR(bulletResult.totalInterest), lump: formatINR(loanAmount),
+                                        })
+                                        : t('goldLoan.emiFacts', { months: tenureMonths, emi: formatINR(emiResult?.emi || 0), emiInt: formatINR(emiResult?.totalInterest || 0) })}
                                 </p>
                             </div>
 
@@ -904,15 +1013,17 @@ export default function GoldLoanCalculator() {
                             {/* ── Tenure Optimization ── */}
                             {(() => {
                                 const tenures = [3, 6, 9, 12, 24, 36].filter(m => m !== tenureMonths);
+                                // Each row is worked out in the mode it is named after: the chosen Bullet or
+                                // Interest Only up to 12 months (the RBI cap), EMI otherwise.
                                 const tenureResults = tenures.map(m => {
-                                    const isBullet = m <= BULLET_MAX_MONTHS;
-                                    if (repaymentMode === 'emi' || !isBullet) {
+                                    const withinCap = m <= BULLET_MAX_MONTHS;
+                                    if (repaymentMode === 'emi' || !withinCap) {
                                         const calc = loanAmount > 0 && interestRate > 0 ? calculateReducingEMI(loanAmount, interestRate, m) : null;
-                                        return { months: m, emi: calc?.emi || 0, totalInterest: calc?.totalInterest || 0, type: 'EMI' as const };
+                                        return { months: m, emi: calc?.emi || 0, totalInterest: calc?.totalInterest || 0, type: 'emi' as RepaymentMode };
                                     }
-                                    const b = computeBullet(loanAmount, interestRate, m);
-                                    return { months: m, emi: b.monthlyInterest, totalInterest: b.totalInterest, type: 'Bullet' as const };
-                                }).filter(r => r.emi > 0);
+                                    const b = repaymentMode === 'bullet' ? computeTrueBullet(loanAmount, interestRate, m) : computeBullet(loanAmount, interestRate, m);
+                                    return { months: m, emi: b.monthlyInterest, totalInterest: b.totalInterest, type: repaymentMode };
+                                }).filter(r => r.totalInterest > 0);
                                 if (tenureResults.length === 0) return null;
                                 return (
                                     <div className="p-4 rounded-2xl border shadow-sm" style={{ backgroundColor: c.card, borderColor: c.border }}>
@@ -923,7 +1034,7 @@ export default function GoldLoanCalculator() {
                                                 return (
                                                     <div key={r.months} className={`flex items-center justify-between p-2 rounded-lg ${diff > 0 ? 'bg-emerald-500/5' : ''}`} style={{ border: `1px solid ${c.border}40` }}>
                                                         <div>
-                                                            <p className="text-xs font-bold" style={{ color: c.text }}>{r.months} {t('goldLoan.months', 'months')} ({r.type === 'Bullet' ? t('goldLoan.modeBullet', 'Bullet') : 'EMI'})</p>
+                                                            <p className="text-xs font-bold" style={{ color: c.text }}>{r.months} {t('goldLoan.months', 'months')} ({modeName(r.type)})</p>
                                                             <p className="text-[9px]" style={{ color: c.textSecondary }}>{t('goldLoan.monthly', 'Monthly')}: {formatINR(r.emi)}</p>
                                                         </div>
                                                         <div className="text-right">
@@ -950,12 +1061,15 @@ export default function GoldLoanCalculator() {
                                     {[-5, -10, -15, -20].map(drop => {
                                         const newValue = Math.round(goldValue * (1 + drop / 100));
                                         const newTier = computeTieredLTV(newValue);
-                                        const currentLoanVsNewMax = loanAmount > newTier.maxLoan;
+                                        const currentLoanVsNewMax = (repaymentMode === 'bullet' ? trueBulletResult.totalPayment : loanAmount) > newTier.maxLoan;
                                         return (
                                             <div key={drop} className={`flex items-center justify-between p-2 rounded-lg ${currentLoanVsNewMax ? 'bg-red-500/5 border border-red-200 dark:border-red-800' : ''}`} style={!currentLoanVsNewMax ? { border: `1px solid ${c.border}40` } : {}}>
                                                 <div>
                                                     <p className="text-xs font-bold" style={{ color: currentLoanVsNewMax ? c.danger : c.text }}>{t('goldLoan.goldPrice', 'Gold price')} {drop}%</p>
-                                                    <p className="text-[9px]" style={{ color: c.textSecondary }}>{t('goldLoan.value', 'Value')}: {formatINR(newValue)} · LTV: {newTier.ltv}%</p>
+                                                    {/* The loan stays the same while the gold is worth less: LTV = loan ÷ new value.
+                                                        For a bullet loan RBI counts the total payable at maturity as the loan
+                                                        (Lending Against Gold and Silver Collateral Directions, 2025, Para 19, footnote 3). */}
+                                                    <p className="text-[9px]" style={{ color: c.textSecondary }}>{t('goldLoan.value', 'Value')}: {formatINR(newValue)} · LTV: {newValue > 0 ? ((repaymentMode === 'bullet' ? trueBulletResult.totalPayment : loanAmount) / newValue * 100).toFixed(1) : '0'}%</p>
                                                 </div>
                                                 <div className="text-right">
                                                     {currentLoanVsNewMax ? (
@@ -972,32 +1086,33 @@ export default function GoldLoanCalculator() {
                             </div>
 
                             {/* ── EMI vs Bullet comparison ── */}
-                            {emiResult && bulletResult.totalInterest > 0 && (
+                            {/* Only when both sides cover the same months (bullet and interest-only stop at 12). */}
+                            {emiResult && otherResult.totalInterest > 0 && tenureMonths <= BULLET_MAX_MONTHS && (
                                 <div className="p-4 rounded-2xl border shadow-sm" style={{ backgroundColor: c.card, borderColor: c.border }}>
-                                    <h3 className="text-sm font-bold mb-3" style={{ color: c.text }}>{t('goldLoan.comparisonTitle')}</h3>
+                                    <h3 className="text-sm font-bold mb-3" style={{ color: c.text }}>{t('goldLoan.comparisonTitleVs', { other: otherLabel })}</h3>
                                     <div className="grid grid-cols-2 gap-3">
-                                        <div className="p-3 rounded-xl border border-emerald-500/25 bg-emerald-500/5">
-                                            <p className="text-[10px] uppercase font-bold text-emerald-500">{t('goldLoan.modeEmi')}</p>
+                                        <div className="p-3 rounded-xl border border-violet-500/25 bg-violet-500/5">
+                                            <p className="text-[10px] uppercase font-bold text-violet-600 dark:text-violet-300">{t('goldLoan.modeEmi')}</p>
                                             <p className="text-[10px] mt-1" style={{ color: c.textSecondary }}>{t('goldLoan.monthlyOutflow')}</p>
                                             <p className="text-sm font-black" style={{ color: c.text }}>{formatINR(emiResult.emi)}</p>
                                             <p className="text-[10px] mt-1" style={{ color: c.textSecondary }}>{t('goldLoan.totalInterest')}</p>
-                                            <p className="text-xs font-bold text-emerald-500">{formatINR(emiResult.totalInterest)}</p>
+                                            <p className="text-xs font-bold text-amber-600 dark:text-amber-400">{formatINR(emiResult.totalInterest)}</p>
                                             <p className="text-[9px] mt-2 italic" style={{ color: c.textSecondary }}>{t('goldLoan.emiBestFor')}</p>
                                         </div>
                                         <div className="p-3 rounded-xl border border-amber-500/25 bg-amber-500/5">
-                                            <p className="text-[10px] uppercase font-bold text-amber-500">{t('goldLoan.modeBullet')}</p>
+                                            <p className="text-[10px] uppercase font-bold text-amber-500">{otherLabel}</p>
                                             <p className="text-[10px] mt-1" style={{ color: c.textSecondary }}>{t('goldLoan.monthlyOutflow')}</p>
-                                            <p className="text-sm font-black" style={{ color: c.text }}>{formatINR(bulletResult.monthlyInterest)}</p>
+                                            <p className="text-sm font-black" style={{ color: c.text }}>{formatINR(otherResult.monthlyInterest)}</p>
                                             <p className="text-[10px] mt-1" style={{ color: c.textSecondary }}>{t('goldLoan.totalInterest')}</p>
-                                            <p className="text-xs font-bold text-amber-500">{formatINR(bulletResult.totalInterest)}</p>
+                                            <p className="text-xs font-bold text-amber-600 dark:text-amber-400">{formatINR(otherResult.totalInterest)}</p>
                                             <p className="text-[9px] mt-2 italic" style={{ color: c.textSecondary }}>{t('goldLoan.bulletBestFor')}</p>
                                         </div>
                                     </div>
                                     <div className="mt-3 p-2.5 rounded-xl text-center" style={{ backgroundColor: c.bg }}>
-                                        {emiResult.totalInterest < bulletResult.totalInterest ? (
-                                            <p className="text-[11px] font-bold text-emerald-500">{t('goldLoan.emiSavesInterest', { amount: formatINR(bulletResult.totalInterest - emiResult.totalInterest) })}</p>
+                                        {emiResult.totalInterest < otherResult.totalInterest ? (
+                                            <p className="text-[11px] font-bold text-emerald-500">{t('goldLoan.emiSavesInterest', { amount: formatINR(otherResult.totalInterest - emiResult.totalInterest) })}</p>
                                         ) : (
-                                            <p className="text-[11px] font-bold text-amber-500">{t('goldLoan.bulletSavesCashflow', { amount: formatINR(emiResult.emi - bulletResult.monthlyInterest) })}</p>
+                                            <p className="text-[11px] font-bold text-amber-500">{t('goldLoan.otherSavesCashflow', { other: otherLabel, amount: formatINR(emiResult.emi - otherResult.monthlyInterest) })}</p>
                                         )}
                                     </div>
                                 </div>
@@ -1039,7 +1154,7 @@ export default function GoldLoanCalculator() {
                                                         </td>
                                                         <td className="py-1.5 text-right" style={{ color: c.text }}>{formatINRShort(s.value)}</td>
                                                         <td className="py-1.5 text-right" style={{ color: c.text }}>{s.ltv}%</td>
-                                                        <td className="py-1.5 text-right font-bold text-emerald-500">{formatINRShort(s.maxLoan)}</td>
+                                                        <td className="py-1.5 text-right font-bold" style={{ color: c.text }}>{formatINRShort(s.maxLoan)}</td>
                                                     </tr>
                                                 ))}
                                             </tbody>
@@ -1056,9 +1171,9 @@ export default function GoldLoanCalculator() {
                                 </button>
                                 {showCharges && (
                                     <div className="space-y-3 mt-3">
-                                        <NumberInput label={t('goldLoan.processingFeePct')} value={processingFeePct} onChange={setProcessingFeePct} min={0} max={5} step={0.1} suffix="%" />
-                                        <NumberInput label={t('goldLoan.valuationCharges')} value={valuationCharges} onChange={setValuationCharges} min={0} max={1000} prefix="₹" />
-                                        <NumberInput label={t('goldLoan.storageMonthly')} value={storageMonthly} onChange={setStorageMonthly} min={0} max={500} prefix="₹" suffix={t('expenses.perMonth', '/mo')} />
+                                        <NumberInput label={t('goldLoan.processingFeePct')} value={processingFeePct} onChange={setProcessingFeePct} min={0} max={5} step={0.1} suffix="%" helperText={t('loanUi.enterFeeFromOffer')} />
+                                        <NumberInput label={t('goldLoan.valuationCharges')} value={valuationCharges} onChange={setValuationCharges} min={0} max={10000} prefix="₹" helperText={t('loanUi.enterFeeFromOffer')} />
+                                        <NumberInput label={t('goldLoan.storageMonthly')} value={storageMonthly} onChange={setStorageMonthly} min={0} max={5000} prefix="₹" suffix={t('expenses.perMonth', '/mo')} helperText={t('loanUi.enterFeeFromOffer')} />
                                         <div className="border-t pt-3 space-y-1.5 text-xs" style={{ borderColor: c.border }}>
                                             <div className="flex justify-between"><span style={{ color: c.textSecondary }}>{t('goldLoan.processingFee')}</span><span className="font-medium" style={{ color: c.text }}>{formatINR(charges.procFee)}</span></div>
                                             <div className="flex justify-between"><span style={{ color: c.textSecondary }}>{t('goldLoan.valuationCharges')}</span><span className="font-medium" style={{ color: c.text }}>{formatINR(charges.valuation)}</span></div>
@@ -1124,7 +1239,25 @@ export default function GoldLoanCalculator() {
                                 tenureMonths={tenureMonths}
                             />
 
-                            {/* ── Save / Export buttons ── */}
+                            {/* ── Save Calculation (a plan, no start date needed) ── */}
+                            {matchingSaved ? (
+                                <div className="flex gap-2">
+                                    <div className="flex-1 py-3 rounded-2xl text-sm font-bold flex items-center justify-center gap-2 bg-emerald-500/10 text-emerald-500 border border-emerald-500/20"><Check size={16} /> {t('common.saved')}</div>
+                                    <button onClick={() => removeSaved(matchingSaved.id)} aria-label={t('saved.remove')} className="px-4 py-3 rounded-2xl text-sm font-bold flex items-center justify-center gap-2 bg-red-500/10 text-red-500 border border-red-500/20"><Trash2 size={16} /></button>
+                                </div>
+                            ) : (
+                                <motion.button whileTap={{ scale: 0.97 }} onClick={handleSaveCalc} className="w-full py-3.5 rounded-2xl font-bold text-sm flex items-center justify-center gap-2 bg-gradient-to-r from-amber-500 to-orange-500 text-white"><Save size={18} /> {t('goldLoan.saveCalc')}</motion.button>
+                            )}
+
+                            {/* ── Save to My Loans: only with the date the loan started ── */}
+                            {!loanSaved && !startDateOk && (
+                                <div className="p-3 rounded-2xl border space-y-2" style={{ backgroundColor: c.card, borderColor: c.border }}>
+                                    <p className="text-[11px] leading-snug" style={{ color: c.textSecondary }}>{t('tracker.saveNeedsDate')}</p>
+                                    <button type="button" onClick={() => scrollToId('tracker-card', 'center')} className="w-full min-h-[48px] py-2.5 rounded-xl font-bold text-sm border" style={{ borderColor: c.border, color: c.text }}>{t('tracker.enterStartDate')}</button>
+                                </div>
+                            )}
+
+                            {/* ── Export buttons ── */}
                             <div className="grid grid-cols-2 gap-2">
                                 {loanSaved ? (
                                     <button onClick={() => navigate('/my-loans')}
@@ -1132,12 +1265,19 @@ export default function GoldLoanCalculator() {
                                     >
                                         <Check size={14} /> {t('common.viewInMyLoans', 'View')}
                                     </button>
-                                ) : (
+                                ) : startDateOk ? (
                                     <button onClick={() => setShowNameDialog(true)}
                                         className="flex items-center justify-center gap-2 py-3 rounded-2xl font-bold text-xs border"
                                         style={{ borderColor: c.border, color: c.text, backgroundColor: c.card }}
                                     >
                                         <Save size={14} /> {t('goldLoan.saveToMyLoans')}
+                                    </button>
+                                ) : (
+                                    <button onClick={handleExcel}
+                                        className="flex items-center justify-center gap-2 py-3 rounded-2xl font-bold text-xs border"
+                                        style={{ borderColor: c.border, color: c.text, backgroundColor: c.card }}
+                                    >
+                                        <Download size={14} /> {t('goldLoan.downloadExcel')}
                                     </button>
                                 )}
 
@@ -1157,12 +1297,14 @@ export default function GoldLoanCalculator() {
                                     <Download size={14} /> {t('goldLoan.downloadPdf')}
                                 </button>
                             </div>
-                            <button onClick={handleExcel}
-                                className="w-full flex items-center justify-center gap-2 py-3 rounded-2xl font-bold text-xs border"
-                                style={{ borderColor: c.border, color: c.text, backgroundColor: c.card }}
-                            >
-                                <Download size={14} /> {t('goldLoan.downloadExcel')}
-                            </button>
+                            {(loanSaved || startDateOk) && (
+                                <button onClick={handleExcel}
+                                    className="w-full flex items-center justify-center gap-2 py-3 rounded-2xl font-bold text-xs border"
+                                    style={{ borderColor: c.border, color: c.text, backgroundColor: c.card }}
+                                >
+                                    <Download size={14} /> {t('goldLoan.downloadExcel')}
+                                </button>
+                            )}
                         </motion.div>
                     )}
                 </AnimatePresence>

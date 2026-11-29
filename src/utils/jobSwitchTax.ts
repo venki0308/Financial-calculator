@@ -33,10 +33,13 @@ export interface EmployerInput {
 }
 
 export interface OtherIncomeInput {
-    /** Savings-account interest (eligible for 80TTA in old regime) */
+    /** Savings-account interest (80TTA in the old regime below 60; part of 80TTB for senior citizens) */
     savingsInterest: number;
-    /** FD/RD interest and any other "Income from other sources" */
+    /** FD / RD / deposit interest (part of 80TTB for senior citizens in the old regime). Callers that pass
+     *  all other income here (no `otherSources`) get the same result as before for anyone below 60 or in the new regime. */
     otherInterest: number;
+    /** Other "Income from other sources" that is not deposit interest (dividends and more): no 80TTA/80TTB */
+    otherSources?: number;
     /** TDS already deducted on the above by banks (Form 26AS/AIS —
      *  "TDS other than salary"). Missing this is the #1 cause of wrong
      *  refund estimates: banks cut 10% on FD interest above the limit. */
@@ -87,8 +90,12 @@ export interface JobSwitchTaxResult {
     salaryIncome: number;         // income under head "Salaries"
     otherIncomeTotal: number;
     grossTotalIncome: number;
-    chapterVIA: number;           // old regime only (incl. 80TTA)
+    chapterVIA: number;           // old regime only (incl. 80TTA / 80TTB)
     deduction80TTA: number;
+    /** Senior citizens (60+), old regime: interest on deposits (savings, FD, RD, post office) up to ₹50,000; replaces 80TTA */
+    deduction80TTB: number;
+    /** House-property loss set off against salary (old regime, at most ₹2,00,000) — a line of the statement */
+    housePropertySetOff: number;
     totalIncome: number;
     totalIncomeRounded: number;   // u/s 288A → nearest ₹10
     taxOnIncome: number;          // slab tax before rebate
@@ -158,6 +165,10 @@ const floor100 = (n: number) => Math.floor(Math.max(0, n) / 100) * 100;
 /** ITR due date (non-audit) — 31 July of the assessment year */
 export const filingDueDate = (fy: FY): string => (fy === '2025-26' ? '2026-07-31' : '2027-07-31');
 
+/** Last date for a late (belated) return: 31 December after the year (s.139(4) of the 1961 Act for AY 2026-27,
+ *  per the department's FAQ; 9 months after the tax year under the 2025 Act). The 234F fee applies. */
+export const belatedReturnLastDate = (fy: FY): string => (fy === '2025-26' ? '2026-12-31' : '2027-12-31');
+
 // Months "or part thereof" at 1%/month: the start month counts in full,
 // and any day into a later month counts that month too.
 function monthsInclusive(fromISO: string, toISO: string): number {
@@ -217,12 +228,16 @@ export function calculateLateFiling(p: LateFilingParams): LateFilingResult {
         interest234B = Math.round(base * 0.01 * monthsInclusive(ayStart, p.paymentDate));
     }
 
-    // 234C — shortfall vs cumulative instalments (15/45/75/100% by 15 Jun/Sep/Dec/Mar):
-    // 3 months' interest per deferred instalment, 1 month for the last.
+    // 234C (s.425 of the 2025 Act) — shortfall vs cumulative instalments (15/45/75/100% by 15 Jun/Sep/Dec/Mar):
+    // 3 months' interest per deferred instalment, 1 month for the last. An instalment is short only if it
+    // fell due BEFORE the planned payment date: tax paid on or before an instalment date counts towards it
+    // (for a year still running, paying now meets the instalments still ahead).
     let interest234C = 0;
     if (advanceTaxObligation) {
-        const req = [0.15, 0.45, 0.75, 1.0];
-        req.forEach((r, i) => {
+        const y = Number(p.fy.slice(0, 4));
+        const req: [number, string][] = [[0.15, `${y}-06-15`], [0.45, `${y}-09-15`], [0.75, `${y}-12-15`], [1.0, `${y + 1}-03-15`]];
+        req.forEach(([r, due], i) => {
+            if (p.paymentDate <= due) return;
             const shortfall = floor100(assessedTax * r - p.advanceTaxPaid);
             interest234C += shortfall * 0.01 * (i === 3 ? 1 : 3);
         });
@@ -344,7 +359,7 @@ export function calculateJobSwitchTax(p: JobSwitchTaxParams): JobSwitchTaxResult
         : 0;
     const salaryIncome = Math.max(0, totalSalary - Math.min(totalSalary, stdDed) - professionalTaxDeduction);
 
-    const otherIncomeTotal = p.otherIncome.savingsInterest + p.otherIncome.otherInterest;
+    const otherIncomeTotal = p.otherIncome.savingsInterest + p.otherIncome.otherInterest + Math.max(0, p.otherIncome.otherSources ?? 0);
     // House-property loss (home-loan interest on self-occupied / let-out
     // loss): set-off against other heads capped at 2L u/s 71(3A). The new
     // regime disallows this set-off entirely.
@@ -353,14 +368,21 @@ export function calculateJobSwitchTax(p: JobSwitchTaxParams): JobSwitchTaxResult
         : 0;
     const grossTotalIncome = Math.max(0, salaryIncome + otherIncomeTotal - housePropertySetOff);
 
-    const deduction80TTA = regime === 'old' ? Math.min(p.otherIncome.savingsInterest, 10000) : 0;
+    // Interest deductions (old regime only). A resident senior citizen (60+) gets 80TTB: interest on deposits
+    // with banks, co-operative banks and the post office (savings AND fixed / recurring deposits) up to ₹50,000,
+    // and cannot use 80TTA. Everyone else: 80TTA, savings-account interest up to ₹10,000.
+    // Source: incometax.gov.in, "Senior Citizens and Super Senior Citizens for AY 2026-2027"
+    // (https://www.incometax.gov.in/iec/foportal/help/individual/return-applicable-2), Section 80TTB.
+    const isSenior = p.ageCategory === 'senior' || p.ageCategory === 'super_senior';
+    const deduction80TTB = regime === 'old' && isSenior ? Math.min(p.otherIncome.savingsInterest + p.otherIncome.otherInterest, 50000) : 0;
+    const deduction80TTA = regime === 'old' && !isSenior ? Math.min(p.otherIncome.savingsInterest, 10000) : 0;
     const chapterVIA = regime === 'old'
         ? Math.min(p.oldDeductions.section80C, 150000)
           // 80D: Form 16 already shows the employer-validated deductible;
           // guard only the legal maximum (self 25/50K + senior parents 50K).
           + Math.min(p.oldDeductions.section80D, 100000)
           + Math.min(p.oldDeductions.section80CCD1B, 50000)
-          + deduction80TTA
+          + deduction80TTA + deduction80TTB
         : 0;
 
     const totalIncome = Math.max(0, grossTotalIncome - chapterVIA);
@@ -396,6 +418,8 @@ export function calculateJobSwitchTax(p: JobSwitchTaxParams): JobSwitchTaxResult
         grossTotalIncome,
         chapterVIA,
         deduction80TTA,
+        deduction80TTB,
+        housePropertySetOff,
         totalIncome,
         totalIncomeRounded,
         taxOnIncome,

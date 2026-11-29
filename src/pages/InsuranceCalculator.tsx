@@ -10,6 +10,8 @@ import {
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import NumberInput from '../components/NumberInput';
+import { OfficialSourceRow } from '../components/OfficialSources';
+import { CALCULATOR_SOURCES } from '../data/officialSources';
 import DateInput from '../components/DateInput';
 import SnapshotPreviewCard from '../components/SnapshotPreviewCard';
 import DisclaimerComponent from '../components/DisclaimerComponent';
@@ -64,48 +66,6 @@ function fmtRange(lo: number, hi: number): string {
 
 // ─── Health Calculations ────────────────────────────────────────────────────────
 
-function getAgeBase(age: number): [number, number] {
-  if (age <= 17) return [2000, 4000];
-  if (age <= 30) return [3500, 6000];
-  if (age <= 40) return [5500, 9500];
-  if (age <= 50) return [9000, 16000];
-  if (age <= 60) return [15000, 28000];
-  if (age <= 70) return [28000, 55000];
-  if (age <= 80) return [50000, 90000];
-  return [80000, 140000];
-}
-
-function getSiMul(si: number): number {
-  if (si <= 300000) return 0.55;
-  if (si <= 500000) return 0.75;
-  if (si <= 1000000) return 1.00;
-  if (si <= 1500000) return 1.30;
-  if (si <= 2500000) return 1.70;
-  if (si <= 5000000) return 2.40;
-  return 3.20;
-}
-
-function getCityMul(city: 'metro' | 'tier2' | 'tier3'): number {
-  return city === 'metro' ? 1.25 : city === 'tier2' ? 1.00 : 0.82;
-}
-
-function getFloaterFactor(n: number): number {
-  if (n <= 1) return 1.0;
-  if (n === 2) return 0.82;
-  if (n === 3) return 0.76;
-  if (n === 4) return 0.72;
-  return 0.68;
-}
-
-function getMemberPremium(age: number, si: number, city: 'metro' | 'tier2' | 'tier3', preExisting: boolean): [number, number] {
-  const [bLo, bHi] = getAgeBase(age);
-  const mul = getSiMul(si) * getCityMul(city) * (preExisting ? 1.20 : 1.00);
-  return [
-    Math.round((bLo * mul) / 100) * 100,
-    Math.round((bHi * mul) / 100) * 100,
-  ];
-}
-
 function calcAdequacy(
   si: number,
   city: 'metro' | 'tier2' | 'tier3',
@@ -154,30 +114,11 @@ function calcAdequacy(
 
 // ─── Life Calculations ──────────────────────────────────────────────────────────
 
-function getTermBase(age: number): [number, number] {
-  if (age <= 25) return [5500, 8000];
-  if (age <= 30) return [7000, 11000];
-  if (age <= 35) return [9000, 15000];
-  if (age <= 40) return [14000, 24000];
-  if (age <= 45) return [22000, 38000];
-  if (age <= 50) return [35000, 60000];
-  if (age <= 55) return [55000, 90000];
-  if (age <= 60) return [80000, 130000];
-  return [120000, 200000];
-}
-
-function calcTermRange(
-  age: number, gender: 'male' | 'female', smoker: boolean, coverCr: number, term: number
-): { lo: number; hi: number } {
-  const [bLo, bHi] = getTermBase(age);
-  const gf = gender === 'female' ? 0.82 : 1.0;
-  const sfLo = smoker ? 1.5 : 1.0;
-  const sfHi = smoker ? 1.8 : 1.0;
-  const tf = term <= 20 ? 0.9 : term <= 30 ? 1.0 : 1.12;
-  return {
-    lo: Math.round((bLo * coverCr * gf * sfLo * tf) / 100) * 100,
-    hi: Math.round((bHi * coverCr * gf * sfHi * tf) / 100) * 100,
-  };
+/** One amount per child who still needs school or college fees. */
+const CHILD_EDUCATION = 2500000;
+/** The life cover a family needs: 15 years of income + loans + children's education + one year of income. */
+function lifeCoverNeed(income: number, loans: number, kids: number): number {
+  return income * 15 + loans + kids * CHILD_EDUCATION + income;
 }
 
 // ─── Sub-components ─────────────────────────────────────────────────────────────
@@ -206,7 +147,7 @@ function Toggle({ label, value, onChange }: { label: string; value: boolean; onC
   return (
     <div className="flex items-center justify-between p-4 rounded-2xl bg-card border border-border mb-4">
       <span className="text-xs font-medium text-muted-foreground">{label}</span>
-      <button onClick={() => onChange(!value)}
+      <button onClick={() => onChange(!value)} role="switch" aria-checked={value} aria-label={label}
         className={`w-12 h-6 rounded-full transition-all relative ${value ? 'bg-brand-green' : 'bg-slate-600'}`}>
         <span className={`absolute top-0.5 w-5 h-5 rounded-full bg-white shadow transition-all ${value ? 'left-[26px]' : 'left-0.5'}`} />
       </button>
@@ -271,17 +212,6 @@ function AccordionItem({ title, body, idx, open, onToggle }: {
   );
 }
 
-function VerdictBadge({ verdict, label }: { verdict: 'best' | 'acceptable' | 'avoid' | 'complex'; label?: string }) {
-  const { t } = useTranslation();
-  const config = {
-    best: { fallback: t('ins.verdicts.best'), cls: 'bg-emerald-500/20 text-emerald-400 border-emerald-500/30' },
-    acceptable: { fallback: t('ins.verdicts.acceptable'), cls: 'bg-amber-500/20 text-amber-400 border-amber-500/30' },
-    avoid: { fallback: t('ins.verdicts.avoid'), cls: 'bg-red-500/20 text-red-400 border-red-500/30' },
-    complex: { fallback: t('ins.verdicts.complex'), cls: 'bg-blue-500/20 text-blue-400 border-blue-500/30' },
-  }[verdict];
-  return <span className={`inline-block px-2 py-0.5 rounded-full text-[10px] font-bold border ${config.cls}`}>{label || config.fallback}</span>;
-}
-
 // ─── Static data ────────────────────────────────────────────────────────────────
 
 const BASE_CHECKLIST: { title: string; body: string }[] = [
@@ -299,7 +229,7 @@ const BASE_CHECKLIST: { title: string; body: string }[] = [
   },
   {
     title: 'Pre-Existing Disease Waiting Period',
-    body: 'IRDAI 2025 rules: maximum PED waiting period is now 36 months (3 years) for new policies. Shorter is better. Look for plans with 36-month or less PED waiting. After the waiting period, your pre-existing conditions must be covered. Never hide a pre-existing condition — it is the #1 cause of claim rejection.',
+    body: 'Since 2024 the longest waiting period for illnesses you already have is 36 months (3 years). Shorter is better. After the waiting period these illnesses must be covered. Always tell the insurer about them: hiding one is a common reason for a claim to be rejected.',
   },
   {
     title: 'Lifetime Renewability',
@@ -316,16 +246,16 @@ const BASE_CHECKLIST: { title: string; body: string }[] = [
 ];
 
 const IRDAI_HEALTH_RIGHTS = [
-  { title: 'No Age Limit for New Policies', body: 'Insurers cannot deny new health insurance based on age. (IRDAI 2025 guideline)' },
-  { title: 'Maximum 36-Month PED Waiting Period', body: 'Waiting period for pre-existing diseases capped at 36 months for new policies. (IRDAI 2025)' },
+  { title: 'Plans for every age', body: 'Insurers must offer health plans for people of every age. Above 70 they may ask for health checks or charge more. (IRDAI Master Circular on Health Insurance, 29 May 2024)' },
+  { title: 'Waiting period of at most 36 months', body: 'For illnesses you already have, the waiting period is at most 36 months. (IRDAI health insurance rules, 2024)' },
   { title: 'Lifetime Renewability', body: 'No policy can be denied renewal due to age if renewed without break. (IRDAI HIR 2016 Reg 12)' },
   { title: '5-Year Moratorium Period', body: 'After 5 years continuous coverage, insurer cannot reject claims citing non-disclosure (except fraud). (IRDAI Master Circular 2024)' },
-  { title: '10% Renewal Premium Cap for 65+', body: 'Insurers cannot increase renewal premium for policyholders above 65 by more than 10% per year. (IRDAI Circular January 2025)' },
+  { title: 'Premium rise of at most 10% a year for 60+', body: 'For senior citizens (60 and above), insurers cannot raise the premium by more than 10% a year without first asking IRDAI. (IRDAI circular, 30 January 2025)' },
   { title: 'Free 30-Day Policy Review', body: 'You can return the policy within 30 days for a full refund if unsatisfied. (IRDAI free-look rule)' },
   { title: 'Cashless Everywhere', body: 'Emergency cashless treatment allowed even at non-network hospitals. (IRDAI initiative 2024)' },
   { title: 'GST-Free Individual Premiums', body: 'Individual health insurance premiums are GST exempt from September 22, 2025. (56th GST Council)' },
   { title: 'Portability Right', body: 'Switch insurer without losing accrued waiting period benefits. Apply 45 days before renewal.' },
-  { title: 'Insurance Ombudsman', body: 'Free dispute resolution if claim is rejected. File at irdai.gov.in — no lawyer needed.' },
+  { title: 'Insurance Ombudsman', body: 'Free help if a claim is rejected, no lawyer needed. Complain to the Insurance Ombudsman through cioins.co.in (Council for Insurance Ombudsmen).' },
 ];
 
 const HOW_TO_BUY_STEPS = [
@@ -445,7 +375,6 @@ export default function InsuranceCalculator() {
   const [healthCalced, setHealthCalced] = useState(false);
     useCalculatedEvent([healthCalced, selfAge, hasSpouse, spouseAge, children, parents, si, city, preExisting]);
   const [openChecklist, setOpenChecklist] = useState<Set<number>>(new Set());
-  const [showPremiumBreakdown, setShowPremiumBreakdown] = useState(false);
 
   // Save-to-MyLoans
   const addProfile = useLiveStatusStore(s => s.addProfile);
@@ -455,15 +384,17 @@ export default function InsuranceCalculator() {
   const [showHealthNameDialog, setShowHealthNameDialog] = useState(false);
   const [showLifeNameDialog, setShowLifeNameDialog] = useState(false);
   const [policyStartDate, setPolicyStartDate] = useState('');
+  // 80D: the yearly premium the user pays; 0 until typed.
+  const [healthPremiumPaid, setHealthPremiumPaid] = useState(0);
 
   // ── Life state ───────────────────────────────────────────────────────────────
   const [lifeAge, setLifeAge] = useState(30);
-  const [lifeGender, setLifeGender] = useState<'male' | 'female'>('male');
-  const [lifeSmoker, setLifeSmoker] = useState(false);
   const [annualIncome, setAnnualIncome] = useState(1200000);
-  const [dependents, setDependents] = useState(2);
+  // Children who still need school or college fees (asked on this tab; one amount per child)
+  const [kidsInStudy, setKidsInStudy] = useState(0);
+  // The yearly life premium the user pays (for 80C); 0 until typed
+  const [lifePremiumPaid, setLifePremiumPaid] = useState(0);
   const [outstandingLoans, setOutstandingLoans] = useState(0);
-  const [policyTerm, setPolicyTerm] = useState(25);
   const [customCover, setCustomCover] = useState(0);
 
   // ── Translated constants ─────────────────────────────────────────────────────
@@ -509,29 +440,6 @@ export default function InsuranceCalculator() {
     return ages;
   }, [selfAge, hasSpouse, spouseAge, children, parents]);
 
-  // ── Premium breakdown ────────────────────────────────────────────────────────
-  const premiumData = useMemo(() => {
-    const members: { label: string; lo: number; hi: number }[] = [];
-    const add = (label: string, age: number) => {
-      const [lo, hi] = getMemberPremium(age, si, city, preExisting);
-      members.push({ label, lo, hi });
-    };
-    add(`${t('ins.health.self')} (${t('ins.health.ageLbl')} ${selfAge})`, selfAge);
-    if (hasSpouse) add(`${t('ins.health.spouse')} (${t('ins.health.ageLbl')} ${spouseAge})`, spouseAge);
-    children.forEach((age, i) => add(`${t('ins.health.childLabel', { n: i + 1 })} (${t('ins.health.ageLbl')} ${age === 0 ? '<1' : age})`, age));
-    parents.forEach((age, i) => add(`${t('ins.health.parentLabel', { n: i + 1 })} (${t('ins.health.ageLbl')} ${age})`, age));
-    const rawLo = members.reduce((s, m) => s + m.lo, 0);
-    const rawHi = members.reduce((s, m) => s + m.hi, 0);
-    const ff = getFloaterFactor(members.length);
-    return {
-      members,
-      rawLo, rawHi,
-      floaterPct: Math.round((1 - ff) * 100),
-      lo: Math.round(rawLo * ff / 100) * 100,
-      hi: Math.round(rawHi * ff / 100) * 100,
-    };
-  }, [selfAge, hasSpouse, spouseAge, children, parents, si, city, preExisting]);
-
   // ── Adequacy score ───────────────────────────────────────────────────────────
   const adequacyScore = useMemo(
     () => calcAdequacy(si, city, allAges, parents, preExisting),
@@ -540,7 +448,8 @@ export default function InsuranceCalculator() {
 
   const adequacyExplanation = useMemo(() => {
     const cityLabel = city === 'metro' ? t('ins.health.metroCities') : city === 'tier2' ? t('ins.health.tier2Cities') : t('ins.health.yourCity');
-    if (adequacyScore < 50)
+    // Same bands as the verdict on the dial: up to 60 is "Underinsured", so it gets the low sentence.
+    if (adequacyScore <= 60)
       return t('ins.health.adequacyLow', { cityLabel, cover: fmtCr(si) });
     if (adequacyScore <= 75)
       return t('ins.health.adequacyMid');
@@ -584,34 +493,17 @@ export default function InsuranceCalculator() {
     withLoans: annualIncome * 15 + outstandingLoans,
   }), [annualIncome, outstandingLoans]);
 
-  // Active cover: use custom if set, else recommended (income × 20)
-  const activeCover = customCover > 0 ? customCover : coverRec.recommended;
+  // The cover shown and saved: the one need from the breakdown (or the cover the user picked)
+  const activeCover = customCover > 0 ? customCover : lifeCoverNeed(annualIncome, outstandingLoans, kidsInStudy);
   // Scale premiums by the ACTUAL cover shown in the UI. The old 0.5 Cr floor
   // silently priced a ₹50L policy for anyone with a smaller cover (e.g. a
   // ₹40L recommendation was quoted at ₹50L rates). Guard only against <= 0.
-  const activeCoverCr = Math.max(activeCover / 10000000, 0.05);
 
-  const termRange = useMemo(
-    () => calcTermRange(lifeAge, lifeGender, lifeSmoker, activeCoverCr, policyTerm),
-    [lifeAge, lifeGender, lifeSmoker, activeCoverCr, policyTerm],
-  );
-  const termRange20 = useMemo(
-    () => calcTermRange(lifeAge, lifeGender, lifeSmoker, activeCoverCr, 20),
-    [lifeAge, lifeGender, lifeSmoker, activeCoverCr],
-  );
-  const termRange30 = useMemo(
-    () => calcTermRange(lifeAge, lifeGender, lifeSmoker, activeCoverCr, 30),
-    [lifeAge, lifeGender, lifeSmoker, activeCoverCr],
-  );
-  const termRange40 = useMemo(
-    () => calcTermRange(lifeAge, lifeGender, lifeSmoker, activeCoverCr, 40),
-    [lifeAge, lifeGender, lifeSmoker, activeCoverCr],
-  );
-
+  // 80C on the premium the user pays: up to ₹1,50,000, tax saved with the 4% cess
   const tax80C = useMemo(() => {
-    const ded = Math.min(termRange.lo, 150000);
+    const ded = Math.min(lifePremiumPaid, 150000);
     return { ded, saved30: Math.round(ded * 0.30 * 1.04), saved20: Math.round(ded * 0.20 * 1.04) };
-  }, [termRange.lo]);
+  }, [lifePremiumPaid]);
 
   const suggestedHealthName = `Health Cover — ${fmtCr(si)} • ${allAges.length} members`;
   const suggestedLifeName = `Life Term — ${fmtCr(activeCover)}`;
@@ -625,40 +517,16 @@ export default function InsuranceCalculator() {
     if (allAges.length >= 5) totalNeed = Math.round(totalNeed * 1.15);
     const recBase = Math.min(si, cityMinBase);
     const topUpNeeded = Math.max(0, totalNeed - si);
-    const topUpPremiumEst = topUpNeeded > 0 ? Math.round(topUpNeeded * 0.003) : 0; // ~₹3 per ₹1000 SI
-    return { totalNeed, recBase, topUpNeeded, topUpPremiumEst, isAdequate: si >= totalNeed };
+    return { totalNeed, recBase, topUpNeeded, isAdequate: si >= totalNeed };
   }, [si, city, parents, preExisting, allAges.length]);
 
   // ── 2. UNDERINSURANCE ALERTS ──────────────────────────────────────────────
   const underinsuranceAlerts = useMemo(() => {
     const alerts: { type: 'critical' | 'warning'; title: string; desc: string }[] = [];
-    const icuDaily = city === 'metro' ? 45000 : city === 'tier2' ? 25000 : 15000;
-    const icuCost10Days = icuDaily * 10;
-    if (si < icuCost10Days)
-      alerts.push({ type: 'critical', title: t('ins.advisor.alertICU', 'Coverage < 10-Day ICU Cost'), desc: t('ins.advisor.alertICUDesc', { cost: fmt(icuCost10Days), cover: fmtCr(si), defaultValue: '10-day ICU stay costs ~{{cost}} in your city. Your cover of {{cover}} may not be enough.' }) });
-    const heartSurgeryCost = city === 'metro' ? 600000 : 350000;
-    if (si < heartSurgeryCost)
-      alerts.push({ type: 'critical', title: t('ins.advisor.alertHeart', 'Coverage < Heart Surgery Cost'), desc: t('ins.advisor.alertHeartDesc', { cost: fmt(heartSurgeryCost), defaultValue: 'Heart bypass/stent surgery costs ~{{cost}} in your city. Consider increasing cover.' }) });
     if (parents.some(a => a >= 60) && si < 1500000)
       alerts.push({ type: 'warning', title: t('ins.advisor.alertSenior', 'Senior Parents — Low Cover'), desc: t('ins.advisor.alertSeniorDesc', 'Parents 60+ have higher hospitalisation rates. ₹15L+ cover recommended for families with senior members.') });
-    const siL = si / 100000;
-    if (city === 'metro' && siL < 10)
-      alerts.push({ type: 'warning', title: t('ins.advisor.alertMetro', 'Metro City — Cover Below ₹10L'), desc: t('ins.advisor.alertMetroDesc', 'Average metro hospitalisation costs ₹3-5L. With ICU/surgery, costs reach ₹10-25L. ₹10L is the minimum for metros.') });
     return alerts;
   }, [si, city, parents, t]);
-
-  // ── 3. REAL-WORLD COST TABLE ──────────────────────────────────────────────
-  const hospitalCosts = useMemo(() => {
-    const mul = city === 'metro' ? 1.0 : city === 'tier2' ? 0.6 : 0.4;
-    return [
-      { procedure: t('ins.advisor.costICU', 'ICU (per day)'), cost: Math.round(45000 * mul), range: `${fmt(Math.round(35000 * mul))} — ${fmt(Math.round(55000 * mul))}` },
-      { procedure: t('ins.advisor.costHeart', 'Heart Surgery'), cost: Math.round(600000 * mul), range: `${fmt(Math.round(400000 * mul))} — ${fmt(Math.round(800000 * mul))}` },
-      { procedure: t('ins.advisor.costKnee', 'Knee Replacement'), cost: Math.round(350000 * mul), range: `${fmt(Math.round(250000 * mul))} — ${fmt(Math.round(500000 * mul))}` },
-      { procedure: t('ins.advisor.costCancer', 'Cancer Treatment'), cost: Math.round(1500000 * mul), range: `${fmt(Math.round(800000 * mul))} — ${fmt(Math.round(2500000 * mul))}` },
-      { procedure: t('ins.advisor.costMaternity', 'Normal Delivery'), cost: Math.round(80000 * mul), range: `${fmt(Math.round(50000 * mul))} — ${fmt(Math.round(150000 * mul))}` },
-      { procedure: t('ins.advisor.costCSection', 'C-Section'), cost: Math.round(200000 * mul), range: `${fmt(Math.round(120000 * mul))} — ${fmt(Math.round(350000 * mul))}` },
-    ];
-  }, [city, t]);
 
   // ── 4. FAMILY INTELLIGENCE ────────────────────────────────────────────────
   const familyInsights = useMemo(() => {
@@ -666,7 +534,7 @@ export default function InsuranceCalculator() {
     if (parents.length > 0 && parents.some(a => a >= 60))
       tips.push({ icon: '👴', text: t('ins.advisor.famSenior', 'Consider a separate policy for parents 60+. Family floater with senior members significantly increases premiums for younger members.') });
     if (hasSpouse && children.length === 0)
-      tips.push({ icon: '👫', text: t('ins.advisor.famCouple', 'Young couple without kids — ideal time to lock in low premiums. Add maternity cover if planning children.') });
+      tips.push({ icon: '👫', text: t('ins.advisor.famCouple') });
     if (children.some(c => c <= 1))
       tips.push({ icon: '👶', text: t('ins.advisor.famNewborn', 'Newborns need day-care procedure cover (not just hospitalisation). Check if your plan covers vaccinations & paediatric emergencies.') });
     if (allAges.length >= 5)
@@ -680,31 +548,11 @@ export default function InsuranceCalculator() {
   const lifeCoverDetailed = useMemo(() => {
     const incomeReplace = annualIncome * 15;
     const loanCover = outstandingLoans;
-    const childEducation = children.length > 0 ? children.length * 2500000 : dependents * 2000000; // ₹25L per child
+    const childEducation = kidsInStudy * CHILD_EDUCATION; // one amount per child who still needs fees
     const emergencyFund = annualIncome; // 1 year
     const total = incomeReplace + loanCover + childEducation + emergencyFund;
     return { incomeReplace, loanCover, childEducation, emergencyFund, total };
-  }, [annualIncome, outstandingLoans, children.length, dependents]);
-
-  // ── 6. WHAT-IF STATE ──────────────────────────────────────────────────────
-  const [whatIfSi, setWhatIfSi] = useState(si);
-  const [whatIfTerm, setWhatIfTerm] = useState(policyTerm);
-  useEffect(() => { setWhatIfSi(si); }, [si]);
-  useEffect(() => { setWhatIfTerm(policyTerm); }, [policyTerm]);
-  const whatIfHealthPremium = useMemo(() => {
-    const siL = whatIfSi / 100000;
-    let rawLo = 0, rawHi = 0;
-    allAges.forEach(age => {
-      const [lo, hi] = getMemberPremium(age, siL >= 1 ? whatIfSi : whatIfSi, city, preExisting);
-      rawLo += lo; rawHi += hi;
-    });
-    const ff = getFloaterFactor(allAges.length);
-    return { lo: Math.round(rawLo * ff / 100) * 100, hi: Math.round(rawHi * ff / 100) * 100 };
-  }, [whatIfSi, allAges, city, preExisting]);
-  const whatIfLifePremium = useMemo(
-    () => calcTermRange(lifeAge, lifeGender, lifeSmoker, activeCoverCr, whatIfTerm),
-    [lifeAge, lifeGender, lifeSmoker, activeCoverCr, whatIfTerm],
-  );
+  }, [annualIncome, outstandingLoans, kidsInStudy]);
 
   // ── 7. CSR IMPACT INSIGHT ─────────────────────────────────────────────────
   const csrInsight = useMemo(() => {
@@ -727,8 +575,8 @@ export default function InsuranceCalculator() {
       profileData: {
         tab: 'health',
         sumInsured: si,
-        premiumMin: premiumData.lo,
-        premiumMax: premiumData.hi,
+        premiumMin: healthPremiumPaid,
+        premiumMax: healthPremiumPaid,
         members: allAges.length,
         city,
         startDate: policyStartDate || new Date().toISOString().slice(0, 10),
@@ -749,10 +597,9 @@ export default function InsuranceCalculator() {
       profileData: {
         tab: 'life',
         sumInsured: activeCover,
-        premiumMin: termRange.lo,
-        premiumMax: termRange.hi,
+        premiumMin: lifePremiumPaid,
+        premiumMax: lifePremiumPaid,
         age: lifeAge,
-        policyTerm,
         startDate: policyStartDate || new Date().toISOString().slice(0, 10),
       },
       createdAt: Date.now(),
@@ -784,11 +631,11 @@ export default function InsuranceCalculator() {
   const handleShare = async () => {
     if (activeTab === 'health') {
       await nativeShare(t('ins.share.healthTitle'),
-        t('ins.share.healthBody', { members: allAges.length, cover: fmtCr(si), city: city.charAt(0).toUpperCase() + city.slice(1), premium: fmtRange(premiumData.lo, premiumData.hi), score: adequacyScore })
+        t('ins.share.healthCoverBody', { members: allAges.length, cover: fmtCr(si), city: t(`ins.health.${city}`), score: adequacyScore })
       );
     } else {
       await nativeShare(t('ins.share.lifeTitle'),
-        t('ins.share.lifeBody', { age: lifeAge, income: fmtCr(annualIncome), cover: fmtCr(coverRec.recommended), premium: fmtRange(termRange.lo, termRange.hi) })
+        t('ins.share.lifeCoverBody', { age: lifeAge, income: fmtCr(annualIncome), cover: fmtCr(lifeCoverDetailed.total) })
       );
     }
   };
@@ -801,7 +648,7 @@ export default function InsuranceCalculator() {
       <div className="sticky top-0 z-10 bg-white dark:bg-background px-4 pt-14 pb-3 border-b border-slate-200 dark:border-border">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <button onClick={() => navigate(-1)} className="p-2 rounded-xl bg-slate-100 dark:bg-card border border-slate-200 dark:border-border">
+            <button onClick={() => navigate(-1)} aria-label={t('common.back')} className="p-2 rounded-xl bg-slate-100 dark:bg-card border border-slate-200 dark:border-border">
               <ArrowLeft size={18} className="text-muted-foreground" />
             </button>
             <div>
@@ -810,10 +657,10 @@ export default function InsuranceCalculator() {
             </div>
           </div>
           <div className="flex gap-2">
-            <button onClick={() => setShowInfo(true)} className="p-2 rounded-xl bg-slate-100 dark:bg-card border border-slate-200 dark:border-border">
+            <button onClick={() => setShowInfo(true)} aria-label={t('ins.aboutTool')} className="p-2 rounded-xl bg-slate-100 dark:bg-card border border-slate-200 dark:border-border">
               <Info size={16} className="text-muted-foreground" />
             </button>
-            <button onClick={handleShare} className="p-2 rounded-xl bg-slate-100 dark:bg-card border border-slate-200 dark:border-border">
+            <button onClick={handleShare} aria-label={t('common.share')} className="p-2 rounded-xl bg-slate-100 dark:bg-card border border-slate-200 dark:border-border">
               <Share2 size={16} className="text-muted-foreground" />
             </button>
           </div>
@@ -858,7 +705,7 @@ export default function InsuranceCalculator() {
                 <div className="mb-3">
                   <div className="flex items-center justify-between mb-2">
                     <span className="text-xs font-semibold text-muted-foreground">{t('ins.health.spouse')}</span>
-                    <button onClick={() => setHasSpouse(false)} className="p-1 rounded-lg hover:bg-muted">
+                    <button onClick={() => setHasSpouse(false)} aria-label={`${t('common.remove')}: ${t('ins.health.spouse')}`} className="p-1 rounded-lg hover:bg-muted">
                       <X size={14} className="text-muted-foreground" />
                     </button>
                   </div>
@@ -878,7 +725,7 @@ export default function InsuranceCalculator() {
                     <span className="text-xs font-semibold text-muted-foreground">
                       {t('ins.health.childLabel', { n: i + 1 })} {age === 0 ? `— ${t('ins.health.infant')}` : `— ${age} ${t('ins.health.years')}`}
                     </span>
-                    <button onClick={() => removeChild(i)} className="p-1 rounded-lg hover:bg-muted">
+                    <button onClick={() => removeChild(i)} aria-label={`${t('common.remove')}: ${t('ins.health.childLabel', { n: i + 1 })}`} className="p-1 rounded-lg hover:bg-muted">
                       <X size={14} className="text-muted-foreground" />
                     </button>
                   </div>
@@ -913,7 +760,7 @@ export default function InsuranceCalculator() {
                 <div key={i} className="mb-3">
                   <div className="flex items-center justify-between mb-2">
                     <span className="text-xs font-semibold text-muted-foreground">{t('ins.health.parentLabel', { n: i + 1 })}</span>
-                    <button onClick={() => removeParent(i)} className="p-1 rounded-lg hover:bg-muted">
+                    <button onClick={() => removeParent(i)} aria-label={`${t('common.remove')}: ${t('ins.health.parentLabel', { n: i + 1 })}`} className="p-1 rounded-lg hover:bg-muted">
                       <X size={14} className="text-muted-foreground" />
                     </button>
                   </div>
@@ -1025,7 +872,6 @@ export default function InsuranceCalculator() {
                         <div className={`p-3 rounded-xl text-center min-w-0 ${TONE.blue.soft}`}>
                           <p className="text-[9px] uppercase font-bold text-blue-500">{t('ins.advisor.topUp', '+ Top-Up Plan')}</p>
                           <p className="text-lg font-black text-blue-600">{fmtCr(healthRec.topUpNeeded)}</p>
-                          <p className="text-[9px] text-muted-foreground">~{fmt(healthRec.topUpPremiumEst)}/{t('ins.life.yr', 'yr')}</p>
                         </div>
                       )}
                     </div>
@@ -1033,61 +879,7 @@ export default function InsuranceCalculator() {
                       <p className={`text-[11px] leading-relaxed ${healthRec.isAdequate ? TONE.green.text : TONE.amber.text}`}>
                         {healthRec.isAdequate
                           ? t('ins.advisor.recAdequate', 'Your coverage meets the recommended level for your city and family profile.')
-                          : t('ins.advisor.recTopUp', { total: fmtCr(healthRec.totalNeed), topUp: fmtCr(healthRec.topUpNeeded), premium: fmt(healthRec.topUpPremiumEst), defaultValue: 'Recommended total: {{total}}. Add a top-up of {{topUp}} at ~{{premium}}/yr for full protection.' })}
-                      </p>
-                    </div>
-                  </div>
-
-                  {/* CARD B — Estimated Premium Range */}
-                  <div className="p-4 rounded-2xl bg-gradient-to-br from-brand-green/5 to-emerald-500/5 border border-brand-green/20">
-                    <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider mb-0.5">{t('ins.health.premiumTitle')}</p>
-                    <p className="text-[9px] text-muted-foreground mb-3">{t('ins.health.premiumSubtitle', { members: allAges.length, cover: fmtCr(si), city })}</p>
-                    <p className="text-2xl font-black text-foreground mb-0.5">{fmtRange(premiumData.lo, premiumData.hi)}</p>
-                    <p className="text-brand-green text-sm font-semibold mb-4">
-                      ≈ {fmtRange(Math.round(premiumData.lo / 12 / 100) * 100, Math.round(premiumData.hi / 12 / 100) * 100)} {t('ins.health.perMonth')}
-                    </p>
-
-                    {/* Per-member breakdown */}
-                    <button
-                      onClick={() => setShowPremiumBreakdown(v => !v)}
-                      className="w-full flex items-center justify-between py-2.5 px-3 rounded-xl bg-white/60 dark:bg-black/10 border border-brand-green/15 mb-3">
-                      <span className="text-[11px] font-semibold text-foreground">{t('ins.health.memberBreakdown')}</span>
-                      {showPremiumBreakdown
-                        ? <ChevronUp size={14} className="text-muted-foreground" />
-                        : <ChevronDown size={14} className="text-muted-foreground" />}
-                    </button>
-                    <AnimatePresence>
-                      {showPremiumBreakdown && (
-                        <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }}
-                          exit={{ height: 0, opacity: 0 }} className="overflow-hidden mb-3">
-                          <div className="space-y-1.5 p-3 rounded-xl bg-white/60 dark:bg-black/10 border border-border">
-                            {premiumData.members.map((m, i) => (
-                              <div key={i} className="flex items-center justify-between">
-                                <span className="text-[11px] text-muted-foreground">{m.label}</span>
-                                <span className="text-[11px] font-semibold text-foreground">{fmtRange(m.lo, m.hi)}</span>
-                              </div>
-                            ))}
-                            <div className="border-t border-border pt-1.5 flex items-center justify-between">
-                              <span className="text-[11px] text-muted-foreground">{t('ins.health.floaterDiscount')}</span>
-                              <span className="text-[11px] font-bold text-brand-green">−{premiumData.floaterPct}%</span>
-                            </div>
-                            <div className="flex items-center justify-between">
-                              <span className="text-[11px] font-bold text-foreground">{t('ins.health.total')}</span>
-                              <span className="text-[11px] font-black text-foreground">{fmtRange(premiumData.lo, premiumData.hi)}</span>
-                            </div>
-                          </div>
-                        </motion.div>
-                      )}
-                    </AnimatePresence>
-
-                    {preExisting && (
-                      <p className="text-[10px] text-amber-400 mb-3 flex items-center gap-1">
-                        <AlertTriangle size={11} /> {t('ins.health.preExistingLoading')}
-                      </p>
-                    )}
-                    <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200 dark:border-border">
-                      <p className="text-[10px] text-muted-foreground leading-relaxed">
-                        {t('ins.health.premiumDisclaimer')}
+                          : t('ins.advisor.recTopUpCover', { total: fmtCr(healthRec.totalNeed), topUp: fmtCr(healthRec.topUpNeeded) })}
                       </p>
                     </div>
                   </div>
@@ -1110,13 +902,14 @@ export default function InsuranceCalculator() {
                     const parentsSeniorPresent = parents.some(a => a >= 60);
                     const parentsCap = parents.length > 0 ? (parentsSeniorPresent ? 50000 : 25000) : 0;
                     const totalCap = selfFamilyCap + parentsCap;
-                    // Premium midpoint as a quick estimate of how much they will actually spend.
-                    const premiumMid = (premiumData.lo + premiumData.hi) / 2;
-                    const eligibleClaim = Math.min(premiumMid, totalCap);
-                    // Tax saved depends on the user's slab — show 30% (top slab) as the
-                    // best-case savings, and 20% as a more typical case.
-                    const savedAt30 = Math.round(eligibleClaim * 0.30);
-                    const savedAt20 = Math.round(eligibleClaim * 0.20);
+                    // The premium the user pays, as typed (the app gives no premium estimate).
+                    const yourPremium = healthPremiumPaid;
+                    const eligibleClaim = Math.min(yourPremium, totalCap);
+                    // Tax saved at the 30% and 20% slabs, with the 4% Health and Education Cess on the tax
+                    // (incometax.gov.in: "Health & Education cess @ 4% to be paid on the amount of income
+                    // tax plus Surcharge"), the same rule as the Life tab's 80C figure.
+                    const savedAt30 = Math.round(eligibleClaim * 0.30 * 1.04);
+                    const savedAt20 = Math.round(eligibleClaim * 0.20 * 1.04);
                     return (
                       <div className="p-4 rounded-2xl bg-gradient-to-br from-violet-500/5 to-indigo-500/5 border border-violet-500/20">
                         <div className="flex items-center gap-2 mb-2">
@@ -1128,6 +921,9 @@ export default function InsuranceCalculator() {
                         <p className="text-[10px] text-muted-foreground mb-3">
                           {t('ins.health.section80dSubtitle', 'You can claim health-insurance premiums as a deduction in the OLD tax regime')}
                         </p>
+                        <NumberInput label={t('ins.health.yourPremium')} value={yourPremium} onChange={setHealthPremiumPaid}
+                          min={0} max={10000000} prefix="₹" helperText={t('ins.health.yourPremiumHint')} />
+                        <div className="h-3" />
                         <div className="grid grid-cols-2 gap-2 mb-3">
                           <div className="p-2.5 rounded-xl bg-white dark:bg-slate-800/40 border border-violet-500/10">
                             <p className="text-[9px] text-muted-foreground uppercase font-bold mb-0.5">
@@ -1140,7 +936,7 @@ export default function InsuranceCalculator() {
                           </div>
                           <div className="p-2.5 rounded-xl bg-white dark:bg-slate-800/40 border border-emerald-500/10">
                             <p className="text-[9px] text-muted-foreground uppercase font-bold mb-0.5">
-                              {t('ins.health.taxSaved', 'Tax saved')}
+                              {t('ins.health.taxSavedCess')}
                             </p>
                             <p className="text-sm font-black text-emerald-500">{fmt(savedAt30)}</p>
                             <p className="text-[9px] text-muted-foreground mt-0.5">
@@ -1165,7 +961,7 @@ export default function InsuranceCalculator() {
                   {!trackerSaved && (
                     <div className="p-4 rounded-2xl border border-slate-200 dark:border-border bg-white dark:bg-card">
                       <label className="text-[10px] uppercase font-bold tracking-wider text-muted-foreground mb-2 block">
-                        {t('common.investmentDate', 'Investment Date (optional)')}
+                        {t('ins.policyStartDate')}
                       </label>
                       <DateInput
                         value={policyStartDate}
@@ -1174,7 +970,7 @@ export default function InsuranceCalculator() {
                         className="w-full px-4 py-3 rounded-xl bg-background border border-border text-sm text-foreground text-left"
                       />
                       <p className="text-[10px] text-muted-foreground mt-1.5">
-                        {t('common.investmentDateHint', 'Used for tracking in My Loans')}
+                        {t('ins.policyStartDateHint')}
                       </p>
                     </div>
                   )}
@@ -1185,11 +981,10 @@ export default function InsuranceCalculator() {
                       anchorDate={policyStartDate}
                       headline={fmt(si)}
                       headlineLabel={t('ins.health.cover', 'Sum Insured')}
-                      subtitle={t('ins.health.snapshotSubtitle', '{{members}} members, IRDAI-based premium estimate', { members: allAges.length })}
+                      subtitle={t('ins.health.snapshotSubtitle', { members: allAges.length })}
                       metrics={[
-                        { label: t('ins.health.premiumMin', 'Premium (min)'), value: fmt(premiumData.lo), tone: 'investment' },
-                        { label: t('ins.health.premiumMax', 'Premium (max)'), value: fmt(premiumData.hi), tone: 'expense' },
                         { label: t('ins.health.members', 'Members'), value: String(allAges.length), tone: 'neutral' },
+                        ...(healthPremiumPaid > 0 ? [{ label: t('ins.health.yourPremium'), value: fmt(healthPremiumPaid), tone: 'expense' as const }] : []),
                       ]}
                       notes={[
                         { label: t('ins.health.city', 'City'), value: city === 'metro' ? 'Metro' : city === 'tier2' ? 'Tier 2' : 'Tier 3' },
@@ -1210,7 +1005,7 @@ export default function InsuranceCalculator() {
                         className="px-4 py-3 rounded-2xl text-sm font-bold flex items-center justify-center gap-2 bg-brand-green/10 text-brand-green border border-brand-green/20">
                         {t('common.viewInMyLoans', 'View')}
                       </button>
-                      <button onClick={handleTrackerRemove}
+                      <button onClick={handleTrackerRemove} aria-label={t('common.remove')}
                         className="px-4 py-3 rounded-2xl text-sm font-bold flex items-center justify-center gap-2 bg-red-500/10 text-red-500 border border-red-500/20">
                         <X size={16} />
                       </button>
@@ -1218,7 +1013,7 @@ export default function InsuranceCalculator() {
                   ) : (
                     <button onClick={() => setShowHealthNameDialog(true)}
                       className="w-full py-3.5 rounded-2xl bg-brand-green text-white font-bold text-sm flex items-center justify-center gap-2 shadow-lg shadow-brand-green/20">
-                      💾 {t('myLoans.saveToTracker')}
+                      💾 {t('ins.saveToTrackers')}
                     </button>
                   )}
 
@@ -1228,26 +1023,6 @@ export default function InsuranceCalculator() {
                     onConfirm={(name) => handleHealthTrackerSave(name)}
                     defaultName={suggestedHealthName}
                   />
-
-                  {/* ── REAL-WORLD HOSPITAL COSTS ── */}
-                  <div className="p-4 rounded-2xl bg-white dark:bg-card border border-slate-200 dark:border-border">
-                    <div className="flex items-center gap-2 mb-3">
-                      <HeartPulse size={15} className="text-red-500" />
-                      <h3 className="text-sm font-bold text-foreground">{t('ins.advisor.costTitle', 'Real Hospital Costs in Your City')}</h3>
-                    </div>
-                    <div className="space-y-1.5">
-                      {hospitalCosts.map((item, i) => (
-                        <div key={i} className={`flex items-center justify-between gap-3 p-2 rounded-lg ${si < item.cost ? TONE.red.faint : TONE.green.faint}`}>
-                          <span className="text-[11px] font-medium text-foreground min-w-0 break-words">{item.procedure}</span>
-                          <div className="text-right shrink-0">
-                            <span className={`text-[10px] font-bold ${si < item.cost ? 'text-red-500' : 'text-emerald-500'}`}>{item.range}</span>
-                            {si < item.cost && <p className="text-[8px] text-red-400">{t('ins.advisor.exceedsCover', 'exceeds your cover')}</p>}
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                    <p className="text-[9px] text-muted-foreground mt-2 italic">{t('ins.advisor.costNote', 'Costs are indicative ranges based on city type. Actual costs vary by hospital.')}</p>
-                  </div>
 
                   {/* ── FAMILY INTELLIGENCE ── */}
                   {familyInsights.length > 0 && (
@@ -1266,29 +1041,6 @@ export default function InsuranceCalculator() {
                       </div>
                     </div>
                   )}
-
-                  {/* ── WHAT-IF SIMULATOR (Health) ── */}
-                  <div className="p-4 rounded-2xl bg-white dark:bg-card border border-slate-200 dark:border-border">
-                    <div className="flex items-center gap-2 mb-3">
-                      <TrendingUp size={15} className="text-blue-500" />
-                      <h3 className="text-sm font-bold text-foreground">{t('ins.advisor.whatIfTitle', 'What-If: Change Coverage')}</h3>
-                    </div>
-                    <p className="text-[10px] text-muted-foreground mb-3">{t('ins.advisor.whatIfDesc', 'Slide to see how coverage amount affects your premium')}</p>
-                    <div className="mb-3">
-                      <div className="flex justify-between mb-1">
-                        <span className="text-[10px] font-bold text-foreground">{t('ins.advisor.whatIfCover', 'Coverage')}</span>
-                        <span className="text-[10px] font-bold text-blue-500">{fmtCr(whatIfSi)}</span>
-                      </div>
-                      {/* 48 px tall for the finger; the negative margin keeps the row where it was. */}
-                      <input type="range" min={300000} max={10000000} step={100000} value={whatIfSi} onChange={e => setWhatIfSi(Number(e.target.value))} className="w-full accent-blue-500 h-12 -my-5" />
-                      <div className="flex justify-between text-[8px] text-muted-foreground"><span>₹3L</span><span>₹25L</span><span>₹50L</span><span>₹1Cr</span></div>
-                    </div>
-                    <div className={`p-3 rounded-xl text-center ${TONE.blue.soft}`}>
-                      <p className="text-[9px] text-muted-foreground uppercase font-bold">{t('ins.advisor.whatIfPremium', 'Estimated Annual Premium')}</p>
-                      <p className="text-xl font-black text-blue-600">{fmtRange(whatIfHealthPremium.lo, whatIfHealthPremium.hi)}</p>
-                      <p className="text-[9px] text-muted-foreground mt-0.5">≈ {fmtRange(Math.round(whatIfHealthPremium.lo / 12 / 100) * 100, Math.round(whatIfHealthPremium.hi / 12 / 100) * 100)}/{t('ins.health.perMonth', 'mo')}</p>
-                    </div>
-                  </div>
 
                   {/* ── CSR CLAIM RISK INSIGHTS ── */}
                   <div className="p-4 rounded-2xl bg-white dark:bg-card border border-slate-200 dark:border-border">
@@ -1340,9 +1092,7 @@ export default function InsuranceCalculator() {
                         </div>
                       ))}
                     </div>
-                    <p className="text-[9px] text-muted-foreground mt-4 pt-3 border-t border-border leading-relaxed">
-                      {t('ins.health.rightsSource')}
-                    </p>
+                    <div className="mt-4 pt-3 border-t border-border"><OfficialSourceRow sources={CALCULATOR_SOURCES['/calculator/insurance'].slice(0, 2)} /></div>
                   </div>
 
                   {/* CARD E — How to Buy */}
@@ -1392,29 +1142,13 @@ export default function InsuranceCalculator() {
               <h2 className="text-sm font-bold text-slate-900 dark:text-foreground mb-4">{t('ins.life.calcTitle')}</h2>
               <NumberInput label={t('ins.life.yourAge')} value={lifeAge} onChange={setLifeAge} min={18} max={65} suffix={` ${t('ins.health.years')}`} />
               <div className="h-3" />
-              <PillSelector label={t('ins.life.gender')}
-                options={[{ label: `👨 ${t('ins.life.male')}`, value: 'male' as const }, { label: `👩 ${t('ins.life.female')}`, value: 'female' as const }]}
-                value={lifeGender} onChange={setLifeGender} />
-              <Toggle label={t('ins.life.smoker')} value={lifeSmoker} onChange={setLifeSmoker} />
               <NumberInput label={t('ins.life.annualIncome')} value={annualIncome} onChange={setAnnualIncome} min={100000} max={100000000} prefix="₹" helperText={t('ins.life.annualIncomeHelper')} />
               <div className="h-3" />
-              <PillSelector label={t('ins.life.dependents')}
-                options={[0, 1, 2, 3].map(n => ({ label: n === 0 ? t('ins.life.none') : String(n), value: n })).concat([{ label: t('ins.life.fourPlus'), value: 4 }])}
-                value={dependents} onChange={setDependents} />
+              <PillSelector label={t('ins.life.kidsInStudy')}
+                options={[0, 1, 2, 3, 4].map(n => ({ label: n === 0 ? t('ins.life.none') : String(n), value: n }))}
+                value={kidsInStudy} onChange={setKidsInStudy} />
               <NumberInput label={t('ins.life.outstandingLoans')} value={outstandingLoans} onChange={setOutstandingLoans}
                 min={0} max={100000000} prefix="₹" helperText={t('ins.life.loansHelper')} />
-              <div className="h-3" />
-              <p className="text-xs font-medium text-muted-foreground mb-2">{t('ins.life.policyTerm')}</p>
-              <div className="flex items-center justify-between mb-2">
-                <span className="text-lg font-bold text-foreground">{policyTerm} {t('ins.health.years')}</span>
-                <span className="text-[10px] text-muted-foreground">{t('ins.life.termRange', { min: 10, max: 40 })}</span>
-              </div>
-              <input type="range" min={10} max={40} step={5} value={policyTerm}
-                onChange={e => setPolicyTerm(Number(e.target.value))}
-                className="w-full h-12 -my-5 rounded-full accent-brand-green cursor-pointer" />
-              <div className="flex justify-between text-[9px] text-muted-foreground mt-1">
-                {[10, 15, 20, 25, 30, 35, 40].map(y => <span key={y}>{y}</span>)}
-              </div>
               <div className="h-3" />
               <p className="text-xs font-medium text-muted-foreground mb-2">{t('ins.life.customCover')}</p>
               <div className="flex flex-wrap gap-2 mb-2">
@@ -1443,39 +1177,21 @@ export default function InsuranceCalculator() {
               <p className="text-[10px] text-muted-foreground">{t('ins.life.customCoverHelper')}</p>
             </div>
 
-            {/* R1 — Recommended Cover */}
+            {/* R1 — The life cover you need: the total of the breakdown below (one figure) */}
             <div className="p-4 rounded-2xl bg-gradient-to-br from-brand-green/5 to-emerald-500/5 border border-brand-green/20">
-              <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider mb-0.5">{t('ins.life.recTitle')}</p>
-              <p className="text-[9px] text-muted-foreground mb-4">{t('ins.life.recSubtitle')}</p>
-              <div className="space-y-2.5">
-                <div className="flex items-center justify-between px-1">
-                  <p className="text-xs text-muted-foreground">{t('ins.life.minimum')}</p>
-                  <span className="text-sm font-bold text-foreground">{fmtCr(coverRec.minimum)}</span>
+              <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider mb-1">{t('ins.life.recTitle')}</p>
+              <p className="text-3xl font-black text-brand-green">{fmtCr(lifeCoverDetailed.total)}</p>
+              <p className="text-[10px] text-muted-foreground mt-1">{t('ins.life.needExplain')}</p>
+              {customCover > 0 && (
+                <div className="mt-3 flex items-center justify-between p-3 rounded-xl bg-blue-500/10 border border-blue-500/25">
+                  <p className="text-xs font-bold text-foreground">{t('ins.life.chosenCover')}</p>
+                  <span className="text-lg font-black text-blue-500">{fmtCr(customCover)}</span>
                 </div>
-                <div className={`flex items-center justify-between p-3 rounded-xl ${
-                  customCover <= 0 ? 'bg-brand-green/10 border border-brand-green/25' : 'bg-slate-50 dark:bg-slate-800/30'
-                }`}>
-                  <div>
-                    <p className="text-xs font-bold text-foreground">{t('ins.life.recommended')}</p>
-                    <p className="text-[9px] text-brand-green font-semibold mt-0.5">{t('ins.life.irdaiConsensus')}</p>
-                  </div>
-                  <span className={`text-xl font-black ${customCover <= 0 ? 'text-brand-green' : 'text-foreground'}`}>{fmtCr(coverRec.recommended)}</span>
-                </div>
-                {outstandingLoans > 0 && (
-                  <div className="flex items-center justify-between px-1">
-                    <p className="text-xs text-muted-foreground">{t('ins.life.withLoans')}</p>
-                    <span className="text-sm font-bold text-amber-400">{fmtCr(coverRec.withLoans)}</span>
-                  </div>
-                )}
-                {customCover > 0 && (
-                  <div className="flex items-center justify-between p-3 rounded-xl bg-blue-500/10 border border-blue-500/25">
-                    <div>
-                      <p className="text-xs font-bold text-foreground">{t('ins.life.chosenCover')}</p>
-                      <p className="text-[9px] text-blue-500 font-semibold mt-0.5">{t('ins.life.customAmount')}</p>
-                    </div>
-                    <span className="text-xl font-black text-blue-500">{fmtCr(customCover)}</span>
-                  </div>
-                )}
+              )}
+              <div className="mt-3 pt-3 border-t border-brand-green/15 space-y-1.5">
+                <p className="text-[10px] font-bold text-muted-foreground">{t('ins.life.quickRules')}</p>
+                <div className="flex items-center justify-between"><span className="text-[11px] text-muted-foreground">{t('ins.life.minimum')}</span><span className="text-xs font-semibold text-foreground">{fmtCr(coverRec.minimum)}</span></div>
+                <div className="flex items-center justify-between"><span className="text-[11px] text-muted-foreground">{t('ins.life.recommended')}</span><span className="text-xs font-semibold text-foreground">{fmtCr(coverRec.recommended)}</span></div>
               </div>
             </div>
 
@@ -1489,7 +1205,7 @@ export default function InsuranceCalculator() {
                 {[
                   { label: t('ins.advisor.lifeIncome', 'Income Replacement (15× annual)'), value: lifeCoverDetailed.incomeReplace, tone: 'green' as Tone },
                   ...(lifeCoverDetailed.loanCover > 0 ? [{ label: t('ins.advisor.lifeLoan', 'Outstanding Loans'), value: lifeCoverDetailed.loanCover, tone: 'red' as Tone }] : []),
-                  { label: t('ins.advisor.lifeChild', 'Children Education Fund'), value: lifeCoverDetailed.childEducation, tone: 'blue' as Tone },
+                  ...(kidsInStudy > 0 ? [{ label: t('ins.advisor.lifeChildEach', { n: kidsInStudy, amount: fmtCr(CHILD_EDUCATION) }), value: lifeCoverDetailed.childEducation, tone: 'blue' as Tone }] : []),
                   { label: t('ins.advisor.lifeEmergency', 'Emergency Fund (1 yr income)'), value: lifeCoverDetailed.emergencyFund, tone: 'amber' as Tone },
                 ].map((item, i) => (
                   <div key={i} className={`flex items-center justify-between gap-3 p-2.5 rounded-xl ${TONE[item.tone].faint}`}>
@@ -1502,10 +1218,10 @@ export default function InsuranceCalculator() {
                   <span className="text-lg font-black text-brand-green">{fmtCr(lifeCoverDetailed.total)}</span>
                 </div>
               </div>
-              {activeCover < lifeCoverDetailed.total && (
+              {customCover > 0 && customCover < lifeCoverDetailed.total && (
                 <div className="mt-3 p-3 rounded-xl bg-amber-500/10 border border-amber-500/20">
                   <p className="text-[11px] text-amber-500 font-semibold">
-                    ⚠ {t('ins.advisor.lifeUnder', { gap: fmtCr(lifeCoverDetailed.total - activeCover), defaultValue: 'Your current cover is {{gap}} short of the recommended amount. Consider increasing.' })}
+                    ⚠ {t('ins.advisor.lifeUnder', { gap: fmtCr(lifeCoverDetailed.total - customCover) })}
                   </p>
                 </div>
               )}
@@ -1523,35 +1239,14 @@ export default function InsuranceCalculator() {
                       transition={{ delay: i * 0.07 }}
                       className={`rounded-2xl border border-border overflow-hidden bg-gradient-to-br ${plan.gradFrom} to-transparent`}>
                       <div className="p-4">
-                        <div className="flex items-start gap-3 mb-3">
+                        <div className="flex items-start gap-3">
                           <div className="w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0 bg-white/10 dark:bg-black/10">
                             <Icon size={18} className={plan.color} />
                           </div>
                           <div className="flex-1 min-w-0">
-                            <div className="flex items-center gap-2 flex-wrap mb-0.5">
-                              <h3 className="text-sm font-bold text-foreground">{plan.title}</h3>
-                              <VerdictBadge verdict={plan.verdict} label={t(`ins.verdicts.${plan.verdict}`)} />
-                            </div>
+                            <h3 className="text-sm font-bold text-foreground mb-0.5">{plan.title}</h3>
                             <p className="text-[11px] text-muted-foreground">{plan.what}</p>
                           </div>
-                        </div>
-                        <div className="grid grid-cols-2 gap-2 mb-3">
-                          <div className="p-2 rounded-xl bg-slate-50 dark:bg-slate-800/40">
-                            <p className="text-[9px] text-muted-foreground uppercase font-bold mb-0.5">{t('ins.life.premiumRange')}</p>
-                            <p className="text-[10px] font-semibold text-foreground">{plan.premiumRange}</p>
-                          </div>
-                          <div className="p-2 rounded-xl bg-slate-50 dark:bg-slate-800/40">
-                            <p className="text-[9px] text-muted-foreground uppercase font-bold mb-0.5">{t('ins.life.xirrReturn')}</p>
-                            <p className={`text-[10px] font-bold ${
-                              plan.verdict === 'best' ? 'text-muted-foreground'
-                              : plan.verdict === 'avoid' ? 'text-red-400'
-                              : plan.verdict === 'acceptable' ? 'text-amber-400'
-                              : 'text-blue-400'
-                            }`}>{plan.xirr}</p>
-                          </div>
-                        </div>
-                        <div className="p-2.5 rounded-xl bg-blue-500/5 border border-blue-500/15">
-                          <p className="text-[10px] text-muted-foreground leading-relaxed">{plan.note}</p>
                         </div>
                       </div>
                     </motion.div>
@@ -1560,87 +1255,15 @@ export default function InsuranceCalculator() {
               </div>
             </div>
 
-            {/* R3 — Premium Simulator */}
-            <div className="p-4 rounded-2xl bg-white dark:bg-card border border-slate-200 dark:border-border">
-              <p className="text-sm font-bold text-foreground mb-1">{t('ins.life.premiumSimTitle')}</p>
-              <p className="text-[10px] text-muted-foreground mb-4">{t('ins.life.premiumSimSubtitle', { cover: fmtCr(activeCover), type: customCover > 0 ? t('ins.life.chosen') : t('ins.life.recommendedLbl') })}</p>
-
-              <div className="p-3 rounded-2xl bg-brand-green/10 border border-brand-green/20 mb-4">
-                <p className="text-[10px] text-muted-foreground mb-1">{fmtCr(activeCover)} {t('ins.life.coverLbl')} · {policyTerm}-{t('ins.life.yearTerm')}</p>
-                <p className="text-xl font-black text-foreground">{fmtRange(termRange.lo, termRange.hi)}<span className="text-xs font-normal text-muted-foreground"> /{t('ins.life.year')}</span></p>
-                <p className="text-brand-green text-xs font-semibold mt-0.5">
-                  ≈ {fmtRange(Math.round(termRange.lo / 12 / 50) * 50, Math.round(termRange.hi / 12 / 50) * 50)} /{t('ins.life.month')}
-                </p>
-                {lifeGender === 'female' && <p className="text-[10px] text-emerald-400 mt-1.5">✓ {t('ins.life.femaleDiscount')}</p>}
-                {lifeSmoker && <p className="text-[10px] text-amber-400 mt-1.5">⚠ {t('ins.life.smokerLoading')}</p>}
+            {/* Tax rules on life cover (no premium figures) */}
+            <div className="p-4 rounded-2xl bg-white dark:bg-card border border-slate-200 dark:border-border space-y-2">
+              <div className="p-2.5 rounded-xl bg-emerald-50 dark:bg-emerald-500/5 border border-emerald-200 dark:border-emerald-500/15">
+                <p className="text-[10px] font-bold text-emerald-700 dark:text-emerald-400 mb-0.5">✅ {t('ins.life.gstNoteTitle', 'No GST on term premiums')}</p>
+                <p className="text-[10px] text-emerald-700/80 dark:text-emerald-400/80 leading-snug">{t('ins.life.gstNoteBody')}</p>
               </div>
-
-              <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider mb-2">{t('ins.life.compareByTerm')}</p>
-              <div className="space-y-1.5 mb-4">
-                {[{ term: 20, range: termRange20 }, { term: 30, range: termRange30 }, { term: 40, range: termRange40 }].map(({ term, range }) => (
-                  <div key={term} className={`flex items-center justify-between p-2.5 rounded-xl ${
-                    policyTerm === term ? 'bg-brand-green/10 border border-brand-green/20' : 'bg-slate-50 dark:bg-slate-800/30'
-                  }`}>
-                    <span className="text-xs font-semibold text-foreground">{term}-{t('ins.life.yearTerm')}</span>
-                    <span className={`text-xs font-bold ${policyTerm === term ? 'text-brand-green' : 'text-muted-foreground'}`}>{fmtRange(range.lo, range.hi)}/{t('ins.life.yr')}</span>
-                  </div>
-                ))}
-              </div>
-
-              <p className="text-[10px] text-muted-foreground leading-relaxed">
-                {t('ins.life.premiumNote')}
-              </p>
-              {/* GST disclosure for life term insurance.
-                  Individual life (term/endowment/ULIP) and health premiums are
-                  GST-exempt since 22 Sep 2025 (56th GST Council / GST 2.0).
-                  Employer group covers and motor policies still attract 18%. */}
-              <div className="mt-3 p-2.5 rounded-xl bg-emerald-50 dark:bg-emerald-500/5 border border-emerald-200 dark:border-emerald-500/15">
-                <p className="text-[10px] font-bold text-emerald-700 dark:text-emerald-400 mb-0.5">
-                  ✅ {t('ins.life.gstNoteTitle', 'No GST on term premiums')}
-                </p>
-                <p className="text-[10px] text-emerald-700/80 dark:text-emerald-400/80 leading-snug">
-                  {t('ins.life.gstNoteBody', 'Individual term life premiums are GST-exempt since 22 Sep 2025 (56th GST Council). The quoted premium is what you pay — employer group covers still attract 18% GST.')}
-                </p>
-              </div>
-              {/* Section 10(10D) — death benefit and (for term) any maturity benefit
-                  is tax-free for the nominee, irrespective of the 10%-of-SI premium
-                  rule. Term plans don't pay maturity, so this is mainly relevant
-                  to clarify the death-claim treatment. */}
-              <div className="mt-2 p-2.5 rounded-xl bg-emerald-50 dark:bg-emerald-500/5 border border-emerald-200 dark:border-emerald-500/15">
-                <p className="text-[10px] font-bold text-emerald-700 dark:text-emerald-400 mb-0.5">
-                  ✅ {t('ins.life.section10dTitle', 'Section 10(10D) — death claim tax-free')}
-                </p>
-                <p className="text-[10px] text-emerald-700/80 dark:text-emerald-400/80 leading-snug">
-                  {t('ins.life.section10dBody', 'The full sum assured paid to your nominee is tax-free under Section 10(10D), with no upper cap. Endowment / TROP maturity is tax-free only if annual premium ≤ 10% of sum assured (post-Apr 2012 policies).')}
-                </p>
-              </div>
-            </div>
-
-            {/* ── WHAT-IF SIMULATOR (Life) ── */}
-            <div className="p-4 rounded-2xl bg-white dark:bg-card border border-slate-200 dark:border-border">
-              <div className="flex items-center gap-2 mb-3">
-                <TrendingUp size={15} className="text-blue-500" />
-                <h3 className="text-sm font-bold text-foreground">{t('ins.advisor.whatIfLifeTitle', 'What-If: Change Policy Term')}</h3>
-              </div>
-              <p className="text-[10px] text-muted-foreground mb-3">{t('ins.advisor.whatIfLifeDesc', 'See how policy term affects your annual premium')}</p>
-              <div className="mb-3">
-                <div className="flex justify-between mb-1">
-                  <span className="text-[10px] font-bold text-foreground">{t('ins.advisor.whatIfTerm', 'Policy Term')}</span>
-                  <span className="text-[10px] font-bold text-blue-500">{whatIfTerm} {t('ins.health.years', 'years')}</span>
-                </div>
-                <input type="range" min={10} max={40} step={5} value={whatIfTerm} onChange={e => setWhatIfTerm(Number(e.target.value))} className="w-full accent-blue-500 h-12 -my-5" />
-                <div className="flex justify-between text-[8px] text-muted-foreground">{[10, 15, 20, 25, 30, 35, 40].map(y => <span key={y}>{y}</span>)}</div>
-              </div>
-              <div className={`p-3 rounded-xl text-center ${TONE.blue.soft}`}>
-                <p className="text-[9px] text-muted-foreground uppercase font-bold">{fmtCr(activeCover)} · {whatIfTerm}-{t('ins.life.yearTerm', 'year term')}</p>
-                <p className="text-xl font-black text-blue-600">{fmtRange(whatIfLifePremium.lo, whatIfLifePremium.hi)}<span className="text-xs font-normal text-muted-foreground"> /{t('ins.life.year', 'year')}</span></p>
-                {whatIfTerm !== policyTerm && (
-                  <p className={`text-[10px] mt-1 ${whatIfLifePremium.lo < termRange.lo ? TONE.green.text : TONE.amber.text}`}>
-                    {whatIfLifePremium.lo < termRange.lo
-                      ? `↓ ${fmt(termRange.lo - whatIfLifePremium.lo)} ${t('ins.advisor.lessPerYear', 'less/year vs your selection')}`
-                      : `↑ ${fmt(whatIfLifePremium.lo - termRange.lo)} ${t('ins.advisor.morePerYear', 'more/year vs your selection')}`}
-                  </p>
-                )}
+              <div className="p-2.5 rounded-xl bg-emerald-50 dark:bg-emerald-500/5 border border-emerald-200 dark:border-emerald-500/15">
+                <p className="text-[10px] font-bold text-emerald-700 dark:text-emerald-400 mb-0.5">✅ {t('ins.life.section10dTitle')}</p>
+                <p className="text-[10px] text-emerald-700/80 dark:text-emerald-400/80 leading-snug">{t('ins.life.section10dBody')}</p>
               </div>
             </div>
 
@@ -1649,10 +1272,7 @@ export default function InsuranceCalculator() {
               <p className="text-sm font-bold text-foreground mb-1">{t('ins.life.taxTitle')}</p>
               <p className="text-[10px] text-muted-foreground mb-4">{t('ins.life.taxSubtitle')}</p>
               <div className="space-y-2.5">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs text-muted-foreground">{t('ins.life.estPremium')}</span>
-                  <span className="text-xs font-semibold text-foreground">{fmt(termRange.lo)}</span>
-                </div>
+                <NumberInput label={t('ins.life.yourPremium')} value={lifePremiumPaid} onChange={setLifePremiumPaid} min={0} max={10000000} prefix="₹" helperText={t('ins.health.yourPremiumHint')} />
                 <div className="flex items-center justify-between">
                   <span className="text-xs text-muted-foreground">{t('ins.life.ded80C')}</span>
                   <span className="text-xs font-bold text-brand-green">{fmt(tax80C.ded)}</span>
@@ -1699,7 +1319,7 @@ export default function InsuranceCalculator() {
             {!trackerSaved && (
               <div className="p-4 rounded-2xl border border-slate-200 dark:border-border bg-white dark:bg-card">
                 <label className="text-[10px] uppercase font-bold tracking-wider text-muted-foreground mb-2 block">
-                  {t('common.investmentDate', 'Investment Date (optional)')}
+                  {t('ins.policyStartDate')}
                 </label>
                 <DateInput
                   value={policyStartDate}
@@ -1708,7 +1328,7 @@ export default function InsuranceCalculator() {
                   className="w-full px-4 py-3 rounded-xl bg-background border border-border text-sm text-foreground text-left"
                 />
                 <p className="text-[10px] text-muted-foreground mt-1.5">
-                  {t('common.investmentDateHint', 'Used for tracking in My Loans')}
+                  {t('ins.policyStartDateHint')}
                 </p>
               </div>
             )}
@@ -1719,16 +1339,12 @@ export default function InsuranceCalculator() {
                 anchorDate={policyStartDate}
                 headline={fmtCr(activeCover)}
                 headlineLabel={t('ins.life.cover', 'Life Cover')}
-                subtitle={t('ins.life.snapshotSubtitle', 'Term insurance estimate at age {{age}} for {{term}} years', { age: lifeAge, term: policyTerm })}
+                subtitle={t('ins.life.snapshotNeed', { age: lifeAge })}
                 metrics={[
-                  { label: t('ins.life.premiumMin', 'Premium (min)'), value: fmt(termRange.lo), tone: 'investment' },
-                  { label: t('ins.life.premiumMax', 'Premium (max)'), value: fmt(termRange.hi), tone: 'expense' },
-                  { label: t('ins.life.term', 'Term'), value: `${policyTerm}y`, tone: 'neutral' },
+                  ...(lifePremiumPaid > 0 ? [{ label: t('ins.life.yourPremium'), value: fmt(lifePremiumPaid), tone: 'expense' as const }] : []),
                 ]}
                 notes={[
-                  { label: t('ins.life.age', 'Age at purchase'), value: `${lifeAge} years` },
-                  { label: t('ins.life.gender', 'Gender'), value: lifeGender === 'male' ? 'Male' : 'Female' },
-                  { label: t('ins.life.smoker', 'Smoker'), value: lifeSmoker ? 'Yes' : 'No' },
+                  { label: t('ins.life.age', 'Age at purchase'), value: String(lifeAge) },
                 ]}
                 label={t('ins.life.snapshotTitle', 'Life Insurance Snapshot')}
               />
@@ -1744,7 +1360,7 @@ export default function InsuranceCalculator() {
                   className="px-4 py-3 rounded-2xl text-sm font-bold flex items-center justify-center gap-2 bg-brand-green/10 text-brand-green border border-brand-green/20">
                   {t('common.viewInMyLoans', 'View')}
                 </button>
-                <button onClick={handleTrackerRemove}
+                <button onClick={handleTrackerRemove} aria-label={t('common.remove')}
                   className="px-4 py-3 rounded-2xl text-sm font-bold flex items-center justify-center gap-2 bg-red-500/10 text-red-500 border border-red-500/20">
                   <X size={16} />
                 </button>
@@ -1752,7 +1368,7 @@ export default function InsuranceCalculator() {
             ) : (
               <button onClick={() => setShowLifeNameDialog(true)}
                 className="w-full py-3.5 rounded-2xl bg-brand-green text-white font-bold text-sm flex items-center justify-center gap-2 shadow-lg shadow-brand-green/20">
-                💾 {t('myLoans.saveToTracker')}
+                💾 {t('ins.saveToTrackers')}
               </button>
             )}
 

@@ -115,8 +115,15 @@ function Body() {
                 </p>
             </Section>
 
-            <Section title="What the app does">
-                <p>The FinCalix app’s insurance compare screen sets health plans side by side for your family size and sum insured, and lists what to check in a policy: room-rent limits, restoration, no-claim bonus, the waiting period for pre-existing diseases, renewal terms, claim settlement and who handles claims. It does not rank insurers.</p>
+            <Section title="Health Cover Check in the app">
+                <p>
+                    The FinCalix app’s Health Cover Check asks one question: is your family’s health cover enough? You add yourself, your
+                    spouse, children and parents with their ages, pick your city type, say whether anyone has a pre-existing condition and
+                    choose your sum insured. The app then shows a cover score out of 100 with one plain sentence, points for your family
+                    (for example newborns or parents above 60), a checklist of policy terms to read before you buy, and your rights under
+                    the health insurance rules.
+                </p>
+                <p>It gives no premiums, names no insurer and does not rank insurers. Claim settlement is one of the things you can pick as most important, and the app then tells you what to look for.</p>
             </Section>
 
             <Rules checked="2026-11-17" items={[
@@ -137,7 +144,7 @@ export const healthClaimRatio: FeatureDef = {
     h1: 'Health insurance claim settlement ratio: what IRDAI’s figures show',
     crumb: 'Claim settlement ratio',
     category: 'goals',
-    updated: '2026-11-17',
+    updated: '2026-11-30',
     analyticsTitle: 'Website - Health Claim Settlement Ratio',
     eyebrow: 'Health insurance · IRDAI Annual Report 2024-25',
     answer: (
@@ -155,6 +162,7 @@ export const healthClaimRatio: FeatureDef = {
         { q: 'Why is the ratio by amount lower than by number?', a: `Because many claims are paid only in part. In 2024-25, ${pct(a.disallowedPct)} of the amount claimed was disallowed under policy terms such as room-rent caps and non-payable items.` },
         { q: 'Does IRDAI publish a claim settlement ratio for each health insurer?', a: 'Not in its Annual Report, which gives health claims for the industry as a whole. Check any insurer-wise figure for its year, its basis (number or amount) and its denominator before comparing.' },
         { q: 'What share of health claims were rejected in 2024-25?', a: `${pct(n.repudiatedPct)} by number (${lakh(H.repudiated)} claims) and ${pct(a.repudiatedPct)} by amount, by IRDAI’s count.` },
+        { q: 'Does the FinCalix app compare health insurance plans or premiums?', a: 'No. Its Health Cover Check looks at whether your family’s cover is enough for your city, ages and health, and lists the policy terms to read. It shows no premiums and does not rank or name insurers.' },
         { q: 'How fast must a health insurer settle a claim?', a: 'Cashless requests within one hour and discharge approval within three hours; reimbursement claims within 15 days of submitting the documents, under IRDAI’s 2024 master circulars.' },
     ],
     related: [

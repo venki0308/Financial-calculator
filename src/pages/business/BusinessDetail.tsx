@@ -19,7 +19,7 @@ import { useExpenseTheme } from '../../theme/expenseTheme';
 import DateInput from '../../components/DateInput';
 import { readableOn } from '../expenses/expenseColors';
 import { useBackClose } from '../../utils/backStack';
-import { fmtINR, formatFullDate, getWeekRange, getMonthRange, getYearRange, MONTH_NAMES } from '../../utils/expenseCalculations';
+import { fmtINR, formatFullDate, getWeekRange, getCycleRangeForMonth, getYearRange, MONTH_NAMES } from '../../utils/expenseCalculations';
 import { todayStr, shiftLocalDate, parseLocalDate } from '../../utils/dateUtils';
 import { exportToExcel, dateTag, type ExportConfig } from '../../utils/exportReport';
 import { generateBusinessPDF } from '../../utils/expenseReportPDF';
@@ -89,8 +89,12 @@ export default function BusinessDetail() {
       return { start: w.start, end: w.end, label: w.label };
     }
     if (period === 'monthly') {
-      const m = getMonthRange(offset);
-      return { start: m.start, end: m.end, label: m.label };
+      // A business month is the calendar month (1 to 30 Nov), never the personal salary cycle
+      // chosen in the expense tracker's Budget tab (meaning audit W3-52).
+      const now = new Date();
+      const d = new Date(now.getFullYear(), now.getMonth() + offset, 1);
+      const m = getCycleRangeForMonth(d.getFullYear(), d.getMonth() + 1, 1);
+      return { start: m.start, end: m.end, label: d.toLocaleDateString('en-IN', { month: 'long', year: 'numeric' }) };
     }
     const y = getYearRange(offset);
     return { start: y.start, end: y.end, label: String(y.year) };

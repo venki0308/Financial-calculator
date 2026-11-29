@@ -21,7 +21,7 @@ export default function SalaryHikeCalc(p: Record<string, unknown>) {
     const extraTax = after - before;
     const kept = h.hikeAmount - extraTax;
     return (
-        <Shell campaign={String(p.campaign)} eyebrow="Gross salary · new regime · FY 2026-27"
+        <Shell campaign={String(p.campaign)} eyebrow="Gross salary · new regime · Tax Year 2026-27"
             inputs={<>
                 <Toggle label="I know" value={mode} onChange={setMode}
                     options={[{ id: 'findSalary', label: 'The hike %' }, { id: 'findHike', label: 'The new salary' }]} />

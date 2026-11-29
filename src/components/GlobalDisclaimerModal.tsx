@@ -1,10 +1,11 @@
 import { safeSetItem } from '../utils/safeStorage';
 import { useState, useEffect, useRef } from 'react';
-import { DISCLAIMER_KEY } from '../utils/analyticsConsent';
+import { DISCLAIMER_KEY, DISCLAIMER_LANG_KEY } from '../utils/analyticsConsent';
 import { useTranslation } from 'react-i18next';
 
 export default function GlobalDisclaimerModal() {
-    const { t } = useTranslation();
+    const { t, i18n } = useTranslation();
+    const lang = (i18n.language || 'en').slice(0, 2);
     const [visible, setVisible] = useState(false);
     const [canAccept, setCanAccept] = useState(false);
     const scrollRef = useRef<HTMLDivElement>(null);
@@ -17,6 +18,10 @@ export default function GlobalDisclaimerModal() {
         // v3 = July 2026: Backup & Restore (export/import), Business Tracker.
         // v4 = November 2026: corrected privacy text (usage analytics are
         // optional and off until allowed).
+        // v5 = 29 Nov 2026: the hi, te and kn texts carry every English clause
+        // (not liable for any loss), and the translations say the English
+        // version applies. Shown to everyone once (v4 did not record the
+        // language); from v5 the language is stored with the acceptance.
         // Bumping also guarantees the banner shows on first open even when
         // Android auto-backup restored an old device's acceptance flag.
         const CANONICAL = DISCLAIMER_KEY;
@@ -25,6 +30,7 @@ export default function GlobalDisclaimerModal() {
             'fincalix_disclaimer_accepted',    // v1 — pre-audit pass
             'fincalix_disclaimer_accepted_v2', // v2 — pre backup/restore
             'fincalix_disclaimer_accepted_v3', // v3 - before the analytics choice
+            'fincalix_disclaimer_accepted_v4', // v4 - before the full hi/te/kn consent
             'appDisclaimerAccepted',
             'expenseTrackerDisclaimerAccepted',
         ];
@@ -54,6 +60,7 @@ export default function GlobalDisclaimerModal() {
     const handleAccept = () => {
         if (!canAccept) return;
         safeSetItem(DISCLAIMER_KEY, 'true');
+        safeSetItem(DISCLAIMER_LANG_KEY, lang);
         setVisible(false);
     };
 
@@ -110,6 +117,12 @@ export default function GlobalDisclaimerModal() {
                             </section>
                         ))}
                     </div>
+                    {/* Translations only: the English text is the one that counts. */}
+                    {lang !== 'en' && (
+                        <p className="text-sm text-foreground/80 font-semibold leading-relaxed" data-english-prevails>
+                            {t('disclaimer.englishPrevails')}
+                        </p>
+                    )}
                 </div>
 
                 {/* Footer */}

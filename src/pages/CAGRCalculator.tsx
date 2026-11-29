@@ -12,14 +12,14 @@ import DateInput from '../components/DateInput';
 import SnapshotPreviewCard from '../components/SnapshotPreviewCard';
 import DisclaimerComponent from '../components/DisclaimerComponent';
 import SaveNameDialog from '../components/SaveNameDialog';
-import { useHistoryTracker } from '../hooks/useHistoryTracker';
+import { useSavedPrefill, savedNumber } from '../hooks/useSavedPrefill';
 
 const fmtINR = (v: number) => formatINR(Math.round(v));
 
 export default function CAGRCalculator() {
     const { t } = useTranslation();
     const navigate = useNavigate();
-    const { addSaved, removeSaved } = useCalculatorStore();
+    const { addSaved, removeSaved, addHistory } = useCalculatorStore();
     const addProfile = useLiveStatusStore(s => s.addProfile);
     const removeProfile = useLiveStatusStore(s => s.removeProfile);
 
@@ -76,28 +76,49 @@ export default function CAGRCalculator() {
              schedule.push({ year: y, value: v, growthPct: growth });
         }
 
-        return { cagr, absReturn, doubleTime, qualityTag, qualityColor, qualityBg, schedule, validInitial, validFinal, validYears };
+        // A CAGR needs a starting value above ₹0 and at least a month; without them none is worked out
+        // (the guards above only keep the sums finite).
+        const valid = initial > 0 && years >= 1 / 12 && final >= 0;
+        const gain = validFinal - validInitial;
+        return { cagr, absReturn, doubleTime, qualityTag, qualityColor, qualityBg, schedule, validInitial, validFinal, validYears, valid, gain };
     }, [initial, final, years, t]);
 
-    useHistoryTracker('CAGR Calculator', { initial, final, years }, { cagr: result.cagr, returns: result.validFinal - result.validInitial }, result.validFinal);
+    // Every input, as history and Save store it and as reopening a saved item (?saved=<id>) puts it back.
+    // The headline is the CAGR itself, written as a percentage on the Saved and History screens.
+    const savedInputs = useMemo(() => ({ initial, final, years, targetAmount }), [initial, final, years, targetAmount]);
+    const savedLabels = { primary: 'cagr.effectiveCAGR', initial: 'cagr.initialValue', final: 'cagr.finalValue', years: 'cagr.timePeriodYears', targetAmount: 'cagr.whatIsYourTargetAmount', gain: result.gain < 0 ? 'cagr.absoluteLoss' : 'cagr.absoluteGain' };
+    const savedResults = { primary: result.cagr, gain: result.gain };
+    useSavedPrefill('cagr', (v) => {
+        setInitial(savedNumber(v.initial, initial)); setFinal(savedNumber(v.final, final)); setYears(savedNumber(v.years, years));
+        if (typeof v.targetAmount === 'number') setTargetAmount(v.targetAmount);
+        setSaved(false);
+    });
+    // Not useHistoryTracker: it skips a headline of 0 or below, and a loss (negative CAGR) is a result too.
+    useEffect(() => {
+        if (!result.valid) return;
+        const timer = setTimeout(() => addHistory({
+            id: 'CAGR_Calculator_hist', calculatorId: 'cagr', calculatorType: 'CAGR Calculator', labels: savedLabels, primaryFormat: 'pct', units: { gain: 'inr' },
+            inputValues: savedInputs, resultValues: savedResults, timestamp: Date.now(),
+        }), 800);
+        return () => clearTimeout(timer);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [savedInputs, result.cagr, result.valid]);
 
-    // 2. GOAL MATCHING ENGINE
+    // 2. GOAL MATCHING ENGINE: from TODAY's value (the final value), not from the start.
     const goalData = useMemo(() => {
-        if (targetAmount <= result.validInitial) return { requiredYears: 0, requiredRate: 0, gap: 0, achievable: true };
-        
-        // If we keep the same CAGR, how many years total to reach target from initial?
-        let reqYears = 0;
-        if (result.cagr > 0) {
-            reqYears = Math.log(targetAmount / result.validInitial) / Math.log(1 + (result.cagr / 100));
-        }
+        const now = result.validFinal;
+        if (targetAmount <= now) return { requiredYears: 0 as number | null, requiredRate: 0, gap: 0, achievable: true };
 
-        // If we keep the same years, what CAGR is needed?
-        const reqCagr = result.validYears > 0 ? (Math.pow(targetAmount / result.validInitial, 1 / result.validYears) - 1) * 100 : 0;
-        const gap = targetAmount - result.validFinal;
+        // At the same CAGR, how many MORE years from today's value? Never, at 0% or a loss.
+        const reqYears = result.cagr > 0 && now > 0 ? Math.log(targetAmount / now) / Math.log(1 + (result.cagr / 100)) : null;
+
+        // To reach the target in the same number of years again, from today's value: the rate needed.
+        const reqCagr = result.validYears > 0 && now > 0 ? (Math.pow(targetAmount / now, 1 / result.validYears) - 1) * 100 : 0;
+        const gap = targetAmount - now;
 
         return {
-            requiredYears: reqYears > 0 ? reqYears : 0,
-            requiredRate: reqCagr > 0 ? reqCagr : 0,
+            requiredYears: reqYears !== null && Number.isFinite(reqYears) && reqYears > 0 ? reqYears : null,
+            requiredRate: Number.isFinite(reqCagr) && reqCagr > 0 ? reqCagr : 0,
             gap,
             achievable: gap <= 0
         };
@@ -105,6 +126,7 @@ export default function CAGRCalculator() {
 
     // 3. SMART INSIGHTS
     const insight = useMemo(() => {
+        if (!result.valid) return { msg: t('cagr.enterStartAndYears'), type: 'warn' };
         if (result.doubleTime > 0 && result.doubleTime <= result.validYears) {
             return { msg: t('cagr.insightStrongPerformance', { doubleTime: result.doubleTime.toFixed(1) }), type: 'success' };
         }
@@ -123,9 +145,12 @@ export default function CAGRCalculator() {
         const calcId = `cagr-${Date.now()}`;
         addSaved({
             id: calcId,
+            calculatorId: 'cagr',
             calculatorType: 'cagr',
-            inputValues: { initial, final, years, name: customName },
-            resultValues: { primary: result.cagr, label: t('cagr.cagrPercent'), invested: initial, returns: final - initial },
+            labels: savedLabels,
+            primaryFormat: 'pct', units: { gain: 'inr' },
+            inputValues: { ...savedInputs, name: customName },
+            resultValues: savedResults,
             timestamp: Date.now(),
         });
         // Mirror into live tracker store so it appears in My Loans
@@ -171,17 +196,20 @@ export default function CAGRCalculator() {
             results: [
                 { label: 'Compound Annual Growth Rate (CAGR)', value: `${result.cagr.toFixed(2)}%` },
                 { label: 'Absolute Return', value: `${result.absReturn.toFixed(2)}%` },
-                { label: 'Total Profit Generated', value: `₹${Math.round(final - initial).toLocaleString('en-IN')}` },
+                // A loss is a loss: its own label, the amount without a sign, and no pie (a pie has no negative slice).
+                result.gain < 0
+                    ? { label: 'Total Loss', value: `₹${Math.round(-result.gain).toLocaleString('en-IN')}` }
+                    : { label: 'Total Profit Generated', value: `₹${Math.round(result.gain).toLocaleString('en-IN')}` },
                 { label: 'Investment Quality', value: result.qualityTag },
                 { label: 'Doubling Time (Rule of 72)', value: result.doubleTime > 0 ? `${result.doubleTime.toFixed(1)} years` : 'N/A' },
             ],
-            chart: {
+            chart: result.gain > 0 ? {
                 type: 'pie',
                 segments: [
-                    { label: 'Initial Investment', value: initial, color: lightColors.chartPrincipal },
-                    { label: 'Total Profit', value: final - initial, color: lightColors.chartReturns },
+                    { label: 'Initial Investment', value: result.validInitial, color: lightColors.chartPrincipal },
+                    { label: 'Total Profit', value: result.gain, color: lightColors.chartReturns },
                 ],
-            },
+            } : undefined,
             projectionTitle: 'Yearly Value Progression',
             projectionColumns: ['Year', 'Year-End Value', 'Growth %', 'Abs. Return from Initial'],
             projectionRows: result.schedule.map((r: any) => [
@@ -208,7 +236,9 @@ export default function CAGRCalculator() {
             results: [
                 { label: 'CAGR', value: `${result.cagr.toFixed(2)}%` },
                 { label: 'Absolute Return', value: `${result.absReturn.toFixed(2)}%` },
-                { label: 'Total Profit', value: `₹${Math.round(final - initial).toLocaleString('en-IN')}` },
+                result.gain < 0
+                    ? { label: 'Total Loss', value: `₹${Math.round(-result.gain).toLocaleString('en-IN')}` }
+                    : { label: 'Total Profit', value: `₹${Math.round(result.gain).toLocaleString('en-IN')}` },
             ],
             projectionTitle: 'Yearly Value Progression',
             projectionColumns: ['Year', 'Year-End Value', 'Growth %', 'Abs. Return'],
@@ -230,7 +260,7 @@ export default function CAGRCalculator() {
             {/* Header */}
             <div className="sticky top-0 z-20 bg-background/80 backdrop-blur-xl px-4 pt-14 pb-3 border-b border-border">
                 <div className="flex items-center gap-3">
-                    <button onClick={() => navigate(-1)} className="p-2 rounded-xl bg-card border border-border hover:bg-muted transition-all">
+                    <button onClick={() => navigate(-1)} aria-label={t('common.back')} className="p-2 rounded-xl bg-card border border-border hover:bg-muted transition-all">
                         <ArrowLeft size={18} className="text-muted-foreground" />
                     </button>
                     <div>
@@ -269,25 +299,35 @@ export default function CAGRCalculator() {
                 <motion.div layout className="p-6 rounded-3xl bg-card border border-border shadow-sm">
                     <div className="flex justify-between items-start mb-4">
                         <p className="text-muted-foreground text-[11px] uppercase tracking-wider font-bold">{t('cagr.effectiveCAGR')}</p>
-                        <div className={`px-2 py-0.5 rounded text-[9px] font-bold uppercase tracking-wider border ${result.qualityBg} ${result.qualityColor}`}>
-                            {result.qualityTag}
-                        </div>
+                        {result.valid && (
+                            <div className={`px-2 py-0.5 rounded text-[9px] font-bold uppercase tracking-wider border ${result.qualityBg} ${result.qualityColor}`}>
+                                {result.qualityTag}
+                            </div>
+                        )}
                     </div>
-                    
+
+                    {/* Without a starting value or a period there is no CAGR: ask for them instead of a figure. */}
+                    {!result.valid ? (
+                        <p className="text-sm font-bold mb-5 break-words" role="status" style={{ color: 'var(--warning-text)' }}>{t('cagr.enterStartAndYears')}</p>
+                    ) : (
+                    <>
                     <p className="text-5xl font-black text-brand-purple tracking-tighter mb-5">
                         {result.cagr.toFixed(2)}%
                     </p>
-                    
+
                     <div className="grid grid-cols-2 gap-3 text-center">
+                        {/* The sign comes from the number; a loss is called a loss, in the danger colour. */}
                         <div className="p-3.5 rounded-2xl bg-background border border-border/50">
-                            <p className="text-muted-foreground text-[10px] uppercase font-bold mb-0.5">{t('cagr.absoluteGain')}</p>
-                            <p className="text-foreground font-black text-sm">+{fmtINR(result.validFinal - result.validInitial)}</p>
+                            <p className="text-muted-foreground text-[10px] uppercase font-bold mb-0.5">{result.gain < 0 ? t('cagr.absoluteLoss') : t('cagr.absoluteGain')}</p>
+                            <p className="font-black text-sm" style={{ color: result.gain < 0 ? 'var(--danger-text)' : undefined }}>{fmtINR(result.gain)}</p>
                         </div>
                         <div className="p-3.5 rounded-2xl bg-brand-purple/10 border border-brand-purple/20">
                             <p className="text-brand-purple text-[10px] uppercase font-bold mb-0.5">{t('cagr.absoluteReturn')}</p>
                             <p className="text-brand-purple font-black text-sm">{result.absReturn.toFixed(1)}%</p>
                         </div>
                     </div>
+                    </>
+                    )}
                 </motion.div>
 
                 {/* SMART INSIGHT (Dynamic) */}
@@ -312,7 +352,7 @@ export default function CAGRCalculator() {
                             className="w-full px-4 py-3 rounded-xl bg-background border border-border text-sm text-foreground"
                         />
                         <p className="text-[10px] text-muted-foreground mt-1.5">
-                            {t('saveUi.investmentDateHint', 'Used for tracking in My Loans')}
+                            {t('saveUi.investDateHint')}
                         </p>
                     </div>
                 )}
@@ -347,7 +387,7 @@ export default function CAGRCalculator() {
                             className="px-4 py-3 rounded-2xl text-sm font-bold flex items-center justify-center gap-2 bg-brand-purple/10 text-brand-purple border border-brand-purple/20 transition-all active:scale-95">
                             {t('common.viewInMyLoans', 'View')}
                         </button>
-                        <button onClick={handleRemove}
+                        <button onClick={handleRemove} aria-label={t('saved.remove')}
                             className="px-4 py-3 rounded-2xl text-sm font-bold flex items-center justify-center gap-2 bg-red-500/10 text-red-500 border border-red-500/20 transition-all active:scale-95">
                             <Trash2 size={16} />
                         </button>
@@ -459,12 +499,15 @@ export default function CAGRCalculator() {
                                                     <div className="bg-card border border-border/50 p-2.5 rounded-xl text-center">
                                                         <p className="text-muted-foreground text-[9px] uppercase font-bold mb-0.5">{t('cagr.requiredRate')}</p>
                                                         <p className="text-foreground font-black text-sm">{goalData.requiredRate.toFixed(1)} <span className="text-[10px] font-bold">{t('cagr.percentPA')}</span></p>
-                                                        <p className="text-muted-foreground text-[8px] leading-tight mt-0.5">{t('cagr.toReachIn', { years: result.validYears })}</p>
+                                                        <p className="text-muted-foreground text-[10px] leading-tight mt-0.5 break-words">{t('cagr.toReachIn', { years: result.validYears })}</p>
                                                     </div>
+                                                    {/* Counted from today's value; never reached at 0% or a loss. */}
                                                     <div className="bg-card border border-border/50 p-2.5 rounded-xl text-center">
                                                         <p className="text-muted-foreground text-[9px] uppercase font-bold mb-0.5">{t('cagr.requiredTime')}</p>
-                                                        <p className="text-foreground font-black text-sm">{goalData.requiredYears.toFixed(1)} <span className="text-[10px] font-bold">{t('cagr.yrs')}</span></p>
-                                                        <p className="text-muted-foreground text-[8px] leading-tight mt-0.5">{t('cagr.toReachAt', { rate: result.cagr.toFixed(1) })}</p>
+                                                        {goalData.requiredYears === null
+                                                            ? <p className="text-foreground font-bold text-xs break-words">{t('cagr.notReachedAtRate')}</p>
+                                                            : <p className="text-foreground font-black text-sm">{goalData.requiredYears.toFixed(1)} <span className="text-[10px] font-bold">{t('cagr.yrs')}</span></p>}
+                                                        <p className="text-muted-foreground text-[10px] leading-tight mt-0.5 break-words">{t('cagr.toReachAt', { rate: result.cagr.toFixed(1) })}</p>
                                                     </div>
                                                 </div>
                                             </div>
@@ -507,11 +550,11 @@ export default function CAGRCalculator() {
                                         {/* Pagination */}
                                         {result.schedule.length > 10 && (
                                             <div className="bg-muted px-3 py-2.5 flex justify-between items-center border-t border-border">
-                                                <button disabled={page === 1} onClick={() => setPage(p => p - 1)} className="p-1.5 rounded bg-background border border-border disabled:opacity-50 text-foreground transition-opacity">
+                                                <button disabled={page === 1} onClick={() => setPage(p => p - 1)} aria-label={t('common.previousPage')} className="p-1.5 rounded bg-background border border-border disabled:opacity-50 text-foreground transition-opacity">
                                                     <ChevronLeft size={14} />
                                                 </button>
                                                 <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider">{t('cagr.page')} {page} {t('cagr.of')} {Math.ceil(result.schedule.length / 10)}</p>
-                                                <button disabled={page === Math.ceil(result.schedule.length / 10)} onClick={() => setPage(p => p + 1)} className="p-1.5 rounded bg-background border border-border disabled:opacity-50 text-foreground transition-opacity">
+                                                <button disabled={page === Math.ceil(result.schedule.length / 10)} onClick={() => setPage(p => p + 1)} aria-label={t('common.nextPage')} className="p-1.5 rounded bg-background border border-border disabled:opacity-50 text-foreground transition-opacity">
                                                     <ChevronRight size={14} />
                                                 </button>
                                             </div>

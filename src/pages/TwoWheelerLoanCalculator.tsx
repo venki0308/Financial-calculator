@@ -1,4 +1,4 @@
-import { useState, useMemo, useEffect, useRef } from 'react';
+import { useState, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { ArrowLeft, Download, ChevronDown, ChevronUp, Lightbulb, Shield, Zap, Info, Save, Check, Trash2, Share2, AlertTriangle } from 'lucide-react';
@@ -11,17 +11,17 @@ import { exportToPDF, exportToExcel, emiMonthLabel, emiYearRange, type ExportCon
 import { useCalculatorStore } from '../store/useCalculatorStore';
 import { useTrackCalculator } from '../hooks/useTrackCalculator';
 import { nativeShare } from '../utils/nativeShare';
-import { saveLoan as saveLoanToStorage, generateLoanId, type SavedLoan } from '../utils/loanStorage';
+import { saveLoanTracker, myLoansRoute } from '../utils/trackerSave';
 import { todayStr } from '../utils/dateUtils';
-import { VEHICLE_TYPES, VEHICLE_SEGMENTS, EV_SUBSIDY, STATE_EV_BENEFITS, RUNNING_COSTS, ONROAD_DEFAULTS, type VehicleType } from '../data/twoWheelerData';
-import { stateNameUI, evBenefitUI } from '../utils/loanUi';
+import { VEHICLE_TYPES, VEHICLE_SEGMENTS, EV_SUBSIDY, RUNNING_COSTS, ONROAD_DEFAULTS, type VehicleType } from '../data/twoWheelerData';
 import { formatDateUI } from '../utils/uiLocale';
 import CibilAdvisoryCard from '../components/CibilAdvisoryCard';
 import CibilBadge from '../components/CibilBadge';
 import { useCibil } from '../context/CibilContext';
 import LoanTrackerCard from '../components/LoanTrackerCard';
-import { TrackerFullSection } from '../components/TrackerStartCard';
+import { TrackerFullSection, scrollToId } from '../components/TrackerStartCard';
 import { useLoanPrefill } from '../hooks/useLoanPrefill';
+import { useSavedPrefill, savedNumber } from '../hooks/useSavedPrefill';
 import LiveLoanStatus from '../components/LiveLoanStatus';
 import { calculateLiveLoanStatus, type LoanProfile } from '../utils/loanStatusEngine';
 import SaveNameDialog from '../components/SaveNameDialog';
@@ -46,12 +46,18 @@ export default function TwoWheelerLoanCalculator() {
     const pin = prefill?.inputs ?? null;
     const pnum = (k: string, d: number) => (pin && typeof pin[k] === 'number' && Number.isFinite(pin[k] as number) ? (pin[k] as number) : d);
     const pnull = (k: string) => (pin ? (typeof pin[k] === 'number' ? (pin[k] as number) : null) : 0);
-    const skipSegmentDefault = useRef(!!prefill);
     const [vehicleType, setVehicleType] = useState<VehicleType>(pin?.vehicleType === 'electric' ? 'electric' : 'petrol');
     const [segmentIdx, setSegmentIdx] = useState(() => Math.min(VEHICLE_SEGMENTS.length - 1, Math.max(0, Math.round(pnum('segmentIdx', 1)))));
-    const [exShowroom, setExShowroom] = useState(prefill ? pnum('exShowroom', prefill.loanAmount) : 90000);
+    /** The middle of a segment's price range: the starting price when the user picks that segment. */
+    const segmentPrice = (idx: number) => { const s = VEHICLE_SEGMENTS[idx]; return Math.round((s.priceRange[0] + s.priceRange[1]) / 2); };
+    // A saved loan or calculation brings its own price; a fresh screen starts at its segment's middle price.
+    const [exShowroom, setExShowroom] = useState(() => (prefill ? pnum('exShowroom', prefill.loanAmount) : segmentPrice(segmentIdx)));
     const [batteryKwh, setBatteryKwh] = useState(pnum('batteryKwh', 3));
-    const [selectedState, setSelectedState] = useState(typeof pin?.selectedState === 'string' ? pin.selectedState : '');
+    // Dealers usually quote an EV's price with the PM E-DRIVE subsidy already taken off; only when the
+    // user says it is not is it taken off here. A state subsidy is an amount the user types (default 0):
+    // no state gives one fixed figure.
+    const [subsidyInPrice, setSubsidyInPrice] = useState(pin ? pin.subsidyInPrice !== false : true);
+    const [stateSubsidyAmt, setStateSubsidyAmt] = useState(pnum('stateSubsidy', 0));
     // null = "use the auto estimate"; a number (including 0) is a user override.
     const [rtoCharges, setRtoCharges] = useState<number | null>(prefill ? pnull('rtoCharges') : null);
     const [insuranceAmt, setInsuranceAmt] = useState<number | null>(prefill ? pnull('insuranceAmt') : null);
@@ -61,19 +67,26 @@ export default function TwoWheelerLoanCalculator() {
     // The rate is typed by the user (a saved loan opens with its own rate); nothing fills it in from a score.
     const [rate, setRate] = useState(prefill?.annualRate ?? 11.5);
     const [tenureMonths, setTenureMonths] = useState(prefill?.tenureMonths ?? 36);
-    const [processingFee, setProcessingFee] = useState(1500);
+    // A lender fee: no starting figure, the user types the fee in their loan offer.
+    const [processingFee, setProcessingFee] = useState(0);
     const [monthlyIncome, setMonthlyIncome] = useState(0);
     const [extraEmi, setExtraEmi] = useState(0);
     const [yearlyKm, setYearlyKm] = useState(8000);
+    // Running costs: plain starting numbers the user can change to the prices where they live.
+    // null = the starting figure for the chosen segment.
+    const [petrolPrice, setPetrolPrice] = useState<number>(RUNNING_COSTS.petrolPerLitre);
+    const [electricityRate, setElectricityRate] = useState<number>(RUNNING_COSTS.electricityPerUnit);
+    const [serviceOverride, setServiceOverride] = useState<number | null>(null);
+    const [insuranceOverride, setInsuranceOverride] = useState<number | null>(null);
+    const [mileageOverride, setMileageOverride] = useState<number | null>(null);
+    const [evKmPerUnit, setEvKmPerUnit] = useState<number>(RUNNING_COSTS.evKmPerUnit);
     const [showAmort, setShowAmort] = useState(false);
     const [showAmortMonthly, setShowAmortMonthly] = useState(false);
     const [showEvGuide, setShowEvGuide] = useState(false);
     const [showPetrolGuide, setShowPetrolGuide] = useState(false);
     const [showRights, setShowRights] = useState(false);
     const [calculated, setCalculated] = useState(!!prefill);
-    const [isSaved, setIsSaved] = useState(false);
-    const [savedId, setSavedId] = useState<string | null>(null);
-    const [loanSaved, setLoanSaved] = useState(false);
+    const [savedLoanId, setSavedLoanId] = useState<string | null>(null);
     const [showNameDialog, setShowNameDialog] = useState(false);
 
     // Live loan tracker state — empty by default so the widget stays hidden
@@ -84,12 +97,9 @@ export default function TwoWheelerLoanCalculator() {
     const segment = VEHICLE_SEGMENTS[segmentIdx];
     const isEV = vehicleType === 'electric';
 
-    // Auto-set price when segment changes
-    useEffect(() => {
-        if (skipSegmentDefault.current) { skipSegmentDefault.current = false; return; }
-        const seg = VEHICLE_SEGMENTS[segmentIdx];
-        setExShowroom(Math.round((seg.priceRange[0] + seg.priceRange[1]) / 2));
-    }, [segmentIdx]);
+    // Picking a segment (or a vehicle type) sets that segment's starting price. Done in the tap itself,
+    // not in an effect, so reopening a saved item never has its price overwritten.
+    const pickSegment = (idx: number) => { setSegmentIdx(idx); setExShowroom(segmentPrice(idx)); };
 
     // On-road calculations
     const autoRto = Math.round(exShowroom * (isEV ? ONROAD_DEFAULTS.rtoPercentEV : ONROAD_DEFAULTS.rtoPercentPetrol));
@@ -107,10 +117,12 @@ export default function TwoWheelerLoanCalculator() {
     // banner shown below (which previously kept deducting the subsidy).
     const isEvSubsidyEligible = isEV && exShowroom > 0 && exShowroom <= EV_SUBSIDY.priceCapExFactory
         && todayStr() <= EV_SUBSIDY.validUntilDate;
-    const centralSubsidy = isEvSubsidyEligible
+    /** The scheme's amount for this battery; taken off below only when it is not already in the price. */
+    const schemeSubsidy = isEvSubsidyEligible
         ? Math.min(batteryKwh * EV_SUBSIDY.ratePerKwh, EV_SUBSIDY.maxPerVehicle)
         : 0;
-    const stateSubsidy = isEV && selectedState && STATE_EV_BENEFITS[selectedState] ? 5000 : 0;
+    const centralSubsidy = subsidyInPrice ? 0 : schemeSubsidy;
+    const stateSubsidy = isEV ? Math.max(0, stateSubsidyAmt || 0) : 0;
     const totalSubsidy = centralSubsidy + stateSubsidy;
 
     const onRoadPrice = exShowroom + effectiveRto + effectiveInsurance + handlingCharges + accessories;
@@ -149,28 +161,36 @@ export default function TwoWheelerLoanCalculator() {
         };
     }, [loanStartDate, emiDueDay, loanAmount, rate, tenureMonths, emi]);
     /** What My Loans needs to open this calculator again with the same loan (the rate and tenure travel with the loan itself). */
-    const calcInputs = { vehicleType, segmentIdx, exShowroom, batteryKwh, selectedState, rtoCharges, insuranceAmt, handlingCharges, accessories, downPaymentPct };
+    const calcInputs = { vehicleType, segmentIdx, exShowroom, batteryKwh, subsidyInPrice, stateSubsidy: stateSubsidyAmt, rtoCharges, insuranceAmt, handlingCharges, accessories, downPaymentPct };
 
-    // True cost of ownership
+    // Starting service and insurance figures for the chosen segment (the user can change them).
+    const defaultService = isEV ? (RUNNING_COSTS.servicePerYear.electric[segment.id] || 2000) : (RUNNING_COSTS.servicePerYear.petrol[segment.id] || 4500);
+    const defaultInsurance = isEV ? (RUNNING_COSTS.insurancePerYear.electric[segment.id] || 3000) : (RUNNING_COSTS.insurancePerYear.petrol[segment.id] || 4000);
+    const servicePerYear = serviceOverride ?? defaultService;
+    const insurancePerYear = insuranceOverride ?? defaultInsurance;
+    // Petrol mileage: the segment's starting figure (50 km a litre for an electric segment's petrol row).
+    const petrolMileage = mileageOverride ?? (RUNNING_COSTS.avgMileage[segment.id] || 50);
+    const kmPerUnit = evKmPerUnit > 0 ? evKmPerUnit : RUNNING_COSTS.evKmPerUnit;
+    const kmPerLitre = petrolMileage > 0 ? petrolMileage : 50;
+
+    // True cost of ownership: everything the owner pays over the loan tenure, the down payment included.
     const tenureYears = tenureMonths / 12;
     const ownershipCost = useMemo(() => {
-        const segId = segment.id;
-        let fuelCost = 0, serviceCost = 0, insuranceCost = 0;
+        let fuelCost = 0;
         if (isEV) {
-            fuelCost = (yearlyKm / RUNNING_COSTS.evKmPerUnit) * RUNNING_COSTS.electricityPerUnit * tenureYears;
-            serviceCost = (RUNNING_COSTS.servicePerYear.electric[segId] || 2000) * tenureYears;
-            insuranceCost = (RUNNING_COSTS.insurancePerYear.electric[segId] || 3000) * tenureYears;
+            fuelCost = (yearlyKm / kmPerUnit) * electricityRate * tenureYears;
             // >= so an exact 6-year tenure also triggers one battery replacement
             // (battery typically degrades to <80% capacity by year 6).
             if (tenureYears >= RUNNING_COSTS.batteryLifeYears) fuelCost += RUNNING_COSTS.batteryReplaceCost;
         } else {
-            const mileage = RUNNING_COSTS.avgMileage[segId] || 50;
-            fuelCost = (yearlyKm / mileage) * RUNNING_COSTS.petrolPerLitre * tenureYears;
-            serviceCost = (RUNNING_COSTS.servicePerYear.petrol[segId] || 4500) * tenureYears;
-            insuranceCost = (RUNNING_COSTS.insurancePerYear.petrol[segId] || 4000) * tenureYears;
+            fuelCost = (yearlyKm / kmPerLitre) * petrolPrice * tenureYears;
         }
-        return { fuelCost: Math.round(fuelCost), serviceCost: Math.round(serviceCost), insuranceCost: Math.round(insuranceCost), total: Math.round(totalPayment + processingFee + fuelCost + serviceCost + insuranceCost) };
-    }, [isEV, segment, yearlyKm, tenureYears, totalPayment, processingFee]);
+        const serviceCost = servicePerYear * tenureYears;
+        // The first year's insurance is already in the on-road price (paid through the down payment and
+        // the loan), so only the years after the first are added here.
+        const insuranceCost = insurancePerYear * Math.max(0, tenureYears - 1);
+        return { fuelCost: Math.round(fuelCost), serviceCost: Math.round(serviceCost), insuranceCost: Math.round(insuranceCost), total: Math.round(downPayment + totalPayment + processingFee + fuelCost + serviceCost + insuranceCost) };
+    }, [isEV, yearlyKm, tenureYears, totalPayment, processingFee, downPayment, petrolPrice, electricityRate, servicePerYear, insurancePerYear, kmPerUnit, kmPerLitre]);
 
     // Petrol vs EV comparison — uses the user's actual loan tenure (was hardcoded
     // to 5 years before, which made the comparison meaningless on 2/3/4/5-year
@@ -178,19 +198,19 @@ export default function TwoWheelerLoanCalculator() {
     // baseline) so a premium electric doesn't get artificially flat costs.
     const comparison = useMemo(() => {
         const yrs = Math.max(1, tenureYears);
-        const mileage = RUNNING_COSTS.avgMileage[segment.id] || 50;
         // For petrol-segment users, fall back to mid-commuter for the EV comparison row
         const evSegmentForCompare = (segment.id.startsWith('electric_') ? segment.id : 'electric_budget');
-        const petrolFuel = Math.round((yearlyKm / mileage) * RUNNING_COSTS.petrolPerLitre * yrs);
-        const evFuel = Math.round((yearlyKm / RUNNING_COSTS.evKmPerUnit) * RUNNING_COSTS.electricityPerUnit * yrs);
-        const petrolService = Math.round((RUNNING_COSTS.servicePerYear.petrol[segment.id] || 4500) * yrs);
-        const evService = Math.round((RUNNING_COSTS.servicePerYear.electric[evSegmentForCompare] || 2000) * yrs);
-        const petrolIns = Math.round((RUNNING_COSTS.insurancePerYear.petrol[segment.id] || 4000) * yrs);
-        const evIns = Math.round((RUNNING_COSTS.insurancePerYear.electric[evSegmentForCompare] || 3000) * yrs);
+        const petrolFuel = Math.round((yearlyKm / kmPerLitre) * petrolPrice * yrs);
+        const evFuel = Math.round((yearlyKm / kmPerUnit) * electricityRate * yrs);
+        // The user's own service and insurance figures apply to the vehicle type they chose.
+        const petrolService = Math.round((!isEV ? servicePerYear : (RUNNING_COSTS.servicePerYear.petrol[segment.id] || 4500)) * yrs);
+        const evService = Math.round((isEV ? servicePerYear : (RUNNING_COSTS.servicePerYear.electric[evSegmentForCompare] || 2000)) * yrs);
+        const petrolIns = Math.round((!isEV ? insurancePerYear : (RUNNING_COSTS.insurancePerYear.petrol[segment.id] || 4000)) * yrs);
+        const evIns = Math.round((isEV ? insurancePerYear : (RUNNING_COSTS.insurancePerYear.electric[evSegmentForCompare] || 3000)) * yrs);
         const petrolTotal = petrolFuel + petrolService + petrolIns;
         const evTotal = evFuel + evService + evIns;
         return { years: yrs, petrolFuel, evFuel, petrolService, evService, petrolIns, evIns, petrolTotal, evTotal, saving: petrolTotal - evTotal };
-    }, [segment, yearlyKm, tenureYears]);
+    }, [segment, yearlyKm, tenureYears, isEV, petrolPrice, electricityRate, servicePerYear, insurancePerYear, kmPerLitre, kmPerUnit]);
 
     // Prepayment
     const prepayResult = useMemo(() => {
@@ -250,22 +270,71 @@ export default function TwoWheelerLoanCalculator() {
         return { ratio, maxEmi, status, msg };
     }, [emi, monthlyIncome]);
 
-    const isAlreadySaved = isSaved || savedCalculations.some(s => s.calculatorType === t('tw.title') && s.inputValues?.exShowroom === exShowroom && s.inputValues?.rate === rate);
+    // Every input of the screen, with the vehicle type as the mode: what history and Save store, and what
+    // reopening a saved item (?saved=<id>) puts back. Keys stay stable; older saves are read below.
+    // null for RTO, first-year insurance, service and insurance per year means "the starting figure".
+    const savedInputs = useMemo<Record<string, unknown>>(() => ({
+        mode: vehicleType, segmentIdx, exShowroom,
+        ...(vehicleType === 'electric' ? { batteryKwh, subsidyInPrice, stateSubsidy: stateSubsidyAmt } : {}),
+        rtoCharges, insuranceAmt, handlingCharges, accessories, downPaymentPct, rate, tenureMonths, processingFee,
+        yearlyKm, petrolPrice, electricityRate, servicePerYear: serviceOverride, insurancePerYear: insuranceOverride,
+        petrolMileage: mileageOverride, evKmPerUnit,
+    }), [vehicleType, segmentIdx, exShowroom, batteryKwh, subsidyInPrice, stateSubsidyAmt, rtoCharges, insuranceAmt, handlingCharges, accessories, downPaymentPct, rate, tenureMonths, processingFee, yearlyKm, petrolPrice, electricityRate, serviceOverride, insuranceOverride, mileageOverride, evKmPerUnit]);
+    /** The Saved card names every figure as the screen does. */
+    const savedLabels: Record<string, string> = {
+        primary: 'tw.monthlyEmi', exShowroom: 'tw.exShowroom', batteryKwh: 'tw.batteryKwh', subsidyInPrice: 'tw.subsidyInPrice',
+        stateSubsidy: 'tw.stateSubsidyInput', rtoCharges: 'tw.rtoReg', insuranceAmt: 'tw.insurance1yr', handlingCharges: 'tw.handling',
+        accessories: 'tw.accessories', downPaymentPct: 'tw.downPayment', rate: 'tw.rate', tenureMonths: 'saved.label.months',
+        processingFee: 'tw.processingFee', yearlyKm: 'tw.yearlyKm', petrolPrice: 'tw.petrolPrice', electricityRate: 'tw.electricityRate',
+        servicePerYear: 'tw.servicePerYear', insurancePerYear: 'tw.insurancePerYear', petrolMileage: 'tw.petrolMileage', evKmPerUnit: 'tw.evKmPerUnit',
+        loanAmount: 'tw.loanAmt', downPayment: 'saved.label.downPayment', emi: 'tw.monthlyEmi', totalInterest: 'tw.totalInt', totalPayment: 'tw.totalPayment',
+    };
+    const savedUnits: Record<string, 'inr' | 'pct' | 'number'> = {
+        batteryKwh: 'number', downPaymentPct: 'pct', rate: 'pct', tenureMonths: 'number', yearlyKm: 'number', petrolMileage: 'number', evKmPerUnit: 'number',
+        stateSubsidy: 'inr', rtoCharges: 'inr', insuranceAmt: 'inr', handlingCharges: 'inr', accessories: 'inr', processingFee: 'inr',
+        petrolPrice: 'inr', electricityRate: 'inr', servicePerYear: 'inr', insurancePerYear: 'inr',
+    };
+    const savedResults = { primary: emi, emi, loanAmount, downPayment, totalInterest, totalPayment };
+
+    useSavedPrefill('two-wheeler-loan', (v) => {
+        // Saves from before 29 Nov 2026 carry vehicleType (no mode), the segment's name and no down payment %.
+        const vt: VehicleType = (v.mode ?? v.vehicleType) === 'electric' ? 'electric' : 'petrol';
+        const byName = typeof v.segment === 'string' ? VEHICLE_SEGMENTS.findIndex((s) => s.label === v.segment) : -1;
+        const seg = Math.min(VEHICLE_SEGMENTS.length - 1, Math.max(0, Math.round(savedNumber(v.segmentIdx, byName >= 0 ? byName : (vt === 'electric' ? 4 : 1)))));
+        setVehicleType(vt); setSegmentIdx(seg);
+        setExShowroom(savedNumber(v.exShowroom, exShowroom));
+        setBatteryKwh(savedNumber(v.batteryKwh, batteryKwh));
+        setSubsidyInPrice(v.subsidyInPrice !== false);
+        setStateSubsidyAmt(savedNumber(v.stateSubsidy, 0));
+        const nn = (x: unknown) => (typeof x === 'number' && Number.isFinite(x) ? x : null);
+        setRtoCharges(nn(v.rtoCharges)); setInsuranceAmt(nn(v.insuranceAmt));
+        setHandlingCharges(savedNumber(v.handlingCharges, handlingCharges)); setAccessories(savedNumber(v.accessories, 0));
+        setDownPaymentPct(savedNumber(v.downPaymentPct, downPaymentPct));
+        setRate(savedNumber(v.rate, rate)); setTenureMonths(savedNumber(v.tenureMonths, tenureMonths));
+        setProcessingFee(savedNumber(v.processingFee, processingFee)); setYearlyKm(savedNumber(v.yearlyKm, yearlyKm));
+        setPetrolPrice(savedNumber(v.petrolPrice, RUNNING_COSTS.petrolPerLitre)); setElectricityRate(savedNumber(v.electricityRate, RUNNING_COSTS.electricityPerUnit));
+        setServiceOverride(nn(v.servicePerYear)); setInsuranceOverride(nn(v.insurancePerYear));
+        setMileageOverride(nn(v.petrolMileage)); setEvKmPerUnit(savedNumber(v.evKmPerUnit, RUNNING_COSTS.evKmPerUnit));
+        setCalculated(true);
+    });
+
+    // "Saved" means a saved item with exactly these inputs; any change offers Save again.
+    const matchingSaved = useMemo(() => savedCalculations.find((s) =>
+        (s.calculatorId === 'two-wheeler-loan' || s.calculatorType === 'Two Wheeler Loan') && JSON.stringify(s.inputValues) === JSON.stringify(savedInputs),
+    ), [savedCalculations, savedInputs]);
+    const isAlreadySaved = !!matchingSaved;
 
     const handleCalculate = () => {
         setCalculated(true);
-        addHistory({ id: Date.now().toString(), calculatorType: t('tw.title'), timestamp: Date.now(), inputValues: { vehicleType, exShowroom, rate, tenureMonths, loanAmount }, resultValues: { emi, totalInterest, totalPayment } });
+        addHistory({ id: `TwoWheeler-${Date.now()}`, calculatorId: 'two-wheeler-loan', calculatorType: 'Two Wheeler Loan', timestamp: Date.now(), inputValues: savedInputs, resultValues: savedResults, labels: savedLabels, units: savedUnits });
     };
 
     const handleSave = () => {
-        const id = Date.now().toString();
-        addSaved({ id, calculatorType: t('tw.title'), timestamp: Date.now(), inputValues: { vehicleType, segment: segment.label, exShowroom, rate, tenureMonths, loanAmount, downPayment }, resultValues: { emi, totalInterest, totalPayment } });
-        setIsSaved(true);
-        setSavedId(id);
+        addSaved({ id: `TwoWheeler-Save-${Date.now()}`, calculatorId: 'two-wheeler-loan', calculatorType: 'Two Wheeler Loan', timestamp: Date.now(), inputValues: savedInputs, resultValues: savedResults, labels: savedLabels, units: savedUnits });
     };
 
     const handleRemove = () => {
-        if (savedId) { removeSaved(savedId); setIsSaved(false); setSavedId(null); }
+        if (matchingSaved) removeSaved(matchingSaved.id);
     };
 
     const handleShare = async () => {
@@ -273,25 +342,14 @@ export default function TwoWheelerLoanCalculator() {
         await nativeShare(`${t('tw.title')} — FinCalix`, text);
     };
 
+    /**
+     * Save to My Loans only with the date the loan started (the tracker card's date): without one, a plan
+     * that is only being explored would become a running loan with EMIs counted from today.
+     */
     const handleSaveToMyLoans = (customName: string) => {
-        const loan: SavedLoan = {
-            id: generateLoanId(),
-            nickName: customName,
-            loanType: 'two_wheeler_loan',
-            lenderName: '',
-            loanAmount,
-            interestRate: rate,
-            tenureMonths,
-            emiAmount: emi,
-            rateType: 'fixed',
-            disbursementDate: loanStartDate || todayStr(),
-            emiDueDay,
-            createdAt: new Date().toISOString(),
-            updatedAt: new Date().toISOString(),
-            isActive: true,
-        };
-        saveLoanToStorage(loan);
-        setLoanSaved(true);
+        if (!loanProfile) return;
+        const id = saveLoanTracker({ profile: loanProfile, loanCategory: 'two_wheeler_loan', name: customName, calcRoute: '/two-wheeler-loan', calcInputs });
+        setSavedLoanId(id);
     };
 
     const buildExportConfig = (): ExportConfig => {
@@ -358,10 +416,10 @@ export default function TwoWheelerLoanCalculator() {
             {/* Header */}
             <div className="sticky top-0 z-10 px-4 pt-14 pb-3 border-b" style={{ backgroundColor: c.bg, borderColor: c.border }}>
                 <div className="flex items-center gap-3">
-                    <button onClick={() => navigate(-1)} className="p-2 rounded-xl border" style={{ backgroundColor: c.card, borderColor: c.border }}><ArrowLeft size={18} style={{ color: c.textSecondary }} /></button>
+                    <button onClick={() => navigate(-1)} aria-label={t('common.back')} className="p-2 rounded-xl border" style={{ backgroundColor: c.card, borderColor: c.border }}><ArrowLeft size={18} style={{ color: c.textSecondary }} /></button>
                     <div><h1 className="text-lg font-bold" style={{ color: c.text }}>🛵 {t('tw.title')}</h1><p className="text-[10px]" style={{ color: c.textSecondary }}>{t('tw.subtitle')}</p></div>
                     <div className="flex gap-2 ml-auto">
-                        {calculated && <button onClick={handleShare} className="p-2 rounded-xl border" style={{ backgroundColor: c.card, borderColor: c.border }}><Share2 size={16} style={{ color: c.textSecondary }} /></button>}
+                        {calculated && <button onClick={handleShare} aria-label={t('common.share')} className="p-2 rounded-xl border" style={{ backgroundColor: c.card, borderColor: c.border }}><Share2 size={16} style={{ color: c.textSecondary }} /></button>}
                     </div>
                 </div>
             </div>
@@ -373,7 +431,7 @@ export default function TwoWheelerLoanCalculator() {
                 {/* Vehicle Type */}
                 <div className="flex rounded-2xl border p-1" style={{ borderColor: c.border, backgroundColor: c.card }}>
                     {VEHICLE_TYPES.map(vt => (
-                        <button key={vt.id} onClick={() => { setVehicleType(vt.id); setSegmentIdx(vt.id === 'electric' ? 4 : 1); }}
+                        <button key={vt.id} onClick={() => { setVehicleType(vt.id); pickSegment(vt.id === 'electric' ? 4 : 1); }}
                             className={`flex-1 py-2.5 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 ${vehicleType === vt.id ? 'bg-violet-600 text-white shadow-lg' : ''}`}
                             style={vehicleType !== vt.id ? { color: c.textSecondary } : {}}
                         >
@@ -389,7 +447,7 @@ export default function TwoWheelerLoanCalculator() {
                         {VEHICLE_SEGMENTS.filter(s => isEV ? s.evRange !== 'N/A' : s.mileage !== 'N/A').map((s, i) => {
                             const actualIdx = VEHICLE_SEGMENTS.indexOf(s);
                             return (
-                                <button key={s.id} onClick={() => setSegmentIdx(actualIdx)}
+                                <button key={s.id} onClick={() => pickSegment(actualIdx)}
                                     className={`px-3 py-1.5 rounded-xl text-[10px] font-semibold transition-all ${segmentIdx === actualIdx ? 'bg-violet-600 text-white' : 'border'}`}
                                     style={segmentIdx !== actualIdx ? { borderColor: c.border, color: c.textSecondary } : {}}
                                 >
@@ -402,14 +460,14 @@ export default function TwoWheelerLoanCalculator() {
                 </div>
 
                 {/* Ex-showroom */}
-                <NumberInput label={t('tw.exShowroom')} value={exShowroom} onChange={setExShowroom} min={20000} max={500000} prefix="₹" />
+                <NumberInput label={t('tw.exShowroom')} value={exShowroom} onChange={setExShowroom} min={20000} max={2500000} prefix="₹" />
 
                 {/* EV Subsidy */}
                 {isEV && (
                     <div className="p-4 rounded-2xl border shadow-sm space-y-3 bg-emerald-500/5 border-emerald-500/20">
                         <div className="flex items-center gap-2"><Zap className="w-4 h-4 text-emerald-500" /><h3 className="text-sm font-bold text-emerald-600 dark:text-emerald-400">{t('tw.evSubsidies')}</h3></div>
                         <NumberInput label={t('tw.batteryKwh')} value={batteryKwh} onChange={setBatteryKwh} min={1} max={10} step={0.5} suffix=" kWh" />
-                        <div className="flex justify-between text-xs"><span style={{ color: c.textSecondary }}>{t('tw.pmEdrive')}</span><span className="font-bold text-emerald-500">-{formatINR(centralSubsidy)}</span></div>
+                        <div className="flex justify-between text-xs"><span style={{ color: c.textSecondary }}>{t('tw.pmEdrive')}</span><span className="font-bold text-emerald-500">{subsidyInPrice || schemeSubsidy === 0 ? '' : '-'}{formatINR(schemeSubsidy)}</span></div>
                         <p className="text-[9px]" style={{ color: c.textSecondary }}>{t('loanUi.evSubsidyLine', '₹{{rate}}/kWh, max ₹{{max}} · Valid till {{date}}', { rate: EV_SUBSIDY.ratePerKwh, max: EV_SUBSIDY.maxPerVehicle, date: formatDateUI(EV_SUBSIDY.validUntilDate + 'T00:00:00', { day: 'numeric', month: 'long', year: 'numeric' }) })}</p>
                         {/* Expiry banner — PM E-DRIVE runs only till 31 Jul 2026.
                             Show an early-warning amber banner once we are within
@@ -451,19 +509,26 @@ export default function TwoWheelerLoanCalculator() {
                                 </p>
                             </div>
                         )}
-                        <div>
-                            <label className="text-[10px] font-bold mb-1 block" style={{ color: c.textSecondary }}>{t('tw.yourState')}</label>
-                            <select value={selectedState} onChange={e => setSelectedState(e.target.value)}
-                                className="w-full bg-transparent border rounded-xl px-3 py-2.5 text-sm outline-none" style={{ borderColor: c.border, color: c.text }}>
-                                <option value="">{t('tw.selectState')}</option>
-                                {Object.keys(STATE_EV_BENEFITS).map(s => <option key={s} value={s}>{stateNameUI(s)}</option>)}
-                            </select>
-                            {selectedState && STATE_EV_BENEFITS[selectedState] && <p className="text-[10px] mt-1 text-emerald-500 font-medium">{evBenefitUI(selectedState, STATE_EV_BENEFITS[selectedState])}</p>}
-                        </div>
+                        {schemeSubsidy > 0 && (
+                            <div>
+                                <p className="text-[10px] font-bold mb-1.5" style={{ color: c.text }}>{t('tw.subsidyInPrice')}</p>
+                                <div className="flex gap-2">
+                                    {([true, false] as const).map((v) => (
+                                        <button key={String(v)} type="button" onClick={() => setSubsidyInPrice(v)} aria-pressed={subsidyInPrice === v}
+                                            className={`flex-1 py-2 rounded-xl text-xs font-bold ${subsidyInPrice === v ? 'bg-violet-600 text-white' : 'border'}`}
+                                            style={subsidyInPrice !== v ? { borderColor: c.border, color: c.textSecondary } : {}}>
+                                            {v ? t('common.yes') : t('common.no')}
+                                        </button>
+                                    ))}
+                                </div>
+                                <p className="text-[10px] mt-1.5 leading-snug" style={{ color: c.textSecondary }}>{subsidyInPrice ? t('tw.subsidyInPriceYes') : t('tw.subsidyInPriceNo')}</p>
+                            </div>
+                        )}
+                        <NumberInput label={t('tw.stateSubsidyInput')} value={stateSubsidyAmt} onChange={setStateSubsidyAmt} min={0} max={100000} prefix="₹" helperText={t('tw.stateSubsidyHelp')} />
                         {totalSubsidy > 0 && (
                             <div className="p-3 rounded-xl text-center bg-emerald-500/10">
-                                <p className="text-[9px] uppercase font-bold text-emerald-500">{t('tw.effectivePrice')}</p>
-                                <p className="text-lg font-black text-emerald-500">{formatINR(Math.max(0, exShowroom - totalSubsidy))}</p>
+                                <p className="text-[9px] uppercase font-bold" style={{ color: c.text }}>{t('tw.effectivePrice')}</p>
+                                <p className="text-lg font-black" style={{ color: c.text }}>{formatINR(Math.max(0, exShowroom - totalSubsidy))}</p>
                             </div>
                         )}
                     </div>
@@ -472,8 +537,8 @@ export default function TwoWheelerLoanCalculator() {
                 {/* {t('tw.onRoadPrice')} */}
                 <div className="p-4 rounded-2xl border shadow-sm space-y-3" style={{ backgroundColor: c.card, borderColor: c.border }}>
                     <div className="flex items-center gap-2"><Info className="w-4 h-4 text-blue-500" /><h3 className="text-sm font-bold" style={{ color: c.text }}>{t('tw.onRoadPrice')}</h3></div>
-                    <NumberInput label={t('tw.rtoReg')} value={effectiveRto} onChange={setRtoCharges} min={0} max={50000} prefix="₹" helperText={isEV ? t('tw.rtoWaivedEv') : t('loanUi.pctOfExShowroom', '~{{pct}}% of ex-showroom', { pct: (ONROAD_DEFAULTS.rtoPercentPetrol * 100).toFixed(0) })} />
-                    <NumberInput label={t('tw.insurance1yr')} value={effectiveInsurance} onChange={setInsuranceAmt} min={0} max={30000} prefix="₹" />
+                    <NumberInput label={t('tw.rtoReg')} value={effectiveRto} onChange={setRtoCharges} min={0} max={500000} prefix="₹" helperText={isEV ? t('tw.rtoWaivedEv') : t('loanUi.pctOfExShowroom', '~{{pct}}% of ex-showroom', { pct: (ONROAD_DEFAULTS.rtoPercentPetrol * 100).toFixed(0) })} />
+                    <NumberInput label={t('tw.insurance1yr')} value={effectiveInsurance} onChange={setInsuranceAmt} min={0} max={200000} prefix="₹" />
                     <NumberInput label={t('tw.handling')} value={handlingCharges} onChange={setHandlingCharges} min={0} max={10000} prefix="₹" />
                     <NumberInput label={t('tw.accessories')} value={accessories} onChange={setAccessories} min={0} max={50000} prefix="₹" />
                     <div className="border-t pt-3 space-y-1.5" style={{ borderColor: c.border }}>
@@ -483,9 +548,9 @@ export default function TwoWheelerLoanCalculator() {
                         <div className="flex justify-between text-sm font-bold border-t pt-2" style={{ borderColor: c.border, color: c.text }}><span>{t('tw.onRoadPrice')}</span><span>{formatINR(onRoadPrice)}</span></div>
                         {isEV && totalSubsidy > 0 && (
                             <>
-                                <div className="flex justify-between text-xs text-emerald-500"><span>{t('tw.centralSub')}</span><span>-{formatINR(centralSubsidy)}</span></div>
+                                {centralSubsidy > 0 && <div className="flex justify-between text-xs text-emerald-500"><span>{t('tw.centralSub')}</span><span>-{formatINR(centralSubsidy)}</span></div>}
                                 {stateSubsidy > 0 && <div className="flex justify-between text-xs text-emerald-500"><span>{t('tw.stateSub')}</span><span>-{formatINR(stateSubsidy)}</span></div>}
-                                <div className="flex justify-between text-sm font-black text-emerald-500 border-t pt-2" style={{ borderColor: c.border }}><span>{t('tw.effectivePriceLabel')}</span><span>{formatINR(effectivePrice)}</span></div>
+                                <div className="flex justify-between text-sm font-black border-t pt-2" style={{ borderColor: c.border, color: c.text }}><span>{t('tw.effectivePriceLabel')}</span><span>{formatINR(effectivePrice)}</span></div>
                             </>
                         )}
                     </div>
@@ -524,7 +589,7 @@ export default function TwoWheelerLoanCalculator() {
                         calcInputs={calcInputs}
                         onDetails={calculated ? undefined : handleCalculate}
                     />
-                    <NumberInput label={t('tw.processingFee')} value={processingFee} onChange={setProcessingFee} min={0} max={10000} prefix="₹" />
+                    <NumberInput label={t('tw.processingFee')} value={processingFee} onChange={setProcessingFee} min={0} max={50000} prefix="₹" helperText={t('loanUi.enterFeeFromOffer')} />
                 </div>
 
                 {/* Calculate Button */}
@@ -537,14 +602,15 @@ export default function TwoWheelerLoanCalculator() {
                 {calculated && result && (
                     <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="space-y-4">
                         {/* EMI Result */}
-                        <div className="p-5 rounded-2xl border-2 shadow-sm text-center" style={{ backgroundColor: c.card, borderColor: c.success }}>
+                        {/* The EMI and the total are amounts the borrower pays: the normal text colour, never green. */}
+                        <div className="p-5 rounded-2xl border-2 shadow-sm text-center" style={{ backgroundColor: c.card, borderColor: c.accent }}>
                             <p className="text-[10px] uppercase font-bold tracking-wider mb-1" style={{ color: c.textSecondary }}>{t('tw.monthlyEmi')}</p>
-                            <p className="text-3xl font-black text-emerald-500">{formatINR(emi)}</p>
+                            <p className="text-3xl font-black" style={{ color: c.text }}>{formatINR(emi)}</p>
                             {/* Three in a row while the amounts fit; a tile moves to the next row at large text sizes. */}
                             <div className="flex flex-wrap gap-2 mt-4">
                                 <div className="flex-1 basis-[30%] p-2 rounded-xl bg-blue-500/10"><p className="text-[8px] uppercase font-bold text-blue-500">{t('tw.loanAmt')}</p><p className="text-[11px] font-black text-blue-500 whitespace-nowrap">{formatINR(loanAmount)}</p></div>
                                 <div className="flex-1 basis-[30%] p-2 rounded-xl bg-amber-500/10"><p className="text-[8px] uppercase font-bold text-amber-500">{t('tw.totalInt')}</p><p className="text-[11px] font-black text-amber-500 whitespace-nowrap">{formatINR(totalInterest)}</p></div>
-                                <div className="flex-1 basis-[30%] p-2 rounded-xl bg-emerald-500/10"><p className="text-[8px] uppercase font-bold text-emerald-500">{t('tw.totalPayment')}</p><p className="text-[11px] font-black text-emerald-500 whitespace-nowrap">{formatINR(totalPayment)}</p></div>
+                                <div className="flex-1 basis-[30%] p-2 rounded-xl bg-muted/40"><p className="text-[8px] uppercase font-bold" style={{ color: c.textSecondary }}>{t('tw.totalPayment')}</p><p className="text-[11px] font-black whitespace-nowrap" style={{ color: c.text }}>{formatINR(totalPayment)}</p></div>
                             </div>
                             {ltv > 90 && <p className="text-[10px] text-amber-500 font-medium mt-2">LTV {ltv.toFixed(0)}% — {t('tw.ltvWarn', 'The loan covers almost the full price. Check how much your lender will finance.')}</p>}
                         </div>
@@ -553,8 +619,18 @@ export default function TwoWheelerLoanCalculator() {
                         <div className="p-4 rounded-2xl border shadow-sm" style={{ backgroundColor: c.card, borderColor: c.border }}>
                             <h3 className="text-sm font-bold mb-3" style={{ color: c.text }}>{t('tw.trueCost')} ({tenureYears.toFixed(0)}{t('tw.yr')})</h3>
                             <NumberInput label={t('tw.yearlyKm')} value={yearlyKm} onChange={setYearlyKm} min={1000} max={30000} suffix={` ${t('loanUi.km', 'km')}`} />
+                            {/* Running costs the user can change: both fuels (the comparison below uses both), service and insurance. */}
+                            <p className="text-[10px] mt-3 mb-2" style={{ color: c.textSecondary }}>{t('tw.runningCostsHelp')}</p>
+                            <div className="grid grid-cols-2 gap-2">
+                                <NumberInput label={t('tw.petrolPrice')} value={petrolPrice} onChange={setPetrolPrice} min={1} max={500} step={0.5} prefix="₹" />
+                                <NumberInput label={t('tw.electricityRate')} value={electricityRate} onChange={setElectricityRate} min={0} max={100} step={0.5} prefix="₹" />
+                                <NumberInput label={t('tw.petrolMileage')} value={petrolMileage} onChange={setMileageOverride} min={5} max={150} />
+                                <NumberInput label={t('tw.evKmPerUnit')} value={evKmPerUnit} onChange={setEvKmPerUnit} min={5} max={150} />
+                                <NumberInput label={t('tw.servicePerYear')} value={servicePerYear} onChange={setServiceOverride} min={0} max={100000} prefix="₹" />
+                                <NumberInput label={t('tw.insurancePerYear')} value={insurancePerYear} onChange={setInsuranceOverride} min={0} max={200000} prefix="₹" />
+                            </div>
                             <div className="space-y-1.5 mt-3 text-xs">
-                                {[[t('tw.loanEmiTotal'), totalPayment], [t('tw.processingFeeLabel'), processingFee], [`${isEV ? t('tw.chargingCost') : t('tw.fuelCost')} (${tenureYears.toFixed(0)}${t('tw.yr')})`, ownershipCost.fuelCost], [`${t('tw.serviceCost')} (${tenureYears.toFixed(0)}${t('tw.yr')})`, ownershipCost.serviceCost], [`${t('tw.insuranceCost')} (${tenureYears.toFixed(0)}${t('tw.yr')})`, ownershipCost.insuranceCost]].map(([l, v]) => (
+                                {[[t('tw.downPayment'), downPayment], [t('tw.loanEmiTotal'), totalPayment], [t('tw.processingFeeLabel'), processingFee], [`${isEV ? t('tw.chargingCost') : t('tw.fuelCost')} (${tenureYears.toFixed(0)}${t('tw.yr')})`, ownershipCost.fuelCost], [`${t('tw.serviceCost')} (${tenureYears.toFixed(0)}${t('tw.yr')})`, ownershipCost.serviceCost], [`${t('tw.insuranceLaterYears')} (${Math.max(0, tenureYears - 1).toFixed(0)}${t('tw.yr')})`, ownershipCost.insuranceCost]].map(([l, v]) => (
                                     <div key={String(l)} className="flex justify-between"><span style={{ color: c.textSecondary }}>{l}</span><span className="font-medium" style={{ color: c.text }}>{formatINR(Number(v))}</span></div>
                                 ))}
                                 <div className="flex justify-between font-bold text-sm border-t pt-2" style={{ borderColor: c.border, color: c.text }}><span>{t('tw.totalOwnership')}</span><span>{formatINR(ownershipCost.total)}</span></div>
@@ -616,8 +692,8 @@ export default function TwoWheelerLoanCalculator() {
                                 <thead><tr style={{ color: c.textSecondary, borderBottom: `1px solid ${c.border}` }}><th className="py-1.5 text-left font-bold">{t('tw.rate')}</th><th className="py-1.5 text-right font-bold">{t('tw.pdfEmi')}</th><th className="py-1.5 text-right font-bold">{t('tw.totalInt')}</th></tr></thead>
                                 <tbody>
                                     {rateSensitivity.map(r => (
-                                        <tr key={r.rate} className={r.isCurrent ? 'bg-emerald-500/10' : ''} style={{ borderBottom: `1px solid ${c.border}40`, color: c.text }}>
-                                            <td className={`py-1.5 ${r.isCurrent ? 'font-bold text-emerald-500' : ''}`}>{r.rate}%{r.isCurrent ? ' ←' : ''}</td>
+                                        <tr key={r.rate} className={r.isCurrent ? 'bg-violet-500/10' : ''} style={{ borderBottom: `1px solid ${c.border}40`, color: c.text }}>
+                                            <td className={`py-1.5 ${r.isCurrent ? 'font-bold text-violet-600 dark:text-violet-300' : ''}`}>{r.rate}%{r.isCurrent ? ' ←' : ''}</td>
                                             <td className="py-1.5 text-right font-medium">{formatINR(r.emi)}</td>
                                             <td className="py-1.5 text-right">{formatINR(r.interest)}</td>
                                         </tr>
@@ -778,30 +854,29 @@ export default function TwoWheelerLoanCalculator() {
                                         <p className="text-sm font-black" style={{ color: comparison.saving > 0 ? c.success : c.warning }}>{formatINR(Math.abs(comparison.saving))}</p>
                                     </div>
                                 </div>
-                                {comparison.saving > 0 && yearlyKm > 0 && (
-                                    <p className="text-[10px] text-center font-semibold" style={{ color: c.success }}>
-                                        {t('tw.evBreakeven', { years: Math.max(1, Math.round((exShowroom * 0.15) / (comparison.saving / comparison.years))), km: yearlyKm.toLocaleString('en-IN'), defaultValue: '💡 EV break-even in ~{{years}} years at {{km}} km/year' })}
-                                    </p>
-                                )}
                             </div>
                         )}
 
-                        {/* ── FINAL RECOMMENDATION ENGINE ── */}
+                        {/* ── What changes your cost: plain facts from the user's own figures, no advice (owner, G2-39) ── */}
                         <div className="p-4 rounded-2xl bg-gradient-to-br from-violet-500/10 to-indigo-500/10 border border-violet-500/20">
-                            <div className="flex items-center gap-2 mb-3"><Lightbulb className="w-4 h-4 text-violet-500" /><h3 className="text-sm font-bold text-violet-600 dark:text-violet-400">{t('tw.purchaseRec', 'Purchase Recommendation')}</h3></div>
+                            <div className="flex items-center gap-2 mb-3"><Lightbulb className="w-4 h-4 text-violet-500" /><h3 className="text-sm font-bold text-violet-600 dark:text-violet-400">{t('tw.costFactsTitle')}</h3></div>
                             <div className="space-y-2 text-[11px] leading-relaxed" style={{ color: c.textSecondary }}>
-                                {/* EV vs Petrol recommendation */}
-                                {comparison.saving > 5000 ? (
-                                    <p>⚡ <strong className="text-emerald-500">{t('tw.goElectric', 'Go Electric')}</strong> — {t('tw.goElectricDesc', { saving: formatINR(comparison.saving), years: comparison.years.toFixed(0), defaultValue: 'Saves {{saving}} over {{years}} years in running costs.' })} {isEvSubsidyEligible ? t('tw.goElectricSubsidy', { subsidy: formatINR(centralSubsidy), defaultValue: 'PM E-DRIVE subsidy of {{subsidy}} makes it even better.' }) : ''}</p>
-                                ) : comparison.saving < -5000 ? (
-                                    <p>⛽ <strong className="text-blue-500">{t('tw.petrolBetter', 'Petrol is better value')}</strong> — {t('tw.petrolBetterDesc', { diff: formatINR(Math.abs(comparison.saving)), defaultValue: "Running cost difference of just {{diff}} doesn't justify the EV premium for your usage." })}</p>
-                                ) : (
-                                    <p>⚖️ <strong className="text-amber-500">{t('tw.comparable', 'Both are comparable')}</strong> — {t('tw.comparableDesc', 'Running costs are similar. Choose based on preference, charging access, and resale value.')}</p>
+                                {/* Running cost, petrol vs electric, over the tenure at the user's km (the table above) */}
+                                <p>{comparison.saving > 0
+                                    ? t('tw.factEvSaves', { saving: formatINR(comparison.saving), years: comparison.years.toFixed(0), km: yearlyKm.toLocaleString('en-IN') })
+                                    : comparison.saving < 0
+                                        ? t('tw.factPetrolSaves', { saving: formatINR(-comparison.saving), years: comparison.years.toFixed(0), km: yearlyKm.toLocaleString('en-IN') })
+                                        : t('tw.factSameCost', { km: yearlyKm.toLocaleString('en-IN') })}</p>
+                                {/* Interest on this loan less the interest with 20% down (the Down Payment Optimizer's 20% row) */}
+                                {downPaymentPct < 20 && (() => {
+                                    const la20 = Math.max(0, effectivePrice - Math.round(effectivePrice * 0.2));
+                                    const int20 = la20 > 0 && rate > 0 ? calculateReducingEMI(la20, rate, tenureMonths).totalInterest : 0;
+                                    return <p>{t('tw.factDp20', { saved: formatINR(Math.max(0, Math.round(totalInterest - int20))) })}</p>;
+                                })()}
+                                {/* Interest on this loan less the interest on the same loan over 36 months */}
+                                {tenureMonths > 36 && loanAmount > 0 && rate > 0 && (
+                                    <p>{t('tw.factTenure36', { saved: formatINR(Math.max(0, Math.round(totalInterest - calculateReducingEMI(loanAmount, rate, 36).totalInterest))) })}</p>
                                 )}
-                                {/* Down payment advice */}
-                                {downPaymentPct < 20 && <p>💰 <strong>{t('tw.incDp', 'Increase down payment to 20%')}</strong> — {t('tw.incDpDesc', { saved: formatINR(Math.round(totalInterest * 0.15)), defaultValue: 'Saves {{saved}} in interest and improves approval odds.' })}</p>}
-                                {/* Tenure advice */}
-                                {tenureMonths > 48 && <p>⏰ <strong>{t('tw.shorterTenure', 'Consider shorter tenure (36 months)')}</strong> — {t('tw.shorterTenureDesc', "You'll pay significantly less interest. A vehicle depreciates faster than your loan reduces.")}</p>}
                             </div>
                         </div>
 
@@ -891,7 +966,7 @@ export default function TwoWheelerLoanCalculator() {
                         {isAlreadySaved ? (
                             <div className="flex gap-2">
                                 <div className="flex-1 py-3 rounded-2xl text-sm font-bold flex items-center justify-center gap-2 bg-emerald-500/10 text-emerald-500 border border-emerald-500/20"><Check size={16} /> {t('common.saved')}</div>
-                                <button onClick={handleRemove} className="px-4 py-3 rounded-2xl text-sm font-bold flex items-center justify-center gap-2 bg-red-500/10 text-red-500 border border-red-500/20"><Trash2 size={16} /></button>
+                                <button onClick={handleRemove} aria-label={t('saved.remove')} className="px-4 py-3 rounded-2xl text-sm font-bold flex items-center justify-center gap-2 bg-red-500/10 text-red-500 border border-red-500/20"><Trash2 size={16} /></button>
                             </div>
                         ) : (
                             <motion.button whileTap={{ scale: 0.97 }} onClick={handleSave} className="w-full py-3.5 rounded-2xl font-bold text-sm flex items-center justify-center gap-2 bg-gradient-to-r from-violet-600 to-indigo-600 text-white shadow-lg shadow-violet-500/20"><Save size={18} /> {t('tw.saveCalc')}</motion.button>
@@ -906,14 +981,20 @@ export default function TwoWheelerLoanCalculator() {
 
                         {/* Save to My Loans */}
                         <div className="p-4 rounded-2xl border shadow-sm" style={{ backgroundColor: c.card, borderColor: c.border }}>
-                            {loanSaved ? (
+                            {savedLoanId ? (
                                 <div className="flex items-center gap-2">
                                     <Check className="w-4 h-4 text-emerald-500" />
                                     <span className="text-sm font-bold text-emerald-500">{t('tw.savedToMyLoans')}</span>
-                                    <button onClick={() => navigate('/my-loans')} className="ml-auto text-xs font-bold text-violet-500">{t('tw.viewInMyLoans')}</button>
+                                    <button onClick={() => navigate(myLoansRoute(savedLoanId))} className="ml-auto text-xs font-bold text-violet-500">{t('tw.viewInMyLoans')}</button>
                                 </div>
-                            ) : (
+                            ) : loanProfile ? (
                                 <button onClick={() => setShowNameDialog(true)} className="w-full flex items-center justify-center gap-2 py-2.5 rounded-xl bg-emerald-500/10 text-emerald-500 font-bold text-sm border border-emerald-500/20"><Save size={16} /> {t('tw.saveToMyLoans')}</button>
+                            ) : (
+                                // No start date: My Loans would have to invent one, so the button asks for it instead.
+                                <div className="space-y-2">
+                                    <p className="text-[11px] leading-snug" style={{ color: c.textSecondary }}>{t('tracker.saveNeedsDate')}</p>
+                                    <button type="button" onClick={() => scrollToId('tracker-card', 'center')} className="w-full min-h-[48px] py-2.5 rounded-xl font-bold text-sm border" style={{ borderColor: c.border, color: c.text }}>{t('tracker.enterStartDate')}</button>
+                                </div>
                             )}
                         </div>
 
@@ -921,7 +1002,7 @@ export default function TwoWheelerLoanCalculator() {
                             open={showNameDialog}
                             onClose={() => setShowNameDialog(false)}
                             onConfirm={(name) => handleSaveToMyLoans(name)}
-                            defaultName={`${isEV ? t('tw.ev') + ' ' : ''}${segment.label} — ${formatINR(loanAmount)}`}
+                            defaultName={`${isEV ? t('tw.ev') + ' ' : ''}${t(`tw.seg_${segment.id}`, segment.label)} ${formatINR(loanAmount)}`}
                         />
                     </motion.div>
                 )}

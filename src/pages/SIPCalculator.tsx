@@ -34,8 +34,8 @@ import { lightColors } from '../theme/colors';
 import ShareableCard from '../components/ShareableCard';
 import WhatIfSimulator from '../components/WhatIfSimulator';
 import { nativeShare } from '../utils/nativeShare';
-import { triggerCalcNotification } from '../services/calcNotifications';
 import { todayStr } from '../utils/dateUtils';
+import { useSavedPrefill, savedNumber } from '../hooks/useSavedPrefill';
 
 ChartJS.register(
     ArcElement,
@@ -85,23 +85,38 @@ export default function SIPCalculator() {
     const [goalYears, setGoalYears] = useState(5);
     const [goalRate, setGoalRate] = useState(12);
 
+    // Inflation for the "in today's money" card (Basic and Step-Up), the user's own figure; the same
+    // starting value as Lumpsum and Compound Interest.
+    const [inflation, setInflation] = useState(5);
+
     // Live Status
     const [sipStartDate, setSipStartDate] = useState('');
 
+    // Goal SIP: the monthly SIP the goal needs (worked out below); it is the SIP the tracker counts.
+    const goalMonthlyNeeded = useMemo(() => {
+        const r = goalRate / 12 / 100;
+        const n = goalYears * 12;
+        return Math.round(goalTarget / (((Math.pow(1 + r, n) - 1) / r) * (1 + r)));
+    }, [goalTarget, goalYears, goalRate]);
+
+    // The SIP on screen, for the tracker card, the full tracker and the tracker saved to My Loans.
+    const trackerSip = activeTab === 'basic' ? { monthlySip: monthly, annualReturn: rate, stepUpPct: 0 }
+        : activeTab === 'stepup' ? { monthlySip: suInitial, annualReturn: suRate, stepUpPct: suStepUp }
+        : { monthlySip: goalMonthlyNeeded, annualReturn: goalRate, stepUpPct: 0 };
+
     const sipStatus = useMemo(() => {
         if (!sipStartDate) return null;
-        const monthlySip = activeTab === 'basic' ? monthly : activeTab === 'stepup' ? suInitial : 0;
-        const annualReturn = activeTab === 'basic' ? rate : activeTab === 'stepup' ? suRate : goalRate;
         return calculateSipStatus({
-            monthlySip,
-            annualReturn,
+            monthlySip: trackerSip.monthlySip,
+            annualReturn: trackerSip.annualReturn,
+            stepUpPct: trackerSip.stepUpPct || undefined,
             startDate: sipStartDate,
             targetAmount: activeTab === 'goal' ? goalTarget : undefined,
         });
-    }, [sipStartDate, activeTab, monthly, rate, suInitial, suRate, goalRate, goalTarget]);
+    }, [sipStartDate, activeTab, trackerSip.monthlySip, trackerSip.annualReturn, trackerSip.stepUpPct, goalTarget]);
 
     // Reset saved state when switching tabs or changing inputs
-    useEffect(() => { setIsSaved(false); }, [activeTab, monthly, rate, years, suInitial, suStepUp, suRate, suYears, goalTarget, goalYears, goalRate]);
+    useEffect(() => { setIsSaved(false); }, [activeTab, monthly, rate, years, suInitial, suStepUp, suRate, suYears, goalTarget, goalYears, goalRate, inflation]);
 
     // ---- Basic SIP calculation ----
     const basicResult = useMemo(() => calculateSIP(monthly, rate, years), [monthly, rate, years]);
@@ -198,39 +213,70 @@ export default function SIPCalculator() {
         ]
     } : null;
 
+    // Every input of the current mode, with the mode itself: what history and Save store, and what
+    // reopening a saved item (?saved=<id>) puts back. Keys stay as older saves wrote them.
+    const savedInputs = useMemo<Record<string, unknown>>(() => (
+        activeTab === 'basic' ? { mode: 'basic', monthly, rate, years, inflation }
+            : activeTab === 'stepup' ? { mode: 'stepup', initial: suInitial, stepUp: suStepUp, rate: suRate, years: suYears, inflation }
+            : { mode: 'goal', target: goalTarget, years: goalYears, rate: goalRate }
+    ), [activeTab, monthly, rate, years, inflation, suInitial, suStepUp, suRate, suYears, goalTarget, goalYears, goalRate]);
+
+    // How the Saved and History screens name each stored figure: the label it has on this screen.
+    const savedLabels = useMemo((): Record<string, string> => (
+        activeTab === 'basic' ? { primary: 'sip.expectedFutureValue', monthly: 'sip.monthlyInvestment', rate: 'sip.expectedReturn', years: 'sip.timePeriod', inflation: 'sip.inflationRate', invested: 'sip.invested', returns: 'sip.returns' }
+            : activeTab === 'stepup' ? { primary: 'sip.expectedFutureValue', initial: 'sip.initialMonthlySip', stepUp: 'sip.annualStepUp', rate: 'sip.expectedReturn', years: 'sip.timePeriod', inflation: 'sip.inflationRate', invested: 'sip.invested', returns: 'sip.returns' }
+            : { primary: 'sip.monthlySipRequired', target: 'sip.targetAmount', years: 'sip.inHowManyYears', rate: 'sip.expectedReturn', invested: 'sip.totalInvestment', returns: 'sip.returns' }
+    ), [activeTab]);
+
+    useSavedPrefill('sip', (v) => {
+        // Saves from before 29 Nov 2026 carry no mode: their keys tell which mode they came from.
+        const m: SIPTab = v.mode === 'basic' || v.mode === 'stepup' || v.mode === 'goal' ? v.mode
+            : v.target !== undefined ? 'goal' : v.initial !== undefined || v.stepUp !== undefined ? 'stepup' : 'basic';
+        setActiveTab(m);
+        setIsSaved(false);
+        if (m === 'basic') {
+            setMonthly(savedNumber(v.monthly, monthly)); setRate(savedNumber(v.rate, rate)); setYears(savedNumber(v.years, years));
+        } else if (m === 'stepup') {
+            setSuInitial(savedNumber(v.initial ?? v.monthly, suInitial)); setSuStepUp(savedNumber(v.stepUp, suStepUp));
+            setSuRate(savedNumber(v.rate, suRate)); setSuYears(savedNumber(v.years, suYears));
+        } else {
+            setGoalTarget(savedNumber(v.target, goalTarget)); setGoalYears(savedNumber(v.years, goalYears)); setGoalRate(savedNumber(v.rate, goalRate));
+        }
+        if (typeof v.inflation === 'number') setInflation(v.inflation);
+    });
+
+    const savedResults = { primary: displayValues.primary, invested: displayValues.invested, returns: displayValues.returns };
+
     // History Tracking
     useEffect(() => {
         const timer = setTimeout(() => {
             addHistory({
                 id: `SIP-${Date.now()}`,
+                calculatorId: 'sip',
                 calculatorType: 'SIP Calculator',
-                inputValues: activeTab === 'basic' ? { monthly, rate, years } : activeTab === 'stepup' ? { initial: suInitial, stepUp: suStepUp, rate: suRate, years: suYears } : { target: goalTarget, years: goalYears, rate: goalRate },
-                resultValues: { primary: displayValues.primary, invested: displayValues.invested, returns: displayValues.returns, label: displayValues.label },
+                labels: savedLabels,
+                inputValues: savedInputs,
+                resultValues: savedResults,
                 timestamp: Date.now()
             });
         }, 1000);
         return () => clearTimeout(timer);
-    }, [displayValues.primary]);
+    }, [savedInputs, displayValues.primary]);
 
+    // Saving a plan only stores it: nothing is due on the day it is saved, so no reminder is set here.
     const handleSave = () => {
         const calcId = `SIP-Save-${Date.now()}`;
         addSaved({
             id: calcId,
+            calculatorId: 'sip',
             calculatorType: 'SIP Calculator',
-            inputValues: activeTab === 'basic' ? { monthly, rate, years } : activeTab === 'stepup' ? { initial: suInitial, stepUp: suStepUp, rate: suRate, years: suYears } : { target: goalTarget, years: goalYears, rate: goalRate },
-            resultValues: { primary: displayValues.primary, invested: displayValues.invested, returns: displayValues.returns, label: displayValues.label },
+            labels: savedLabels,
+            inputValues: savedInputs,
+            resultValues: savedResults,
             timestamp: Date.now()
         });
         setIsSaved(true);
         setLastSavedId(calcId);
-        triggerCalcNotification({
-            type: 'sip_due',
-            metadata: {
-                fundName: t('sip.sipInvestment'),
-                amount: displayValues.primary,
-                isTomorrow: false
-            }
-        });
     };
 
     const handleRemove = () => {
@@ -241,28 +287,35 @@ export default function SIPCalculator() {
         }
     };
 
-    const isAlreadySaved = useMemo(() => {
-        const inputs = activeTab === 'basic' ? { monthly, rate, years } : activeTab === 'stepup' ? { initial: suInitial, stepUp: suStepUp, rate: suRate, years: suYears } : { target: goalTarget, years: goalYears, rate: goalRate };
-        return savedCalculations.some(s => s.calculatorType === 'SIP Calculator' && JSON.stringify(s.inputValues) === JSON.stringify(inputs));
-    }, [savedCalculations, activeTab, monthly, rate, years, suInitial, suStepUp, suRate, suYears, goalTarget, goalYears, goalRate]);
+    const isAlreadySaved = useMemo(() => savedCalculations.some(s =>
+        (s.calculatorId === 'sip' || s.calculatorType === 'SIP Calculator') && JSON.stringify(s.inputValues) === JSON.stringify(savedInputs),
+    ), [savedCalculations, savedInputs]);
+
+    // The inputs of the mode on screen, as the PDF and Excel list them (English: jsPDF has no Indian scripts).
+    const exportInputs = activeTab === 'goal' ? [
+        { label: 'Target Amount', value: `INR ${goalTarget.toLocaleString('en-IN')}` },
+        { label: 'Investment Period', value: `${goalYears} Years` },
+        { label: 'Expected Return (p.a.)', value: `${goalRate}% p.a.` },
+    ] : activeTab === 'stepup' ? [
+        { label: 'Initial Monthly SIP', value: `INR ${suInitial.toLocaleString('en-IN')}` },
+        { label: 'Annual Step-up', value: `${suStepUp}% a year` },
+        { label: 'Expected Return Rate', value: `${suRate}% p.a.` },
+        { label: 'Investment Period', value: `${suYears} Years` },
+    ] : [
+        { label: 'Monthly SIP Amount', value: `INR ${monthly.toLocaleString('en-IN')}` },
+        { label: 'Expected Return Rate', value: `${rate}% p.a.` },
+        { label: 'Investment Period', value: `${years} Years` },
+    ];
+    const exportTabLabel = activeTab === 'basic' ? 'Basic SIP' : activeTab === 'stepup' ? 'Step-Up SIP' : 'Goal SIP';
 
     // PDF: English labels — jsPDF Helvetica doesn't support Indian scripts
     const handleDownloadPDF = async () => {
         const dt = new Date();
         const tag = `${String(dt.getDate()).padStart(2,'0')}${String(dt.getMonth()+1).padStart(2,'0')}${dt.getFullYear()}`;
-        const tabLabel = activeTab === 'basic' ? 'Basic SIP' : activeTab === 'stepup' ? 'Step-Up SIP' : 'Goal SIP';
         const config: ExportConfig = {
             title: 'SIP Calculator Report',
-            subtitle: tabLabel,
-            inputs: activeTab === 'goal' ? [
-                { label: 'Target Amount', value: `INR ${goalTarget.toLocaleString('en-IN')}` },
-                { label: 'Investment Period', value: `${goalYears} Years` },
-                { label: 'Expected Return (p.a.)', value: `${goalRate}% p.a.` },
-            ] : [
-                { label: 'Monthly SIP Amount', value: `INR ${monthly.toLocaleString('en-IN')}` },
-                { label: 'Expected Return Rate', value: `${rate}% p.a.` },
-                { label: 'Investment Period', value: `${years} Years` },
-            ],
+            subtitle: exportTabLabel,
+            inputs: exportInputs,
             results: activeTab === 'goal' ? [
                 { label: 'Monthly SIP Required', value: `INR ${Math.round(goalResult.monthlyNeeded).toLocaleString('en-IN')}` },
                 { label: 'Total to be Invested', value: `INR ${Math.round(goalResult.totalInvested).toLocaleString('en-IN')}` },
@@ -290,7 +343,7 @@ export default function SIPCalculator() {
             ]),
             additionalTables: [
                 ...(sipStatus ? [{
-                    title: `Live Status ${new Date().toLocaleDateString('en-IN')})`,
+                    title: `Live Status (as of ${new Date().toLocaleDateString('en-IN')}, estimated at ${trackerSip.annualReturn}% a year)`,
                     columns: ['Metric', 'Value'],
                     rows: [
                         ['SIP Running For', `${sipStatus.sipRunningYears}y ${sipStatus.sipRunningMonths}m`],
@@ -314,15 +367,8 @@ export default function SIPCalculator() {
         const tag = `${String(dt.getDate()).padStart(2,'0')}${String(dt.getMonth()+1).padStart(2,'0')}${dt.getFullYear()}`;
         const config: ExportConfig = {
             title: 'SIP Calculator Report',
-            inputs: activeTab === 'goal' ? [
-                { label: 'Target Amount', value: `INR ${goalTarget.toLocaleString('en-IN')}` },
-                { label: 'Investment Period', value: `${goalYears} Years` },
-                { label: 'Expected Return (p.a.)', value: `${goalRate}% p.a.` },
-            ] : [
-                { label: 'Monthly SIP Amount', value: `INR ${monthly.toLocaleString('en-IN')}` },
-                { label: 'Expected Return Rate', value: `${rate}% p.a.` },
-                { label: 'Investment Period', value: `${years} Years` },
-            ],
+            // The Excel summary has no subtitle line: the SIP type is its first row.
+            inputs: [{ label: 'SIP Type', value: exportTabLabel }, ...exportInputs],
             results: activeTab === 'goal' ? [
                 { label: 'Monthly SIP Required', value: `INR ${Math.round(goalResult.monthlyNeeded).toLocaleString('en-IN')}` },
                 { label: 'Total to be Invested', value: `INR ${Math.round(goalResult.totalInvested).toLocaleString('en-IN')}` },
@@ -342,7 +388,7 @@ export default function SIPCalculator() {
             ]),
             additionalTables: [
                 ...(sipStatus ? [{
-                    title: `Live Status ${new Date().toLocaleDateString('en-IN')})`,
+                    title: `Live Status (as of ${new Date().toLocaleDateString('en-IN')}, estimated at ${trackerSip.annualReturn}% a year)`,
                     columns: ['Metric', 'Value'],
                     rows: [
                         ['SIP Running For', `${sipStatus.sipRunningYears}y ${sipStatus.sipRunningMonths}m`],
@@ -365,7 +411,7 @@ export default function SIPCalculator() {
             <div className="sticky top-0 z-10 bg-background  px-4 pt-14 pb-3 border-b border-border">
                 <div className="flex items-center justify-between">
                     <div className="flex items-center gap-3">
-                        <button onClick={() => navigate(-1)} className="p-2 rounded-xl bg-card border border-border">
+                        <button onClick={() => navigate(-1)} aria-label={t('common.back')} className="p-2 rounded-xl bg-card border border-border">
                             <ArrowLeft size={18} className="text-muted-foreground" />
                         </button>
                         <div>
@@ -373,7 +419,7 @@ export default function SIPCalculator() {
                             <p className="text-muted-foreground text-xs">{t('sip.mutualFundWealthPlanner')}</p>
                         </div>
                     </div>
-                    <button onClick={() => setShowInfo(true)} className="p-2 rounded-xl bg-card border border-border">
+                    <button onClick={() => setShowInfo(true)} aria-label={t('calcInfo.aboutTitle')} className="p-2 rounded-xl bg-card border border-border">
                         <Info size={16} className="text-muted-foreground" />
                     </button>
                 </div>
@@ -432,9 +478,11 @@ export default function SIPCalculator() {
                         dateLabel={t('sip.sipStartDate')}
                         figures={sipStatus ? [
                             { label: t('sip.totalInvested'), value: formatINR(sipStatus.totalInvested) },
-                            { label: t('tracker.valueToday', "Today's value"), value: formatINR(sipStatus.currentValue), tone: 'good' },
-                            { label: t('sip.returns'), value: formatINR(sipStatus.wealthGained), tone: 'good' },
+                            { label: t('sip.valueTodayAt', { rate: trackerSip.annualReturn }), value: formatINR(sipStatus.currentValue) },
+                            { label: t('sip.returns'), value: formatINR(sipStatus.wealthGained), tone: sipStatus.wealthGained >= 0 ? 'good' : 'default' },
                         ] : undefined}
+                        // The value is what the instalments would be worth at the return typed above, not the fund's real value.
+                        extra={sipStatus ? <p className="text-[11px] text-muted-foreground leading-snug break-words">{t('sip.valueTodayNote')}</p> : undefined}
                         detailsId="tracker-full"
                     />
                 </div>
@@ -494,7 +542,7 @@ export default function SIPCalculator() {
                             <div className="flex-1 py-3 rounded-2xl text-sm font-bold flex items-center justify-center gap-2 bg-emerald-500/10 text-emerald-500 border border-emerald-500/20">
                                 <Check size={16} /> {t('common.saved')}
                             </div>
-                            <button onClick={handleRemove}
+                            <button onClick={handleRemove} aria-label={t('saved.remove')}
                                 className="px-4 py-3 rounded-2xl text-sm font-bold flex items-center justify-center gap-2 bg-red-500/10 text-red-500 border border-red-500/20 transition-all active:scale-95">
                                 <Trash2 size={16} />
                             </button>
@@ -591,7 +639,11 @@ export default function SIPCalculator() {
                         <Download size={16} /> {t('sip.excel')}
                     </button>
                     <button onClick={async () => {
-                        const text = `📈 ${t('sip.mySipInvestmentPlan')}\n\n💰 ${t('sip.monthly')}: ${formatINR(displayValues.invested / (activeTab === 'basic' ? years * 12 : activeTab === 'stepup' ? suYears * 12 : goalYears * 12))}\n📅 ${t('sip.duration')}: ${activeTab === 'basic' ? years : activeTab === 'stepup' ? suYears : goalYears} ${t('sip.years')}\n\n✅ ${t('sip.futureValue')}: ${formatINR(displayValues.primary)}\n💵 ${t('sip.invested')}: ${formatINR(displayValues.invested)}\n📊 ${t('sip.returns')}: ${formatINR(displayValues.returns)}\n\n${t('sip.calculatedWithFinCalix')}`;
+                        // Goal SIP: the target is the end value and the monthly SIP is what it needs; the other
+                        // modes end with the future value. Step-Up names its first monthly amount.
+                        const text = activeTab === 'goal'
+                            ? `📈 ${t('sip.mySipGoalPlan')}\n\n🎯 ${t('sip.targetAmount')}: ${formatINR(goalTarget)}\n💰 ${t('sip.monthlySipRequired')}: ${formatINR(goalResult.monthlyNeeded)}\n📅 ${t('sip.duration')}: ${goalYears} ${t('sip.years')}\n\n💵 ${t('sip.invested')}: ${formatINR(displayValues.invested)}\n📊 ${t('sip.returns')}: ${formatINR(displayValues.returns)}\n\n${t('sip.calculatedWithFinCalix')}`
+                            : `📈 ${t('sip.mySipInvestmentPlan')}\n\n💰 ${activeTab === 'stepup' ? t('sip.initialMonthlySip') : t('sip.monthly')}: ${formatINR(activeTab === 'stepup' ? suInitial : monthly)}\n📅 ${t('sip.duration')}: ${activeTab === 'basic' ? years : suYears} ${t('sip.years')}\n\n✅ ${t('sip.futureValue')}: ${formatINR(displayValues.primary)}\n💵 ${t('sip.invested')}: ${formatINR(displayValues.invested)}\n📊 ${t('sip.returns')}: ${formatINR(displayValues.returns)}\n\n${t('sip.calculatedWithFinCalix')}`;
                         await nativeShare(t('sip.sipPlanFinCalix'), text);
                     }} className="flex flex-col items-center gap-1.5 py-3 rounded-2xl bg-gradient-to-br from-blue-500 to-indigo-600 text-white text-[10px] font-bold">
                         <Share2 size={16} /> {t('sip.share')}
@@ -603,10 +655,18 @@ export default function SIPCalculator() {
                     <div className="p-4 rounded-2xl bg-amber-500/5 border border-amber-500/20 mb-5">
                         <div className="flex items-start gap-3">
                             <TrendingUp size={18} className="text-amber-400 flex-shrink-0 mt-0.5" />
-                            <div>
-                                <h3 className="text-foreground font-bold text-xs">{t('sip.inflationAdjustedValue')}</h3>
-                                <p className="text-muted-foreground text-[11px] mt-1">{t('sip.assumingInflation', { amount: formatINR(displayValues.primary) })}</p>
-                                <p className="text-amber-400 font-bold text-sm mt-1">{formatINR(Math.round(displayValues.primary / Math.pow(1.06, activeTab === 'basic' ? years : suYears)))} {t('sip.inTodaysMoney')}</p>
+                            <div className="min-w-0 flex-1">
+                                <div className="flex flex-wrap items-center justify-between gap-2">
+                                    <h3 className="text-foreground font-bold text-xs">{t('sip.inflationAdjustedValue')}</h3>
+                                    <label className="flex items-center gap-1.5 bg-card border border-border px-2 py-1 rounded-lg">
+                                        <span className="text-[10px] text-muted-foreground font-bold">{t('sip.inflationRate')}</span>
+                                        <input type="number" inputMode="decimal" min={0} max={20} step={0.1} aria-label={t('sip.inflationRate')}
+                                            className="w-10 bg-transparent text-xs font-bold text-foreground outline-none p-0 text-center"
+                                            value={inflation} onChange={e => setInflation(Math.max(0, Math.min(20, Number(e.target.value) || 0)))} />
+                                    </label>
+                                </div>
+                                <p className="text-muted-foreground text-[11px] mt-1 break-words">{t('sip.assumingInflation', { inflation, amount: formatINR(displayValues.primary), years: activeTab === 'basic' ? years : suYears })}</p>
+                                <p className="text-amber-700 dark:text-amber-400 font-bold text-sm mt-1">{formatINR(Math.round(displayValues.primary / Math.pow(1 + inflation / 100, activeTab === 'basic' ? years : suYears)))} {t('sip.inTodaysMoney')}</p>
                             </div>
                         </div>
                     </div>
@@ -615,13 +675,17 @@ export default function SIPCalculator() {
                 {/* Shareable Card */}
                 <ShareableCard
                     title={activeTab === 'goal' ? t('sip.mySipGoalPlan') : t('sip.mySipInvestment')}
-                    highlight={formatINR(displayValues.primary)}
-                    subtitle={`${activeTab === 'basic' ? years : activeTab === 'stepup' ? suYears : goalYears} ${t('sip.yearSipPlan')}`}
+                    // Goal SIP: the card leads with the target; the monthly SIP it needs is the subtitle.
+                    highlight={formatINR(activeTab === 'goal' ? goalTarget : displayValues.primary)}
+                    subtitle={activeTab === 'goal'
+                        ? t('sip.goalShareSubtitle', { amount: formatINR(goalResult.monthlyNeeded), years: goalYears })
+                        : `${activeTab === 'basic' ? years : suYears} ${t('sip.yearSipPlan')}`}
                     details={[
                         { label: t('sip.totalInvested'), value: formatINR(displayValues.invested) },
                         { label: t('sip.returns'), value: formatINR(displayValues.returns) },
                         { label: t('sip.type'), value: activeTab === 'basic' ? t('sip.basicSip') : activeTab === 'stepup' ? t('sip.stepUpSip') : t('sip.goalSip') },
-                        { label: t('sip.multiplier'), value: `${(displayValues.primary / displayValues.invested).toFixed(2)}x` },
+                        // How many times the money put in the end value is (the target in Goal SIP).
+                        { label: t('sip.multiplier'), value: displayValues.invested > 0 ? `${((activeTab === 'goal' ? goalTarget : displayValues.primary) / displayValues.invested).toFixed(2)}x` : '–' },
                     ]}
                     gradient="from-blue-600 via-indigo-500 to-purple-600"
                 />
@@ -630,6 +694,7 @@ export default function SIPCalculator() {
                     isOpen={showInfo}
                     onClose={() => setShowInfo(false)}
                     calculatorTitle={t('sip.sipCalculator')}
+                    infoKey="calcInfo.sipDesc"
                 />
                 {/* The start date is entered once, in the card under the duration; this is the full view. */}
                 <TrackerFullSection active={!!sipStatus} kind="investment">
@@ -637,14 +702,16 @@ export default function SIPCalculator() {
                     <div className="mb-5">
                         <LiveStatusCard
                             calculatorType="SIP"
-                            profileData={{ monthlySip: monthly, annualReturn: rate, startDate: sipStartDate, targetAmount: activeTab === 'goal' ? goalTarget : undefined }}
+                            // The SIP on screen (the goal's monthly SIP in Goal SIP; the step-up in Step-Up SIP).
+                            profileData={{ monthlySip: trackerSip.monthlySip, annualReturn: trackerSip.annualReturn, ...(trackerSip.stepUpPct ? { stepUpPct: trackerSip.stepUpPct } : {}), startDate: sipStartDate, targetAmount: activeTab === 'goal' ? goalTarget : undefined }}
                             title={t('sip.liveInvestmentStatus')}
                             subtitle={`${activeTab === 'basic' ? t('sip.basicSip') : activeTab === 'stepup' ? t('sip.stepUpSip') : t('sip.goalSip')}`}
                             startDate={sipStartDate}
+                            // Invested blue, returns green (the chart pair); today's value in the text colour.
                             metrics={[
-                                { label: t('sip.totalInvested'), value: formatINR(sipStatus.totalInvested), color: 'green' },
-                                { label: t('sip.futureValue'), value: formatINR(sipStatus.currentValue), color: 'blue' },
-                                { label: t('sip.returns'), value: formatINR(sipStatus.wealthGained), subValue: `${sipStatus.returnPercent.toFixed(1)}% ${t('sip.return')}`, color: 'green' },
+                                { label: t('sip.totalInvested'), value: formatINR(sipStatus.totalInvested), color: 'blue' },
+                                { label: t('sip.valueTodayAt', { rate: trackerSip.annualReturn }), value: formatINR(sipStatus.currentValue) },
+                                { label: t('sip.returns'), value: formatINR(sipStatus.wealthGained), subValue: `${sipStatus.returnPercent.toFixed(1)}% ${t('sip.return')}`, color: sipStatus.wealthGained >= 0 ? 'green' : 'red' },
                             ]}
                             progressPercent={sipStatus.progressToGoal}
                             progressLabel={activeTab === 'goal' && sipStatus.progressToGoal > 0 ? `${sipStatus.progressToGoal.toFixed(1)}% ${t('sip.towardsGoalOf')} ${formatINR(goalTarget)}` : undefined}

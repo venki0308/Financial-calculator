@@ -68,19 +68,32 @@ export default function LiveLoanStatus({ profile, loanCategory = 'home_loan', tr
     // Year-wise snapshot (next 5 years from today's position), read from the same schedule as the
     // figures above, so it is right for reducing-balance and flat-rate loans alike. Kept above the
     // early returns so the hook order never changes when the date changes.
+    // Each row is the next 12 EMIs, so it is named by the months it covers ("Dec 2026 to Nov 2027"), not by
+    // a calendar year (which read as "what is left to pay in 2026").
     const yearlySnapshot = useMemo(() => {
-        const rows: { year: number; opening: number; principalPaid: number; interestPaid: number; closing: number }[] = [];
+        const rows: { key: number; span: string; opening: number; principalPaid: number; interestPaid: number; closing: number }[] = [];
         if (status.loanNotStarted || status.loanFullyPaid) return rows;
-        const currentYear = new Date().getFullYear();
+        const start = parseLocalDate(profile.disbursementDate);
+        const emiMonth = (k: number) => formatDateUI(new Date(start.getFullYear(), start.getMonth() + k, 1), { month: 'short', year: 'numeric' });
         for (let yr = 0; yr < Math.min(5, Math.ceil(status.emisRemaining / 12)); yr++) {
             const from = status.emisPaid + yr * 12;
             const to = Math.min(profile.tenureMonths, from + 12);
             const a = positionAfterEmis(profile, from);
             const b = positionAfterEmis(profile, to);
-            rows.push({ year: currentYear + yr, opening: a.outstanding, principalPaid: b.principalPaid - a.principalPaid, interestPaid: b.interestPaid - a.interestPaid, closing: b.outstanding });
+            // EMI number k (1-based) falls in the k-th month after the start.
+            const span = t('liveStatus.monthSpan', { from: emiMonth(from + 1), to: emiMonth(to) });
+            rows.push({ key: yr, span, opening: a.outstanding, principalPaid: b.principalPaid - a.principalPaid, interestPaid: b.interestPaid - a.interestPaid, closing: b.outstanding });
         }
         return rows;
-    }, [status, profile]);
+    }, [status, profile, t]);
+    // What is still to pay, by the same schedule (the last EMI is smaller than the rounded-up EMI, so
+    // "EMIs left × EMI" would overstate it).
+    const remaining = useMemo(() => {
+        const full = positionAfterEmis(profile, profile.tenureMonths);
+        const now = positionAfterEmis(profile, status.emisPaid);
+        const interest = Math.max(0, full.interestPaid - now.interestPaid);
+        return { interest, total: status.principalOutstanding + interest };
+    }, [profile, status.emisPaid, status.principalOutstanding]);
 
     // Loan not started
     if (status.loanNotStarted) {
@@ -206,15 +219,15 @@ export default function LiveLoanStatus({ profile, loanCategory = 'home_loan', tr
                     </div>
                     <div className="flex justify-between items-center gap-3 py-1">
                         <span className="text-sm" style={{ color: c.textSecondary }}>{t('liveStatus.remainingEmisCount', { count: status.emisRemaining })}</span>
-                        <span className="text-sm font-medium" style={{ color: c.text }}>{formatINR(status.emisRemaining * profile.emiAmount)}</span>
+                        <span className="text-sm font-medium" style={{ color: c.text }}>{formatINR(remaining.total)}</span>
                     </div>
                     <div className="flex justify-between items-center gap-3 py-1">
                         <span className="text-sm" style={{ color: c.textSecondary }}>{t('liveStatus.remainingInterest')}</span>
-                        <span className="text-sm font-medium text-amber-500">{formatINR((status.emisRemaining * profile.emiAmount) - status.principalOutstanding)}</span>
+                        <span className="text-sm font-medium text-amber-500">{formatINR(remaining.interest)}</span>
                     </div>
                     <div className="border-t pt-2 flex justify-between items-center" style={{ borderColor: c.border }}>
                         <span className="text-sm font-bold" style={{ color: c.text }}>{t('liveStatus.totalStillToPay')}</span>
-                        <span className="text-sm font-bold text-red-500">{formatINR(status.emisRemaining * profile.emiAmount)}</span>
+                        <span className="text-sm font-bold text-red-500">{formatINR(remaining.total)}</span>
                     </div>
                 </div>
             </div>
@@ -281,18 +294,19 @@ export default function LiveLoanStatus({ profile, loanCategory = 'home_loan', tr
             </div>
 
             {/* 6. FORECLOSURE / CLOSE TODAY */}
-            <div className="rounded-2xl border-2 border-emerald-500 shadow-sm overflow-hidden" style={{ backgroundColor: c.card }}>
-                <button onClick={() => setExpandForeclosure(!expandForeclosure)}
+            {/* The amount to pay to close: a cost, so not in the gain colour (the savings below stay green). */}
+            <div className="rounded-2xl border-2 shadow-sm overflow-hidden" style={{ backgroundColor: c.card, borderColor: c.accent }}>
+                <button onClick={() => setExpandForeclosure(!expandForeclosure)} aria-expanded={expandForeclosure}
                     className="w-full p-4 flex items-center justify-between gap-3">
                     <div className="flex items-center gap-2 min-w-0">
-                        <IndianRupee className="w-5 h-5 text-emerald-500 shrink-0" />
+                        <IndianRupee className="w-5 h-5 shrink-0" style={{ color: c.accent }} />
                         <div className="text-left min-w-0">
                             <h3 className="text-sm font-bold" style={{ color: c.text }}>{t('liveStatus.closeThisLoanToday')}</h3>
                             <p className="text-[10px]" style={{ color: c.textSecondary }}>{t('liveStatus.exactForeclosureAmount')}</p>
                         </div>
                     </div>
                     <div className="flex items-center gap-2 shrink-0">
-                        <span className="text-sm font-black text-emerald-500">{formatINR(status.totalSettlementToday)}</span>
+                        <span className="text-sm font-black" style={{ color: c.text }}>{formatINR(status.totalSettlementToday)}</span>
                         {expandForeclosure ? <ChevronUp size={16} style={{ color: c.textSecondary }} /> : <ChevronDown size={16} style={{ color: c.textSecondary }} />}
                     </div>
                 </button>
@@ -319,7 +333,7 @@ export default function LiveLoanStatus({ profile, loanCategory = 'home_loan', tr
                                     </div>
                                     <div className="border-t pt-2 flex justify-between font-bold" style={{ borderColor: c.border }}>
                                         <span style={{ color: c.text }}>{t('liveStatus.totalSettlementToday')}</span>
-                                        <span className="text-lg text-emerald-500">{formatINR(status.totalSettlementToday)}</span>
+                                        <span className="text-lg" style={{ color: c.text }}>{formatINR(status.totalSettlementToday)}</span>
                                     </div>
                                 </div>
 
@@ -384,7 +398,7 @@ export default function LiveLoanStatus({ profile, loanCategory = 'home_loan', tr
                                     <table className="w-full text-[11px]">
                                         <thead>
                                             <tr style={{ color: c.textSecondary, borderBottom: `1px solid ${c.border}` }}>
-                                                <th className="py-2 text-left font-bold">{t('liveStatus.thYear')}</th>
+                                                <th className="py-2 text-left font-bold">{t('liveStatus.periodLabel')}</th>
                                                 <th className="py-2 text-right font-bold">{t('liveStatus.thOpening')}</th>
                                                 <th className="py-2 text-right font-bold">{t('liveStatus.principalLabel')}</th>
                                                 <th className="py-2 text-right font-bold">{t('liveStatus.interestLabel')}</th>
@@ -393,8 +407,8 @@ export default function LiveLoanStatus({ profile, loanCategory = 'home_loan', tr
                                         </thead>
                                         <tbody>
                                             {yearlySnapshot.map((row) => (
-                                                <tr key={row.year} style={{ borderBottom: `1px solid ${c.border}`, color: c.text }}>
-                                                    <td className="py-2 font-medium">{row.year}</td>
+                                                <tr key={row.key} style={{ borderBottom: `1px solid ${c.border}`, color: c.text }}>
+                                                    <td className="py-2 font-medium">{row.span}</td>
                                                     <td className="py-2 text-right" style={{ color: c.textSecondary }}>{formatINR(row.opening)}</td>
                                                     <td className="py-2 text-right text-blue-500">{formatINR(row.principalPaid)}</td>
                                                     <td className="py-2 text-right text-amber-500">{formatINR(row.interestPaid)}</td>

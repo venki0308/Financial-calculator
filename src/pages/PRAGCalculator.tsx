@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   ArrowLeft, Download, PieChart, TrendingUp, Shield, Target,
-  BarChart3, Info, Sparkles, ChevronDown, ChevronUp,
+  BarChart3, Info, Sparkles,
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useAppColors } from '../theme/useAppColors';
@@ -12,6 +12,7 @@ import NumberInput from '../components/NumberInput';
 import DisclaimerComponent from '../components/DisclaimerComponent';
 import { exportToPDF, exportToExcel, type ExportConfig, dateTag } from '../utils/exportReport';
 import { useHistoryTracker } from '../hooks/useHistoryTracker';
+import { useSavedPrefill, savedNumber } from '../hooks/useSavedPrefill';
 import { formatINR } from '../utils/calculations';
 import { calculatePRAG, type PRAGInputs } from '../utils/pragCalculations';
 import {
@@ -80,9 +81,11 @@ export default function PRAGCalculator() {
   // ---- Rebalancing ----
   const [rebalanceMode, setRebalanceMode] = useState<'full' | 'newInvestment' | 'partial'>('full');
   const [newMonthlyInvestment, setNewMonthlyInvestment] = useState(25000);
+  // New Investment: money added every month, or one amount (a bonus) added once.
+  const [newMoneyKind, setNewMoneyKind] = useState<'monthly' | 'oneTime'>('monthly');
+  const [oneTimeAmount, setOneTimeAmount] = useState(100000);
 
   // ---- UI toggles ----
-  const [showProjections, setShowProjections] = useState(false);
 
   // ---- Helpers ----
   const totalPortfolio = useMemo(
@@ -114,17 +117,61 @@ export default function PRAGCalculator() {
     holdings,
     targetAllocation,
     rebalanceMode,
-    newMonthlyInvestment: rebalanceMode === 'newInvestment' ? newMonthlyInvestment : undefined,
+    // a one-time amount runs the same no-sell plan (only its total "new money needed" and split are used)
+    newMonthlyInvestment: rebalanceMode === 'newInvestment' ? (newMoneyKind === 'oneTime' ? Math.max(1, oneTimeAmount) : newMonthlyInvestment) : undefined,
     projectionYears: 10,
-  }), [holdings, targetAllocation, rebalanceMode, newMonthlyInvestment]);
+  }), [holdings, targetAllocation, rebalanceMode, newMonthlyInvestment, newMoneyKind, oneTimeAmount]);
+
+  // ---- Every input, as history stores it and as reopening it (?saved=<id>) puts it back ----
+  const savedInputs = useMemo<Record<string, unknown>>(() => ({
+    mode: rebalanceMode, age, risk, goal, horizon, holdings, targetAllocation,
+    ...(rebalanceMode === 'newInvestment' ? (newMoneyKind === 'oneTime' ? { newMoneyKind, oneTimeAmount } : { newMoneyKind, newMonthlyInvestment }) : {}),
+  }), [rebalanceMode, age, risk, goal, horizon, holdings, targetAllocation, newMoneyKind, oneTimeAmount, newMonthlyInvestment]);
+  useSavedPrefill('prag', (v) => {
+    if (v.mode === 'full' || v.mode === 'newInvestment' || v.mode === 'partial') setRebalanceMode(v.mode);
+    if (typeof v.age === 'number') setAge(v.age);
+    if (v.risk === 'conservative' || v.risk === 'moderate' || v.risk === 'aggressive') setRisk(v.risk);
+    if (GOAL_OPTIONS.some(g => g.value === v.goal)) setGoal(v.goal);
+    if (typeof v.horizon === 'number') setHorizon(v.horizon);
+    const keys = ASSET_CLASSES.map(a => a.key);
+    const asRecord = (o: unknown) => (o && typeof o === 'object' ? Object.fromEntries(keys.map(k => [k, savedNumber((o as Record<string, unknown>)[k], 0)])) as Record<AssetKey, number> : null);
+    const h = asRecord(v.holdings); if (h) setHoldings(h);
+    const tg = asRecord(v.targetAllocation); if (tg) setTargetAllocation(tg);
+    if (v.newMoneyKind === 'oneTime' || v.newMoneyKind === 'monthly') setNewMoneyKind(v.newMoneyKind);
+    if (typeof v.oneTimeAmount === 'number') setOneTimeAmount(v.oneTimeAmount);
+    if (typeof v.newMonthlyInvestment === 'number') setNewMonthlyInvestment(v.newMonthlyInvestment);
+  });
 
   // ---- History tracking ----
   useHistoryTracker(
     'Asset Rebalancer',
-    { totalPortfolio, risk, goal, horizon },
+    savedInputs,
     { healthScore: result.portfolioHealthScore },
     totalPortfolio,
+    { calculatorId: 'prag', labels: { age: 'prag.age', horizon: 'prag.investmentHorizon', newMonthlyInvestment: 'prag.newMonthlyInvestment', oneTimeAmount: 'prag.oneTimeAmount' }, primaryFormat: 'inr' },
   );
+
+  // Targets must add up to 100% before any buy or sell step means anything.
+  const targetsOk = targetSum === 100;
+  // Partial: the sells and buys of the classes it changes need not balance; say what is left over.
+  const partialGap = rebalanceMode === 'partial'
+    ? result.rebalancingActions.reduce((s, a) => s + (a.action === 'SELL' ? a.amount : a.action === 'BUY' ? -a.amount : 0), 0)
+    : 0;
+  // New Investment without selling: the plan from the engine (months), or a one-time amount split.
+  const plan = result.newInvestmentPlan;
+  const newBuy = useMemo<Record<AssetKey, number> | null>(() => {
+    if (rebalanceMode !== 'newInvestment' || !plan || plan.newMoneyNeeded === null) return null;
+    if (newMoneyKind === 'monthly') return plan.allocationWithoutSelling;
+    // One-time: what each class must be bought, in proportion when the amount is short; any amount
+    // above what is needed is split in the target shares.
+    const need = plan.newMoneyNeeded;
+    const out = {} as Record<AssetKey, number>;
+    for (const a of ASSET_CLASSES) {
+      const b = plan.buyWithoutSelling[a.key] || 0;
+      out[a.key] = Math.round(need > 0 && oneTimeAmount < need ? oneTimeAmount * b / need : b + Math.max(0, oneTimeAmount - need) * (targetAllocation[a.key] || 0) / 100);
+    }
+    return out;
+  }, [rebalanceMode, plan, newMoneyKind, oneTimeAmount, targetAllocation]);
 
   // ---- Health score color (semantic tokens: readable as text in both themes) ----
   const healthColor = result.portfolioHealthScore >= 80
@@ -152,10 +199,8 @@ export default function PRAGCalculator() {
       ],
       results: [
         { label: 'Health Score', value: `${result.portfolioHealthScore}/100 (${gradeMap[result.healthGrade] || result.healthGrade})` },
-        { label: 'Current Expected Return', value: `${result.currentExpectedReturn}%` },
-        { label: 'Target Expected Return', value: `${result.targetExpectedReturn}%` },
-        { label: 'Current Volatility', value: `${result.currentVolatility}%` },
-        { label: 'Target Volatility', value: `${result.targetVolatility}%` },
+        // the split now and wanted; no expected return or volatility (owner, 29 Nov 2026)
+        ...ASSET_CLASSES.map(a => ({ label: `${a.fallbackLabel}: now / target`, value: `${result.currentAllocation[a.key] ?? 0}% / ${targetAllocation[a.key]}%` })),
       ],
       chart: {
         type: 'pie' as const,
@@ -165,13 +210,6 @@ export default function PRAGCalculator() {
           color: assetColorsOf(lightColors)[a.key],
         })),
       },
-      projectionTitle: '10-Year Growth Projection',
-      projectionColumns: ['Year', 'Current Path', 'Target Path'],
-      projectionRows: result.projections.map(p => [
-        `Year ${p.year}`,
-        fmtINR(p.currentValue),
-        fmtINR(p.targetValue),
-      ]),
       filename: `FinCalix_PRAG_Report_${dateTag()}`,
     };
     await exportToPDF(config);
@@ -189,12 +227,8 @@ export default function PRAGCalculator() {
       ],
       results: [
         { label: 'Health Score', value: `${result.portfolioHealthScore}/100` },
-        { label: 'Current Return', value: `${result.currentExpectedReturn}%` },
-        { label: 'Target Return', value: `${result.targetExpectedReturn}%` },
+        ...ASSET_CLASSES.map(a => ({ label: `${a.fallbackLabel}: now / target`, value: `${result.currentAllocation[a.key] ?? 0}% / ${targetAllocation[a.key]}%` })),
       ],
-      projectionTitle: '10-Year Growth Projection',
-      projectionColumns: ['Year', 'Current Path', 'Target Path'],
-      projectionRows: result.projections.map(p => [p.year, Math.round(p.currentValue), Math.round(p.targetValue)]),
       filename: `FinCalix_PRAG_Report_${dateTag()}`,
     };
     await exportToExcel(config);
@@ -212,6 +246,7 @@ export default function PRAGCalculator() {
         <div className="flex items-center gap-3">
           <button
             onClick={() => navigate(-1)}
+            aria-label={t('common.back')}
             className="p-2 rounded-xl border"
             style={{ backgroundColor: c.card, borderColor: c.border }}
           >
@@ -478,15 +513,41 @@ export default function PRAGCalculator() {
             })}
           </div>
 
+          {/* What each mode does, in one line (Partial: the 5-point rule it uses). */}
+          <p className="text-[11px] leading-snug break-words" style={{ color: c.textSecondary }}>
+            {rebalanceMode === 'partial' ? t('prag.partialHelp') : rebalanceMode === 'newInvestment' ? t('prag.newInvestmentHelp') : t('prag.fullHelp')}
+          </p>
+
           {rebalanceMode === 'newInvestment' && (
-            <NumberInput
-              label={t('prag.newMonthlyInvestment', 'Monthly Investment for Rebalancing')}
-              value={newMonthlyInvestment}
-              onChange={setNewMonthlyInvestment}
-              min={1000}
-              max={10000000}
-              prefix="₹"
-            />
+            <>
+              <div className="grid grid-cols-2 gap-1 p-1 rounded-xl" style={{ backgroundColor: c.bg }} role="group" aria-label={t('prag.newMoneyKind')}>
+                {(['monthly', 'oneTime'] as const).map(k => (
+                  <button key={k} onClick={() => setNewMoneyKind(k)} aria-pressed={newMoneyKind === k}
+                    className={`py-2 px-2 rounded-lg text-[11px] font-bold transition-all min-w-0 break-words ${newMoneyKind === k ? 'bg-card text-brand-blue shadow-sm' : 'bg-transparent text-slate-500 dark:text-slate-400'}`}>
+                    {k === 'monthly' ? t('prag.newMoneyMonthly') : t('prag.newMoneyOneTime')}
+                  </button>
+                ))}
+              </div>
+              {newMoneyKind === 'monthly' ? (
+                <NumberInput
+                  label={t('prag.newMonthlyInvestment', 'Monthly Investment for Rebalancing')}
+                  value={newMonthlyInvestment}
+                  onChange={setNewMonthlyInvestment}
+                  min={1000}
+                  max={10000000}
+                  prefix="₹"
+                />
+              ) : (
+                <NumberInput
+                  label={t('prag.oneTimeAmount')}
+                  value={oneTimeAmount}
+                  onChange={setOneTimeAmount}
+                  min={1000}
+                  max={100000000}
+                  prefix="₹"
+                />
+              )}
+            </>
           )}
         </motion.div>
 
@@ -564,6 +625,11 @@ export default function PRAGCalculator() {
                 </h2>
               </div>
 
+              {!targetsOk ? (
+                <p className="text-xs font-bold p-3 rounded-xl border break-words" role="status" style={{ color: c.warning, borderColor: c.border, backgroundColor: c.bg }}>
+                  {t('prag.targetsMust100', { total: targetSum })}
+                </p>
+              ) : (
               <div className="space-y-2">
                 {/* Table header */}
                 <div
@@ -577,7 +643,11 @@ export default function PRAGCalculator() {
                   <span className="text-right">{t('prag.amount', 'Amount')}</span>
                 </div>
 
-                {result.rebalancingActions.map(act => {
+                {result.rebalancingActions.map(engineAct => {
+                  // New Investment sells nothing: the row shows what this class gets of the new money.
+                  const buyNew = newBuy ? newBuy[engineAct.key as AssetKey] || 0 : 0;
+                  const act = newBuy ? { ...engineAct, action: (buyNew > 0 ? 'BUY' : 'HOLD') as 'BUY' | 'HOLD', amount: buyNew } : engineAct;
+                  const perMonth = !!newBuy && newMoneyKind === 'monthly' && buyNew > 0;
                   const actionColor = act.action === 'BUY' ? c.success : act.action === 'SELL' ? c.danger : c.textMuted;
                   return (
                     <div
@@ -607,201 +677,64 @@ export default function PRAGCalculator() {
                         </span>
                       </span>
                       <span className="text-right text-[11px] font-bold" style={{ color: actionColor }}>
-                        {act.amount > 0 ? fmtINR(act.amount) : '-'}
+                        {act.amount > 0 ? <>{fmtINR(act.amount)}{perMonth && <span className="font-normal">/{t('prag.mo', 'mo')}</span>}</> : '-'}
                       </span>
                     </div>
                   );
                 })}
               </div>
+              )}
 
-              {/* New investment plan (when mode = newInvestment) */}
-              {result.newInvestmentPlan && (
+              {/* Partial: the sells and buys of the changed classes do not balance; say so. */}
+              {targetsOk && rebalanceMode === 'partial' && Math.abs(partialGap) >= 1 && (
+                <p className="mt-3 text-[11px] font-bold break-words" style={{ color: c.textSecondary }} data-partial-gap>
+                  {partialGap > 0 ? t('prag.leftToPlace', { amount: fmtINR(partialGap) }) : t('prag.extraNeeded', { amount: fmtINR(-partialGap) })}
+                </p>
+              )}
+
+              {/* New investment plan (when mode = newInvestment): no selling, so the total must grow */}
+              {targetsOk && plan && (
                 <div className="mt-4 p-4 rounded-xl border bg-brand-blue/5 border-brand-blue/30">
                   <div className="flex items-center gap-2 mb-2 text-brand-blue">
                     <Info size={14} />
                     <span className="text-xs font-bold">
-                      {t('prag.newInvestmentPlan', 'Monthly Investment Plan')}
+                      {newMoneyKind === 'monthly' ? t('prag.newInvestmentPlan', 'Monthly Investment Plan') : t('prag.oneTimePlan')}
                     </span>
                   </div>
-                  <p className="text-[11px] mb-2" style={{ color: c.textSecondary }}>
-                    {t('prag.monthsToRebalance', 'Estimated time to rebalance: {{months}} months', {
-                      months: result.newInvestmentPlan.monthsToRebalance,
-                    })}
-                  </p>
-                  <div className="space-y-1">
-                    {ASSET_CLASSES.filter(a => (result.newInvestmentPlan?.allocationPerMonth[a.key] || 0) > 0).map(a => (
-                      <div key={a.key} className="flex items-center justify-between text-[11px]">
-                        <span className="flex items-center gap-1.5" style={{ color: c.textSecondary }}>
-                          <span className="w-2 h-2 rounded-full" style={{ backgroundColor: assetColor[a.key] }} />
-                          {t(a.labelKey, a.fallbackLabel)}
-                        </span>
-                        <span className="font-bold" style={{ color: c.text }}>
-                          {fmtINR(result.newInvestmentPlan!.allocationPerMonth[a.key])}
-                          <span className="font-normal" style={{ color: c.textMuted }}>/{t('prag.mo', 'mo')}</span>
-                        </span>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
-            </motion.div>
-
-            {/* --- Risk-Return Comparison --- */}
-            <motion.div
-              {...cardAnim}
-              transition={{ delay: 0.3 }}
-              className="p-5 rounded-2xl border"
-              style={{ backgroundColor: c.card, borderColor: c.border }}
-            >
-              <div className="flex items-center gap-2 mb-4">
-                <TrendingUp size={16} style={{ color: c.success }} />
-                <h2 className="text-sm font-bold uppercase tracking-wider" style={{ color: c.text }}>
-                  {t('prag.riskReturnComparison', 'Risk-Return Comparison')}
-                </h2>
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                {/* Current */}
-                <div className="p-3.5 rounded-xl border" style={{ borderColor: c.border, backgroundColor: c.bg }}>
-                  <p className="text-[10px] font-bold uppercase mb-2" style={{ color: c.textMuted }}>
-                    {t('prag.currentPortfolio', 'Current Portfolio')}
-                  </p>
-                  <div className="space-y-2">
-                    <div>
-                      <p className="text-[10px]" style={{ color: c.textSecondary }}>
-                        {t('prag.expectedReturn', 'Expected Return')}
+                  {plan.newMoneyNeeded === null ? (
+                    <p className="text-[11px] break-words" style={{ color: c.textSecondary }}>{t('prag.notPossibleWithoutSelling')}</p>
+                  ) : (
+                    <>
+                      <p className="text-[11px] mb-1 break-words" style={{ color: c.textSecondary }}>
+                        {t('prag.newMoneyNeeded', { amount: fmtINR(plan.newMoneyNeeded) })}
                       </p>
-                      <p className="text-lg font-black" style={{ color: c.text }}>
-                        {result.currentExpectedReturn}%
+                      <p className="text-[11px] mb-2 break-words" style={{ color: c.textSecondary }}>
+                        {newMoneyKind === 'monthly'
+                          ? t('prag.monthsToRebalance', { months: plan.monthsWithoutSelling })
+                          : oneTimeAmount >= plan.newMoneyNeeded ? t('prag.oneTimeEnough') : t('prag.oneTimeShort', { amount: fmtINR(oneTimeAmount) })}
                       </p>
-                    </div>
-                    <div>
-                      <p className="text-[10px]" style={{ color: c.textSecondary }}>
-                        {t('prag.volatility', 'Volatility')}
-                      </p>
-                      <p className="text-sm font-bold" style={{ color: c.warning }}>
-                        {result.currentVolatility}%
-                      </p>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Target */}
-                <div className="p-3.5 rounded-xl border border-brand-green/30 bg-brand-green/5">
-                  <p className="text-[10px] font-bold uppercase mb-2" style={{ color: c.success }}>
-                    {t('prag.targetPortfolio', 'Target Portfolio')}
-                  </p>
-                  <div className="space-y-2">
-                    <div>
-                      <p className="text-[10px]" style={{ color: c.textSecondary }}>
-                        {t('prag.expectedReturn', 'Expected Return')}
-                      </p>
-                      <p className="text-lg font-black" style={{ color: c.success }}>
-                        {result.targetExpectedReturn}%
-                      </p>
-                    </div>
-                    <div>
-                      <p className="text-[10px]" style={{ color: c.textSecondary }}>
-                        {t('prag.volatility', 'Volatility')}
-                      </p>
-                      <p className="text-sm font-bold" style={{ color: c.warning }}>
-                        {result.targetVolatility}%
-                      </p>
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              {/* Delta row */}
-              {result.targetExpectedReturn !== result.currentExpectedReturn && (
-                <div className="mt-3 p-3 rounded-xl flex items-center justify-between gap-2 border bg-brand-blue/5 border-brand-blue/30">
-                  <span className="text-[11px] font-semibold text-brand-blue">
-                    {t('prag.returnDelta', 'Return improvement')}
-                  </span>
-                  <span className="text-sm font-black" style={{
-                    color: result.targetExpectedReturn > result.currentExpectedReturn ? c.success : c.danger,
-                  }}>
-                    {result.targetExpectedReturn > result.currentExpectedReturn ? '+' : ''}
-                    {(result.targetExpectedReturn - result.currentExpectedReturn).toFixed(2)}%
-                  </span>
-                </div>
-              )}
-            </motion.div>
-
-            {/* --- 10-Year Growth Projection (Collapsible) --- */}
-            <motion.div
-              {...cardAnim}
-              transition={{ delay: 0.35 }}
-              className="rounded-2xl border overflow-hidden"
-              style={{ backgroundColor: c.card, borderColor: c.border }}
-            >
-              <button
-                onClick={() => setShowProjections(!showProjections)}
-                className="w-full flex items-center justify-between p-5"
-              >
-                <div className="flex items-center gap-2">
-                  <BarChart3 size={16} style={{ color: c.info }} />
-                  <h2 className="text-sm font-bold uppercase tracking-wider" style={{ color: c.text }}>
-                    {t('prag.growthProjection', '10-Year Growth Projection')}
-                  </h2>
-                </div>
-                {showProjections
-                  ? <ChevronUp size={18} style={{ color: c.textMuted }} />
-                  : <ChevronDown size={18} style={{ color: c.textMuted }} />}
-              </button>
-
-              <AnimatePresence>
-                {showProjections && (
-                  <motion.div
-                    initial={{ height: 0, opacity: 0 }}
-                    animate={{ height: 'auto', opacity: 1 }}
-                    exit={{ height: 0, opacity: 0 }}
-                    transition={{ duration: 0.25 }}
-                    className="overflow-hidden"
-                  >
-                    <div className="px-5 pb-5 space-y-1">
-                      {/* Header */}
-                      <div
-                        className="grid grid-cols-3 gap-2 px-3 py-2 rounded-lg text-[9px] font-bold uppercase tracking-wider"
-                        style={{ backgroundColor: c.bg, color: c.textMuted }}
-                      >
-                        <span>{t('prag.year', 'Year')}</span>
-                        <span className="text-right">{t('prag.currentPath', 'Current Path')}</span>
-                        <span className="text-right">{t('prag.targetPath', 'Target Path')}</span>
-                      </div>
-
-                      {result.projections.map(p => {
-                        const diff = p.targetValue - p.currentValue;
-                        return (
-                          <div
-                            key={p.year}
-                            className="grid grid-cols-3 gap-2 px-3 py-2 rounded-lg border"
-                            style={{ borderColor: c.border }}
-                          >
-                            <span className="text-[11px] font-semibold" style={{ color: c.text }}>
-                              {t('prag.year', 'Year')} {p.year}
+                      <div className="space-y-1">
+                        {ASSET_CLASSES.filter(a => (newBuy?.[a.key] || 0) > 0).map(a => (
+                          <div key={a.key} className="flex items-center justify-between text-[11px]">
+                            <span className="flex items-center gap-1.5" style={{ color: c.textSecondary }}>
+                              <span className="w-2 h-2 rounded-full" style={{ backgroundColor: assetColor[a.key] }} />
+                              {t(a.labelKey, a.fallbackLabel)}
                             </span>
-                            <span className="text-right text-[11px] font-medium" style={{ color: c.textSecondary }}>
-                              {fmtINR(p.currentValue)}
+                            <span className="font-bold" style={{ color: c.text }}>
+                              {fmtINR(newBuy![a.key])}
+                              {newMoneyKind === 'monthly' && <span className="font-normal" style={{ color: c.textMuted }}>/{t('prag.mo', 'mo')}</span>}
                             </span>
-                            <div className="text-right">
-                              <span className="text-[11px] font-bold" style={{ color: c.success }}>
-                                {fmtINR(p.targetValue)}
-                              </span>
-                              {diff > 0 && (
-                                <span className="block text-[9px]" style={{ color: c.success }}>
-                                  +{fmtINR(diff)}
-                                </span>
-                              )}
-                            </div>
                           </div>
-                        );
-                      })}
-                    </div>
-                  </motion.div>
-                )}
-              </AnimatePresence>
+                        ))}
+                      </div>
+                    </>
+                  )}
+                </div>
+              )}
             </motion.div>
+
+            {/* No expected return, volatility or growth projection (owner, 29 Nov 2026): they came from fixed,
+                hidden market return figures per asset class. The screen describes the split only. */}
 
             {/* --- Smart Insights --- */}
             {result.smartInsights.length > 0 && (

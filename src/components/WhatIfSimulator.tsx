@@ -1,4 +1,4 @@
-import { useState, useMemo, useCallback } from 'react';
+import { useState, useMemo, useCallback, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { motion } from 'framer-motion';
 import { Sliders, TrendingUp, TrendingDown, ArrowRight } from 'lucide-react';
@@ -27,15 +27,25 @@ interface WhatIfSimulatorProps {
 export default function WhatIfSimulator({ title, sliders, currentInputs, calculateResult, resultLabel, resultPrefix = '₹' }: WhatIfSimulatorProps) {
     const { t } = useTranslation();
     const displayTitle = title || t('whatIf.title');
-    const [adjustedInputs, setAdjustedInputs] = useState<Record<string, number>>({ ...currentInputs });
+    // Only the sliders the person moved hold their own value; every other slider shows the figure entered
+    // above, and all start again from those figures when an input above changes. (Kept as a full copy, a
+    // slider not yet moved stayed at the screen's first default after the inputs above were changed.)
+    const [moved, setMoved] = useState<Record<string, number>>({});
+    const currentKey = JSON.stringify(currentInputs);
+    useEffect(() => { setMoved({}); }, [currentKey]);
+    const adjustedInputs = useMemo(() => ({ ...currentInputs, ...moved }), [currentInputs, moved]);
 
     const currentResult = useMemo(() => calculateResult(currentInputs), [currentInputs, calculateResult]);
     const adjustedResult = useMemo(() => calculateResult(adjustedInputs), [adjustedInputs, calculateResult]);
     const diff = adjustedResult - currentResult;
     const pctChange = currentResult > 0 ? ((diff / currentResult) * 100) : 0;
 
+    // A rupee result is written once with formatINR (it adds the ₹ itself; the old prefix + formatINR printed
+    // "₹ ₹1,07,186"); any other result (units) is a plain number with its own prefix.
+    const fmtResult = (v: number) => (resultPrefix === '₹' ? formatINR(v) : `${resultPrefix}${Math.round(v).toLocaleString('en-IN')}`);
+
     const handleSliderChange = useCallback((key: string, val: number) => {
-        setAdjustedInputs(prev => ({ ...prev, [key]: val }));
+        setMoved(prev => ({ ...prev, [key]: val }));
     }, []);
 
     const hasChanges = useMemo(() => {
@@ -53,7 +63,7 @@ export default function WhatIfSimulator({ title, sliders, currentInputs, calcula
             <div className="space-y-4 mb-4">
                 {sliders.map((slider) => {
                     const currentVal = currentInputs[slider.key] || 0;
-                    const adjVal = adjustedInputs[slider.key] || currentVal;
+                    const adjVal = adjustedInputs[slider.key] ?? currentVal;
                     const changed = adjVal !== currentVal;
                     const formatFn = slider.format || ((v: number) => v >= 1000 ? formatINR(v) : `${slider.prefix || ''}${v}${slider.suffix || ''}`);
 
@@ -99,9 +109,9 @@ export default function WhatIfSimulator({ title, sliders, currentInputs, calcula
                 <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className="p-3 rounded-xl bg-white dark:bg-slate-900/70 border border-slate-200 dark:border-slate-600 shadow-sm dark:shadow-none">
                     <p className="text-slate-500 dark:text-slate-400 text-[9px] uppercase font-bold tracking-wider mb-2">{resultLabel}</p>
                     <div className="flex items-center flex-wrap gap-x-2">
-                        <span className="text-muted-foreground text-sm line-through">{resultPrefix}{currentResult >= 1000 ? formatINR(currentResult) : currentResult.toLocaleString('en-IN')}</span>
+                        <span className="text-muted-foreground text-sm line-through">{fmtResult(currentResult)}</span>
                         <ArrowRight size={14} className="text-muted-foreground shrink-0" />
-                        <span className="text-slate-900 dark:text-foreground font-bold text-lg">{resultPrefix}{adjustedResult >= 1000 ? formatINR(adjustedResult) : adjustedResult.toLocaleString('en-IN')}</span>
+                        <span className="text-slate-900 dark:text-foreground font-bold text-lg">{fmtResult(adjustedResult)}</span>
                     </div>
                     <div className="flex items-center gap-1.5 mt-1.5">
                         {diff > 0 ? (
@@ -110,7 +120,7 @@ export default function WhatIfSimulator({ title, sliders, currentInputs, calcula
                             <TrendingDown size={14} className="text-red-400" />
                         )}
                         <span className={`text-xs font-bold ${diff > 0 ? 'text-brand-green' : 'text-red-400'}`}>
-                            {diff > 0 ? '+' : ''}{diff >= 1000 ? formatINR(Math.abs(diff)) : diff.toLocaleString('en-IN')}
+                            {diff > 0 ? '+' : diff < 0 ? '-' : ''}{fmtResult(Math.abs(diff))}
                             <span className="text-slate-500 dark:text-slate-400 font-normal ml-1">({pctChange > 0 ? '+' : ''}{pctChange.toFixed(1)}%)</span>
                         </span>
                     </div>

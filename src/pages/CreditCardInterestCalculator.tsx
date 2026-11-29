@@ -9,7 +9,8 @@ import NumberInput from '../components/NumberInput';
 import DisclaimerComponent from '../components/DisclaimerComponent';
 import { useHistoryTracker } from '../hooks/useHistoryTracker';
 import { useAppColors } from '../theme/useAppColors';
-import { getDailyInterest, getPeriodInterest, getGSTOnInterest, getTrueCost, getCashAdvanceCost } from '../utils/creditCardCalculations';
+import { getDailyInterest, getPeriodInterest, getGSTOnInterest, getTrueCost, getCashAdvanceCost, getMinimumDue } from '../utils/creditCardCalculations';
+import { useSavedPrefill, savedNumber } from '../hooks/useSavedPrefill';
 import { getAllCreditCards } from '../utils/creditCardStorage';
 import { useCibil } from '../context/CibilContext';
 import CibilAdvisoryCard from '../components/CibilAdvisoryCard';
@@ -30,7 +31,7 @@ function generateCCInsights(balance: number, rate: number, days: number, include
 
     if (daily > 10) out.push({ text: t('ccInterest.insightDaily', 'You are paying INR {{daily}}/day in interest on your outstanding balance.', { daily: Math.round(daily) }), tone: 'warning' });
     if (trueAPR > 40)
-        out.push({ text: t('ccInterest.insightHighAPR', 'Effective APR of {{apr}}% is extremely high. Consider a balance transfer or personal loan.', { apr: trueAPR }), tone: 'warning' });
+        out.push({ text: t('ccInterest.insightHighAPR', 'An interest + GST rate of {{apr}}% a year is very high.', { apr: trueAPR }), tone: 'warning' });
     if (balance >= 50000)
         out.push({ text: t('ccInterest.insightPayFull', 'Paying the full balance saves you {{amount}} in finance charges this period.', { amount: fmtINR(total) }), tone: 'success' });
     if (days > 45)
@@ -79,10 +80,9 @@ export default function CreditCardInterestCalculator() {
     const scenarios = useMemo(() => {
         const pcts = [1, 0.8, 0.5, 0.05];
         const labels = [t('ccInterest.payFull', 'Full (100%)'), '80%', '50%', t('ccInterest.payMin', 'Min (5%)')];
-        // Base cost: minimum payment scenario (interest on full balance)
+        // Interest on the full balance for the period (the interest-free period is lost on any part payment)
         const fullBalanceInt = getPeriodInterest(balance, rate, days);
         const fullBalanceGst = includeGST ? getGSTOnInterest(fullBalanceInt) : 0;
-        const baseCost = fullBalanceInt + fullBalanceGst;
         return pcts.map((pct, i) => {
             const paid = Math.round(balance * pct);
             const remaining = balance - paid;
@@ -91,8 +91,7 @@ export default function CreditCardInterestCalculator() {
             const interestCharged = pct >= 1 ? 0 : fullBalanceInt;
             const gstCharged = pct >= 1 ? 0 : fullBalanceGst;
             const totalOwed = remaining + interestCharged + gstCharged;
-            const saved = pct >= 1 ? baseCost : pct === 0.05 ? 0 : Math.round(baseCost * 0); // partial payments don't save vs min — all pay full interest
-            return { label: labels[i], pct, remaining: Math.round(remaining), saved: pct >= 1 ? Math.round(baseCost) : 0, total: Math.round(totalOwed) };
+            return { label: labels[i], pct, remaining: Math.round(remaining), charged: Math.round(interestCharged + gstCharged), total: Math.round(totalOwed) };
         });
     }, [balance, rate, days, includeGST, t]);
 
@@ -148,27 +147,41 @@ export default function CreditCardInterestCalculator() {
     // real billing behaviour to show the true cost of "just paying min due".
     const minDueTrap = useMemo(() => {
         if (balance <= 0 || rate <= 0) return null;
+        // The minimum due is the same rule as the Credit Card Payoff calculator (getMinimumDue: the larger of
+        // 5% of what is owed and the month's interest + 1%, at least ₹200), worked out on the balance after
+        // this month's interest + GST, so both screens give the same months and interest for one card.
         const r = rate / 100 / 12;
         let bal = balance, totalInt = 0, m = 0;
-        while (bal > 0.5 && m < 1200) {
+        // Up to 100 years (the util's PAYOFF_MONTHS_CAP): 60% + GST takes 647 months, so a 600-month stop
+        // wrongly said "never clears" for a balance the minimum does clear.
+        while (bal > 1 && m < 1200) {
             const interest = bal * r;
             const gst = includeGST ? interest * 0.18 : 0;
-            const payment = Math.max(bal * 0.05, 200);
             totalInt += interest + gst;
-            bal = bal + interest + gst - payment;
-            if (payment <= interest + gst && bal >= balance) return { months: Infinity, totalInterest: Infinity, neverEnds: true };
+            bal += interest + gst;
+            const payment = Math.min(getMinimumDue(bal, rate), bal);
+            if (payment <= interest + gst) return { months: Infinity, totalInterest: Infinity, neverEnds: true };
+            bal -= payment;
             m++;
         }
-        return { months: m, totalInterest: Math.round(totalInt), neverEnds: m >= 1200 };
+        return { months: m, totalInterest: Math.round(totalInt), neverEnds: bal > 1 };
     }, [balance, rate, includeGST]);
 
     // ── History Tracking ──
+    const savedInputs = useMemo(() => ({ balance, rate, days, includeGST, caAmount, caFeePercent, caDays }), [balance, rate, days, includeGST, caAmount, caFeePercent, caDays]);
     useHistoryTracker(
         'CC Interest Calculator',
-        { balance, rate, days, includeGST },
+        savedInputs,
         { totalCharge: result.totalCharge, trueAPR: result.trueAPR },
         result.totalCharge,
+        { calculatorId: 'cc-interest', labels: { primary: 'ccInterest.totalCharge', balance: 'ccInterest.balance', rate: 'ccInterest.rate', days: 'ccInterest.days', includeGST: 'ccInterest.gstToggle', caAmount: 'ccInterest.caAmount', caFeePercent: 'ccInterest.caFee', caDays: 'ccInterest.caDays', trueAPR: 'ccInterest.effectiveRate' } },
     );
+    useSavedPrefill('cc-interest', (v) => {
+        // Older entries have only balance, rate, days and the GST switch; the cash advance keeps its defaults.
+        setBalance(savedNumber(v.balance, balance)); setRate(savedNumber(v.rate, rate)); setDays(savedNumber(v.days, days));
+        if (typeof v.includeGST === 'boolean') setIncludeGST(v.includeGST);
+        setCaAmount(savedNumber(v.caAmount, caAmount)); setCaFeePercent(savedNumber(v.caFeePercent, caFeePercent)); setCaDays(savedNumber(v.caDays, caDays));
+    });
 
     // ── Export ──
     const handleDownloadPDF = async () => {
@@ -186,11 +199,11 @@ export default function CreditCardInterestCalculator() {
                 { label: 'Interest for Period', value: `INR ${Math.round(result.periodInt).toLocaleString('en-IN')}` },
                 { label: 'GST (18%)', value: `INR ${Math.round(result.gst).toLocaleString('en-IN')}` },
                 { label: 'Total Finance Charge', value: `INR ${Math.round(result.totalCharge).toLocaleString('en-IN')}` },
-                { label: 'Effective APR', value: `${result.trueAPR}% p.a.` },
+                { label: includeGST ? 'Interest + GST rate' : 'Interest rate', value: `${result.trueAPR}% p.a.` },
             ],
             projectionTitle: 'Payment Scenarios',
-            projectionColumns: ['If you pay...', 'Interest Saved', 'Remaining Balance'],
-            projectionRows: scenarios.map(s => [s.label, `INR ${s.saved.toLocaleString('en-IN')}`, `INR ${s.remaining.toLocaleString('en-IN')}`]),
+            projectionColumns: ['If you pay', 'Interest + GST charged', 'You will owe next'],
+            projectionRows: scenarios.map(s => [s.label, `INR ${s.charged.toLocaleString('en-IN')}`, `INR ${s.total.toLocaleString('en-IN')}`]),
             notes: 'Interest calculated using Indian daily balance method. GST at 18% applies to finance charges and fees.',
             filename: `FinCalix_CC_Interest_${tag}`,
         };
@@ -212,11 +225,11 @@ export default function CreditCardInterestCalculator() {
                 { label: 'Interest for Period', value: `INR ${Math.round(result.periodInt).toLocaleString('en-IN')}` },
                 { label: 'GST (18%)', value: `INR ${Math.round(result.gst).toLocaleString('en-IN')}` },
                 { label: 'Total Finance Charge', value: `INR ${Math.round(result.totalCharge).toLocaleString('en-IN')}` },
-                { label: 'Effective APR', value: `${result.trueAPR}% p.a.` },
+                { label: includeGST ? 'Interest + GST rate' : 'Interest rate', value: `${result.trueAPR}% p.a.` },
             ],
             projectionTitle: 'Payment Scenarios',
-            projectionColumns: ['If you pay...', 'Interest Saved', 'Remaining Balance'],
-            projectionRows: scenarios.map(s => [s.label, `INR ${s.saved.toLocaleString('en-IN')}`, `INR ${s.remaining.toLocaleString('en-IN')}`]),
+            projectionColumns: ['If you pay', 'Interest + GST charged', 'You will owe next'],
+            projectionRows: scenarios.map(s => [s.label, `INR ${s.charged.toLocaleString('en-IN')}`, `INR ${s.total.toLocaleString('en-IN')}`]),
             filename: `FinCalix_CC_Interest_${tag}`,
         };
         await exportToExcel(config);
@@ -228,7 +241,7 @@ export default function CreditCardInterestCalculator() {
             {/* Header */}
             <div className="sticky top-0 z-20 bg-background/80 backdrop-blur-xl px-4 pt-14 pb-3 border-b border-border">
                 <div className="flex items-center gap-3">
-                    <button onClick={() => navigate(-1)} className="p-2 rounded-xl bg-card border border-border hover:bg-muted transition-all">
+                    <button onClick={() => navigate(-1)} aria-label={t('common.back')} className="p-2 rounded-xl bg-card border border-border hover:bg-muted transition-all">
                         <ArrowLeft size={18} className="text-muted-foreground" />
                     </button>
                     <div>
@@ -290,7 +303,7 @@ export default function CreditCardInterestCalculator() {
                         <p className="text-sm font-bold text-foreground">{t('ccInterest.gstToggle', 'Include 18% GST on Interest')}</p>
                         <p className="text-[10px] text-muted-foreground mt-0.5">{t('ccInterest.gstNote', '18% GST applies to credit card finance charges and fees')}</p>
                     </div>
-                    <button onClick={() => setIncludeGST(!includeGST)}
+                    <button onClick={() => setIncludeGST(!includeGST)} role="switch" aria-checked={includeGST} aria-label={t('ccInterest.gstToggle', 'Include 18% GST on Interest')}
                         className={`w-12 h-7 rounded-full transition-all relative ${includeGST ? 'bg-brand-blue' : 'bg-muted-foreground/30'}`}>
                         <div className={`w-5 h-5 rounded-full bg-white shadow absolute top-1 transition-all ${includeGST ? 'left-6' : 'left-1'}`} />
                     </button>
@@ -327,7 +340,7 @@ export default function CreditCardInterestCalculator() {
                                     <span className="text-sm font-bold text-amber-500">{fmtINR(result.costPerMonth)}</span>
                                 </div>
                                 <div className="flex justify-between items-center">
-                                    <span className="text-xs text-muted-foreground">{t('ccInterest.effectiveRate', 'Interest + GST Rate')}</span>
+                                    <span className="text-xs text-muted-foreground">{includeGST ? t('ccInterest.effectiveRate') : t('ccInterest.rate')}</span>
                                     <span className="text-sm font-bold text-red-500">{result.trueAPR}% {t('ccInterest.pa', 'p.a.')}</span>
                                 </div>
                             </div>
@@ -347,23 +360,22 @@ export default function CreditCardInterestCalculator() {
                                 <thead>
                                     <tr className="border-b border-border">
                                         <th className="text-left py-2 text-muted-foreground font-bold">{t('ccInterest.ifYouPay', 'If you pay...')}</th>
-                                        <th className="text-right py-2 text-muted-foreground font-bold">{t('ccInterest.intSaved', 'Interest saved')}</th>
-                                        <th className="text-right py-2 text-muted-foreground font-bold">{t('ccInterest.remaining', 'Remaining')}</th>
+                                        <th className="text-right py-2 text-muted-foreground font-bold">{t('ccInterest.chargedCol')}</th>
+                                        <th className="text-right py-2 text-muted-foreground font-bold">{t('ccInterest.oweNextCol')}</th>
                                     </tr>
                                 </thead>
                                 <tbody>
                                     {scenarios.map((s, i) => (
                                         <tr key={i} className={`border-b border-border/50 ${i === 0 ? 'bg-green-500/5' : ''}`}>
                                             <td className="py-2.5 font-bold text-foreground">{s.label}</td>
-                                            <td className={`py-2.5 text-right font-bold ${s.saved > 0 ? 'text-green-500' : 'text-muted-foreground'}`}>
-                                                {i === 0 ? t('ccInterest.noInterest', 'No interest!') : s.saved > 0 ? fmtINR(s.saved) : t('ccInterest.baseLine', 'Baseline')}
-                                            </td>
-                                            <td className="py-2.5 text-right font-bold text-foreground">{fmtINR(s.remaining)}</td>
+                                            <td className={`py-2.5 text-right font-bold ${s.charged > 0 ? 'text-amber-600 dark:text-amber-400' : 'text-green-600 dark:text-green-400'}`}>{fmtINR(s.charged)}</td>
+                                            <td className="py-2.5 text-right font-bold text-foreground">{fmtINR(s.total)}</td>
                                         </tr>
                                     ))}
                                 </tbody>
                             </table>
                         </div>
+                        <p className="text-[10px] text-muted-foreground mt-3 leading-relaxed">{t('ccInterest.partNote')}</p>
                     </div>
                 </div>
 
@@ -392,10 +404,10 @@ export default function CreditCardInterestCalculator() {
 
                                     <div className="space-y-2 pt-2">
                                         {[
-                                            { label: t('ccInterest.caFeeGst', 'Fee + GST'), value: fmtINR(caResult.fee + caResult.feeGst) },
+                                            { label: t('ccInterest.caFeeGst'), value: fmtINR(caResult.fee + caResult.feeGst) },
                                             { label: t('ccInterest.caIntGst', 'Interest + GST'), value: fmtINR(caResult.interest + caResult.interestGst) },
                                             { label: t('ccInterest.caTotalCost', 'Total Cost'), value: fmtINR(caResult.total), bold: true },
-                                            { label: t('ccInterest.caEffAPR', 'Effective APR'), value: `${caResult.effectiveAPR}%`, bold: true },
+                                            { label: t('ccInterest.caEffAPR'), value: `${caResult.effectiveAPR}%`, bold: true },
                                         ].map((row, i) => (
                                             <div key={i} className="flex justify-between items-center">
                                                 <span className="text-xs text-muted-foreground">{row.label}</span>
@@ -492,8 +504,8 @@ export default function CreditCardInterestCalculator() {
                                             <p className="text-[10px] text-muted-foreground">{fmtINR(d.payment)}{t('expenses.perMonth', '/mo')}</p>
                                         </div>
                                         <div className="text-right">
-                                            <p className={`text-sm font-black ${d.months === 1 ? 'text-green-500' : d.months > 60 ? 'text-red-500' : 'text-foreground'}`}>
-                                                {d.months === Infinity ? '∞' : d.months === 1 ? t('ccInterest.zeroInterest', '0 interest!') : `${d.months} ${t('ccInterest.monthsShort', 'mo')}`}
+                                            <p className={`text-sm font-black ${d.months === 1 && d.totalInterest === 0 ? 'text-green-500' : d.months > 60 ? 'text-red-500' : 'text-foreground'}`}>
+                                                {d.months === Infinity ? '∞' : d.months === 1 && d.totalInterest === 0 ? t('ccInterest.zeroInterest', '0 interest!') : `${d.months} ${t('ccInterest.monthsShort', 'mo')}`}
                                             </p>
                                             {d.totalInterest > 0 && d.totalInterest < Infinity && (
                                                 <p className="text-[10px] text-red-400">{t('ccInterest.interestLabel', 'Interest')}: {fmtINR(d.totalInterest)}</p>
@@ -535,7 +547,7 @@ export default function CreditCardInterestCalculator() {
                     <div className="p-4 rounded-2xl bg-purple-500/5 border border-purple-500/20">
                         <p className="text-xs font-bold text-purple-600 dark:text-purple-400 mb-1">💡 {t('ccInterest.gstImpact', 'GST Impact on Your Debt')}</p>
                         <p className="text-[11px] text-muted-foreground leading-relaxed">
-                            {t('ccInterest.gstDesc1', 'GST at 18% on interest adds')} <span className="font-bold text-purple-500">{fmtINR(result.gst)}</span> {t('ccInterest.gstDesc2', 'to your charges. Over 12 months, that\'s ~')}<span className="font-bold text-purple-500">{fmtINR(Math.round(result.gst * 12))}</span> {t('ccInterest.gstDesc3', 'in hidden tax.')}
+                            {t('ccInterest.gstDesc1', 'GST at 18% on interest adds')} <span className="font-bold text-purple-500">{fmtINR(result.gst)}</span> {t('ccInterest.gstDesc2', 'to your charges. Over 12 months, that\'s ~')}<span className="font-bold text-purple-500">{fmtINR(Math.round(balance * rate / 100 * 0.18))}</span> {t('ccInterest.gstDesc3', 'in hidden tax.')}
                             <span className="font-semibold text-foreground"> {t('ccInterest.gstDesc4', 'Pay in full each month = zero interest = zero GST.')}</span>
                         </p>
                     </div>
@@ -577,7 +589,11 @@ export default function CreditCardInterestCalculator() {
                         <p className="text-[11px] text-foreground leading-relaxed">
                             {t('ccInterest.recPay', 'Pay')} <span className="font-black text-green-600">{fmtINR(debtTimeline[2].payment)}/{t('ccInterest.recMo', 'mo')}</span> {t('ccInterest.recPct', '(25% of balance)')} →
                             {t('ccInterest.recDebtFree', 'debt-free in')} <span className="font-black text-blue-600">{debtTimeline[2].months} {t('ccInterest.recMonths', 'months')}</span>,
-                            {t('ccInterest.recSaving', 'saving')} <span className="font-black text-green-600">{fmtINR(debtTimeline[0].totalInterest < Infinity ? debtTimeline[0].totalInterest - debtTimeline[2].totalInterest : debtTimeline[2].totalInterest)}</span> {t('ccInterest.recVsMin', 'vs minimum payments')}
+                            {minDueTrap && !minDueTrap.neverEnds && minDueTrap.months < Infinity ? (
+                                <>{t('ccInterest.recSaving', 'saving')} <span className="font-black text-green-600">{fmtINR(Math.max(0, minDueTrap.totalInterest - debtTimeline[2].totalInterest))}</span> {t('ccInterest.recVsMin')}</>
+                            ) : (
+                                <>{t('ccInterest.recMinNever')}</>
+                            )}
                         </p>
                     </div>
                 )}

@@ -915,6 +915,12 @@ export default function ReportsTab() {
                 </button>
               </div>
 
+              {/* No score before the month has income (owner, 29 Nov 2026): nothing to grade yet. */}
+              {currentSummary.totalIncome <= 0 ? (
+                <p className="text-sm font-semibold text-center py-6 break-words" style={{ color: theme.textSecondary }} data-health-empty>
+                  {t('expenses.healthNeedsIncome')}
+                </p>
+              ) : (<>
               {/* Gauge */}
               <div className="flex justify-center">
                 <HealthScoreGauge
@@ -932,8 +938,8 @@ export default function ReportsTab() {
                   { key: 'savings', score: healthScore.breakdown.savingsScore, max: 25, icon: '💰', label: t('expenses.healthSavings'), color: c.success },
                   { key: 'debt', score: healthScore.breakdown.debtScore, max: 25, icon: '🏦', label: t('expenses.healthDebt'), color: c.info },
                   { key: 'invest', score: healthScore.breakdown.investmentScore, max: 25, icon: '📈', label: t('expenses.healthInvest'), color: c.accent },
-                  { key: 'budget', score: healthScore.breakdown.budgetScore, max: 25, icon: '🎯', label: t('expenses.healthBudget'), color: c.warning },
-                ].map(pillar => (
+                  { key: 'budget', score: healthScore.breakdown.budgetScore, max: 25, icon: '🎯', label: t('expenses.healthBudget'), color: c.warning, notSet: !healthScore.metrics.budgetSet },
+                ].map((pillar: { key: string; score: number; max: number; icon: string; label: string; color: string; notSet?: boolean }) => (
                   <div key={pillar.key} className="flex flex-col items-center gap-1">
                     <span className="text-base">{pillar.icon}</span>
                     <div className="w-full h-2 rounded-full overflow-hidden" style={{ backgroundColor: theme.borderSubtle }}>
@@ -945,8 +951,8 @@ export default function ReportsTab() {
                         transition={{ duration: 0.8, delay: 0.2 }}
                       />
                     </div>
-                    <span className="text-[8px] font-bold" style={{ color: pillar.color }}>
-                      {pillar.score}/{pillar.max}
+                    <span className="text-[8px] font-bold" style={{ color: pillar.notSet ? theme.textMuted : pillar.color }}>
+                      {pillar.notSet ? t('expenses.notSet') : `${pillar.score}/${pillar.max}`}
                     </span>
                     <span className="text-[8px] font-medium text-center leading-tight" style={{ color: theme.textMuted }}>
                       {pillar.label}
@@ -971,11 +977,17 @@ export default function ReportsTab() {
                 </div>
                 <div className="text-center">
                   <span className="text-[9px] block" style={{ color: theme.textMuted }}>{t('expenses.emergencyFund')}</span>
+                  {/* Without accounts there is no money to count: "Not set", not "0.0 months". */}
+                  {accounts.length === 0 ? (
+                    <span className="text-xs font-bold" style={{ color: theme.textMuted }}>{t('expenses.notSet')}</span>
+                  ) : (
                   <span className="text-xs font-bold" style={{ color: healthScore.metrics.emergencyFundMonths >= 3 ? theme.accentIncome : theme.accentExpense }}>
                     {healthScore.metrics.emergencyFundMonths.toFixed(1)} {t('expenses.months')}
                   </span>
+                  )}
                 </div>
               </div>
+              </>)}
             </div>
 
             {/* ═══ 2. NET WORTH & ASSETS vs LIABILITIES ═══ */}

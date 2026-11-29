@@ -67,10 +67,11 @@ export function fmt(n: number): string {
  * Use this for PDF/Excel exports — jsPDF Helvetica cannot render Indian scripts.
  * Usage: const te = getEnglishT(); then te('sip.title') → "SIP Calculator"
  */
-export function getEnglishT(): (key: string, fallback?: string) => string {
+export function getEnglishT(): (key: string, fallback?: string, opts?: Record<string, unknown>) => string {
     const fixedT = i18nInstance.getFixedT('en');
-    return (key: string, fallback?: string) => {
-        const result = fixedT(key);
+    // opts: interpolation values for texts with {{placeholders}} (e.g. te('gratuity.yearN', 'Year 1', { n: 1 })).
+    return (key: string, fallback?: string, opts?: Record<string, unknown>) => {
+        const result = opts ? String(fixedT(key, opts as any)) : fixedT(key);
         // If key not found, getFixedT returns the key itself
         return result === key ? (fallback || key) : result;
     };

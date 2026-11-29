@@ -18,6 +18,12 @@ function parseDateInput(s: string): Date {
 function monthsBetween(a: Date, b: Date): number {
     return (b.getFullYear() - a.getFullYear()) * 12 + (b.getMonth() - a.getMonth());
 }
+/** Whole months from a to b: a month counts only once its day (a's day, clamped to a short month) has
+ *  come, so a payout due on the 20th is not counted on the 16th (start 20 Oct, today 16 Nov → 0). */
+function fullMonthsBetween(a: Date, b: Date): number {
+    const lastDay = new Date(b.getFullYear(), b.getMonth() + 1, 0).getDate();
+    return monthsBetween(a, b) - (b.getDate() < Math.min(a.getDate(), lastDay) ? 1 : 0);
+}
 function addMonths(d: Date, n: number): Date {
     const r = new Date(d);
     r.setMonth(r.getMonth() + n);
@@ -32,6 +38,8 @@ export interface SipStatusInput {
     annualReturn: number;
     startDate: string;
     targetAmount?: number;
+    /** Step-up SIP: the instalment rises by this % after every 12 instalments (as in the Step-Up projection). */
+    stepUpPct?: number;
 }
 
 export interface SipStatus {
@@ -60,13 +68,18 @@ export function calculateSipStatus(input: SipStatusInput): SipStatus {
     const lastDayThisMonth = new Date(t.getFullYear(), t.getMonth() + 1, 0).getDate();
     const debitDay = Math.min(start.getDate(), lastDayThisMonth);
     const monthsInvested = Math.max(0, raw >= 0 ? raw + (t.getDate() >= debitDay ? 1 : 0) : 0);
-    const totalInvested = monthsInvested * input.monthlySip;
     const r = input.annualReturn / 12 / 100;
+    // Value today, on the day of the latest instalment: instalment k (0 = the first) has earned
+    // (monthsInvested − 1 − k) months of return; the one paid today has earned nothing yet. Without a
+    // step-up this is SIP × ((1+r)^n − 1) / r. With a step-up the instalment rises after every 12
+    // instalments, the same rule as the Step-Up projection.
+    const step = (input.stepUpPct || 0) / 100;
+    let totalInvested = 0;
     let currentValue = 0;
-    if (monthsInvested > 0 && r > 0) {
-        currentValue = input.monthlySip * ((Math.pow(1 + r, monthsInvested) - 1) / r) * (1 + r);
-    } else if (monthsInvested > 0) {
-        currentValue = totalInvested;
+    for (let k = 0; k < monthsInvested; k++) {
+        const amt = input.monthlySip * Math.pow(1 + step, Math.floor(k / 12));
+        totalInvested += amt;
+        currentValue += amt * Math.pow(1 + r, monthsInvested - 1 - k);
     }
     const wealthGained = currentValue - totalInvested;
     const returnPercent = totalInvested > 0 ? (wealthGained / totalInvested) * 100 : 0;
@@ -76,7 +89,7 @@ export function calculateSipStatus(input: SipStatusInput): SipStatus {
     if (target > currentValue && r > 0 && input.monthlySip > 0) {
         // Solve currentValue·(1+r)^n + SIP·[((1+r)^n − 1)/r]·(1+r) = target for n,
         // so the already-invested corpus keeps compounding toward the goal too
-        // (annuity-due, consistent with the currentValue formula above).
+        // (annuity-due: the value at the end of the n-th month from today).
         const p = input.monthlySip * (1 + r) / r;
         monthsToGoal = Math.ceil(Math.log((target + p) / (currentValue + p)) / Math.log(1 + r));
     }
@@ -126,8 +139,19 @@ export function calculateFdStatus(input: FdStatusInput): FdStatus {
     const daysInvested = Math.min(Math.max(0, daysBetween(start, t)), totalDays);
     const daysRemaining = Math.max(0, daysBetween(t, matDate));
     const freq = input.compoundingFreq || 4;
-    const periodsElapsed = daysInvested / (365 / freq);
-    const totalPeriods = totalDays / (365 / freq);
+    // Compounding periods are counted in months, as calculateFD does (years × freq): a 5-year quarterly
+    // FD has exactly 20 quarters. Counting days / (365 / freq) gave 1,827 / 91.25 = 20.02 quarters, so a
+    // matured FD showed ₹49 more than the Maturity Amount on the same screen. The month in progress
+    // counts by its share of days.
+    const fullM = Math.min(input.tenureMonths, Math.max(0, fullMonthsBetween(start, t)));
+    let monthsElapsed = fullM;
+    if (fullM < input.tenureMonths) {
+        const from = addMonths(start, fullM);
+        const span = daysBetween(from, addMonths(start, fullM + 1));
+        monthsElapsed += span > 0 ? Math.min(1, daysBetween(from, t) / span) : 0;
+    }
+    const periodsElapsed = monthsElapsed * freq / 12;
+    const totalPeriods = input.tenureMonths * freq / 12;
     const ratePerPeriod = input.annualRate / (100 * freq);
     // Value of the deposit plus interest earned (paid out or not) after `days`, at `annualRate`.
     const valueAfter = (days: number, annualRate: number, periods: number) => {
@@ -189,24 +213,19 @@ export function calculateRdStatus(input: RdStatusInput): RdStatus {
     const monthsInvested = Math.min(input.tenureMonths, Math.max(0, rawMonths >= 0 ? rawMonths + (t.getDate() >= depositDay ? 1 : 0) : 0));
     const totalDeposited = monthsInvested * input.monthlyDeposit;
     const r = input.annualRate / 400; // quarterly rate
-    const totalQ = Math.ceil(input.tenureMonths / 3);
-    // Current value: each deposit compounds only for the quarters ELAPSED since its
-    // deposit quarter (interest credited at quarter-end) — same convention as the
-    // schedule in RDCalculator.tsx. (Previously this wrongly used quarters remaining
-    // to maturity, overstating today's value.)
-    const currentQIdx = monthsInvested > 0 ? Math.floor((monthsInvested - 1) / 3) : 0;
-    const isQEnd = monthsInvested > 0 && (monthsInvested % 3 === 0 || monthsInvested === input.tenureMonths);
+    // The calculator's own rule (RDCalculator.tsx): the deposit of month i grows by (1 + r)^(months it has
+    // stayed / 3). Today the deposit of month i has stayed (whole months since the start − (i − 1)) months;
+    // the one paid this month has earned nothing yet. At maturity every deposit has stayed n − i + 1
+    // months, so a matured RD shows exactly the Maturity Amount. (The old whole-quarter method credited
+    // the 2nd and 3rd month's deposits with a full quarter: ₹62,555 against ₹62,210 on a 1-year RD.)
+    const fullM = Math.min(input.tenureMonths, Math.max(0, fullMonthsBetween(start, t)));
     let currentValue = 0;
     for (let i = 1; i <= monthsInvested; i++) {
-        const depositQIdx = Math.floor((i - 1) / 3);
-        const completedQ = currentQIdx - depositQIdx + (isQEnd ? 1 : 0);
-        currentValue += input.monthlyDeposit * Math.pow(1 + r, completedQ);
+        currentValue += input.monthlyDeposit * Math.pow(1 + r, Math.max(0, fullM - (i - 1)) / 3);
     }
-    // Full maturity
     let maturityValue = 0;
     for (let i = 1; i <= input.tenureMonths; i++) {
-        const qIdx = Math.floor((i - 1) / 3);
-        maturityValue += input.monthlyDeposit * Math.pow(1 + r, totalQ - qIdx);
+        maturityValue += input.monthlyDeposit * Math.pow(1 + r, (input.tenureMonths - i + 1) / 3);
     }
     const interestEarned = currentValue - totalDeposited;
     const maturityDate = fmtISO(addMonths(start, input.tenureMonths));
@@ -235,61 +254,88 @@ export interface PpfStatus {
     maturityValue: number;
     loanEligible: boolean;
     loanAmount: number;
+    /** The account year whose closing balance the loan limit is 25% of. */
+    loanFromYear: number;
     withdrawalEligible: boolean;
     withdrawalAmount: number;
+    /** The account year whose closing balance the withdrawal limit is 50% of. */
+    withdrawalFromYear: number;
     today: string;
+    /** On or after the maturity date (1 April, 15 full financial years after the year of opening). */
+    matured: boolean;
+    /** Financial years from the year of opening to maturity (16: the year of opening + 15). */
+    totalYears: number;
 }
 
 export function calculatePpfStatus(input: PpfStatusInput): PpfStatus {
     const t = today();
     const open = parseDateInput(input.openingDate);
-    const yearsCompleted = Math.floor(monthsBetween(open, t) / 12);
-    const currentYear = Math.min(15, yearsCompleted + 1);
-    const matDate = new Date(open); matDate.setFullYear(matDate.getFullYear() + 15);
+    // PPF Scheme 2019 (G.S.R. 915(E)) counts financial years (para 3(1)(f) "year" means the financial year):
+    // year 1 is the financial year the account was opened in, and it matures "on the expiry of fifteen
+    // years from the end of the year in which the account was opened" (paras 11(1), 12(1)), i.e. on 1 April
+    // after 15 more full financial years: opened 1 Jun 2024 (FY 2024-25) → matures 1 Apr 2040, after
+    // TOTAL_FY = 16 financial years with a deposit allowed in each (the old count from the opening date said
+    // 1 Jun 2039). Year 1 earns interest only for its months from the opening month (from the next month
+    // when opened after the 5th) to March.
+    const TOTAL_FY = 16;
+    const fyOf = (d: Date) => (d.getMonth() >= 3 ? d.getFullYear() : d.getFullYear() - 1);
+    const fyOpen = fyOf(open);
+    const matDate = new Date(fyOpen + TOTAL_FY, 3, 1);
+    const matured = t >= matDate;
+    const fyIndex = Math.max(1, fyOf(t) - fyOpen + 1);          // the account year today (1 = year of opening)
+    const currentYear = Math.min(TOTAL_FY, fyIndex);
+    const yearsCompleted = matured ? TOTAL_FY : Math.min(TOTAL_FY, fyIndex - 1);   // financial years ended
     const daysToMaturity = Math.max(0, daysBetween(t, matDate));
     const monthlyRate = input.rate / 100 / 12;
-    // Year-by-year calculation — PPF uses monthly interest, compounded annually
+    const firstInterestMonth = open.getDate() <= 5 ? open.getMonth() : open.getMonth() + 1;   // 0 = Jan; may be 12
+    // months from the first interest month to March at the end of the year of opening (opened 1 Jun → 10;
+    // 1 Apr → 12; after 5 Mar → 0, its first interest month is April of the next year)
+    const firstYearMonths = Math.max(0, ((fyOpen + 1) * 12 + 2) - (open.getFullYear() * 12 + firstInterestMonth) + 1);
+    const monthsOfYear = (y: number) => (y === 1 ? firstYearMonths : 12);
+    // Balance at the end of each financial year: the year's deposit at its start, monthly interest credited
+    // at the end of the year (31 March).
     let balance = 0;
     const yearEndBalances: number[] = [0];
-    for (let y = 1; y <= Math.min(yearsCompleted, 15); y++) {
+    for (let y = 1; y <= yearsCompleted; y++) {
         balance += input.yearlyDeposit;
-        let yearInt = 0;
-        for (let m = 0; m < 12; m++) { yearInt += balance * monthlyRate; }
-        balance += yearInt;
+        balance += balance * monthlyRate * monthsOfYear(y);
         yearEndBalances.push(balance);
     }
-    // In-progress year: PPF deposits are conventionally made at the start of
-    // the account year (before the 5th for full interest), so the current
-    // year's deposit counts from the year's first month with interest for
-    // the months elapsed so far. Without this the first ~12 months showed
-    // totalDeposited = 0 and balanceToday = 0 despite money in the account.
-    const monthsIntoYear = Math.max(0, monthsBetween(open, t) - yearsCompleted * 12);
-    let depositYears = Math.min(yearsCompleted, 15);
-    if (yearsCompleted < 15) {
+    // The year in progress: its deposit is counted, with the interest earned so far this year (credited
+    // on 31 March).
+    let depositYears = yearsCompleted;
+    if (!matured) {
         balance += input.yearlyDeposit;
-        for (let m = 0; m < monthsIntoYear; m++) { balance += balance * monthlyRate; }
         depositYears += 1;
+        const fyStart = currentYear === 1 ? new Date(open.getFullYear(), firstInterestMonth, 1) : new Date(fyOf(t), 3, 1);
+        const monthsSoFar = Math.max(0, monthsBetween(fyStart, t));
+        balance += balance * monthlyRate * Math.min(monthsSoFar, monthsOfYear(currentYear));
     }
     const totalDeposited = depositYears * input.yearlyDeposit;
     const interestEarned = balance - totalDeposited;
-    // Full 15 year maturity
+    // Maturity: every financial year's deposit until 1 April of the maturity year.
     let mat = 0;
-    for (let y = 1; y <= 15; y++) {
+    for (let y = 1; y <= TOTAL_FY; y++) {
         mat += input.yearlyDeposit;
-        let yInt = 0;
-        for (let m = 0; m < 12; m++) { yInt += mat * monthlyRate; }
-        mat += yInt;
+        mat += mat * monthlyRate * monthsOfYear(y);
     }
-    // Loan: year 3-6, 25% of year-2 balance
-    const loanEligible = yearsCompleted >= 3 && yearsCompleted <= 6;
-    const loanAmount = yearEndBalances.length > 2 ? Math.round(yearEndBalances[2] * 0.25) : 0;
-    // Withdrawal: year 7+, 50% of year-4 balance
-    const withdrawalEligible = yearsCompleted >= 7;
-    const withdrawalAmount = yearEndBalances.length > 4 ? Math.round(yearEndBalances[4] * 0.5) : 0;
+    // para 8(1) loan "after the expiry of one year from the end of the year in which the initial subscription
+    // was made but before the expiry of five years from the end of the year" (years 3 to 6), up to 25% of the
+    // balance at the end of the second year before the current one; para 10(1) withdrawal "after the expiry
+    // of five years from the end of the year in which the account was opened" (year 7 on), up to 50% of the
+    // lower of the balance at the end of the fourth year before it and at the end of the year before it.
+    const yearEnd = (y: number) => yearEndBalances[Math.max(0, Math.min(y, yearEndBalances.length - 1))] ?? 0;
+    const loanEligible = !matured && currentYear >= 3 && currentYear <= 6;
+    const loanFromYear = Math.max(0, currentYear - 2);
+    const loanAmount = loanEligible ? Math.round(yearEnd(loanFromYear) * 0.25) : 0;
+    const withdrawalEligible = !matured && currentYear >= 7;
+    const withdrawalFromYear = yearEnd(currentYear - 4) <= yearEnd(currentYear - 1) ? currentYear - 4 : currentYear - 1;
+    const withdrawalAmount = withdrawalEligible ? Math.round(yearEnd(withdrawalFromYear) * 0.5) : 0;
     return {
         yearsCompleted, currentYear, maturityDate: fmtISO(matDate), daysToMaturity,
         totalDeposited, interestEarned, balanceToday: balance, maturityValue: mat,
-        loanEligible, loanAmount, withdrawalEligible, withdrawalAmount, today: fmtISO(t),
+        loanEligible, loanAmount, loanFromYear, withdrawalEligible, withdrawalAmount, withdrawalFromYear, today: fmtISO(t),
+        matured, totalYears: TOTAL_FY,
     };
 }
 
@@ -394,7 +440,7 @@ export function calculateNscStatus(input: NscStatusInput): NscStatus {
     const purch = parseDateInput(input.purchaseDate);
     // Cap at the 5-year term: a matured NSC stops compounding (without the
     // cap, a 2019 certificate viewed in 2026 kept growing past maturity).
-    const totalMonths = Math.min(60, Math.max(0, monthsBetween(purch, t)));
+    const totalMonths = Math.min(60, Math.max(0, fullMonthsBetween(purch, t)));
     const yearsCompleted = Math.min(5, Math.floor(totalMonths / 12));
     const monthsInCurrentYear = totalMonths - yearsCompleted * 12;
     const matDate = new Date(purch); matDate.setFullYear(matDate.getFullYear() + 5);
@@ -418,6 +464,9 @@ export interface KvpStatusInput {
     principal: number;
     rate: number;
     purchaseDate: string;
+    /** The months to double that the Government notified with the rate (rates.smallSavings.rates.kvpMaturityMonths);
+     *  without it, ln 2 ÷ ln(1 + rate) years to the nearest month, as the KVP screen shows. */
+    doublingMonths?: number;
 }
 
 export interface KvpStatus {
@@ -436,9 +485,10 @@ export interface KvpStatus {
 export function calculateKvpStatus(input: KvpStatusInput): KvpStatus {
     const t = today();
     const purch = parseDateInput(input.purchaseDate);
-    const monthsElapsed = monthsBetween(purch, t);
+    const monthsElapsed = Math.max(0, fullMonthsBetween(purch, t));
     const r = input.rate / 100;
-    const doublingMonths = Math.ceil(Math.log(2) / Math.log(1 + r) * 12);
+    // Same months as the calculator (115 at 7.5%, the notified period); Math.ceil gave 116.
+    const doublingMonths = input.doublingMonths && input.doublingMonths > 0 ? input.doublingMonths : Math.round(Math.log(2) / Math.log(1 + r) * 12);
     const doublingDate = fmtISO(addMonths(purch, doublingMonths));
     const daysToDoubling = Math.max(0, daysBetween(t, addMonths(purch, doublingMonths)));
     // Cap at doubling: the certificate matures once the money doubles —
@@ -475,7 +525,7 @@ export interface PomisStatus {
 export function calculatePomisStatus(input: PomisStatusInput): PomisStatus {
     const t = today();
     const start = parseDateInput(input.startDate);
-    const monthsCompleted = Math.min(60, Math.max(0, monthsBetween(start, t)));
+    const monthsCompleted = Math.min(60, Math.max(0, fullMonthsBetween(start, t)));
     const monthlyIncome = Math.round(input.principal * input.rate / 100 / 12);
     return {
         monthsCompleted, monthsRemaining: 60 - monthsCompleted,
@@ -507,7 +557,7 @@ export function calculateScssStatus(input: ScssStatusInput): ScssStatus {
     const t = today();
     const start = parseDateInput(input.startDate);
     const totalMonths = input.tenure * 12;
-    const monthsCompleted = Math.min(totalMonths, Math.max(0, monthsBetween(start, t)));
+    const monthsCompleted = Math.min(totalMonths, Math.max(0, fullMonthsBetween(start, t)));
     const quartersCompleted = Math.floor(monthsCompleted / 3);
     const totalQuarters = input.tenure * 4;
     const quarterlyIncome = Math.round(input.principal * input.rate / 100 / 4);

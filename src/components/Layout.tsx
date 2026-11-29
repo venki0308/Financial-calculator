@@ -62,7 +62,7 @@ export default function Layout() {
                 {/* Five equal columns, so a long label or a large system font can never push a tab off the screen. */}
                 <div className="grid grid-cols-5 items-center h-20 px-1 pb-1">
                     {tabs.map(({ to, icon: Icon, label }) => {
-                        const homeSubPages = ['/', '/app', '/financial-advisor', '/goal-planner', '/compare', '/world-clock', '/notifications', '/insurance-compare', '/budget-tracker'];
+                        const homeSubPages = ['/', '/app', '/financial-advisor', '/goal-planner', '/compare', '/world-clock', '/notifications', '/insurance-compare', '/health-cover-check', '/budget-tracker'];
                         const calcSubPages = ['/two-wheeler-loan', '/gold-loan', '/cibil-score', '/cibil-profile'];
                         const isActive = location.pathname === to ||
                 (to !== homePath && location.pathname.startsWith(to)) ||

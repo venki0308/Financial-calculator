@@ -8,16 +8,23 @@ import { exportToPDF, exportToExcel, getEnglishT } from '../utils/exportReport';
 import { useCalculatorStore } from '../store/useCalculatorStore';
 import { useLiveStatusStore } from '../store/useLiveStatusStore';
 import SaveNameDialog from '../components/SaveNameDialog';
-import { calculateAssetTax } from '../utils/taxEngine';
 import { DecisionEngine } from '../services/DecisionEngine';
 import RiskCategoryTags from '../components/RiskCategoryTags';
 import { recommendationText } from '../utils/saveUiLabels';
-import TaxInputGroup from '../components/TaxInputGroup';
 import DisclaimerComponent from '../components/DisclaimerComponent';
 import { useHistoryTracker } from '../hooks/useHistoryTracker';
 import DateInput from '../components/DateInput';
+import { useSavedPrefill, savedNumber } from '../hooks/useSavedPrefill';
+import RemoveSavedSheet from '../components/RemoveSavedSheet';
 
 const fmtINR = (v: number) => formatINR(Math.round(v));
+
+// i18n label of each stored input and result (the Saved and History cards name them as this screen does).
+const SAVED_LABELS: Record<string, string> = {
+    salary: 'gratuity.lastDrawnSalary', years: 'gratuity.yearsOfService', grossMonthly: 'gratuity.grossMonthly',
+    salaryHike: 'gratuity.expectedSalaryHike', projectionYears: 'gratuity.futureProjectionIn',
+    gratuity: 'gratuity.estimatedGratuity', payoutYears: 'gratuity.serviceCounted',
+};
 
 const ITEMS_PER_PAGE = 10;
 
@@ -27,7 +34,7 @@ const ELIGIBILITY_YEARS = 4 + 240 / 365;
 export default function GratuityCalculator() {
     const { t } = useTranslation();
     const navigate = useNavigate();
-    const { addSaved, removeSaved } = useCalculatorStore();
+    const { addSaved, removeSaved, savedCalculations } = useCalculatorStore();
     const addProfile = useLiveStatusStore(s => s.addProfile);
     const removeProfile = useLiveStatusStore(s => s.removeProfile);
 
@@ -51,14 +58,13 @@ export default function GratuityCalculator() {
     const [grossMonthly, setGrossMonthly] = useState(0);
     // Fixed-term employees: gratuity after just 1 year, pro-rata (CoSS).
     const [isFTE, setIsFTE] = useState(false);
-    const [annualIncome, setAnnualIncome] = useState(1500000);
-    const [taxRegime, setTaxRegime] = useState<'new' | 'old'>('new');
     const [salaryHike, setSalaryHike] = useState(5);
     const [projectionYears, setProjectionYears] = useState(5);
 
     const [showAdvanced, setShowAdvanced] = useState(false);
     const [saved, setSaved] = useState(false);
     const [lastSavedId, setLastSavedId] = useState<string | null>(null);
+    const [askRemove, setAskRemove] = useState(false);
     const [showNameDialog, setShowNameDialog] = useState(false);
     const [currentPage, setCurrentPage] = useState(0);
 
@@ -90,8 +96,14 @@ export default function GratuityCalculator() {
         if (l.getDate() < j.getDate()) months -= 1;
         const y = Math.floor(months / 12);
         const m = months % 12;
-        const counted = m >= 6 ? y + 1 : y;
-        return { y, m, counted };
+        // Days past the last whole month (joined 1 Mar, left 31 Aug: 5 months and 30 days).
+        const lastWholeMonth = new Date(j.getFullYear(), j.getMonth() + months, j.getDate());
+        const d = Math.round((l.getTime() - lastWholeMonth.getTime()) / 86400000);
+        // Code on Social Security 2020 s.53(2) (and Payment of Gratuity Act 1972 s.4(2)): gratuity is paid
+        // "for every completed year of service or part thereof in excess of six months". A part year counts
+        // only when it is MORE than six months: 5 years 6 months is 5, 5 years 6 months 1 day is 6.
+        const counted = m > 6 || (m === 6 && d > 0) ? y + 1 : y;
+        return { y, m, d, counted };
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [joinDate, leaveDate]);
 
@@ -103,42 +115,49 @@ export default function GratuityCalculator() {
         // Wage base: Basic+DA under the 1972 Act; for exits on/after
         // 21 Nov 2025 the CoSS Sec 2(88) definition floors it at 50% of
         // total remuneration when allowances exceed half of gross.
-        const wageBase = newCode && grossMonthly > 0
+        const isGovt = employerType === 'Govt';
+        // Private (Code on Social Security / 1972 Act): the new-Code 50% wage floor applies. Central Government
+        // gratuity is worked on Basic + DA as drawn (CCS (Pension) Rules 2021), so the floor does not apply.
+        const wageBase = !isGovt && newCode && grossMonthly > 0
             ? Math.max(salary, grossMonthly * 0.5)
             : salary;
         const floorApplied = wageBase > salary;
-        // Eligibility: regular employees 5 years (4y 240d per court rulings);
-        // fixed-term employees 1 year pro-rata under the Code.
-        const isEligible = isFTE ? years >= 1 : years >= ELIGIBILITY_YEARS;
+        // Eligibility: regular employees 5 years (4y 240d per court rulings); fixed-term employees 1 year
+        // pro-rata under the Code. Central Government: at least 5 years' qualifying service.
+        const isEligible = isGovt ? years >= 5 : isFTE ? years >= 1 : years >= ELIGIBILITY_YEARS;
         // For payout, apply the half-year rounding rule. For someone at 4y 240d
         // (eligibility crossed but service < 5y), round up to 5 because the
         // Act treats their final year as a full one once 240 days are crossed.
+        // s.53(2) of the Code (s.4(2) of the 1972 Act): a part year counts only when it is MORE than six
+        // months. With dates, the months and days decide (serviceLabel); typed years: a fraction above 0.5.
         const fullYears = Math.floor(years);
         const fraction = years - fullYears;
-        const payoutYears = fraction >= 0.5 ? fullYears + 1 : fullYears;
-        // Statutory ceiling: payout caps at ₹20L for non-Govt employees
-        // (anything beyond is voluntary ex-gratia).
-        const formulaGratuity = isEligible ? (wageBase * 15 * payoutYears) / 26 : 0;
-        const gratuity = employerType === 'Govt' ? formulaGratuity : Math.min(formulaGratuity, 2000000);
-        const exemptionLimit = employerType === 'Govt' ? Infinity : 2000000; // Govt fully exempt; Private: Rs 20L per Income Tax Act s.10(10)
-        const taxableGratuity = Math.max(0, gratuity - exemptionLimit);
-        
-        // Use standard tax calculation
-        const taxDetails = calculateAssetTax({
-            annualIncome: annualIncome,
-            assetInterest: taxableGratuity,
-            regime: taxRegime,
-            deduction80c: 0
-        });
-        const estimatedTax = taxDetails.taxPayableOnAsset;
-        const netGratuity = gratuity - estimatedTax;
+        const privateYears = serviceLabel ? serviceLabel.counted : fraction > 0.5 ? fullYears + 1 : fullYears;
+        // Central Government (pensionersportal.gov.in, retirement gratuity; CCS (Pension) Rules 2021): ¼ of a
+        // month's Basic + DA for each COMPLETED six-monthly period, at most 16½ times Basic + DA, and at most
+        // ₹25 lakh from 1 Jan 2024 (DoPPW OM No. 28/03/2024-P&PW (B)/Gratuity/9559 of 30 May 2024, PIB).
+        const halfYears = serviceLabel ? Math.floor((serviceLabel.y * 12 + serviceLabel.m) / 6) : Math.floor(years * 2 + 1e-9);
+        const govtFormula = (base: number, halves: number) => Math.min(base * 0.25 * halves, base * 16.5);
+        const payoutYears = isGovt ? halfYears / 2 : privateYears;
+        // Ceilings: ₹20 lakh for employees under the Code (s.53(3), "currently 20 lakhs" per the Labour
+        // Ministry FAQ; anything beyond is voluntary ex-gratia); ₹25 lakh for Central Government employees.
+        const ceiling = isGovt ? 2500000 : 2000000;
+        const formulaGratuity = isEligible ? (isGovt ? govtFormula(wageBase, halfYears) : (wageBase * 15 * privateYears) / 26) : 0;
+        const gratuity = Math.min(formulaGratuity, ceiling);
+        const capped = formulaGratuity > ceiling;
+        // Tax: Government gratuity is fully exempt; for others the exempt limit is ₹20 lakh (s.10(10)(ii)/(iii),
+        // incometaxindia.gov.in FAQ: raised from ₹10 lakh to ₹20 lakh by the notification of 29 Mar 2018), which a
+        // payout under the ₹20 lakh ceiling never exceeds, so no tax is worked out here.
+        const govtExempt = isGovt;
+        const exemptionLimit = govtExempt ? Infinity : 2000000;
 
         // Service Milestones / Year-wise impact
         const yearWiseData = Array.from({ length: Math.ceil(years) }, (_, i) => {
             const yr = i + 1;
-            const eligible = isFTE ? yr >= 1 : yr >= ELIGIBILITY_YEARS;
-            const amt = eligible ? (wageBase * 15 * yr) / 26 : 0;
-            return { year: yr, gratuity: amt, eligible };
+            const eligible = isGovt ? yr >= 5 : isFTE ? yr >= 1 : yr >= ELIGIBILITY_YEARS;
+            const raw = eligible ? (isGovt ? govtFormula(wageBase, yr * 2) : (wageBase * 15 * yr) / 26) : 0;
+            // The same ceiling as the headline: a row never shows more than the law allows.
+            return { year: yr, gratuity: Math.min(raw, ceiling), eligible, capped: raw > ceiling };
         });
 
         // Future Projection — apply the same Act-aligned half-year rounding
@@ -148,9 +167,10 @@ export default function GratuityCalculator() {
         const projectedTotalYears = years + projectionYears;
         const projectedFullYears = Math.floor(projectedTotalYears);
         const projectedFraction = projectedTotalYears - projectedFullYears;
-        const projectedPayoutYears = projectedFraction >= 0.5 ? projectedFullYears + 1 : projectedFullYears;
-        const projectedGratuity = projectedTotalYears >= (isFTE ? 1 : ELIGIBILITY_YEARS)
-            ? (projectedSalary * 15 * projectedPayoutYears) / 26
+        const projectedPayoutYears = projectedFraction > 0.5 ? projectedFullYears + 1 : projectedFullYears;
+        const projectedEligible = projectedTotalYears >= (isGovt ? 5 : isFTE ? 1 : ELIGIBILITY_YEARS);
+        const projectedGratuity = projectedEligible
+            ? Math.min(isGovt ? govtFormula(projectedSalary, Math.floor(projectedTotalYears * 2 + 1e-9)) : (projectedSalary * 15 * projectedPayoutYears) / 26, ceiling)
             : 0;
 
         // Use standard DecisionEngine
@@ -166,25 +186,54 @@ export default function GratuityCalculator() {
         const riskConfig = DecisionEngine.getRiskConfig('Gratuity');
 
         return {
-            gratuity, exemptionLimit, taxableGratuity, estimatedTax, netGratuity,
+            gratuity, exemptionLimit, govtExempt, isGovt, halfYears,
             isEligible, yearWiseData, projectedSalary, projectedTotalYears, projectedGratuity,
-            taxDetails, recommendation, riskConfig, wageBase, floorApplied
+            recommendation, riskConfig, wageBase, floorApplied, payoutYears, formulaGratuity, capped
         };
         // employerType was missing from the deps — switching Private/Govt
         // didn't recompute the cap until another input changed.
-    }, [salary, years, annualIncome, taxRegime, salaryHike, projectionYears, employerType, newCode, grossMonthly, isFTE]);
+    }, [salary, years, salaryHike, projectionYears, employerType, newCode, grossMonthly, isFTE, serviceLabel]);
 
     const suggestedName = `Gratuity — ${formatINR(salary)} × ${years}Y`;
 
-    useHistoryTracker('Gratuity Calculator', { salary, years, employerType }, { netGratuity: result.netGratuity }, result.gratuity);
+    // Every input, stored with history and Save entries and put back when one is reopened (?saved=<id>).
+    const savedInputs = useMemo<Record<string, unknown>>(() => ({
+        employerType, salary, years, joinDate, leaveDate, newCode, grossMonthly, isFTE, salaryHike, projectionYears,
+    }), [employerType, salary, years, joinDate, leaveDate, newCode, grossMonthly, isFTE, salaryHike, projectionYears]);
+    const savedResults = {
+        primary: result.gratuity, gratuity: result.gratuity, payoutYears: result.payoutYears,
+    };
+    const savedMeta = { calculatorId: 'gratuity', labels: SAVED_LABELS };
+
+    useSavedPrefill('gratuity', (v) => {
+        if (v.employerType === 'Private' || v.employerType === 'Govt') setEmployerType(v.employerType);
+        setSalary(savedNumber(v.salary, salary));
+        const iso = (x: unknown) => (typeof x === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(x) ? x : '');
+        setJoinDate(iso(v.joinDate)); setLeaveDate(iso(v.leaveDate));
+        const y = savedNumber(v.years, years);
+        setYears(y); setYearsInput(String(y));
+        if (typeof v.newCode === 'boolean') setNewCode(v.newCode);
+        setGrossMonthly(savedNumber(v.grossMonthly, 0));
+        setIsFTE(v.isFTE === true);
+        setSalaryHike(savedNumber(v.salaryHike, salaryHike)); setProjectionYears(savedNumber(v.projectionYears, projectionYears));
+        setSaved(false);
+    });
+
+    useHistoryTracker('Gratuity Calculator', savedInputs, savedResults, result.gratuity, savedMeta);
+
+    // A save with the same inputs already exists (its name aside): show it as saved, and the bin removes it.
+    const sameSave = savedCalculations.find((s) => s.calculatorId === 'gratuity' && (() => {
+        const { name: _n, ...rest } = (s.inputValues || {}) as Record<string, unknown>;
+        return JSON.stringify(rest) === JSON.stringify(savedInputs);
+    })());
 
     const handleSave = (customName: string) => {
         const calcId = crypto.randomUUID();
         addSaved({
             id: calcId,
-            calculatorType: t('gratuity.calculatorType'),
-            inputValues: { salary, years, name: customName },
-            resultValues: result,
+            ...savedMeta, calculatorType: 'Gratuity Calculator',
+            inputValues: { ...savedInputs, name: customName },
+            resultValues: savedResults,
             timestamp: Date.now()
         });
         // Mirror into live tracker store so it appears in My Loans
@@ -196,7 +245,7 @@ export default function GratuityCalculator() {
                 lastSalary: salary,
                 yearsOfService: years,
                 gratuity: Math.round(result.gratuity),
-                netGratuity: Math.round(result.netGratuity),
+                netGratuity: Math.round(result.gratuity),   // tax-free (see result)
                 employerType,
                 startDate: joinDate || new Date().toISOString().slice(0, 10),
             },
@@ -208,13 +257,15 @@ export default function GratuityCalculator() {
     };
 
     const handleRemove = () => {
-        if (lastSavedId) {
-            removeSaved(lastSavedId);
-            removeProfile(lastSavedId);
+        const id = lastSavedId ?? sameSave?.id;
+        if (id) {
+            removeSaved(id);
+            removeProfile(id);
             setLastSavedId(null);
             setSaved(false);
         }
     };
+    const isSaved = saved || !!sameSave;
 
     const handlePDFExport = async () => {
         const te = getEnglishT();
@@ -225,21 +276,20 @@ export default function GratuityCalculator() {
             inputs: [
                 { label: te('gratuity.lastDrawnSalaryLabel', 'Last Drawn Salary'), value: `₹${Math.round(salary).toLocaleString('en-IN')}` },
                 { label: te('gratuity.yearsOfServiceLabel', 'Years of Service'), value: `${years} ${te('gratuity.yearsUnit', 'years')}` },
+                { label: te('gratuity.serviceCounted', 'Service counted'), value: `${result.payoutYears} ${te('gratuity.yearsUnit', 'years')}` },
                 { label: te('gratuity.employerTypeLabel', 'Employer Type'), value: employerType === 'Govt' ? te('gratuity.govtSector', 'Government Sector') : te('gratuity.privateSector', 'Private Sector') },
             ],
             results: [
                 { label: te('gratuity.estimatedGratuityLabel', 'Estimated Gratuity'), value: `₹${Math.round(result.gratuity).toLocaleString('en-IN')}` },
-                { label: te('gratuity.taxExemptionLimitLabel', 'Tax Exemption Limit'), value: `₹${Math.round(result.exemptionLimit).toLocaleString('en-IN')}` },
-                { label: te('gratuity.taxableGratuityLabel', 'Taxable Gratuity'), value: `₹${Math.round(result.taxableGratuity).toLocaleString('en-IN')}` },
-                { label: te('gratuity.estimatedTaxLabel', 'Estimated Tax'), value: `₹${Math.round(result.estimatedTax).toLocaleString('en-IN')}` },
-                { label: te('gratuity.netGratuityLabel', 'Net Gratuity'), value: `₹${Math.round(result.netGratuity).toLocaleString('en-IN')}` },
+                { label: te('gratuity.taxExemptionLimitLabel', 'Tax Exemption Limit'), value: result.govtExempt ? te('gratuity.fullyExempt', 'Fully exempt') : `₹${Math.round(result.exemptionLimit).toLocaleString('en-IN')}` },
+                { label: te('gratuity.taxLabel', 'Tax'), value: result.govtExempt ? te('gratuity.govtFullyExempt', 'Fully exempt') : te('gratuity.taxFreeWithin', 'Gratuity up to Rs 20 lakh is tax-free; this payout is within it.') },
                 { label: te('gratuity.eligibilityLabel', 'Eligibility'), value: result.isEligible ? te('gratuity.eligible', 'Eligible') : te('gratuity.notEligibleShort', 'Not Eligible') },
             ],
             projectionTitle: te('gratuity.yearWiseServiceImpact', 'Year-wise Service Impact'),
             projectionColumns: [te('gratuity.yearOfServiceCol', 'Year of Service'), te('gratuity.gratuityAmountCol', 'Gratuity Amount'), te('gratuity.eligibilityCol', 'Eligibility')],
             projectionRows: result.yearWiseData.map((r: any) => [
-                te('gratuity.yearN', `Year ${r.year}`),
-                `₹${Math.round(r.gratuity).toLocaleString('en-IN')}`,
+                te('gratuity.yearN', `Year ${r.year}`, { n: r.year }),
+                `₹${Math.round(r.gratuity).toLocaleString('en-IN')}${r.capped ? ` ${te('gratuity.ceilingReached', '(ceiling reached)')}` : ''}`,
                 r.eligible ? te('gratuity.eligible', 'Eligible') : te('gratuity.notEligibleLabel', 'Not Eligible'),
             ]),
             filename: `FinCalix_Gratuity_Report_${tag}`,
@@ -259,15 +309,13 @@ export default function GratuityCalculator() {
             ],
             results: [
                 { label: te('gratuity.estimatedGratuityLabel', 'Estimated Gratuity'), value: String(Math.round(result.gratuity)) },
-                { label: te('gratuity.taxableGratuityLabel', 'Taxable Gratuity'), value: String(Math.round(result.taxableGratuity)) },
-                { label: te('gratuity.estimatedTaxLabel', 'Estimated Tax'), value: String(Math.round(result.estimatedTax)) },
-                { label: te('gratuity.netGratuityLabel', 'Net Gratuity'), value: String(Math.round(result.netGratuity)) },
+                { label: te('gratuity.taxLabel', 'Tax'), value: result.govtExempt ? te('gratuity.govtFullyExempt', 'Fully exempt') : te('gratuity.taxFreeWithin', 'Gratuity up to Rs 20 lakh is tax-free; this payout is within it.') },
                 { label: te('gratuity.eligibilityLabel', 'Eligibility'), value: result.isEligible ? te('gratuity.eligible', 'Eligible') : te('gratuity.notEligibleShort', 'Not Eligible') },
             ],
             projectionTitle: te('gratuity.yearWiseServiceImpact', 'Year-wise Service Impact'),
             projectionColumns: [te('gratuity.yearOfServiceCol', 'Year of Service'), te('gratuity.gratuityAmountCol', 'Gratuity Amount'), te('gratuity.eligibilityCol', 'Eligibility')],
             projectionRows: result.yearWiseData.map((r: any) => [
-                te('gratuity.yearN', `Year ${r.year}`),
+                te('gratuity.yearN', `Year ${r.year}`, { n: r.year }),
                 Math.round(r.gratuity),
                 r.eligible ? te('gratuity.eligible', 'Eligible') : te('gratuity.notEligibleLabel', 'Not Eligible'),
             ]),
@@ -288,7 +336,7 @@ export default function GratuityCalculator() {
             <div className="sticky top-0 z-10 bg-background px-4 pt-14 pb-3 border-b border-border">
                 <div className="flex items-center justify-between">
                     <div className="flex items-center gap-3">
-                        <button onClick={() => navigate(-1)} className="p-2 rounded-xl bg-card border border-border">
+                        <button onClick={() => navigate(-1)} aria-label={t('common.back')} className="p-2 rounded-xl bg-card border border-border">
                             <ArrowLeft size={18} className="text-muted-foreground" />
                         </button>
                         <div>
@@ -299,22 +347,26 @@ export default function GratuityCalculator() {
                             </div>
                         </div>
                     </div>
-                    {saved ? (
+                    {isSaved ? (
                         <div className="flex gap-1">
-                            <div className="p-2 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-500">
+                            <div className="p-2 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-500" role="img" aria-label={t('common.saved')}>
                                 <Check size={18} />
                             </div>
-                            <button onClick={handleRemove} className="p-2 rounded-xl bg-red-500/10 border border-red-500/20 text-red-500 transition-all active:scale-95">
+                            <button onClick={() => setAskRemove(true)} aria-label={t('common.remove')} className="p-2 rounded-xl bg-red-500/10 border border-red-500/20 text-red-500 transition-all active:scale-95">
                                 <Trash2 size={18} />
                             </button>
                         </div>
                     ) : (
-                        <button onClick={() => setShowNameDialog(true)} className="p-2 rounded-xl bg-card border border-border text-brand-blue">
+                        <button onClick={() => setShowNameDialog(true)} aria-label={t('common.save')} className="p-2 rounded-xl bg-card border border-border text-brand-blue">
                             <Save size={18} />
                         </button>
                     )}
                 </div>
             </div>
+
+            {/* The bin removes the saved calculation (and its My Loans entry): it asks first, Cancel keeps it. */}
+            <RemoveSavedSheet open={askRemove} name={(sameSave?.inputValues?.name as string) || t('gratuity.title')}
+                onConfirm={() => { setAskRemove(false); handleRemove(); }} onCancel={() => setAskRemove(false)} />
 
             <SaveNameDialog
                 open={showNameDialog}
@@ -345,26 +397,31 @@ export default function GratuityCalculator() {
                             ))}
                         </div>
                         {employerType === 'Govt' && (
-                            <p className="text-brand-green text-[10px] mt-1.5 font-semibold">{t('gratuity.govtExemptNote')}</p>
+                            <>
+                                <p className="text-brand-green text-[10px] mt-1.5 font-semibold">{t('gratuity.govtExemptNote')}</p>
+                                {/* The rule this option uses, and where it comes from (also the "Official source" rows below). */}
+                                <p className="text-muted-foreground text-[10px] mt-1 leading-snug" data-govt-rule>{t('gratuity.govtRuleNote')}</p>
+                            </>
                         )}
                     </div>
                     <div>
-                        <label className="text-muted-foreground text-xs font-medium mb-1 block">{t('gratuity.lastDrawnSalary')}</label>
+                        <label htmlFor="gratuity-salary" className="text-muted-foreground text-xs font-medium mb-1 block">{t('gratuity.lastDrawnSalary')}</label>
                         <p className="text-muted-foreground text-[10px] mb-1">{t('gratuity.monthlyBasicDA')}</p>
                         <div className="relative">
                             <span className="absolute left-4 top-1/2 -translate-y-1/2 text-muted-foreground font-medium">₹</span>
-                            <input type="number" value={salary} onChange={e => setSalary(Number(e.target.value) || 0)} className={inputCls + " pl-8"} />
+                            <input id="gratuity-salary" type="number" value={salary} onChange={e => setSalary(Number(e.target.value) || 0)} className={inputCls + " pl-8"} />
                         </div>
                     </div>
 
-                    {/* New Labour Code (in force 21 Nov 2025) — 50% wage floor */}
-                    <div className="rounded-xl border border-slate-200 dark:border-white/10 p-3 space-y-2.5">
+                    {/* New Labour Code (in force 21 Nov 2025) — 50% wage floor. Not for Central Government
+                        employees, whose gratuity follows the CCS (Pension) Rules. */}
+                    {employerType !== 'Govt' && <div className="rounded-xl border border-slate-200 dark:border-white/10 p-3 space-y-2.5">
                         <div className="flex items-center justify-between gap-3">
                             <div className="flex-1">
                                 <p className="text-foreground text-xs font-semibold">{t('gratuity.newCodeToggle', 'Leaving on/after 21 Nov 2025 (new Labour Code)')}</p>
                                 <p className="text-muted-foreground text-[10px] mt-0.5">{t('gratuity.newCodeDesc', 'Exits after this date use the Code on Social Security: the gratuity base is at least 50% of your total monthly salary when Basic+DA is below half of gross.')}</p>
                             </div>
-                            <button onClick={() => setNewCode(v => !v)} className={`w-11 h-6 rounded-full p-0.5 transition-colors flex-shrink-0 ${newCode ? 'bg-brand-green' : 'bg-slate-400 dark:bg-slate-600'}`}>
+                            <button role="switch" aria-checked={newCode} aria-label={t('gratuity.newCodeToggle', 'Leaving on/after 21 Nov 2025 (new Labour Code)')} onClick={() => setNewCode(v => !v)} className={`w-11 h-6 rounded-full p-0.5 transition-colors flex-shrink-0 ${newCode ? 'bg-brand-green' : 'bg-slate-400 dark:bg-slate-600'}`}>
                                 <div className={`w-5 h-5 rounded-full bg-white shadow transition-transform ${newCode ? 'translate-x-5' : ''}`} />
                             </button>
                         </div>
@@ -387,11 +444,11 @@ export default function GratuityCalculator() {
                                 <p className="text-foreground text-xs font-semibold">{t('gratuity.fteToggle', 'Fixed-term contract employee')}</p>
                                 <p className="text-muted-foreground text-[10px] mt-0.5">{t('gratuity.fteDesc', 'Under the new Code, fixed-term employees get gratuity after just 1 year of service (no 5-year wait).')}</p>
                             </div>
-                            <button onClick={() => setIsFTE(v => !v)} className={`w-11 h-6 rounded-full p-0.5 transition-colors flex-shrink-0 ${isFTE ? 'bg-brand-green' : 'bg-slate-400 dark:bg-slate-600'}`}>
+                            <button role="switch" aria-checked={isFTE} aria-label={t('gratuity.fteToggle', 'Fixed-term contract employee')} onClick={() => setIsFTE(v => !v)} className={`w-11 h-6 rounded-full p-0.5 transition-colors flex-shrink-0 ${isFTE ? 'bg-brand-green' : 'bg-slate-400 dark:bg-slate-600'}`}>
                                 <div className={`w-5 h-5 rounded-full bg-white shadow transition-transform ${isFTE ? 'translate-x-5' : ''}`} />
                             </button>
                         </div>
-                    </div>
+                    </div>}
                     {/* Service period by DATES — people know "I joined
                         20 Mar 2017", not "8.5 years". Dates auto-compute
                         tenure with the 6-month rounding rule and auto-pick
@@ -409,14 +466,14 @@ export default function GratuityCalculator() {
                     </div>
                     {serviceLabel && (
                         <p className="text-[11px] font-medium text-brand-blue -mt-1">
-                            {t('gratuity.serviceComputed', 'Service: {{y}}y {{m}}m — counts as {{counted}} years for gratuity (6+ months rounds up)', serviceLabel)}
+                            {t('gratuity.serviceComputed', serviceLabel)}
                         </p>
                     )}
                     <div>
-                        <label className="text-muted-foreground text-xs font-medium mb-1 block">{t('gratuity.yearsOfService')}</label>
+                        <label htmlFor="gratuity-years" className="text-muted-foreground text-xs font-medium mb-1 block">{t('gratuity.yearsOfService')}</label>
                         <p className="text-muted-foreground text-[10px] mb-1">{joinDate ? t('gratuity.yearsAuto', 'Auto-calculated from your dates — clear the joining date to type manually') : t('gratuity.yearsNote')}</p>
                         <div className="relative">
-                            <input type="text" inputMode="decimal" value={yearsInput} disabled={!!joinDate} onChange={e => {
+                            <input id="gratuity-years" type="text" inputMode="decimal" value={yearsInput} disabled={!!joinDate} onChange={e => {
                                 const v = e.target.value;
                                 if (/^\d*\.?\d*$/.test(v)) {
                                     setYearsInput(v);
@@ -435,7 +492,7 @@ export default function GratuityCalculator() {
                 </div>
 
                 {/* Saved confirmation + view in My Loans */}
-                {saved && (
+                {isSaved && (
                     <div className="flex gap-2">
                         <div className="flex-1 py-3 rounded-2xl text-sm font-bold flex items-center justify-center gap-2 bg-emerald-500/10 text-emerald-500 border border-emerald-500/20">
                             <Check size={16} /> {t('common.saved')}
@@ -464,12 +521,13 @@ export default function GratuityCalculator() {
                             <p className="text-foreground font-bold text-3xl">{fmtINR(result.gratuity)}</p>
                             <div className="mt-3 grid grid-cols-2 gap-3">
                                 <div>
-                                    <p className="text-slate-400 text-[11px]">{t('gratuity.servicePeriod')}</p>
-                                    <p className="text-foreground font-bold text-base">{years} {t('gratuity.years')}</p>
+                                    {/* The years the payout is worked on (a part year counts only above 6 months). */}
+                                    <p className="text-slate-400 text-[11px]">{t('gratuity.serviceCounted')}</p>
+                                    <p className="text-foreground font-bold text-base">{result.payoutYears} {t('gratuity.years')}</p>
                                 </div>
                                 <div>
                                     <p className="text-slate-400 text-[11px]">{t('gratuity.taxExemption')}</p>
-                                    <p className="text-emerald-800 dark:text-emerald-400 font-bold text-base">{t('gratuity.upTo25Lakh')}</p>
+                                    <p className="text-emerald-800 dark:text-emerald-400 font-bold text-base">{result.govtExempt ? t('gratuity.fullyTaxFree') : t('gratuity.upTo25Lakh')}</p>
                                 </div>
                             </div>
                         </>
@@ -532,18 +590,12 @@ export default function GratuityCalculator() {
                                                     <p className="text-xs font-medium text-orange-600 dark:text-orange-400">{t('gratuity.completeMoreYears', { years: Math.max(0, ELIGIBILITY_YEARS - years).toFixed(1) })}</p>
                                                 </div>
                                             )}
-                                            {result.isEligible && result.taxableGratuity === 0 && (
+                                            {result.isEligible && (
                                                 <div className="p-3 rounded-xl bg-brand-green/10 border border-brand-green/20 flex gap-3">
                                                     <Check size={16} className="text-brand-green shrink-0 mt-0.5" />
                                                     <p className="text-xs font-medium text-brand-green">
                                                         {t('gratuity.entireGratuityTaxFree')} {employerType === 'Govt' ? t('gratuity.govtFullyExempt') : t('gratuity.under25LakhLimit')}.
                                                     </p>
-                                                </div>
-                                            )}
-                                            {result.isEligible && result.taxableGratuity > 0 && (
-                                                <div className="p-3 rounded-xl bg-red-500/10 border border-red-500/20 flex gap-3">
-                                                    <ShieldAlert size={16} className="text-red-500 shrink-0 mt-0.5" />
-                                                    <p className="text-xs font-medium text-red-500">{t('gratuity.exceedsExemption', { amount: fmtINR(result.taxableGratuity) })}</p>
                                                 </div>
                                             )}
                                             <div className="p-3 rounded-xl bg-brand-blue/10 border border-brand-blue/20 flex gap-3">
@@ -557,14 +609,30 @@ export default function GratuityCalculator() {
                                     {result.isEligible && (
                                         <div className="p-4 rounded-xl bg-muted/50 border border-border">
                                             <p className="text-muted-foreground text-xs font-semibold mb-3">{t('gratuity.formulaBreakdown')}</p>
-                                            <p className="text-foreground text-xs font-mono mb-2">
-                                                = ({t('gratuity.salary')} × 15 × {t('gratuity.yearsLabel')}) / 26
-                                            </p>
-                                            <p className="text-muted-foreground text-[11px]">
-                                                = ({fmtINR(salary)} × 15 {t('gratuity.days')} × {years} {t('gratuity.years')}) / 26 {t('gratuity.workingDays')}
-                                            </p>
+                                            {result.isGovt ? (
+                                                // Central Government: ¼ of Basic + DA per completed six months, at most 16½ times.
+                                                <p className="text-muted-foreground text-[11px]" data-govt-formula>
+                                                    {t('gratuity.govtFormulaLine', { base: fmtINR(result.wageBase), halves: result.halfYears })}
+                                                </p>
+                                            ) : (
+                                                <>
+                                                    <p className="text-foreground text-xs font-mono mb-2">
+                                                        = ({t('gratuity.salary')} × 15 × {t('gratuity.yearsLabel')}) / 26
+                                                    </p>
+                                                    {/* The figures the result is worked on: the wage base after the new-Code floor and the counted years. */}
+                                                    <p className="text-muted-foreground text-[11px]">
+                                                        = ({fmtINR(result.wageBase)} × 15 {t('gratuity.days')} × {result.payoutYears} {t('gratuity.years')}) / 26 {t('gratuity.workingDays')}
+                                                    </p>
+                                                </>
+                                            )}
+                                            {!result.isGovt && result.payoutYears !== years && (
+                                                <p className="text-muted-foreground text-[10px] mt-1">{t('gratuity.yearsCountedNote', { years, counted: result.payoutYears })}</p>
+                                            )}
                                             <div className="mt-3 pt-3 border-t border-border/50">
-                                                <p className="text-foreground font-semibold text-sm">= {fmtINR(result.gratuity)}</p>
+                                                <p className="text-foreground font-semibold text-sm">= {fmtINR(result.formulaGratuity)}</p>
+                                                {result.capped && (
+                                                    <p className="text-muted-foreground text-[10px] mt-1">{result.isGovt ? t('gratuity.cappedNoteGovt', { amount: fmtINR(result.gratuity) }) : t('gratuity.cappedNote', { amount: fmtINR(result.gratuity) })}</p>
+                                                )}
                                             </div>
                                         </div>
                                     )}
@@ -575,28 +643,21 @@ export default function GratuityCalculator() {
                                             <h3 className="text-xs font-bold text-muted-foreground uppercase tracking-wider flex items-center gap-2">
                                                 <BarChart2 size={14} /> {t('gratuity.taxCalculation')}
                                             </h3>
-                                            <div className="space-y-4">
-                                                <TaxInputGroup
-                                                    income={annualIncome}
-                                                    setIncome={setAnnualIncome}
-                                                    regime={taxRegime}
-                                                    setRegime={setTaxRegime}
-                                                />
-
-                                                <div className="space-y-2 bg-background p-3 rounded-xl border border-border">
-                                                    {[
-                                                        { label: t('gratuity.calculatedGratuity'), val: result.gratuity },
-                                                        { label: t('gratuity.exemptionLimit'), val: result.exemptionLimit, green: true },
-                                                        { label: t('gratuity.taxablePortion'), val: result.taxableGratuity, red: result.taxableGratuity > 0 },
-                                                        { label: t('gratuity.estimatedTaxLiability'), val: result.estimatedTax, red: result.estimatedTax > 0 },
-                                                        { label: t('gratuity.finalNetGratuity'), val: result.netGratuity, bold: true, green: true },
-                                                    ].map(({ label, val, green, red, bold }, idx) => (
-                                                        <div key={idx} className="flex justify-between items-center py-1">
-                                                            <span className={`text-[11px] ${bold ? 'text-foreground font-semibold' : 'text-muted-foreground'}`}>{label}</span>
-                                                            <span className={`text-[11px] font-mono ${green ? 'text-brand-green font-bold' : red ? 'text-red-500 font-bold' : 'text-foreground font-medium'}`}>{fmtINR(val)}</span>
-                                                        </div>
-                                                    ))}
-                                                </div>
+                                            {/* No income or regime to enter: a payout within the ₹20 lakh ceiling is fully within the
+                                                ₹20 lakh exemption (s.10(10)), and Government gratuity is fully exempt, so the tax is always nil. */}
+                                            <div className="space-y-2 bg-background p-3 rounded-xl border border-border">
+                                                {[
+                                                    { label: t('gratuity.calculatedGratuity'), val: result.gratuity },
+                                                    { label: t('gratuity.exemptionLimit'), val: result.exemptionLimit, green: true, text: result.govtExempt ? t('gratuity.fullyExempt') : undefined },
+                                                ].map(({ label, val, green, text }: { label: string; val: number; green?: boolean; text?: string }, idx) => (
+                                                    <div key={idx} className="flex justify-between items-center py-1">
+                                                        <span className="text-[11px] text-muted-foreground">{label}</span>
+                                                        <span className={`text-[11px] font-mono ${green ? 'text-brand-green font-bold' : 'text-foreground font-medium'}`}>{text ?? fmtINR(val)}</span>
+                                                    </div>
+                                                ))}
+                                                <p className="text-[11px] text-foreground pt-1 border-t border-border/50" data-tax-line>
+                                                    {result.govtExempt ? t('gratuity.govtFullyExempt') : t('gratuity.taxFreeWithin')}
+                                                </p>
                                             </div>
                                         </div>
                                     )}
@@ -653,7 +714,7 @@ export default function GratuityCalculator() {
                                                 <div key={row.year} className={`grid grid-cols-3 px-3 py-2 text-[11px] ${i % 2 === 0 ? 'bg-background' : 'bg-muted/30'}`}>
                                                     <p className="text-foreground font-medium">{t('gratuity.yearN', { n: row.year })}</p>
                                                     <p className={row.eligible ? "text-brand-green font-medium" : "text-red-400"}>{row.eligible ? t('gratuity.yes') : t('gratuity.no')}</p>
-                                                    <p className="text-foreground font-mono font-medium text-right">{fmtINR(row.gratuity)}</p>
+                                                    <p className="text-foreground font-mono font-medium text-right">{fmtINR(row.gratuity)}{row.capped ? <span className="block text-[9px] font-sans text-muted-foreground">{t('gratuity.ceilingReached')}</span> : null}</p>
                                                 </div>
                                             ))}
                                         </div>
@@ -661,6 +722,7 @@ export default function GratuityCalculator() {
                                         {totalPages > 1 && (
                                             <div className="flex items-center justify-between pt-2">
                                                 <button
+                                                    aria-label={t('gratuity.prevPage')}
                                                     onClick={() => setCurrentPage(p => Math.max(0, p - 1))}
                                                     disabled={currentPage === 0}
                                                     className="p-1 rounded-lg hover:bg-muted disabled:opacity-50"
@@ -671,6 +733,7 @@ export default function GratuityCalculator() {
                                                     {t('gratuity.pageOf', { current: currentPage + 1, total: totalPages })}
                                                 </span>
                                                 <button
+                                                    aria-label={t('gratuity.nextPage')}
                                                     onClick={() => setCurrentPage(p => Math.min(totalPages - 1, p + 1))}
                                                     disabled={currentPage === totalPages - 1}
                                                     className="p-1 rounded-lg hover:bg-muted disabled:opacity-50"

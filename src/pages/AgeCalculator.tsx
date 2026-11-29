@@ -19,20 +19,25 @@ function getGeneration(year: number) {
     return { nameKey: 'age.silentGeneration', emoji: '📖', color: 'text-muted-foreground' };
 }
 
-function calculateAge(birthDate: Date, today: Date) {
-    let years = today.getFullYear() - birthDate.getFullYear();
-    let months = today.getMonth() - birthDate.getMonth();
-    let days = today.getDate() - birthDate.getDate();
+/** The date n calendar months after d (a 31st, or a 29 Feb, falls back to that month's last day). */
+function addMonthsClamped(d: Date, n: number) {
+    const t = d.getMonth() + n;
+    const y = d.getFullYear() + Math.floor(t / 12);
+    const m = ((t % 12) + 12) % 12;
+    return new Date(y, m, Math.min(d.getDate(), new Date(y, m + 1, 0).getDate()));
+}
 
-    if (days < 0) {
-        months--;
-        const prevMonth = new Date(today.getFullYear(), today.getMonth(), 0);
-        days += prevMonth.getDate();
-    }
-    if (months < 0) {
-        years--;
-        months += 12;
-    }
+function calculateAge(birthDate: Date, today: Date) {
+    // Whole months first (the most months M with start + M months on or before the end date), then
+    // the days left over: 31 Jan 2000 → 1 Mar 2001 is 13 months (to 28 Feb 2001) and 1 day.
+    const from = new Date(birthDate.getFullYear(), birthDate.getMonth(), birthDate.getDate());
+    const to = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+    let total = (to.getFullYear() - from.getFullYear()) * 12 + (to.getMonth() - from.getMonth()) + 1;
+    while (total > 0 && addMonthsClamped(from, total).getTime() > to.getTime()) total--;
+    total = Math.max(0, total);
+    const years = Math.floor(total / 12);
+    const months = total % 12;
+    const days = Math.max(0, Math.round((to.getTime() - addMonthsClamped(from, total).getTime()) / 86400000));
 
     const diffMs = today.getTime() - birthDate.getTime();
     const totalDays = Math.floor(diffMs / (1000 * 60 * 60 * 24));
@@ -43,8 +48,11 @@ function calculateAge(birthDate: Date, today: Date) {
 }
 
 function getNextBirthday(birthDate: Date, today: Date) {
-    let nextBday = new Date(today.getFullYear(), birthDate.getMonth(), birthDate.getDate());
-    if (nextBday <= today) nextBday.setFullYear(today.getFullYear() + 1);
+    // The birthday in a given year: a 29 Feb birthday is on 29 Feb in a leap year and on 1 Mar otherwise.
+    const leapDay = birthDate.getMonth() === 1 && birthDate.getDate() === 29;
+    const on = (y: number) => (leapDay && new Date(y, 1, 29).getMonth() !== 1 ? new Date(y, 2, 1) : new Date(y, birthDate.getMonth(), birthDate.getDate()));
+    let nextBday = on(today.getFullYear());
+    if (nextBday <= today) nextBday = on(today.getFullYear() + 1);
     const diffMs = nextBday.getTime() - today.getTime();
     const daysLeft = Math.ceil(diffMs / (1000 * 60 * 60 * 24));
     return { date: nextBday, daysLeft };
@@ -68,11 +76,12 @@ export default function AgeCalculator() {
     // Year → Year mode (months default to January, so plain year inputs
     // behave exactly like whole-year mode)
     const [fromYear, setFromYear] = useState('1990');
+    // The "to" date starts at today, so "how long since …" needs only the first date.
     const [toYear, setToYear] = useState(String(today.getFullYear()));
     const [fromMonth, setFromMonth] = useState('1');
-    const [toMonth, setToMonth] = useState('1');
+    const [toMonth, setToMonth] = useState(String(today.getMonth() + 1));
     const [fromDay, setFromDay] = useState('1');
-    const [toDay, setToDay] = useState('1');
+    const [toDay, setToDay] = useState(String(today.getDate()));
     const monthName = (m1: number, style: 'short' | 'long' = 'short') =>
         new Date(2000, m1 - 1, 1).toLocaleDateString(i18n.language, { month: style });
 
@@ -83,12 +92,15 @@ export default function AgeCalculator() {
         if (!Number.isFinite(y) || y < 0 || y > 125) return null;
         const m = parseInt(ageMonthsIn, 10);
         const hasMonths = Number.isFinite(m) && m >= 0 && m <= 11;
+        // Months typed outside 0 to 11 are not used: the screen says so instead of ignoring them quietly.
+        const monthsOutOfRange = ageMonthsIn.trim() !== '' && !hasMonths;
 
         if (hasMonths) {
             // Exact-ish DOB: today − Y years − M months.
             const exact = new Date(today.getFullYear() - y, today.getMonth() - m, today.getDate());
             return {
                 kind: 'exact' as const,
+                monthsOutOfRange,
                 exact,
                 year: exact.getFullYear(),
                 gen: getGeneration(exact.getFullYear()),
@@ -100,6 +112,7 @@ export default function AgeCalculator() {
         const earliest = new Date(today.getFullYear() - y - 1, today.getMonth(), today.getDate() + 1);
         return {
             kind: 'window' as const,
+            monthsOutOfRange,
             earliest,
             latest,
             years: earliest.getFullYear() === latest.getFullYear()
@@ -162,7 +175,7 @@ export default function AgeCalculator() {
         <div className="min-h-dvh bg-white dark:bg-background animate-fade-in">
             <div className="sticky top-0 z-10 bg-white dark:bg-background px-4 pt-14 pb-3 border-b border-slate-200 dark:border-border">
                 <div className="flex items-center gap-3">
-                    <button onClick={() => navigate(-1)} className="p-2 rounded-xl bg-slate-100 dark:bg-card border border-slate-200 dark:border-border">
+                    <button onClick={() => navigate(-1)} aria-label={t('common.back')} className="p-2 rounded-xl bg-slate-100 dark:bg-card border border-slate-200 dark:border-border">
                         <ArrowLeft size={18} className="text-slate-600 dark:text-muted-foreground" />
                     </button>
                     <div>
@@ -178,7 +191,7 @@ export default function AgeCalculator() {
                     {([
                         { key: 'dob' as const, label: t('age.modeDob', 'Date of Birth') },
                         { key: 'fromAge' as const, label: t('age.modeFromAge', 'From Age') },
-                        { key: 'years' as const, label: t('age.modeYears', 'Year → Year') },
+                        { key: 'years' as const, label: t('age.modeYears') },
                     ]).map(m => (
                         <button key={m.key} onClick={() => setMode(m.key)}
                             className={`py-2.5 rounded-xl text-xs font-bold border transition-colors ${mode === m.key
@@ -224,6 +237,12 @@ export default function AgeCalculator() {
                             </div>
                         </div>
 
+                        {!fromAgeResult && ageYearsIn.trim() !== '' && (
+                            <p className="text-xs text-muted-foreground px-1" role="status">{t('age.ageRangeHint')}</p>
+                        )}
+                        {fromAgeResult && fromAgeResult.monthsOutOfRange && (
+                            <p className="text-xs text-muted-foreground px-1" role="status">{t('age.ageRangeHint')}</p>
+                        )}
                         {fromAgeResult && (
                             <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="space-y-4">
                                 <div className="p-5 rounded-2xl bg-gradient-to-r from-violet-600 to-indigo-600 text-white text-center shadow-lg">
@@ -259,25 +278,27 @@ export default function AgeCalculator() {
                 {mode === 'years' && (
                     <div className="space-y-4">
                         <div className="p-4 rounded-2xl bg-white dark:bg-card border border-slate-200 dark:border-border shadow-sm dark:shadow-none">
-                            <label className="block text-xs font-bold text-muted-foreground uppercase tracking-wider mb-2">{t('age.yearRange', 'From year → to year')}</label>
+                            <p className="block text-xs font-bold text-muted-foreground uppercase tracking-wider mb-2">{t('age.yearRange')}</p>
                             <div className="grid grid-cols-2 gap-3">
                                 {([
-                                    { y: fromYear, setY: setFromYear, m: fromMonth, setM: setFromMonth, d: fromDay, setD: setFromDay, ph: '1990' },
-                                    { y: toYear, setY: setToYear, m: toMonth, setM: setToMonth, d: toDay, setD: setToDay, ph: '2026' },
+                                    { y: fromYear, setY: setFromYear, m: fromMonth, setM: setFromMonth, d: fromDay, setD: setFromDay, ph: '1990', head: t('age.fromDate'), ay: t('age.fromYear'), am: t('age.fromMonth'), ad: t('age.fromDay') },
+                                    { y: toYear, setY: setToYear, m: toMonth, setM: setToMonth, d: toDay, setD: setToDay, ph: '2026', head: t('age.toDate'), ay: t('age.toYear'), am: t('age.toMonth'), ad: t('age.toDay') },
                                 ]).map((f, i) => (
                                     <div key={i} className="space-y-2">
+                                        <p className="text-[11px] font-bold text-muted-foreground text-center">{f.head}</p>
                                         <input type="number" inputMode="numeric" min={1000} max={3000} value={f.y}
                                             onChange={e => f.setY(e.target.value)}
                                             placeholder={f.ph}
+                                            aria-label={f.ay}
                                             className="w-full py-3 px-4 rounded-xl bg-slate-50 dark:bg-background border border-slate-200 dark:border-border text-slate-900 dark:text-foreground text-lg font-semibold text-center focus:outline-none" />
                                         <div className="grid grid-cols-2 gap-2">
-                                            <select value={f.m} onChange={e => f.setM(e.target.value)}
+                                            <select value={f.m} onChange={e => f.setM(e.target.value)} aria-label={f.am}
                                                 className="w-full py-2 px-2 rounded-xl bg-slate-50 dark:bg-background border border-slate-200 dark:border-border text-slate-700 dark:text-foreground text-sm font-semibold text-center focus:outline-none">
                                                 {Array.from({ length: 12 }, (_, mi) => (
                                                     <option key={mi + 1} value={mi + 1}>{monthName(mi + 1)}</option>
                                                 ))}
                                             </select>
-                                            <select value={f.d} onChange={e => f.setD(e.target.value)}
+                                            <select value={f.d} onChange={e => f.setD(e.target.value)} aria-label={f.ad}
                                                 className="w-full py-2 px-2 rounded-xl bg-slate-50 dark:bg-background border border-slate-200 dark:border-border text-slate-700 dark:text-foreground text-sm font-semibold text-center focus:outline-none">
                                                 {Array.from({ length: 31 }, (_, di) => (
                                                     <option key={di + 1} value={di + 1}>{di + 1}</option>
@@ -305,7 +326,7 @@ export default function AgeCalculator() {
                                         )}
                                     </p>
                                     <p className="text-violet-100 text-sm mt-1">
-                                        {t('age.bornInTurns', 'Born in {{lo}}? You turn {{diff}} in {{hi}}.', { lo: yearsResult.loD.getFullYear(), diff: yearsResult.years, hi: yearsResult.hiD.getFullYear() })}
+                                        {t('age.bornInTurns', 'Born in {{lo}}? You turn {{diff}} in {{hi}}.', { lo: yearsResult.loD.getFullYear(), diff: yearsResult.hiD.getFullYear() - yearsResult.loD.getFullYear(), hi: yearsResult.hiD.getFullYear() })}
                                     </p>
                                 </div>
                                 <div className="grid grid-cols-3 gap-3">

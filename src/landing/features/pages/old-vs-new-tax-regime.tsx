@@ -12,6 +12,7 @@ import type { FeatureDef } from '../types';
 const ACT = { label: 'Income-tax Act, 2025', url: 'https://egazette.gov.in/WriteReadData/2025/265620.pdf' };
 const FA26 = { label: 'Finance Act, 2026', url: 'https://egazette.gov.in/WriteReadData/2026/271439.pdf' };
 const MEMO = { label: 'Memorandum to the Finance Bill 2026', url: 'https://www.indiabudget.gov.in/doc/memo.pdf' };
+const NEW_ACT = { label: 'Income Tax Department: objective and scope of the new Act (FAQ 8 and 9)', url: 'https://www.incometax.gov.in/iec/foportal/help/all-topics/e-filing-services/objective-and-scope-new-act' };
 
 /** Typical old-regime deductions used in the tables: section 123 (old 80C) + 126 (old 80D) + home-loan interest. */
 const TYPICAL = 150000 + 25000 + 200000;
@@ -51,7 +52,7 @@ function Body() {
                     deductions at which both regimes cost the same; below it, the new regime is cheaper.
                 </p>
                 <DataTable
-                    caption="Total tax for FY 2026-27, including rebate, surcharge and 4% cess"
+                    caption="Total tax for Tax Year 2026-27, including rebate, surcharge and 4% cess"
                     head={['Salary (gross)', 'New regime', 'Old regime, no deductions', 'Old regime, typical deductions', 'Old regime wins from']}
                     rows={SALARIES.map((s) => {
                         const c0 = compareSalaryTax(s, 0);
@@ -100,7 +101,7 @@ function Body() {
 
             <Section title="The two slab tables">
                 <DataTable
-                    caption="New regime slabs, FY 2026-27 (section 202)"
+                    caption="New regime slabs, Tax Year 2026-27 (section 202)"
                     head={['Taxable income', 'Rate']}
                     rows={NEW_REGIME_2026_27.map((s) => [s.max === Infinity ? `Above ${amt(s.min)}` : `${amt(s.min)} – ${amt(s.max)}`, s.rate === 0 ? 'Nil' : `${s.rate}%`])}
                 />
@@ -168,11 +169,12 @@ function Body() {
             </Section>
 
             <Rules checked="2026-11-17" items={[
-                { text: 'New regime slabs, the ₹75,000 standard deduction and the rebate up to ₹60,000 (taxable income up to ₹12 lakh, with marginal relief) for FY 2026-27, the first tax year under the Income-tax Act, 2025. Budget 2026 did not change the slabs.', source: ACT },
+                { text: 'New regime slabs, the ₹75,000 standard deduction and the rebate up to ₹60,000 (taxable income up to ₹12 lakh, with marginal relief) for Tax Year 2026-27, the first tax year under the Income-tax Act, 2025. Budget 2026 did not change the slabs.', source: ACT },
                 { text: 'The rebate does not apply to tax on income taxed at special rates, such as capital gains on shares and equity mutual funds.', source: ACT },
                 { text: 'Old regime slabs, surcharge (10% above ₹50 lakh, 15% above ₹1 crore, 25% above ₹2 crore, 37% above ₹5 crore — capped at 25% in the new regime) and 4% health and education cess.', source: FA26 },
                 { text: 'Deductions not allowed in the new regime, and the employer NPS deduction that is: section 202(2) of the Act.', source: ACT },
-                { text: 'Salaried taxpayers without business income choose the regime with their return each year; FY 2026-27 is called tax year 2026-27 under the new Act.', source: MEMO },
+                { text: 'Salaried taxpayers without business income choose the regime with their return each year.', source: MEMO },
+                { text: 'Under the new Act, the year from 1 April 2026 to 31 March 2027 is called Tax Year 2026-27, and the assessment year is no longer used.', source: NEW_ACT },
             ]} />
         </>
     );
@@ -180,17 +182,17 @@ function Body() {
 
 export const oldVsNewTaxRegime: FeatureDef = {
     slug: 'old-vs-new-tax-regime',
-    title: 'Old vs New Tax Regime Calculator FY 2026-27',
-    description: 'Old vs new tax regime for FY 2026-27: tax at every salary, the deductions you need for the old regime to win, and worked examples.',
-    h1: 'Old vs new tax regime: which is better for you in FY 2026-27?',
+    title: 'Old vs New Tax Regime, Tax Year 2026-27 (FY 2026-27)',
+    description: 'Old vs new tax regime for Tax Year 2026-27 (FY 2026-27): tax at every salary, the deductions you need for the old regime to win, and worked examples.',
+    h1: 'Old vs new tax regime: which is better for you in Tax Year 2026-27 (FY 2026-27)?',
     crumb: 'Old vs new regime',
     category: 'tax',
-    updated: '2026-11-17',
+    updated: '2026-11-30',
     analyticsTitle: 'Website - Old vs New Tax Regime',
-    eyebrow: 'Income tax · FY 2026-27 (tax year 2026-27)',
+    eyebrow: 'Income tax · Tax Year 2026-27 (FY 2026-27)',
     answer: (
         <>
-            <p>For most salaried people the new tax regime costs less in FY 2026-27: with the {inr(75000)} standard deduction, a salary up to {amt(1275000)} pays no tax at all.</p>
+            <p>For most salaried people the new tax regime costs less in Tax Year 2026-27 (earlier called FY 2026-27 / AY 2027-28): with the {inr(75000)} standard deduction, a salary up to {amt(1275000)} pays no tax at all.</p>
             <p>The old regime wins only with large deductions. On a {amt(1500000)} salary the new regime tax is {inr(ex15.newTax.totalTax)}; the old regime costs the same only once you claim about {inr(be15)} of deductions such as section 123 (the old 80C), health insurance, home-loan interest and HRA.</p>
         </>
     ),
@@ -224,10 +226,10 @@ export const oldVsNewTaxRegime: FeatureDef = {
         },
     ],
     related: [
-        { href: '/income-tax', label: 'Income tax calculator FY 2026-27', note: 'Your tax in the new regime, slab by slab' },
+        { href: '/income-tax', label: 'Income tax calculator for Tax Year 2026-27', note: 'Your tax in the new regime, slab by slab' },
         { href: '/hra', label: 'HRA exemption calculator', note: 'How much of your HRA is tax-free in the old regime' },
         { href: '/home-loan-prepayment', label: 'Home loan prepayment calculator', note: 'Interest saved by paying part of your loan early' },
-        { href: '/income-tax-due-dates', label: 'Income tax due dates FY 2026-27', note: 'Advance tax, return and TDS deadlines' },
+        { href: '/income-tax-due-dates', label: 'Income tax due dates for Tax Year 2026-27', note: 'Advance tax, return and TDS deadlines' },
     ],
     disclaimer: 'tax',
 };

@@ -1,8 +1,10 @@
 /**
  * /credit-card-payoff calculator: up to three cards and one monthly budget, avalanche or snowball,
  * with the app's calculateAvalanche / calculateSnowball / calculateMinimumOnly and getMinimumDue
- * (src/utils/creditCardCalculations.ts). As in the app, the budget is never below the total of
- * the minimum dues.
+ * (src/utils/creditCardCalculations.ts). As in the app (CreditCardPayoffCalculator.tsx), the budget is
+ * never below the total of the minimum dues on the balances you type; the engine then pays a month's
+ * minimums only up to the budget (G6-01), and the calculator warns when the budget is below this month's
+ * minimum due (worked out on the balance after a month of interest + GST, `firstMonthMinimum`).
  */
 import { useState } from 'react';
 import { Field, RATE_HINT } from '../../../Field';
@@ -35,6 +37,9 @@ export default function CreditCardPayoffCalc(p: Record<string, unknown>) {
     const minOnly = calculateMinimumOnly(cards);
     const rate = (v: number) => Math.round(v * 10) / 10;
     const none = cards.length === 0;
+    const firstMonthMinimum = cards.reduce((t, c) => t + getMinimumDue(c.balance * (1 + (c.apr / 1200) * 1.18), c.apr), 0);
+    const monthCharge = cards.reduce((t, c) => t + c.balance * (c.apr / 1200) * 1.18, 0);
+    const notPaid = () => (pay <= monthCharge ? 'Never' : 'Not paid off in 50 years');
     return (
         <Shell campaign={String(p.campaign)} eyebrow="Up to three cards, one monthly budget"
             inputs={<>
@@ -50,12 +55,13 @@ export default function CreditCardPayoffCalc(p: Record<string, unknown>) {
                     options={[{ id: 'avalanche', label: 'Highest rate first' }, { id: 'snowball', label: 'Smallest balance first' }]} />
             </>}
             label="Debt-free in"
-            figure={none ? '—' : r.neverPaysOff ? 'Never' : yearsMonths(r.totalMonths)}
-            words={none ? 'enter a balance' : `${inr(r.totalInterest)} of interest + GST`}
+            figure={none ? '—' : r.neverPaysOff ? notPaid() : yearsMonths(r.totalMonths)}
+            words={none ? 'enter a balance' : r.neverPaysOff ? `Interest and GST alone are ${inr(monthCharge)} a month` : `${inr(r.totalInterest)} of interest + GST`}
             rows={[
-                { label: method === 'avalanche' ? 'Snowball instead' : 'Avalanche instead', value: none ? '—' : `${yearsMonths(other.totalMonths)} · ${inr(other.totalInterest)}` },
+                ...(!none && !r.neverPaysOff && pay < firstMonthMinimum ? [{ label: 'Below this month’s minimum due', value: `${inr(firstMonthMinimum)} due; the plan pays your ${inr(pay)}`, tone: 'warn' as const }] : []),
+                { label: method === 'avalanche' ? 'Snowball instead' : 'Avalanche instead', value: none ? '—' : other.neverPaysOff ? notPaid() : `${yearsMonths(other.totalMonths)} · ${inr(other.totalInterest)}` },
                 { label: 'First card cleared', value: r.payoffOrder[0] ? `${r.payoffOrder[0].name}, month ${r.payoffOrder[0].month}` : '—' },
-                { label: 'Minimum dues only', value: none ? '—' : minOnly.neverPaysOff ? 'Never' : `${yearsMonths(minOnly.totalMonths)} · ${inr(minOnly.totalInterest)}`, tone: 'warn' },
+                { label: 'Minimum dues only', value: none ? '—' : minOnly.neverPaysOff ? 'Not paid off in 50 years' : `${yearsMonths(minOnly.totalMonths)} · ${inr(minOnly.totalInterest)}`, tone: 'warn' },
             ]}
             note="Same engine as the app: monthly interest plus 18% GST, minimums recalculated each month, no new spending. Your card's MITC and statements are final." />
     );

@@ -12,7 +12,9 @@ import type { NotificationCategory } from '../store/useNotificationStore';
 import { useSettingsStore } from '../store/useSettingsStore';
 import { useCalculatorStore } from '../store/useCalculatorStore';
 import { formatQuote, getDailyQuote, quoteDay } from '../data/quotes';
-import type { NotifI18n } from '../utils/appUiNotif';
+import { localizeNotif, type NotifI18n, type NotifParam } from '../utils/appUiNotif';
+import { LOAN_TYPE_KEYS } from '../utils/loanUi';
+import type { SavedLoan } from '../utils/loanStorage';
 import i18n, { ensureLocaleLoaded } from '../i18n';
 import { getLiveRates } from '../hooks/useLiveRates';
 import { RemoteConfigService } from './remoteConfig.service';
@@ -112,57 +114,37 @@ function fireOnce(key: string, n: NotifInput) {
     safeSetItem(FIRED_ALERTS_KEY, JSON.stringify([...fired, key].slice(-60)));
 }
 
-function checkEMIReminders() {
-    if (!useSettingsStore.getState().notifications.calcReminders) return;
-    const today = new Date();
-    const dayOfMonth = today.getDate();
-    
-    // Check saved EMI calculations. Match on enableReminder flag rather than
-    // calculatorType string, because calculatorType is i18n-translated and
-    // won't match 'Loan EMI Calculator' for Hindi/Telugu/Tamil/Kannada/Malayalam users.
-    const saved = useCalculatorStore.getState().savedCalculations;
-    const emiReminders = saved.filter(
-        c => c.inputValues?.enableReminder && c.inputValues.reminderDate === dayOfMonth
-    );
+// EMI reminders come only from loans saved to My Loans (checkLoanPayments below), each with its own EMI
+// date and amount, in the user's language. Gone (owner, 29 Nov 2026): the reminder checkbox of a saved
+// EMI calculation (no way to switch it off any more once the checkbox was removed) and the generic
+// "Your EMI may be due this month" alert on the 1st, 5th and 15th, which repeated the per-loan reminders.
 
-    if (emiReminders.length > 0) {
-        emiReminders.forEach((calc) => {
-            const amount = Math.round(calc.resultValues?.emi || 0).toLocaleString('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 });
-            addNotif({
-                type: 'emi_reminder',
-                title: `💳 EMI Due: ${calc.inputValues.name || 'Loan'}`,
-                body: `Your EMI of ${amount} is due today. Make sure your account is funded.`,
-                icon: '💳',
-                i18n: {
-                    pre: '💳', title: 'appUi.notif.emiDueTitle', body: 'appUi.notif.emiDueBody',
-                    params: { name: calc.inputValues.name || { k: 'appUi.notif.loan', d: 'Loan' }, amount },
-                },
-                route: '/calculator/loan-emi', // Or to saved items
-                // Per-calculation id: without it the store's same-day dedup
-                // collapsed two loans due on the same date into one alert.
-                itemId: calc.id,
-            });
-        });
-    } else if ([1, 5, 15].includes(dayOfMonth)) {
-        // Fallback generic reminder — ONLY for users who actually track a
-        // loan. A SIP-only user must not get "EMI due" alerts for debts
-        // they don't have.
-        let hasLoans = false;
-        try {
-            const raw = localStorage.getItem('fincalix_my_loans');
-            const parsed = raw ? JSON.parse(raw) : null;
-            hasLoans = Array.isArray(parsed) && parsed.length > 0;
-        } catch { /* corrupt data → treat as no loans */ }
-        if (!hasLoans) return;
-        addNotif({
-            type: 'emi_reminder',
-            title: '💳 EMI Reminder',
-            body: 'Your EMI may be due this month. Check your loan schedule and ensure funds are ready.',
-            icon: '💳',
-            i18n: { pre: '💳', title: 'appUi.notif.emiReminderTitle', body: 'appUi.notif.emiReminderBody' },
-            route: '/calculator/loan-emi',
-        });
-    }
+/** Loan type names (stored category → the name used for its translation key). */
+const LOAN_CATEGORY_NAME: Record<string, string> = {
+    home_loan: 'Home Loan', car_loan: 'Car Loan', personal_loan: 'Personal Loan', education_loan: 'Education Loan',
+    gold_loan: 'Gold Loan', two_wheeler_loan: 'Two Wheeler Loan',
+};
+/** A loan's name for a reminder: its nickname, else its loan type in the user's language, never a code like home_loan. */
+function loanNameParam(loan: SavedLoan): NotifParam {
+    if (loan.nickName) return loan.nickName;
+    const en = LOAN_CATEGORY_NAME[loan.loanType];
+    const key = en ? LOAN_TYPE_KEYS[en] : undefined;
+    return key ? { k: key, d: en } : { k: 'appUi.notif.loan', d: 'Loan' };
+}
+/**
+ * True when `date` falls in one of the loan's EMI months: from the month after the start to the month of
+ * the last EMI (the dates the live loan engine counts). A loan that has not reached its first EMI, or
+ * whose last EMI has passed (shown as "Paid off" in My Loans), gets no reminder.
+ */
+function isEmiMonth(loan: SavedLoan, date: Date): boolean {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(loan.disbursementDate || '')) return false;
+    const start = parseLocalDate(loan.disbursementDate);
+    const k = (date.getFullYear() * 12 + date.getMonth()) - (start.getFullYear() * 12 + start.getMonth());
+    return k >= 1 && k <= (loan.tenureMonths || 0);
+}
+/** Title and body of a reminder in the given language, from the same keys the bell uses. */
+function localized(t: (k: string, o?: Record<string, unknown>) => string, en: { title: string; body: string }, m: NotifI18n): { title: string; body: string } {
+    return localizeNotif({ type: '', title: en.title, body: en.body, metadata: { i18n: m } }, t);
 }
 
 function checkSIPReminders() {
@@ -170,23 +152,41 @@ function checkSIPReminders() {
     const today = new Date();
     // First week of the month only.
     if (today.getDate() > 7) return;
-    // Only for users who have actually planned a SIP in the app — a loan-only
-    // or budget-only user must not get "SIP due" nudges for a SIP they don't have.
-    const hasSip = useCalculatorStore.getState().savedCalculations
-        .some(c => c.calculatorType === 'SIP Calculator');
-    if (!hasSip) return;
-    // One reminder per month — this used to be re-added on each of the 7 days.
+    // Only for SIPs the user saved: one reminder a month for each saved SIP, opening that SIP with its
+    // inputs (?saved=<id>), with its monthly amount when the saved plan has one (a step-up SIP's amount
+    // changes every year, so its reminder names no figure). A loan-only or budget-only user gets none.
+    const sips = useCalculatorStore.getState().savedCalculations
+        .filter(c => c.calculatorId === 'sip' || c.calculatorType === 'SIP Calculator')
+        .slice(0, 5);
+    if (!sips.length) return;
     const monthKey = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}`;
-    if (localStorage.getItem(SIP_REMINDER_MONTH_KEY) === monthKey) return;
-    addNotif({
-        type: 'sip_reminder',
-        title: '📈 SIP Investment Due',
-        body: 'Your monthly SIP may be due. Ensure your bank account has sufficient balance for auto-debit.',
-        icon: '📈',
-        i18n: { pre: '📈', title: 'appUi.notif.sipDueTitle', body: 'appUi.notif.sipDueBody' },
-        route: '/calculator/sip',
-    });
-    safeSetItem(SIP_REMINDER_MONTH_KEY, monthKey);
+    const stored = localStorage.getItem(SIP_REMINDER_MONTH_KEY) || '';
+    // Builds before 29 Nov 2026 stored just "YYYY-MM" after their one reminder: none again this month.
+    if (stored === monthKey) return;
+    const [doneMonth, doneIds = ''] = stored.split(':');
+    const done = new Set(doneMonth === monthKey ? doneIds.split(',').filter(Boolean) : []);
+    for (const sip of sips) {
+        if (done.has(sip.id)) continue;
+        const iv = (sip.inputValues || {}) as Record<string, unknown>;
+        const rv = (sip.resultValues || {}) as Record<string, unknown>;
+        const amount = iv.mode === 'goal' ? rv.primary : iv.mode === 'stepup' ? undefined : iv.monthly;
+        const hasAmount = typeof amount === 'number' && Number.isFinite(amount) && amount > 0;
+        const amountText = hasAmount ? `₹${Math.round(amount as number).toLocaleString('en-IN')}` : '';
+        addNotif({
+            type: 'sip_reminder',
+            title: '📈 SIP Investment Due',
+            body: hasAmount
+                ? `Your monthly SIP of ${amountText} may be due this month. Keep enough money in your bank account for the auto-debit.`
+                : 'Your monthly SIP may be due. Ensure your bank account has sufficient balance for auto-debit.',
+            icon: '📈',
+            i18n: hasAmount
+                ? { pre: '📈', title: 'appUi.notif.sipDueTitle', body: 'appUi.notif.sipDueBodyAmount', params: { amount: amountText } }
+                : { pre: '📈', title: 'appUi.notif.sipDueTitle', body: 'appUi.notif.sipDueBody' },
+            route: `/calculator/sip?saved=${encodeURIComponent(sip.id)}`,
+        });
+        done.add(sip.id);
+    }
+    safeSetItem(SIP_REMINDER_MONTH_KEY, `${monthKey}:${[...done].join(',')}`);
 }
 
 // Advance-tax instalments, keyed by calendar month (due on the 15th).
@@ -514,7 +514,7 @@ function checkCreditCardBills() {
                     body: `Outstanding: ${bal}. Pay today to avoid late fees, interest and CIBIL impact.`,
                     icon: '🔴',
                     i18n: { pre: '🔴', title: 'appUi.notif.ccDueTodayTitle', body: 'appUi.notif.ccDueTodayBody', params: { name: nameParam, amount: bal } },
-                    route: '/expenses',
+                    route: `/expenses/credit-cards/${encodeURIComponent(card.id)}`,
                     itemId: card.id,
                 });
             } else if (daysUntil <= 3) {
@@ -527,7 +527,7 @@ function checkCreditCardBills() {
                         pre: '⚠️', title: daysUntil === 1 ? 'appUi.notif.ccDueTomorrowTitle' : 'appUi.notif.ccDueInDaysTitle',
                         body: 'appUi.notif.ccUrgentBody', params: { name: nameParam, amount: bal, days: daysUntil },
                     },
-                    route: '/expenses',
+                    route: `/expenses/credit-cards/${encodeURIComponent(card.id)}`,
                     itemId: card.id,
                 });
             } else if (daysUntil <= 7) {
@@ -537,7 +537,7 @@ function checkCreditCardBills() {
                     body: `Outstanding: ${bal}. Plan your payment to maintain interest-free period.`,
                     icon: '💳',
                     i18n: { pre: '💳', title: 'appUi.notif.ccDueInDaysTitle', body: 'appUi.notif.ccSoonBody', params: { name: nameParam, amount: bal, days: daysUntil } },
-                    route: '/expenses',
+                    route: `/expenses/credit-cards/${encodeURIComponent(card.id)}`,
                     itemId: card.id,
                 });
             }
@@ -572,7 +572,7 @@ function checkSubscriptionRenewals() {
                         body: 'appUi.notif.subRenewBody',
                         params: { name: sub.name, amount: amt, days: diffDays, cycle: { k: `appUi.cycle.${String(sub.billingCycle).toLowerCase()}`, d: String(sub.billingCycle) } },
                     },
-                    route: '/expenses',
+                    route: '/expenses?tab=subscriptions',
                     itemId: sub.id,
                 });
             }
@@ -599,11 +599,15 @@ function checkLoanPayments() {
             const diff = Math.round((due.getTime() - startOfToday.getTime()) / 86400000);
             const yesterday = new Date(startOfToday.getTime() - 86400000);
             const wasDueYesterday =
-                Math.min(dueDay, new Date(yesterday.getFullYear(), yesterday.getMonth() + 1, 0).getDate()) === yesterday.getDate();
-            // Notify 3 days before, on due day, and 1 day after
-            if (diff >= 0 && diff <= 3) {
+                Math.min(dueDay, new Date(yesterday.getFullYear(), yesterday.getMonth() + 1, 0).getDate()) === yesterday.getDate()
+                && isEmiMonth(loan, yesterday);
+            const nameParam = loanNameParam(loan);
+            const name = typeof nameParam === 'string' ? nameParam : (nameParam as { d?: string }).d || 'Loan';
+            // Notify 3 days before and on the due day, only for a real EMI date of the loan (not before
+            // its first EMI, not after its last); the day after, a gentle note (the app cannot know
+            // whether it was paid).
+            if (diff >= 0 && diff <= 3 && isEmiMonth(loan, due)) {
                 const emi = loan.emiAmount.toLocaleString('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 });
-                const name = loan.nickName || loan.loanType || 'Loan';
                 addNotif({
                     type: 'loan_payment',
                     title: `🏦 ${name} — EMI ${diff === 0 ? 'due today' : `in ${diff} day${diff > 1 ? 's' : ''}`}`,
@@ -613,22 +617,21 @@ function checkLoanPayments() {
                         pre: '🏦',
                         title: diff === 0 ? 'appUi.notif.loanEmiTodayTitle' : diff === 1 ? 'appUi.notif.loanEmiTomorrowTitle' : 'appUi.notif.loanEmiInDaysTitle',
                         body: 'appUi.notif.loanEmiBody',
-                        params: { name: loan.nickName || loan.loanType || { k: 'appUi.notif.loan', d: 'Loan' }, amount: emi, days: diff },
+                        params: { name: nameParam, amount: emi, days: diff },
                     },
                     route: myLoansRoute(loan.id),
                     itemId: loan.id,
                 });
             } else if (wasDueYesterday) {
                 const emi = loan.emiAmount.toLocaleString('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 });
-                const name = loan.nickName || loan.loanType || 'Loan';
                 addNotif({
                     type: 'loan_overdue',
-                    title: `🔴 ${name} — EMI was due yesterday`,
-                    body: `EMI: ${emi}. Pay immediately to avoid late charges and CIBIL impact.`,
-                    icon: '🔴',
+                    title: `🗓️ ${name}: EMI date was yesterday`,
+                    body: `Your ${name} EMI of ${emi} was due yesterday. If it is already paid, you can ignore this.`,
+                    icon: '🗓️',
                     i18n: {
-                        pre: '🔴', title: 'appUi.notif.loanOverdueTitle', body: 'appUi.notif.loanOverdueBody',
-                        params: { name: loan.nickName || loan.loanType || { k: 'appUi.notif.loan', d: 'Loan' }, amount: emi },
+                        pre: '🗓️', title: 'appUi.notif.loanOverdueTitle', body: 'appUi.notif.loanOverdueBody',
+                        params: { name: nameParam, amount: emi },
                     },
                     route: myLoansRoute(loan.id),
                     itemId: loan.id,
@@ -772,10 +775,13 @@ async function ensureNativeNotificationsReady(): Promise<boolean> {
     if (!Capacitor.isNativePlatform()) return false;
     registerTapListener();
     try {
+        // The channel's name and description in the phone's notification settings, in the user's language
+        // (creating it again with the same id updates them).
+        const t = i18n.getFixedT(await notificationLang());
         await LocalNotifications.createChannel({
             id: REMINDER_CHANNEL_ID,
-            name: 'Payment & Scheme Reminders',
-            description: 'EMI, credit card, and subscription due-date reminders',
+            name: t('notifText.channelName', 'Payment reminders'),
+            description: t('notifText.channelDesc', 'EMI, credit card and subscription reminders'),
             importance: 4, // HIGH — heads-up banner + sound
             visibility: 1, // PUBLIC
         });
@@ -799,15 +805,21 @@ async function ensureNativeNotificationsReady(): Promise<boolean> {
     }
 }
 
-/** Build the next-7-days reminder batch from cards, subscriptions, and loans. */
-function buildUpcomingReminders(): LocalNotificationSchema[] {
+/**
+ * Build the next-7-days reminder batch from cards, subscriptions and loans, in the user's language (the
+ * same keys the bell uses; the language is re-applied when it changes, through refreshReminders).
+ */
+async function buildUpcomingReminders(): Promise<LocalNotificationSchema[]> {
     const out: LocalNotificationSchema[] = [];
     if (!useSettingsStore.getState().notifications.calcReminders) return out;
+    const t = i18n.getFixedT(await notificationLang()) as unknown as (k: string, o?: Record<string, unknown>) => string;
+    const inr = (v: number) => v.toLocaleString('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 });
 
     const now = new Date();
     const windowEnd = addDays(now, 7).getTime();
-    const push = (kind: string, itemId: string, when: Date, title: string, body: string, route: string) => {
+    const push = (kind: string, itemId: string, when: Date, en: { title: string; body: string }, m: NotifI18n, route: string) => {
         if (when.getTime() <= now.getTime() || when.getTime() > windowEnd) return;
+        const { title, body } = localized(t, en, m);
         out.push({
             id: stableNotifId(kind, itemId, `${when.getFullYear()}-${when.getMonth() + 1}-${when.getDate()}`),
             title,
@@ -818,23 +830,25 @@ function buildUpcomingReminders(): LocalNotificationSchema[] {
         });
     };
 
-    // Credit cards: 3 days before + on due date (same copy as in-app checks)
+    // Credit cards: 3 days before + on due date (same texts as the bell); a tap opens that card.
     try {
         for (const card of getAllCreditCards()) {
             if (card.currentBalance <= 0) continue;
             const name = card.cardName || card.bankName || 'Credit Card';
-            const bal = card.currentBalance.toLocaleString('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 });
+            const nameParam: NotifParam = card.cardName || card.bankName || { k: 'appUi.notif.creditCard', d: 'Credit Card' };
+            const bal = inr(card.currentBalance);
             const due = nextDueOccurrence(card.dueDate, now);
+            const route = `/expenses/credit-cards/${encodeURIComponent(card.id)}`;
             push('cc_pre', card.id, at9AM(addDays(due, -3)),
-                `💳 ${name} — Due in 3 days`,
-                `Outstanding: ${bal}. Plan your payment to maintain interest-free period.`, '/expenses');
+                { title: `💳 ${name} — Due in 3 days`, body: `Outstanding: ${bal}. Plan your payment to maintain interest-free period.` },
+                { pre: '💳', title: 'appUi.notif.ccDueInDaysTitle', body: 'appUi.notif.ccSoonBody', params: { name: nameParam, amount: bal, days: 3 } }, route);
             push('cc_due', card.id, at9AM(due),
-                `⚠️ ${name} — Payment due today`,
-                `Outstanding: ${bal}. Pay full statement to avoid interest charges.`, '/expenses');
+                { title: `⚠️ ${name} — Payment due today`, body: `Outstanding: ${bal}. Pay full statement to avoid interest charges.` },
+                { pre: '⚠️', title: 'appUi.notif.ccDueTodayTitle', body: 'appUi.notif.ccUrgentBody', params: { name: nameParam, amount: bal } }, route);
         }
     } catch { /* storage unavailable */ }
 
-    // Subscriptions: 1 day before renewal
+    // Subscriptions: 1 day before renewal; a tap opens the Subscriptions view.
     try {
         for (const sub of useBudgetTrackerStore.getState().subscriptions) {
             if (!sub.isActive || !sub.nextDueDate) continue;
@@ -842,25 +856,31 @@ function buildUpcomingReminders(): LocalNotificationSchema[] {
             const effectiveDue = getEffectiveNextDue(sub, nowISO);
             if (!effectiveDue) continue;
             const due = parseLocalDate(effectiveDue);
-            const amt = sub.amount.toLocaleString('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 });
+            const amt = inr(sub.amount);
             push('sub_pre', sub.id, at9AM(addDays(due, -1)),
-                `🔁 ${sub.name} — Renews tomorrow`,
-                `${amt} (${sub.billingCycle}). Review or cancel before renewal.`, '/expenses');
+                { title: `🔁 ${sub.name} — Renews tomorrow`, body: `${amt} (${sub.billingCycle}). Review or cancel before renewal.` },
+                {
+                    pre: '🔁', title: 'appUi.notif.subRenewsTomorrowTitle', body: 'appUi.notif.subRenewBody',
+                    params: { name: sub.name, amount: amt, days: 1, cycle: { k: `appUi.cycle.${String(sub.billingCycle).toLowerCase()}`, d: String(sub.billingCycle) } },
+                }, '/expenses?tab=subscriptions');
         }
     } catch { /* store unavailable */ }
 
-    // Loans: 2 days before + on EMI due day
+    // Loans: 3 days before (as the bell) + on the EMI day, only on the loan's own EMI dates (none before
+    // the first EMI or after the last).
     try {
         for (const loan of getAllLoans().filter(l => l.isActive)) {
             const due = nextDueOccurrence(loan.emiDueDay || 1, now);
-            const emi = loan.emiAmount.toLocaleString('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 });
-            const name = loan.nickName || loan.loanType || 'Loan';
-            push('loan_pre', loan.id, at9AM(addDays(due, -2)),
-                `🏦 ${name} — EMI in 2 days`,
-                `EMI: ${emi}. Ensure sufficient balance in your repayment account.`, myLoansRoute(loan.id));
+            if (!isEmiMonth(loan, due)) continue;
+            const emi = inr(loan.emiAmount);
+            const nameParam = loanNameParam(loan);
+            const name = typeof nameParam === 'string' ? nameParam : (nameParam as { d?: string }).d || 'Loan';
+            push('loan_pre', loan.id, at9AM(addDays(due, -3)),
+                { title: `🏦 ${name} — EMI in 3 days`, body: `EMI: ${emi}. Ensure sufficient balance in your repayment account.` },
+                { pre: '🏦', title: 'appUi.notif.loanEmiInDaysTitle', body: 'appUi.notif.loanEmiBody', params: { name: nameParam, amount: emi, days: 3 } }, myLoansRoute(loan.id));
             push('loan_due', loan.id, at9AM(due),
-                `🏦 ${name} — EMI due today`,
-                `EMI: ${emi}. Ensure sufficient balance in your repayment account.`, myLoansRoute(loan.id));
+                { title: `🏦 ${name} — EMI due today`, body: `EMI: ${emi}. Ensure sufficient balance in your repayment account.` },
+                { pre: '🏦', title: 'appUi.notif.loanEmiTodayTitle', body: 'appUi.notif.loanEmiBody', params: { name: nameParam, amount: emi } }, myLoansRoute(loan.id));
         }
     } catch { /* storage unavailable */ }
 
@@ -881,7 +901,7 @@ async function scheduleUpcomingNativeReminders(): Promise<void> {
         if (stale.length > 0) {
             await LocalNotifications.cancel({ notifications: stale });
         }
-        const notifications = buildUpcomingReminders();
+        const notifications = await buildUpcomingReminders();
         if (notifications.length > 0) {
             await LocalNotifications.schedule({ notifications });
         }
@@ -963,7 +983,7 @@ export const NotificationScheduler = {
         // dedupes same-day per item, so repeats are safe.
         if (Date.now() - lastBellRefreshAt > 15 * 60 * 1000) {
             lastBellRefreshAt = Date.now();
-            for (const fn of [checkEMIReminders, checkSIPReminders, checkTaxAlerts, checkCreditCardBills, checkSubscriptionRenewals, checkLoanPayments]) {
+            for (const fn of [checkSIPReminders, checkTaxAlerts, checkCreditCardBills, checkSubscriptionRenewals, checkLoanPayments]) {
                 try { fn(); } catch { /* isolated */ }
             }
         }
@@ -999,7 +1019,6 @@ export const NotificationScheduler = {
                 // Run all in-app (bell) checks — each isolated so one failure
                 // can't skip the rest (or the native scheduling further down).
                 const bellChecks: Array<[string, () => void]> = [
-                    ['EMI', checkEMIReminders],
                     ['SIP', checkSIPReminders],
                     ['tax', checkTaxAlerts],
                     ['creditCard', checkCreditCardBills],

@@ -184,10 +184,24 @@ export default function MonthlyTab({ refreshKey = 0, onEditEntry }: MonthlyTabPr
     [weeklyBreakdown],
   );
 
-  const budgetComparison = useMemo(
-    () => (budget ? getCategorySpentVsBudget(entries, budget) : []),
-    [entries, budget],
-  );
+  // A fixed monthly expense (rent, a loan EMI, a bill) is the budget of its category: rent paid is
+  // compared with the rent planned, not with a ₹0 category limit (meaning audit W3-43).
+  const budgetComparison = useMemo(() => {
+    if (!budget) return [];
+    const rows = getCategorySpentVsBudget(entries, budget).map(r => ({ ...r }));
+    for (const f of budget.fixedExpenses) {
+      if (!(f.amount > 0) || !f.category) continue;
+      let row = rows.find(r => r.categoryId === f.category);
+      if (!row) {
+        const spent = entries.filter(e => e.type === 'expense' && e.category === f.category).reduce((s, e) => s + e.amount, 0);
+        row = { categoryId: f.category, budgeted: 0, spent, pct: 0 };
+        rows.push(row);
+      }
+      row.budgeted += f.amount;
+      row.pct = row.budgeted > 0 ? (row.spent / row.budgeted) * 100 : 0;
+    }
+    return rows;
+  }, [entries, budget]);
 
   const allCategories = useMemo(() => [...ALL_DEFAULT_CATEGORIES, ...getCustomCategories()], []);
 
@@ -590,9 +604,11 @@ export default function MonthlyTab({ refreshKey = 0, onEditEntry }: MonthlyTabPr
               </span>
             </div>
             <div className="flex items-center gap-2">
-              <span className="text-xs font-bold" style={{ color: onHero(savingsRating.color) }}>
-                {fmtPct(savingsRate)}
+              {/* No income this month: a savings rate cannot be worked out, so no figure and no rating. */}
+              <span className="text-xs font-bold" style={{ color: summary.totalIncome > 0 ? onHero(savingsRating.color) : textSecondary }}>
+                {summary.totalIncome > 0 ? fmtPct(savingsRate) : t('expenses.notAvailable')}
               </span>
+              {summary.totalIncome > 0 && (
               <span
                 className="text-[9px] font-bold px-2 py-0.5 rounded-full"
                 style={{
@@ -604,6 +620,7 @@ export default function MonthlyTab({ refreshKey = 0, onEditEntry }: MonthlyTabPr
               >
                 {savingsRating.emoji} {t(savingsRating.labelKey)}
               </span>
+              )}
             </div>
           </div>
 

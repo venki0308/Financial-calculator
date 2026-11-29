@@ -10,6 +10,7 @@ import type { FeatureDef } from '../types';
 
 const ACT = { label: 'Income-tax Act, 2025 (Gazette)', url: 'https://egazette.gov.in/WriteReadData/2025/265620.pdf' };
 const FA26 = { label: 'Finance Act, 2026 (Gazette)', url: 'https://egazette.gov.in/WriteReadData/2026/271439.pdf' };
+const NEW_ACT = { label: 'Income Tax Department: objective and scope of the new Act (FAQ 8 and 9)', url: 'https://www.incometax.gov.in/iec/foportal/help/all-topics/e-filing-services/objective-and-scope-new-act' };
 
 /** The app's starting example: ₹50,000 fixed, ₹200 price, ₹120 variable cost. */
 const F = 50000, P = 200, V = 120;
@@ -85,7 +86,8 @@ function Body() {
             <Rules checked="2026-11-17" items={[
                 { text: 'Break-even here is a planning figure, not an accounting or tax figure: it ignores depreciation, GST and income tax. Use prices and costs before GST if you are registered, since GST collected is not your income.' },
                 { text: 'Advance tax: a business that declares presumptive income pays all of it by 15 March; others pay 15%, 45%, 75% and 100% by 15 June, 15 September, 15 December and 15 March (section 408 of the Income-tax Act, 2025).', source: ACT },
-                { text: 'Return due date for tax year 2026-27: 31 August 2027 for a business that does not need a tax audit, 31 October 2027 if it does (section 263(1)(c) as substituted by the Finance Act, 2026).', source: FA26 },
+                { text: 'Return due date for Tax Year 2026-27 (earlier called FY 2026-27 / AY 2027-28): 31 August 2027 for a business that does not need a tax audit, 31 October 2027 if it does (section 263(1)(c) as substituted by the Finance Act, 2026).', source: FA26 },
+                { text: 'Under the new Act, "tax year" is the name for the year of income, so the year ending 31 March 2027 is Tax Year 2026-27.', source: NEW_ACT },
             ]} />
         </>
     );
@@ -98,7 +100,7 @@ export const breakEvenPage: FeatureDef = {
     h1: 'Break-even point calculator for a small business',
     crumb: 'Break-even',
     category: 'utilities',
-    updated: '2026-11-17',
+    updated: '2026-11-30',
     analyticsTitle: 'Website - Break Even',
     eyebrow: 'Business planning · Break-even analysis',
     answer: (

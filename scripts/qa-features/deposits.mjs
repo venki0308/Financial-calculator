@@ -71,7 +71,11 @@ export default async function ({ check, load, inr, page }) {
     const heads = {
         fd: [inr(fdIndep(500000, 6.5, 5, 4))],
         rd: [inr(rdIndep(5000, R.rd5y, 60))],
-        ppf: [inr((() => { let b = 0; for (let i = 0; i < 15; i++) b = (b + 150000) * (1 + R.ppf / 100); return b; })())],
+        // PPF Scheme 2019 paras 3(1)(f), 11(1): matures on 1 April after 15 full financial years after the year of
+        // opening. 1 Jun 2024 and 15 Mar 2025 are both in FY 2024-25 → 1 April (2024 + 1 + 15); 16 deposits by 5 April.
+        ppf: [inr((() => { let b = 0; for (let i = 0; i < 15; i++) b = (b + 150000) * (1 + R.ppf / 100); return b; })()),
+            `matures on 1 April ${2024 + 1 + 15}`, `${1 + 15} financial years`,
+            inr((() => { let b = 0; for (let i = 0; i < 16; i++) b = (b + 150000) * (1 + R.ppf / 100); return b; })())],
         nsc: [inr(100000 * Math.exp(5 * Math.log(1 + R.nsc / 100)))],
         kvp: [inr(200000), `${R.kvpMaturityMonths} months`],
         'post-office-mis': [inr(900000 * R.pomis / 1200), inr(1500000 * R.pomis / 1200)],

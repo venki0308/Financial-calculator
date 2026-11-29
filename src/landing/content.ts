@@ -117,7 +117,7 @@ export const FAQ_TEMPLATES: Faq[] = [
     },
     {
         q: 'Which tax regime is better for me, New or Old?',
-        a: 'It depends on your deductions. Under the New Regime for FY 2026-27, taxable income up to {rebateLimit} pays no tax, and salaried people get a {stdDeduction} standard deduction, so a salary up to {zeroTaxSalary} pays nothing. The Old Regime can work out lower if you claim large deductions such as 80C, 80D, home-loan interest and HRA. FinCalix works out both for your numbers and shows which is lower.',
+        a: 'It depends on your deductions. Under the New Regime for Tax Year 2026-27 (earlier called FY 2026-27 / AY 2027-28), taxable income up to {rebateLimit} pays no tax, and salaried people get a {stdDeduction} standard deduction, so a salary up to {zeroTaxSalary} pays nothing. The Old Regime can work out lower if you claim large deductions such as 80C, 80D, home-loan interest and HRA. FinCalix works out both for your numbers and shows which is lower.',
     },
     {
         q: 'How is an EMI calculated?',
@@ -165,7 +165,7 @@ export const CATEGORY_INTROS: Readonly<Record<string, { title: string; intro: st
     },
     tax: {
         title: 'Tax and salary calculators',
-        intro: 'Income tax for FY 2026-27 (tax year 2026-27) under both regimes, with the standard deduction, the rebate under section 156 and marginal relief worked in. Check how much of your HRA is tax-free, your gratuity, tax on capital gains, TCS on money sent abroad, GST on a bill, what a salary hike leaves in hand and whether you will get a refund.',
+        intro: 'Income tax for Tax Year 2026-27 (earlier called FY 2026-27 / AY 2027-28) under both regimes, with the standard deduction, the rebate under section 156 and marginal relief worked in. Check how much of your HRA is tax-free, your gratuity, tax on capital gains, TCS on money sent abroad, GST on a bill, what a salary hike leaves in hand and whether you will get a refund.',
         more: 'All tax pages follow the Income-tax Act, 2025, which replaced the 1961 Act from 1 April 2026; where a familiar section was renumbered (80C is now section 123, 87A is section 156) the pages give both. The figures are estimates for planning; your employer and the Income Tax Department compute the final tax.',
     },
     retire: {
@@ -175,12 +175,12 @@ export const CATEGORY_INTROS: Readonly<Record<string, { title: string; intro: st
     },
     cards: {
         title: 'Credit card calculators',
-        intro: 'Get on top of credit card debt. See your debt-free date and the interest you will pay under the avalanche and snowball payoff plans, work out the interest and GST on an unpaid balance, keep due dates in view with the card manager, compare card types for the way you spend, and learn what moves your CIBIL score.',
+        intro: 'Get on top of credit card debt. See your debt-free date and the interest you will pay under the avalanche and snowball payoff plans, work out the interest and GST on an unpaid balance, keep due dates in view with the card manager, see which of your own cards gives back the most for the way you spend, and learn what usually moves a CIBIL score.',
         more: 'Card interest runs from the date of each purchase once you pay less than the full bill, and 18% GST is added to it, so the minimum due is the most expensive way to repay. The CIBIL page explains score bands and reports; it is not a bureau score.',
     },
     goals: {
         title: 'Expense, goal and planning tools',
-        intro: 'Track spending and plan for what matters. Log daily expenses and see monthly reports, set a budget with the 50/30/20 split, plan goals like your child’s education with the monthly saving each one needs, keep a simple daily ledger for a small business, work out the life cover your family needs and compare health insurance plans.',
+        intro: 'Track spending and plan for what matters. Log daily expenses and see monthly reports, set a budget with the 50/30/20 split, plan goals like your child’s education with the monthly saving each one needs, keep a simple daily ledger for a small business, work out the life cover your family needs and check whether your family’s health cover is enough.',
         more: 'Your financial data stays on your device in the Android app — no login. The planning pages show their method step by step, so you can check every figure; they are estimates, not advice.',
     },
     utilities: {

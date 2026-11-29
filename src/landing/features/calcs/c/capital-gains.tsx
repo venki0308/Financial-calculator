@@ -31,7 +31,7 @@ export default function CapitalGainsCalc(p: Record<string, unknown>) {
     const r = computeCapitalGains({ asset, purchaseDate: boughtMonthsAgo(months), saleDate: SALE_DATE, cost, sale, expenses: 0, improvement: 0, slabRate: slab });
     const loss = r.gain <= 0;
     return (
-        <Shell campaign={String(p.campaign)} eyebrow="Sale in tax year 2026-27 · resident individual"
+        <Shell campaign={String(p.campaign)} eyebrow="Sale in Tax Year 2026-27 · resident individual"
             inputs={<>
                 <Toggle label="What you sold" value={asset} onChange={setAsset}
                     options={[{ id: 'equity', label: 'Shares / equity fund' }, { id: 'debtMF', label: 'Debt fund' }, { id: 'property', label: 'Property' }, { id: 'gold', label: 'Gold' }]} />

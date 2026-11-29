@@ -20,6 +20,7 @@ import {
   calculateMinimumOnly, type PayoffCardInput, type PayoffResult, getMinimumDue
 } from '../utils/creditCardCalculations';
 import { formatDateUI } from '../utils/uiLocale';
+import { useSavedPrefill, savedNumber } from '../hooks/useSavedPrefill';
 
 const fmt = (v: number) => formatINR(Math.round(v));
 
@@ -83,9 +84,16 @@ export default function CreditCardPayoffCalculator() {
   }, [inputTab, savedCards, selectedIds, manualCards]);
 
   const totalMinimum = useMemo(() => activeInputs.reduce((s, c) => s + c.minDue, 0), [activeInputs]);
-  const maxBudget = Math.max(totalMinimum * 3, totalMinimum + 1000);
+  // The budget can go up to clearing everything in one month (balance + one month's interest and GST),
+  // and can also be typed; it never goes below the Min Due typed for the cards.
+  const oneMonthCharge = useMemo(() => activeInputs.reduce((s, c) => s + c.balance * (c.apr / 1200) * 1.18, 0), [activeInputs]);
+  const totalBalanceNow = activeInputs.reduce((s, c) => s + c.balance, 0);
+  const maxBudget = Math.max(Math.ceil((totalBalanceNow + oneMonthCharge) / 500) * 500, totalMinimum + 1000);
   const [budget, setBudget] = useState(0);
+  const [budgetDraft, setBudgetDraft] = useState<string | null>(null);
   const effectiveBudget = Math.max(budget, totalMinimum);
+  // This month's minimum due by the rule the plan uses (on the balance after this month's interest + GST).
+  const firstMonthMinimum = useMemo(() => activeInputs.reduce((s, c) => s + getMinimumDue(c.balance * (1 + (c.apr / 1200) * 1.18), c.apr), 0), [activeInputs]);
 
   // ── Strategy ──
   const [selectedStrategy, setSelectedStrategy] = useState<Strategy>('avalanche');
@@ -123,21 +131,26 @@ export default function CreditCardPayoffCalculator() {
   const overallUtil = totalLimit > 0 ? Math.round((totalBalance / totalLimit) * 100) : 0;
   const weightedAPR = totalBalance > 0 ? activeInputs.reduce((s, c) => s + c.apr * c.balance, 0) / totalBalance : 0;
   const hasCards = activeInputs.length > 0 && current.totalMonths > 0;
+  const planPaysOff = hasCards && !current.neverPaysOff;
+  // One figure for a month's interest on today's balances, with the 18% GST every other interest figure
+  // on this screen includes: balance × APR/12 × 1.18 (₹50,000 at 42% → ₹2,065); a day = that × 12 / 365.
+  const monthlyCharge = oneMonthCharge;
+  const dailyCharge = monthlyCharge * 12 / 365;
 
   // ── Actionable Recommendations ──
   const recommendations = useMemo(() => {
     if (!hasCards || totalBalance <= 0) return [];
     const recs: { icon: string; title: string; detail: string; tone: 'green' | 'amber' | 'red' | 'blue' }[] = [];
-    // 1. Budget increase recommendation
-    const recBudgets = [totalMinimum * 1.5, totalMinimum * 2, totalMinimum * 3].filter(b => b > effectiveBudget);
-    if (recBudgets.length > 0) {
-      const recBudget = Math.round(recBudgets[0] / 100) * 100;
-      const recResult = calculateAvalanche(activeInputs, recBudget);
-      const recSaved = minimumOnly.totalInterest - recResult.totalInterest;
-      const recTimeSaved = minimumOnly.totalMonths - recResult.totalMonths;
+    // 1. Paying a little more: compared with the user's OWN plan (same strategy), not with minimum payments
+    const recBudgets = [totalMinimum * 1.5, totalMinimum * 2, totalMinimum * 3].map(b => Math.round(b / 100) * 100).filter(b => b > effectiveBudget);
+    if (recBudgets.length > 0 && !current.neverPaysOff) {
+      const recBudget = recBudgets[0];
+      const recResult = ({ avalanche: calculateAvalanche, snowball: calculateSnowball, hybrid: calculateHybrid, equal: calculateEqual })[selectedStrategy](activeInputs, recBudget);
+      const recSaved = current.totalInterest - recResult.totalInterest;
+      const recTimeSaved = current.totalMonths - recResult.totalMonths;
       if (recSaved > 0) recs.push({
-        icon: '💡', title: t('ccPayoff.recPayTitle', { budget: fmt(recBudget), defaultValue: 'Pay {{budget}}/mo' }),
-        detail: t('ccPayoff.recPayDetail', { saved: fmt(recSaved), months: recTimeSaved, defaultValue: 'Save {{saved}} interest & finish {{months}} months faster' }),
+        icon: '💡', title: t('ccPayoff.recPayTitle', { budget: fmt(recBudget) }),
+        detail: t('ccPayoff.recPayDetailPlan', { extra: fmt(recBudget - effectiveBudget), saved: fmt(recSaved), months: recTimeSaved }),
         tone: 'green',
       });
     }
@@ -145,18 +158,39 @@ export default function CreditCardPayoffCalculator() {
     if (overallUtil > 75) recs.push({ icon: '🔴', title: t('ccPayoff.recHighUtilTitle', 'High Utilization Risk'), detail: t('ccPayoff.recHighUtilDetail', { util: overallUtil, defaultValue: '{{util}}% utilization damages your CIBIL score. Reduce below 30% for best impact.' }), tone: 'red' });
     else if (overallUtil > 30) recs.push({ icon: '🟡', title: t('ccPayoff.recModUtilTitle', 'Moderate Utilization'), detail: t('ccPayoff.recModUtilDetail', { util: overallUtil, defaultValue: '{{util}}% utilization. Target below 30% for optimal CIBIL score improvement.' }), tone: 'amber' });
     else if (overallUtil > 0) recs.push({ icon: '🟢', title: t('ccPayoff.recHealthyUtilTitle', 'Healthy Utilization'), detail: t('ccPayoff.recHealthyUtilDetail', { util: overallUtil, defaultValue: '{{util}}% utilization — excellent for your credit score!' }), tone: 'green' });
-    // 3. Daily cost of debt
+    // 3. Cost of the debt: the same interest + GST a month (and a day) as the tiles
     if (totalBalance > 0) {
-      const dailyCost = Math.round((totalBalance * (weightedAPR / 100)) / 365);
-      const monthlyCost = dailyCost * 30;
-      recs.push({ icon: '🔥', title: t('ccPayoff.recDailyBurnTitle', { cost: dailyCost, defaultValue: '₹{{cost}}/day interest burn' }), detail: t('ccPayoff.recDailyBurnDetail', { monthly: monthlyCost.toLocaleString('en-IN'), defaultValue: "Your debt costs ₹{{monthly}}/month in interest alone — that's money going to the bank, not you." }), tone: 'red' });
+      recs.push({ icon: '🔥', title: t('ccPayoff.recDailyBurnTitle', { cost: Math.round(dailyCharge).toLocaleString('en-IN') }), detail: t('ccPayoff.recDailyBurnDetail', { monthly: Math.round(monthlyCharge).toLocaleString('en-IN') }), tone: 'red' });
     }
     return recs;
-  }, [hasCards, totalBalance, effectiveBudget, totalMinimum, activeInputs, minimumOnly, overallUtil, weightedAPR, t]);
+  }, [hasCards, totalBalance, effectiveBudget, totalMinimum, activeInputs, current, selectedStrategy, overallUtil, monthlyCharge, dailyCharge, t]);
 
-  // ── History tracker ──
-  useHistoryTracker('CC Payoff', { cards: activeInputs.length, budget: effectiveBudget, strategy: selectedStrategy },
-    { totalInterest: current.totalInterest, totalMonths: current.totalMonths, interestSaved }, interestSaved);
+  // ── History: every input (the cards typed, or the saved cards picked), the budget and the strategy;
+  //    the headline is the plan's own interest + GST. Reopening (?saved=<id>) puts them back. ──
+  const savedInputs = useMemo<Record<string, unknown>>(() => (
+    inputTab === 'manual'
+      ? { mode: 'manual', cards: manualCards.map(({ name, balance, apr, minDue }) => ({ name, balance, apr, minDue })), budget: effectiveBudget, strategy: selectedStrategy }
+      : { mode: 'saved', cardIds: [...selectedIds], budget: effectiveBudget, strategy: selectedStrategy }
+  ), [inputTab, manualCards, selectedIds, effectiveBudget, selectedStrategy]);
+  useHistoryTracker('CC Payoff', savedInputs,
+    { totalMonths: current.totalMonths, interestSaved: Math.max(0, interestSaved) }, planPaysOff ? current.totalInterest : 0,
+    { calculatorId: 'cc-payoff', labels: { primary: 'ccPayoff.interestCost', cards: 'ccPayoff.cardsLbl', budget: 'ccPayoff.monthlyBudget', totalMonths: 'ccPayoff.monthsToClear', interestSaved: 'ccPayoff.intSaved' } });
+  useSavedPrefill('cc-payoff', (v) => {
+    // Older entries stored only the number of cards: their budget and strategy still come back.
+    if (v.mode === 'saved') {
+      setInputTab('saved');
+      if (Array.isArray(v.cardIds)) setSelectedIds(new Set(v.cardIds.filter((x: unknown) => typeof x === 'string')));
+    } else if (Array.isArray(v.cards)) {
+      setInputTab('manual');
+      const cards = v.cards.filter((c: any) => c && typeof c === 'object').slice(0, 20).map((c: any, i: number) => ({
+        id: `m${i + 1}`, name: typeof c.name === 'string' ? c.name : t('loanUi.cardN', 'Card {{n}}', { n: i + 1 }),
+        balance: savedNumber(c.balance, 0), apr: savedNumber(c.apr, 42), minDue: savedNumber(c.minDue, 0),
+      }));
+      if (cards.length) setManualCards(cards);
+    }
+    if (typeof v.budget === 'number') setBudget(v.budget);
+    if ((STRATEGIES as readonly string[]).includes(v.strategy)) setSelectedStrategy(v.strategy as Strategy);
+  });
 
   // ── Schedule pagination ──
   const [scheduleOpen, setScheduleOpen] = useState(false);
@@ -212,7 +246,7 @@ export default function CreditCardPayoffCalculator() {
     <div className="min-h-screen bg-gradient-to-b from-gray-50 to-white dark:from-gray-950 dark:to-gray-900" style={{ maxWidth: 428, margin: '0 auto' }}>
       {/* Header */}
       <div className="sticky top-0 z-30 bg-white/80 dark:bg-gray-900/80 backdrop-blur-md border-b border-gray-200 dark:border-gray-800 px-4 pt-14 pb-3 flex items-center gap-3">
-        <button onClick={() => navigate(-1)} className="p-1.5 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800"><ArrowLeft size={20} /></button>
+        <button onClick={() => navigate(-1)} aria-label={t('common.back')} className="p-1.5 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800"><ArrowLeft size={20} /></button>
         <CreditCard size={20} className="text-blue-600" />
         <h1 className="text-base font-bold truncate">{t('ccPayoff.title', 'Credit Card Payoff Calculator')}</h1>
       </div>
@@ -259,25 +293,28 @@ export default function CreditCardPayoffCalculator() {
             {manualCards.map(c => (
               <div key={c.id} className="p-3 rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 space-y-2">
                 <div className="flex items-center justify-between">
-                  <input value={c.name} onChange={e => updateCard(c.id, 'name', e.target.value)}
+                  <input value={c.name} onChange={e => updateCard(c.id, 'name', e.target.value)} aria-label={t('loanUi.cardName', 'Card name')}
                     className="text-sm font-semibold bg-transparent border-b border-gray-300 dark:border-gray-600 outline-none w-40" placeholder={t('loanUi.cardName', 'Card name')} />
                   {manualCards.length > 1 && (
-                    <button onClick={() => removeCard(c.id)} className="p-1 text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 rounded"><Trash2 size={14} /></button>
+                    <button onClick={() => removeCard(c.id)} aria-label={t('common.remove')} className="p-1 text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 rounded"><Trash2 size={14} /></button>
                   )}
                 </div>
                 <div className="grid grid-cols-3 gap-2">
                   {[
                     { label: t('ccPayoff.balance', 'Balance'), val: c.balance, field: 'balance' as const },
-                    { label: t('ccPayoff.apr', 'APR %'), val: c.apr, field: 'apr' as const },
+                    { label: t('ccPayoff.aprYear'), val: c.apr, field: 'apr' as const },
                     { label: t('ccPayoff.minDue', 'Min Due'), val: c.minDue, field: 'minDue' as const },
                   ].map(f => (
                     <div key={f.field}>
                       <label className="text-[10px] text-gray-500 uppercase">{f.label}</label>
-                      <input type="number" value={f.val || ''} onChange={e => updateCard(c.id, f.field, Number(e.target.value))}
+                      <input type="number" value={f.val || ''} onChange={e => updateCard(c.id, f.field, Number(e.target.value))} aria-label={f.label}
                         className="w-full text-sm p-1.5 rounded border border-gray-300 dark:border-gray-600 bg-transparent outline-none focus:border-blue-500" />
                     </div>
                   ))}
                 </div>
+                {c.apr > 0 && c.apr < 10 && (
+                  <p className="text-[11px] text-amber-700 dark:text-amber-400" role="status">{t('ccPayoff.monthlyRateWarn', { rate: c.apr, yearly: +(c.apr * 12).toFixed(2) })}</p>
+                )}
               </div>
             ))}
             <p className="text-[11px] text-gray-500">{t('rates.enterCardRate', "Enter the rate printed on your card statement or in the card's terms.")}</p>
@@ -294,17 +331,31 @@ export default function CreditCardPayoffCalculator() {
           <div className="p-4 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 space-y-3">
             <div className="flex justify-between items-center">
               <span className="text-xs font-bold text-gray-700 dark:text-gray-200 flex items-center gap-1.5"><TrendingUp size={14} className="text-blue-500" /> {t('ccPayoff.monthlyBudget', 'Monthly Budget')}</span>
-              <span className="text-lg font-black text-blue-600">{fmt(effectiveBudget)}</span>
+              <span className="flex items-center gap-1 text-lg font-black text-blue-600">₹<input type="number" inputMode="numeric" aria-label={t('ccPayoff.monthlyBudget')}
+                value={budgetDraft ?? String(effectiveBudget)} min={totalMinimum}
+                onChange={e => { setBudgetDraft(e.target.value); setBudget(Number(e.target.value) || 0); }}
+                onBlur={() => setBudgetDraft(null)}
+                className="w-28 text-right bg-transparent border-b border-blue-300 dark:border-blue-700 outline-none" /></span>
             </div>
-            <input type="range" min={totalMinimum} max={maxBudget} step={500} value={effectiveBudget}
+            <input type="range" min={totalMinimum} max={maxBudget} step={500} value={Math.min(effectiveBudget, maxBudget)} aria-label={t('ccPayoff.budgetSlider')}
               onChange={e => setBudget(Number(e.target.value))}
               className="w-full accent-blue-600 h-12 -my-5" />
             <div className="flex justify-between text-[9px] text-gray-400">
               <span>{t('loanUi.minAmount', 'Min: {{amount}}', { amount: fmt(totalMinimum) })}</span>
               <span>{t('loanUi.maxAmount', 'Max: {{amount}}', { amount: fmt(maxBudget) })}</span>
             </div>
+            {hasCards && current.neverPaysOff && (
+              <p className="text-xs font-semibold text-red-700 dark:text-red-400" role="status" data-never-paid>
+                {effectiveBudget <= monthlyCharge
+                  ? t('ccPayoff.neverPaid', { budget: fmt(effectiveBudget), interest: fmt(monthlyCharge) })
+                  : t('ccPayoff.notIn50Years', { budget: fmt(effectiveBudget) })}
+              </p>
+            )}
+            {hasCards && !current.neverPaysOff && effectiveBudget < firstMonthMinimum && (
+              <p className="text-xs font-semibold text-amber-700 dark:text-amber-400" role="status">{t('ccPayoff.belowMinDue', { min: fmt(firstMonthMinimum) })}</p>
+            )}
             {/* Live preview of payoff impact */}
-            {hasCards && (
+            {planPaysOff && (
               <div className="grid grid-cols-3 gap-2 pt-2 border-t border-gray-100 dark:border-gray-800">
                 <div className="text-center">
                   <p className="text-[9px] text-gray-400 uppercase">{t('ccPayoff.debtFree', 'Debt Free')}</p>
@@ -348,7 +399,7 @@ export default function CreditCardPayoffCalculator() {
         {/* ══════════════════════════════════════════════════════════
             HERO RESULT CARD — Payoff Overview
             ══════════════════════════════════════════════════════════ */}
-        {hasCards && (
+        {planPaysOff && (
           <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }}
             className="rounded-2xl bg-gradient-to-br from-blue-600 to-indigo-700 p-5 text-white shadow-lg">
             <p className="text-[10px] uppercase tracking-widest mb-1">{t('ccPayoff.debtFreedomDate', 'Debt Freedom Date')}</p>
@@ -380,14 +431,14 @@ export default function CreditCardPayoffCalculator() {
           <div className="grid grid-cols-2 gap-3">
             <div className="rounded-xl border border-red-200 dark:border-red-800 bg-red-50 dark:bg-red-950/30 p-3 text-center">
               <Flame size={20} className="text-red-500 mx-auto mb-1" />
-              <p className="text-[10px] text-red-500 uppercase font-bold">{t('ccPayoff.dailyBurn', 'Daily Interest Burn')}</p>
-              <p className="text-xl font-black text-red-600">₹{Math.round((totalBalance * (weightedAPR / 100)) / 365).toLocaleString('en-IN')}</p>
+              <p className="text-[10px] text-red-500 uppercase font-bold">{t('ccPayoff.dailyBurn')}</p>
+              <p className="text-xl font-black text-red-600">₹{Math.round(dailyCharge).toLocaleString('en-IN')}</p>
               <p className="text-[9px] text-gray-500 mt-0.5">{t('ccPayoff.perDayBank', 'per day going to bank')}</p>
             </div>
             <div className="rounded-xl border border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/30 p-3 text-center">
               <Zap size={20} className="text-amber-500 mx-auto mb-1" />
-              <p className="text-[10px] text-amber-500 uppercase font-bold">{t('ccPayoff.monthlyInt', 'Monthly Interest')}</p>
-              <p className="text-xl font-black text-amber-600">₹{Math.round((totalBalance * (weightedAPR / 100)) / 12).toLocaleString('en-IN')}</p>
+              <p className="text-[10px] text-amber-500 uppercase font-bold">{t('ccPayoff.monthlyInt')}</p>
+              <p className="text-xl font-black text-amber-600">₹{Math.round(monthlyCharge).toLocaleString('en-IN')}</p>
               <p className="text-[9px] text-gray-500 mt-0.5">{t('ccPayoff.wastedMonthly', 'wasted every month')}</p>
             </div>
           </div>
@@ -447,28 +498,49 @@ export default function CreditCardPayoffCalculator() {
               <AlertTriangle size={18} className="text-red-600" />
               <h3 className="text-sm font-bold text-red-700 dark:text-red-400">{t('ccPayoff.trap', 'Minimum Payment Trap')}</h3>
             </div>
+            <p className="text-[11px] text-gray-600 dark:text-gray-400">{t('ccPayoff.trapAssumes')}</p>
             {/* Side by side while the amounts fit; one under the other at large text sizes. */}
             <div className="flex flex-wrap gap-3">
               <div className="flex-1 basis-[45%] text-center p-3 rounded-xl bg-white dark:bg-gray-900/60 border border-red-200 dark:border-red-800">
                 <p className="text-[9px] text-red-500 uppercase font-bold mb-1">{t('ccPayoff.minOnly', '⚠️ Minimum Only')}</p>
                 <p className="text-2xl font-black text-red-600 whitespace-nowrap">{fmt(minimumOnly.totalInterest)}</p>
-                <p className="text-[11px] text-gray-500 font-semibold">{minimumOnly.totalMonths} {t('common.months', 'months')}</p>
-                <p className="text-[9px] text-gray-400 mt-1">{t('loanUi.payoffOn', 'Payoff: {{date}}', { date: payoffDate(minimumOnly.totalMonths) })}</p>
+                {minimumOnly.neverPaysOff ? (
+                  <>
+                    <p className="text-[11px] text-gray-500 font-semibold">{t('ccPayoff.interestIn50')}</p>
+                    <p className="text-[9px] text-gray-400 mt-1">{t('ccPayoff.notPaid50')}</p>
+                  </>
+                ) : (
+                  <>
+                    <p className="text-[11px] text-gray-500 font-semibold">{minimumOnly.totalMonths} {t('common.months', 'months')}</p>
+                    <p className="text-[9px] text-gray-400 mt-1">{t('loanUi.payoffOn', 'Payoff: {{date}}', { date: payoffDate(minimumOnly.totalMonths) })}</p>
+                  </>
+                )}
               </div>
               <div className="flex-1 basis-[45%] text-center p-3 rounded-xl bg-white dark:bg-gray-900/60 border border-green-200 dark:border-green-800">
                 <p className="text-[9px] text-green-500 uppercase font-bold mb-1">{t('ccPayoff.yourPlan', '✅ Your Plan')}</p>
                 <p className="text-2xl font-black text-green-600 whitespace-nowrap">{fmt(current.totalInterest)}</p>
-                <p className="text-[11px] text-gray-500 font-semibold">{current.totalMonths} {t('common.months', 'months')}</p>
-                <p className="text-[9px] text-gray-400 mt-1">{t('loanUi.payoffOn', 'Payoff: {{date}}', { date: payoffDate(current.totalMonths) })}</p>
+                {current.neverPaysOff ? (
+                  <>
+                    <p className="text-[11px] text-gray-500 font-semibold">{t('ccPayoff.interestIn50')}</p>
+                    <p className="text-[9px] text-gray-400 mt-1">{t('ccPayoff.notPaid50')}</p>
+                  </>
+                ) : (
+                  <>
+                    <p className="text-[11px] text-gray-500 font-semibold">{current.totalMonths} {t('common.months', 'months')}</p>
+                    <p className="text-[9px] text-gray-400 mt-1">{t('loanUi.payoffOn', 'Payoff: {{date}}', { date: payoffDate(current.totalMonths) })}</p>
+                  </>
+                )}
               </div>
             </div>
             <div className="text-center pt-3 border-t border-red-200 dark:border-red-800">
-              {interestSaved > 0 ? (
+              {current.neverPaysOff ? null : interestSaved > 0 ? (
                 <>
                   <p className="text-xs text-gray-500">{t('ccPayoff.byPaying', { budget: fmt(effectiveBudget), defaultValue: 'By paying {{budget}}/mo you save' })}</p>
                   <p className="text-2xl font-black text-green-600">{fmt(interestSaved)}</p>
                   <p className="text-xs text-gray-500">{t('ccPayoff.debtFreeEarlier', { months: timeSaved, defaultValue: '& become debt-free {{months}} months earlier' })}</p>
                 </>
+              ) : timeSaved > 0 ? (
+                <p className="text-xs text-gray-600 dark:text-gray-400">{t('ccPayoff.earlierNoInterest', { months: timeSaved })}</p>
               ) : (
                 <div className="space-y-1">
                   <p className="text-xs text-amber-600 font-bold">{t('ccPayoff.onlyMinimum', "You're paying only the minimum!")}</p>
@@ -584,10 +656,10 @@ export default function CreditCardPayoffCalculator() {
                 </div>
                 {totalPages > 1 && (
                   <div className="flex items-center justify-between px-3 py-2 bg-gray-50 dark:bg-gray-800/40 text-xs text-gray-500">
-                    <button onClick={() => setPage(p => Math.max(0, p - 1))} disabled={page === 0}
+                    <button onClick={() => setPage(p => Math.max(0, p - 1))} disabled={page === 0} aria-label={t('ccPayoff.prevPage')}
                       className="p-1 rounded hover:bg-gray-200 dark:hover:bg-gray-700 disabled:opacity-50"><ChevronLeft size={14} /></button>
                     <span>{page + 1} / {totalPages}</span>
-                    <button onClick={() => setPage(p => Math.min(totalPages - 1, p + 1))} disabled={page >= totalPages - 1}
+                    <button onClick={() => setPage(p => Math.min(totalPages - 1, p + 1))} disabled={page >= totalPages - 1} aria-label={t('ccPayoff.nextPage')}
                       className="p-1 rounded hover:bg-gray-200 dark:hover:bg-gray-700 disabled:opacity-50"><ChevronRight size={14} /></button>
                   </div>
                 )}

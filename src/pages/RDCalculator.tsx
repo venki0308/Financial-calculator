@@ -4,7 +4,6 @@ import { useTranslation } from 'react-i18next';
 import { ArrowLeft, ChevronDown, ChevronUp, Save, Check, ShieldAlert, FileText, ChevronLeft, ChevronRight, Activity, BrainCircuit, TrendingUp, Target, BarChart2, RotateCw, Info, Trash2 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { formatINR } from '../utils/calculations';
-import { useLiveDefault, useLiveRates } from '../hooks/useLiveRates';
 import { exportToPDF, exportToExcel, ExportConfig } from '../utils/exportReport';
 import { lightColors } from '../theme/colors';
 import { useCalculatorStore } from '../store/useCalculatorStore';
@@ -14,20 +13,24 @@ import DisclaimerComponent from '../components/DisclaimerComponent';
 import { calculateRdStatus, type RdStatusInput } from '../utils/investmentStatusEngine';
 import { todayStr, parseLocalDate } from '../utils/dateUtils';
 import { formatDateUI } from '../utils/uiLocale';
-import { useHistoryTracker } from '../hooks/useHistoryTracker';
+import { useSavedPrefill, savedNumber } from '../hooks/useSavedPrefill';
+import NumberInput from '../components/NumberInput';
+import { useAppColors } from '../theme/useAppColors';
 
 const fmtINR = (v: number) => formatINR(Math.round(v));
 
 export default function RDCalculator() {
-    const liveRates = useLiveRates();
     const { t } = useTranslation();
     const navigate = useNavigate();
-    const { addSaved, removeSaved } = useCalculatorStore();
+    const { addSaved, removeSaved, addHistory, savedCalculations } = useCalculatorStore();
+    const c = useAppColors();
 
 
     // Base Inputs
     const [monthly, setMonthly] = useState(5000);
-    const [rate, setRate] = useLiveDefault(liveRates.smallSavings.rates.rd5y);
+    // A plain starting number, like the FD screen (owner, 29 Nov 2026, G4-35): this screen is for any RD,
+    // so it does not start from a published rate; the user types the rate of their own deposit.
+    const [rate, setRate] = useState(6.5);
     const [months, setMonths] = useState(12);
     const effectiveRate = rate; // the user's own rate, as entered
 
@@ -63,8 +66,10 @@ export default function RDCalculator() {
     // start of its deposit quarter to the end of the tenure.
     const result = useMemo(() => {
         const r = (effectiveRate || 0) / 400; // quarterly rate (annual / 4 / 100)
-        const validMonths = Math.max(1, months || 1);
-        const validMonthly = Math.max(1, monthly || 0);
+        // The fields keep their limits (NumberInput says under the field when a value was changed), so the
+        // figures are always for the deposit and months shown; the guards only stop a 0 from dividing.
+        const validMonths = Math.max(1, Math.round(months || 0));
+        const validMonthly = Math.max(0, monthly || 0);
         // Maturity per India Post convention: the deposit made in month i compounds
         // quarterly for the (validMonths - i + 1) months it actually stays invested
         // — i.e. (1+r)^(remainingMonths/3). The old whole-quarter version credited
@@ -74,15 +79,15 @@ export default function RDCalculator() {
             maturity += validMonthly * Math.pow(1 + r, (validMonths - i + 1) / 3);
         }
 
-        // Schedule: balance shown after each month with the same month-accurate accrual
+        // Schedule: balance after each month with the same month-accurate accrual, in one pass:
+        // balance(i) = (balance(i−1) + deposit) × (1+r)^(1/3), the same sum as Σ deposit × (1+r)^((i−j+1)/3).
         const schedule: { month: number; deposit: number; interestEarned: number; cumInterest: number; balance: number }[] = [];
         let prevCumInterest = 0;
+        const monthGrowth = Math.pow(1 + r, 1 / 3);
+        let balance = 0;
 
         for (let i = 1; i <= validMonths; i++) {
-            let balance = 0;
-            for (let j = 1; j <= i; j++) {
-                balance += validMonthly * Math.pow(1 + r, (i - j + 1) / 3);
-            }
+            balance = (balance + validMonthly) * monthGrowth;
 
             const cumInterest = Math.max(0, balance - validMonthly * i);
             schedule.push({
@@ -109,12 +114,34 @@ export default function RDCalculator() {
 
         // Maturity is linear in the monthly deposit, so the reverse solve
         // ("target amount → required deposit") is an exact division.
-        const maturityPerRupee = maturity / validMonthly;
+        let maturityPerRupee = 0;
+        for (let i = 1; i <= validMonths; i++) maturityPerRupee += Math.pow(1 + r, (validMonths - i + 1) / 3);
 
         return { maturity, invested, totalInterest, effectiveYield, realRate, purchasingPower, interestPct, principalPct, schedule, validMonths, validMonthly, maturityPerRupee };
     }, [monthly, effectiveRate, months, inflationRate]);
 
-    useHistoryTracker('RD Calculator', { monthly, rate, months }, { invested: result.invested, interest: result.totalInterest }, result.maturity);
+    // Every input: what history and Save store, and what reopening a saved item (?saved=<id>) puts back.
+    // Saves before 29 Nov 2026 stored { monthly, rate, months } (calculatorType 'rd').
+    const savedInputs = useMemo<Record<string, unknown>>(() => ({ monthly, rate, months, inflation: inflationRate }), [monthly, rate, months, inflationRate]);
+    const savedLabels = useMemo(() => ({
+        monthly: 'rd.monthlyDeposit', rate: 'rd.interestRate', months: 'rd.timePeriodMonths', inflation: 'rd.inflPercent',
+        primary: 'rd.maturityAmount', invested: 'rd.totalInvested', interest: 'rd.interestEarned',
+    }), []);
+    const savedResults = useMemo(() => ({ primary: result.maturity, invested: result.invested, interest: result.totalInterest }), [result]);
+    useSavedPrefill('rd', (v) => {
+        setMonthly(savedNumber(v.monthly, monthly));
+        setRate(savedNumber(v.rate, rate));
+        setMonths(savedNumber(v.months, months));
+        if (typeof v.inflation === 'number') setInflationRate(v.inflation);
+        setSaved(false);
+    });
+    useEffect(() => {
+        if (!(result.maturity > 0)) return;
+        const timer = setTimeout(() => {
+            addHistory({ id: 'RD_Calculator_hist', calculatorId: 'rd', calculatorType: 'RD Calculator', inputValues: savedInputs, labels: savedLabels, resultValues: savedResults, timestamp: Date.now() });
+        }, 800);
+        return () => clearTimeout(timer);
+    }, [savedInputs, savedLabels, savedResults, addHistory]);
 
     // 2. WHAT-IF SIMULATOR
     const whatIf = useMemo(() => {
@@ -152,14 +179,19 @@ export default function RDCalculator() {
         const calcId = `rd-${Date.now()}`;
         addSaved({
             id: calcId,
+            calculatorId: 'rd',
             calculatorType: 'rd',
-            inputValues: { monthly, rate, months },
-            resultValues: { primary: result.maturity, label: t('rd.maturityAmount'), invested: result.invested, returns: result.totalInterest },
+            inputValues: savedInputs,
+            labels: savedLabels,
+            resultValues: savedResults,
             timestamp: Date.now(),
         });
         setSaved(true);
         setLastSavedId(calcId);
     };
+    const isAlreadySaved = useMemo(() => savedCalculations.some((s) =>
+        (s.calculatorId === 'rd' || s.calculatorType === 'rd') && JSON.stringify(s.inputValues) === JSON.stringify(savedInputs),
+    ), [savedCalculations, savedInputs]);
 
     const handleRemove = () => {
         if (lastSavedId) {
@@ -181,7 +213,7 @@ export default function RDCalculator() {
                 { label: 'Assumed Inflation', value: `${inflationRate}% p.a.` },
             ],
             results: [
-                { label: 'Total Invested', value: `₹${Math.round(result.invested).toLocaleString('en-IN')}` },
+                { label: 'Total Deposited', value: `₹${Math.round(result.invested).toLocaleString('en-IN')}` },
                 { label: 'Interest Earned', value: `₹${Math.round(result.totalInterest).toLocaleString('en-IN')}` },
                 { label: 'Maturity Amount', value: `₹${Math.round(result.maturity).toLocaleString('en-IN')}` },
                 { label: 'Effective Annual Yield', value: `${result.effectiveYield.toFixed(2)}%` },
@@ -190,7 +222,7 @@ export default function RDCalculator() {
             chart: {
                 type: 'pie',
                 segments: [
-                    { label: 'Total Deposits', value: result.invested, color: lightColors.chartPrincipal },
+                    { label: 'Total Deposited', value: result.invested, color: lightColors.chartPrincipal },
                     { label: 'Interest Earned', value: result.totalInterest, color: lightColors.chartInterest },
                 ],
             },
@@ -213,7 +245,7 @@ export default function RDCalculator() {
                         ['Interest Earned', formatINR(rdStatus.interestEarned)],
                         ['Current Value', formatINR(rdStatus.currentValue)],
                         ['Months Remaining', String(rdStatus.monthsRemaining)],
-                        ['Maturity Date', rdStatus.maturityDate],
+                        ['Maturity Date', parseLocalDate(rdStatus.maturityDate).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })],
                     ] as Array<Array<string | number>>,
                 }] : []),
             ],
@@ -233,7 +265,7 @@ export default function RDCalculator() {
                 { label: 'Tenure', value: `${months} months` },
             ],
             results: [
-                { label: 'Total Invested', value: `₹${Math.round(result.invested).toLocaleString('en-IN')}` },
+                { label: 'Total Deposited', value: `₹${Math.round(result.invested).toLocaleString('en-IN')}` },
                 { label: 'Interest Earned', value: `₹${Math.round(result.totalInterest).toLocaleString('en-IN')}` },
                 { label: 'Maturity Amount', value: `₹${Math.round(result.maturity).toLocaleString('en-IN')}` },
             ],
@@ -266,7 +298,7 @@ export default function RDCalculator() {
             {/* Header */}
             <div className="sticky top-0 z-20 bg-background/80 backdrop-blur-xl px-4 pt-14 pb-3 border-b border-border">
                 <div className="flex items-center gap-3">
-                    <button onClick={() => navigate(-1)} className="p-2 rounded-xl bg-card border border-border hover:bg-muted transition-all">
+                    <button onClick={() => navigate(-1)} aria-label={t('common.back')} className="p-2 rounded-xl bg-card border border-border hover:bg-muted transition-all">
                         <ArrowLeft size={18} className="text-muted-foreground" />
                     </button>
                     <div>
@@ -279,30 +311,12 @@ export default function RDCalculator() {
             <div className="px-4 pt-5 space-y-5">
                 {/* 1. CORE INPUTS */}
                 <div className="space-y-4">
-                    <div>
-                        <label className="text-muted-foreground text-[10px] uppercase font-bold mb-1.5 block">{t('rd.monthlyDeposit')}</label>
-                        <div className="relative">
-                            <span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground font-medium">₹</span>
-                            <input type="number" value={monthly} onChange={e => setMonthly(Number(e.target.value)||0)} className={inputCls + " pl-7 bg-brand-blue/5 focus:bg-card"} />
-                        </div>
-                    </div>
-                    <div className="grid grid-cols-2 gap-3">
-                        <div>
-                            <label className="text-muted-foreground text-[10px] uppercase font-bold mb-1.5 block">{t('rd.interestRate')}</label>
-                            <div className="relative">
-                                <input type="number" step="0.1" value={rate} onChange={e => setRate(Number(e.target.value)||0)} className={inputCls + " pr-7 bg-muted/30 focus:bg-card"} />
-                                <span className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground font-medium">%</span>
-                            </div>
-                            <p className="text-[10px] text-muted-foreground mt-0.5">{t('rates.enterDepositRate', "Enter the rate your bank has offered for this deposit. You'll find it on your deposit receipt or the bank's rate sheet.")}</p>
-                        </div>
-                        <div>
-                            <label className="text-muted-foreground text-[10px] uppercase font-bold mb-1.5 block">{t('rd.timePeriod')}</label>
-                            <div className="relative">
-                                <input type="number" value={months} onChange={e => setMonths(Number(e.target.value)||0)} className={inputCls + " pr-10 bg-muted/30 focus:bg-card"} />
-                                <span className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground text-[10px] font-bold">{t('rd.moAbbr')}</span>
-                            </div>
-                        </div>
-                    </div>
+                    {/* Limits: ₹100 to ₹10,00,000 a month, 0% to 15%, 6 to 120 months; a value outside (or a
+                        blank) is changed to the nearest limit and the field says so (the old raw fields turned a
+                        blank or 0 into a made-up ₹1 a month and 1 month, with no message). */}
+                    <NumberInput label={t('rd.monthlyDeposit')} value={monthly} onChange={setMonthly} min={100} max={1000000} prefix="₹" />
+                    <NumberInput label={t('rd.interestRate')} value={rate} onChange={setRate} min={0} max={15} step={0.1} suffix="%" helperText={t('rates.enterDepositRate', "Enter the rate your bank has offered for this deposit. You'll find it on your deposit receipt or the bank's rate sheet.")} />
+                    <NumberInput label={t('rd.timePeriod')} value={months} onChange={setMonths} min={6} max={120} suffix={` ${t('rd.moAbbr')}`} />
                     {/* ── Already investing? (entry to the live tracker) ── */}
                     <TrackerStartCard
                         kind="investment"
@@ -336,12 +350,12 @@ export default function RDCalculator() {
                     
                     <div className="grid grid-cols-2 gap-3 mb-4">
                         <div className="p-3.5 rounded-2xl bg-background border border-border/50">
-                            <p className="text-muted-foreground text-[10px] uppercase font-bold mb-0.5">{t('rd.totalInvested')}</p>
+                            <p className="text-muted-foreground text-[10px] uppercase font-bold mb-0.5"><span className="inline-block w-2 h-2 rounded-full mr-1.5" style={{ backgroundColor: c.chartPrincipal }} />{t('rd.totalInvested')}</p>
                             <p className="text-foreground font-black text-sm">{fmtINR(result.invested)}</p>
                         </div>
-                        <div className="p-3.5 rounded-2xl bg-brand-green/10 border border-brand-green/20">
-                            <p className="text-brand-green text-[10px] uppercase font-bold mb-0.5">{t('rd.wealthGained')}</p>
-                            <p className="text-brand-green font-black text-sm">+{fmtINR(result.totalInterest)}</p>
+                        <div className="p-3.5 rounded-2xl bg-background border border-border/50">
+                            <p className="text-muted-foreground text-[10px] uppercase font-bold mb-0.5"><span className="inline-block w-2 h-2 rounded-full mr-1.5" style={{ backgroundColor: c.chartInterest }} />{t('rd.interestEarned')}</p>
+                            <p className="text-foreground font-black text-sm">+{fmtINR(result.totalInterest)}</p>
                         </div>
                     </div>
                 </motion.div>
@@ -382,12 +396,12 @@ export default function RDCalculator() {
                 </div>
 
                 {/* SAVE BUTTON */}
-                {saved ? (
+                {saved || isAlreadySaved ? (
                     <div className="flex gap-2">
                         <div className="flex-1 py-3 rounded-2xl text-sm font-bold flex items-center justify-center gap-2 bg-emerald-500/10 text-emerald-500 border border-emerald-500/20">
                             <Check size={16} /> {t('common.saved')}
                         </div>
-                        <button onClick={handleRemove}
+                        <button onClick={handleRemove} aria-label={t('common.remove')}
                             className="px-4 py-3 rounded-2xl text-sm font-bold flex items-center justify-center gap-2 bg-red-500/10 text-red-500 border border-red-500/20 transition-all active:scale-95">
                             <Trash2 size={16} />
                         </button>
@@ -436,20 +450,20 @@ export default function RDCalculator() {
                                             </div>
                                         </div>
                                         <p className="text-[9px] text-muted-foreground leading-tight px-1 text-center">
-                                            {t('rd.dueToInflation', { maturity: fmtINR(result.maturity), purchasingPower: fmtINR(result.purchasingPower) })}
+                                            {t('rd.dueToInflation', { maturity: fmtINR(result.maturity), purchasingPower: fmtINR(result.purchasingPower), lost: fmtINR(result.maturity - result.purchasingPower) })}
                                         </p>
                                     </div>
 
                                     {/* Composition Bar */}
                                     <div>
                                         <p className="text-muted-foreground text-[10px] uppercase font-bold tracking-wider mb-2">{t('rd.finalValueComposition')}</p>
-                                        <div className="h-4 w-full rounded-full flex overflow-hidden bg-brand-green/20">
-                                            <div className="h-full bg-foreground transition-all duration-1000" style={{ width: `${result.principalPct}%` }} />
-                                            <div className="h-full bg-brand-green transition-all duration-1000" style={{ width: `${result.interestPct}%` }} />
+                                        <div className="h-4 w-full rounded-full flex overflow-hidden bg-muted">
+                                            <div className="h-full transition-all duration-1000" style={{ width: `${result.principalPct}%`, backgroundColor: c.chartPrincipal }} />
+                                            <div className="h-full transition-all duration-1000" style={{ width: `${result.interestPct}%`, backgroundColor: c.chartInterest }} />
                                         </div>
-                                        <div className="flex justify-between mt-2">
-                                            <p className="text-[10px] font-bold text-muted-foreground"><span className="inline-block w-2 h-2 rounded-full bg-foreground mr-1" /> {t('rd.principal')}: {result.principalPct.toFixed(1)}%</p>
-                                            <p className="text-[10px] font-bold text-muted-foreground"><span className="inline-block w-2 h-2 rounded-full bg-brand-green mr-1" /> {t('rd.interestLabel')}: {result.interestPct.toFixed(1)}%</p>
+                                        <div className="flex justify-between flex-wrap gap-x-3 mt-2">
+                                            <p className="text-[10px] font-bold text-muted-foreground"><span className="inline-block w-2 h-2 rounded-full mr-1" style={{ backgroundColor: c.chartPrincipal }} /> {t('rd.totalInvested')}: {result.principalPct.toFixed(1)}%</p>
+                                            <p className="text-[10px] font-bold text-muted-foreground"><span className="inline-block w-2 h-2 rounded-full mr-1" style={{ backgroundColor: c.chartInterest }} /> {t('rd.interestEarned')}: {result.interestPct.toFixed(1)}%</p>
                                         </div>
                                     </div>
 
@@ -498,7 +512,7 @@ export default function RDCalculator() {
                                         </div>
                                         <div className="bg-card p-2 rounded-xl border border-border/50 text-[10px] text-muted-foreground flex gap-2 text-left">
                                              <Info size={14} className="text-amber-500 shrink-0"/>
-                                             <p>{t('rd.justExtraYields', { extra: whatIfExtra, bonus: Math.round(whatIf.extraInterest) })}</p>
+                                             <p>{t('rd.justExtraYields', { extra: fmtINR(whatIf.newMonthly - result.validMonthly), bonus: fmtINR(whatIf.extraInterest) })}</p>
                                         </div>
                                     </div>
                                 </div>
@@ -541,11 +555,11 @@ export default function RDCalculator() {
                                         {/* Pagination */}
                                         {result.schedule.length > 12 && (
                                             <div className="bg-muted px-3 py-2.5 flex justify-between items-center border-t border-border">
-                                                <button disabled={page === 1} onClick={() => setPage(p => p - 1)} className="p-1.5 rounded bg-background border border-border disabled:opacity-50 text-foreground transition-opacity">
+                                                <button disabled={page === 1} onClick={() => setPage(p => p - 1)} aria-label={t('common.previous', 'Previous')} className="p-1.5 rounded bg-background border border-border disabled:opacity-50 text-foreground transition-opacity">
                                                     <ChevronLeft size={14} />
                                                 </button>
                                                 <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider">{t('rd.page')} {page} {t('rd.of')} {Math.ceil(result.schedule.length / 12)}</p>
-                                                <button disabled={page === Math.ceil(result.schedule.length / 12)} onClick={() => setPage(p => p + 1)} className="p-1.5 rounded bg-background border border-border disabled:opacity-50 text-foreground transition-opacity">
+                                                <button disabled={page === Math.ceil(result.schedule.length / 12)} onClick={() => setPage(p => p + 1)} aria-label={t('common.next', 'Next')} className="p-1.5 rounded bg-background border border-border disabled:opacity-50 text-foreground transition-opacity">
                                                     <ChevronRight size={14} />
                                                 </button>
                                             </div>
@@ -588,12 +602,12 @@ export default function RDCalculator() {
                         startDate={rdStartDate}
                         metrics={[
                             { label: t('rd.deposited'), value: fmtINR(rdStatus.totalDeposited) },
-                            { label: t('rd.interest'), value: fmtINR(rdStatus.interestEarned), color: 'amber' },
+                            { label: t('rd.interestEarned'), value: fmtINR(rdStatus.interestEarned), color: 'amber' },
                             { label: t('rd.currentValue'), value: fmtINR(rdStatus.currentValue), color: 'green' },
                         ]}
                         progressPercent={rdStatus.percentComplete}
                         progressLabel={t('rd.progressLabel', { monthsInvested: rdStatus.monthsInvested, months, percentComplete: rdStatus.percentComplete.toFixed(1) })}
-                        insightText={rdStatus.monthsRemaining > 0 ? t('rd.insightMaturityPending', { maturityDate: rdStatus.maturityDate, maturityValue: fmtINR(rdStatus.maturityValue) }) : t('rd.insightMatured', { maturityValue: fmtINR(rdStatus.maturityValue) })}
+                        insightText={rdStatus.monthsRemaining > 0 ? t('rd.insightMaturityPending', { maturityDate: formatDateUI(parseLocalDate(rdStatus.maturityDate), { day: 'numeric', month: 'short', year: 'numeric' }), maturityValue: fmtINR(rdStatus.maturityValue) }) : t('rd.insightMatured', { maturityValue: fmtINR(rdStatus.maturityValue) })}
                     />
                 </div>
             )}

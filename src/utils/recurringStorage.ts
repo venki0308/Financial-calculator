@@ -22,7 +22,8 @@ export type RecurringFrequency = 'monthly' | 'weekly' | 'yearly';
 
 export interface RecurringRule {
   id: string;
-  type: 'expense' | 'income';
+  /** 'investment' (a monthly SIP, RD or PPF deposit) since 29 Nov 2026: logged as an investment entry. */
+  type: 'expense' | 'income' | 'investment';
   amount: number;               // always positive
   category: string;             // category id (types/expense.ts defaults)
   paymentMethod: PaymentMethod;

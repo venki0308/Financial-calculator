@@ -41,7 +41,8 @@ function Body() {
                     <li><strong>Categories ready to use:</strong> {DEFAULT_EXPENSE_CATEGORIES.length} expense categories, from {DEFAULT_EXPENSE_CATEGORIES[0].name} to {DEFAULT_EXPENSE_CATEGORIES[DEFAULT_EXPENSE_CATEGORIES.length - 2].name}, plus your own.</li>
                     <li><strong>See it by period:</strong> daily, weekly, monthly and yearly views, and a search across every transaction.</li>
                     <li><strong>Plan the month:</strong> a budget with your income, fixed bills and their due dates, limits per category, investment targets, and the option to carry unspent money forward or copy last month’s plan. The month can start on your salary day instead of the 1st.</li>
-                    <li><strong>Repeat automatically:</strong> recurring transactions for rent or SIPs, plus subscriptions, bank accounts, cash in hand and credit-card dues in one place.</li>
+                    <li><strong>Repeat automatically:</strong> recurring transactions for rent, salary, EMIs or SIPs (an SIP is logged as an investment, not as spending), plus subscriptions, bank accounts, cash in hand and credit-card dues in one place.</li>
+                    <li><strong>Home at a glance:</strong> the income you logged this month and your cash left after investments, the same figures as the Monthly tab, and the total of your accounts with card dues taken off.</li>
                     <li><strong>Reports you can keep:</strong> PDF reports for a day, week, month, year or any date range, a report for a single category, and CSV or Excel files for your accountant.</li>
                     <li><strong>Private by design:</strong> no login, works offline, and your financial data stays on your device. You can back it up to a file from Settings.</li>
                 </ul>
@@ -64,7 +65,7 @@ function Body() {
                     <li>It adds up your spending by category. Needs are {NEEDS.join(', ')}. Wants are {WANTS.join(', ')}. Anything else ({OTHER.join(', ')}) is counted as a need.</li>
                     <li>Savings are what is left of income plus what you logged as investments. Each line is marked on track or over budget in the monthly PDF report.</li>
                 </ol>
-                <p>In the Budget Tracker you set the plan once a month. The Budget tab then shows, for each category, what you have spent against its limit and how much is left; the monthly PDF from the Reports tab adds the 50/30/20 analysis.</p>
+                <p>On the expense tracker’s Budget tab you set the plan once a month. It then shows, for each category, what you have spent against its limit and how much is left, and a fixed monthly bill such as rent or an EMI counts against its own category. What the plan leaves over is “planned cash left after investments”. For the money you actually logged, the app shows “cash left after investments”: income less expenses less investments, always next to the Investments figure. The monthly PDF from the Reports tab adds the 50/30/20 analysis.</p>
             </Section>
 
             <Section title="Examples with real numbers">
@@ -91,7 +92,7 @@ export const expenseTracker: FeatureDef = {
     h1: 'Expense tracker app with a 50/30/20 budget planner',
     crumb: 'Expense tracker',
     category: 'goals',
-    updated: '2026-11-17',
+    updated: '2026-11-30',
     analyticsTitle: 'Website - Expense Tracker',
     eyebrow: 'Money tracking · Budget planner',
     answer: (

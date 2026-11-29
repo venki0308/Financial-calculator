@@ -89,9 +89,12 @@ function Body() {
 
             <Section title="Byaj calculator in the FinCalix app">
                 <p>
-                    The app’s simple interest screen has three ways to quote a rate — rupees per ₹100 a month, a yearly percentage, or
-                    compound — an interest-free switch for family loans, and a repayment schedule by month, quarter, half-year or year. You
-                    can save the loan to My Loans and track what is left. Your financial data stays on your device and it works offline.
+                    The app’s simple interest screen has three ways to quote a rate (rupees per ₹100 a month, a yearly percentage, or
+                    compound), an interest-free switch for family loans, and a repayment schedule by month, quarter, half-year or year.
+                    Enter the date the loan started and it shows what you borrowed, the interest so far, the amount owed today and the date
+                    to repay by, each worked out the same way the plan charges interest. The equal monthly payment it shows is for a flat
+                    rate, where interest is on the full amount for the whole period. You can save the loan to My Loans. Your financial data
+                    stays on your device and it works offline.
                 </p>
             </Section>
 
@@ -111,7 +114,7 @@ export const simpleInterestPage: FeatureDef = {
     h1: 'Byaj calculator: simple interest, per year or per ₹100 a month',
     crumb: 'Simple interest (byaj)',
     category: 'investments',
-    updated: '2026-11-17',
+    updated: '2026-11-30',
     analyticsTitle: 'Website - Simple Interest',
     eyebrow: 'Interest · byaj and simple interest',
     answer: (

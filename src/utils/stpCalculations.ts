@@ -49,7 +49,10 @@ export interface STPResults {
     averagePurchasePrice: number;
     numberOfInstallments: number;
     isSourceExhausted: boolean;
+    /** The calendar month (from the start) of the transfer that emptied the source. */
     exhaustionMonth?: number;
+    /** Which transfer (1 = the first) emptied the source; differs from the month for weekly or quarterly. */
+    exhaustionTransfer?: number;
     totalUnits: number;
     finalNAV: number;
     netEffectiveSourceReturn: number;
@@ -91,6 +94,7 @@ export function calculateSTP(inputs: STPInputs): STPResults {
     let targetAccumulated = 0;
     let isExhausted = false;
     let exhaustionMonth: number | undefined;
+    let exhaustionTransfer: number | undefined;
     let totalSourceInterest = 0;
     const baseNAV = 100;
 
@@ -151,7 +155,9 @@ export function calculateSTP(inputs: STPInputs): STPResults {
             sourceBalance = 0;
             if (!isExhausted) {
                 isExhausted = true;
-                exhaustionMonth = i;
+                exhaustionTransfer = i;
+                // the month the schedule shows for this transfer (weekly transfer 31 is in month 7)
+                exhaustionMonth = Math.max(1, Math.round(i * intervalMonths));
             }
         }
 
@@ -208,6 +214,7 @@ export function calculateSTP(inputs: STPInputs): STPResults {
         numberOfInstallments: schedule.length,
         isSourceExhausted: isExhausted,
         exhaustionMonth,
+        exhaustionTransfer,
         totalUnits: Math.round(totalUnits * 100) / 100,
         finalNAV: Math.round(finalNAV * 100) / 100,
         netEffectiveSourceReturn: Math.round(netSourceReturn * 100) / 100,
@@ -224,13 +231,12 @@ export function getSTPInsights(inputs: STPInputs, results: STPResults): Array<{ 
     if (results.isSourceExhausted) {
         insights.push({ key: 'stp.insightExhausted', text: `Source fund exhausted in month ${results.exhaustionMonth}. Consider reducing transfer amount.`, tone: 'warning' });
     }
-    if (inputs.targetRate < 10) {
-        insights.push({ key: 'stp.insightLowTarget', text: 'Assumed return is conservative. Large cap equity has historically delivered 11–13% over 10-year periods.', tone: 'info' });
-    }
+    // No market-return figures and no promise about risk: the model has steady returns only.
+    insights.push({ key: 'stp.insightAssumption', text: 'The return you enter is an assumption. Markets can give more, less or a loss.', tone: 'info' });
     if (results.totalPortfolioValue > results.lumpsumDirectComparison) {
         insights.push({ key: 'stp.insightBeatLumpsum', text: 'STP outperformed direct lumpsum investment in this scenario!', tone: 'success' });
     } else {
-        insights.push({ key: 'stp.insightLumpsumBetter', text: 'STP gives lower returns vs lumpsum in bull markets BUT protects against 20-30% market downside risk.', tone: 'info' });
+        insights.push({ key: 'stp.insightLumpsumBetter', text: 'With steady returns, putting it all in at once ends higher. This calculator does not model market ups and downs.', tone: 'info' });
     }
     return insights;
 }

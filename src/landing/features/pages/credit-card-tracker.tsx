@@ -88,6 +88,7 @@ function Body() {
                     <li><strong>Costs and rewards:</strong> annual fee and fee-waiver spend, late, over-limit and cash-advance fees, forex markup, reward points and their expiry.</li>
                     <li><strong>Reminders:</strong> with Calculation Reminders on in Settings and notifications allowed, the app schedules a phone reminder at 9 am three days before and on the due date for every card that has a balance, and shows due-soon alerts in the app.</li>
                 </ul>
+                <p>To see which of your cards gives back more, the app’s CC Compare takes the yearly fee and reward % you type from each of your own cards (up to four) and your monthly spending, and shows which one gives back the most after its fee. It has no built-in list of cards and no reward figures of its own.</p>
                 <p>Your financial data stays on your device. No login, no ads.</p>
             </Section>
 
@@ -109,7 +110,7 @@ export const creditCardTracker: FeatureDef = {
     h1: 'Credit card due date tracker: statement date, due date and reminders',
     crumb: 'Card due date tracker',
     category: 'cards',
-    updated: '2026-11-27',
+    updated: '2026-11-30',
     analyticsTitle: 'Website - Credit Card Tracker',
     eyebrow: 'Credit cards · billing cycle and due dates',
     answer: (

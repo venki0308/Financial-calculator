@@ -13,17 +13,17 @@ export interface AssetClassConfig {
     fallbackLabel: string;
     icon: string;
     color: string;
-    expectedReturn: number;
-    volatility: number;
 }
 
+// No assumed return or volatility per asset class (owner, 29 Nov 2026): they were fixed guesses
+// that the rebalancer turned into an "expected return" for a mix. Neither the app nor the website shows one.
 export const ASSET_CLASSES: AssetClassConfig[] = [
-    { key: 'equity', labelKey: 'prag.equity', fallbackLabel: 'Equity', icon: '📈', color: '#22c55e', expectedReturn: 12, volatility: 18 },
-    { key: 'debt', labelKey: 'prag.debt', fallbackLabel: 'Debt', icon: '🏦', color: '#3b82f6', expectedReturn: 7, volatility: 5 },
-    { key: 'gold', labelKey: 'prag.gold', fallbackLabel: 'Gold', icon: '🥇', color: '#eab308', expectedReturn: 8, volatility: 12 },
-    { key: 'realEstate', labelKey: 'prag.realEstate', fallbackLabel: 'Real Estate', icon: '🏠', color: '#8b5cf6', expectedReturn: 10, volatility: 8 },
-    { key: 'international', labelKey: 'prag.international', fallbackLabel: 'International', icon: '🌍', color: '#06b6d4', expectedReturn: 11, volatility: 20 },
-    { key: 'cash', labelKey: 'prag.cash', fallbackLabel: 'Cash/Liquid', icon: '💰', color: '#6b7280', expectedReturn: 5, volatility: 1 },
+    { key: 'equity', labelKey: 'prag.equity', fallbackLabel: 'Equity', icon: '📈', color: '#22c55e' },
+    { key: 'debt', labelKey: 'prag.debt', fallbackLabel: 'Debt', icon: '🏦', color: '#3b82f6' },
+    { key: 'gold', labelKey: 'prag.gold', fallbackLabel: 'Gold', icon: '🥇', color: '#eab308' },
+    { key: 'realEstate', labelKey: 'prag.realEstate', fallbackLabel: 'Real Estate', icon: '🏠', color: '#8b5cf6' },
+    { key: 'international', labelKey: 'prag.international', fallbackLabel: 'International', icon: '🌍', color: '#06b6d4' },
+    { key: 'cash', labelKey: 'prag.cash', fallbackLabel: 'Cash/Liquid', icon: '💰', color: '#6b7280' },
 ];
 
 export const RISK_ADJUSTMENTS: Record<RiskAppetite, number> = {
@@ -75,7 +75,7 @@ export function suggestAllocation(
     const total = equity + debt + gold + international + cash + realEstate;
     const factor = 100 / total;
 
-    return {
+    const out: Record<AssetKey, number> = {
         equity: Math.round(equity * factor),
         debt: Math.round(debt * factor),
         gold: Math.round(gold * factor),
@@ -83,7 +83,12 @@ export function suggestAllocation(
         international: Math.round(international * factor),
         cash: Math.round(cash * factor),
     };
+    // Each class is rounded on its own, so the sum can be 99 or 101: the difference goes to debt (the
+    // remainder class), else to the largest class, so the suggestion always adds up to exactly 100%.
+    const diff = 100 - Object.values(out).reduce((s, v) => s + v, 0);
+    if (diff !== 0) {
+        if (out.debt + diff >= 0) out.debt += diff;
+        else { const k = (Object.keys(out) as AssetKey[]).reduce((a, b) => (out[b] > out[a] ? b : a)); out[k] += diff; }
+    }
+    return out;
 }
-
-/** Diversification factor for portfolio volatility calculation */
-export const DIVERSIFICATION_FACTOR = 0.7;

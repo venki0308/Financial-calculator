@@ -97,8 +97,8 @@ function Body() {
                     Add a loan to My Loans once — amount, rate, tenure, EMI, disbursement date, EMI day and fixed or floating — and the app keeps
                     its position up to date: EMIs paid and left, principal still owed, the split of your next EMI and a “close this loan
                     today” figure that adds the interest since your last EMI, counted per day. For a floating-rate loan it shows no
-                    foreclosure charge; for a fixed-rate loan it adds an estimate, so check it against your agreement. Your financial data
-                    stays on your device.
+                    foreclosure charge. For a fixed-rate loan it leaves any charge out and points you to your loan agreement. The figure is
+                    an estimate: your lender gives the final amount, and it changes every day. Your financial data stays on your device.
                 </p>
             </Section>
 
@@ -119,7 +119,7 @@ export const loanForeclosure: FeatureDef = {
     h1: 'Loan foreclosure calculator: how much to close your loan today',
     crumb: 'Loan foreclosure',
     category: 'loans',
-    updated: '2026-11-27',
+    updated: '2026-11-30',
     analyticsTitle: 'Website - Loan Foreclosure',
     eyebrow: 'Loans · closing early',
     answer: (

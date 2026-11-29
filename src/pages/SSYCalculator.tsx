@@ -24,7 +24,7 @@ import RatesAsOf from '../components/RatesAsOf';
 import { smallSavingsQuarterLabel } from '../utils/saveUiLabels';
 import { exportToPDF, exportToExcel, ExportConfig } from '../utils/exportReport';
 import { useCalculatorStore } from '../store/useCalculatorStore';
-import { useHistoryTracker } from '../hooks/useHistoryTracker';
+import { useSavedPrefill, savedNumber } from '../hooks/useSavedPrefill';
 import { useAppColors } from '../theme/useAppColors';
 import { lightColors } from '../theme/colors';
 import ShareableCard from '../components/ShareableCard';
@@ -39,14 +39,17 @@ export default function SSYCalculator() {
     const { t } = useTranslation();
     useTrackCalculator();
     const navigate = useNavigate();
-    const { addSaved, removeSaved } = useCalculatorStore();
+    const { addSaved, removeSaved, addHistory, savedCalculations } = useCalculatorStore();
     const chartRef = useRef<any>(null);
     const c = useAppColors();
 
     const [depositMode, setDepositMode] = useState<'yearly' | 'monthly'>('yearly');
     const [annual, setAnnual] = useState(50000);
     const [monthly, setMonthly] = useState(5000);
-    const effectiveAnnual = depositMode === 'monthly' ? monthly * 12 : annual;
+    // SSY Scheme 2019 para 4(1): deposits in multiples of ₹50, at least ₹250 in a financial year. A monthly
+    // deposit is used as the nearest multiple of ₹50 (₹50 to ₹12,500); the field says so when it rounds.
+    const monthlyUsed = Math.min(12500, Math.max(50, Math.round(monthly / 50) * 50));
+    const effectiveAnnual = depositMode === 'monthly' ? monthlyUsed * 12 : annual;
     const [rate, setRate] = useLiveDefault(liveRates.smallSavings.rates.ssy);
     const [childAge, setChildAge] = useState(1);
     const [showTimeline, setShowTimeline] = useState(false);
@@ -82,7 +85,7 @@ export default function SSYCalculator() {
             let yearInterest = 0;
             for (let m = 1; m <= 12; m++) {
                 if (i <= investYears) {
-                    if (depositMode === 'monthly') balance += monthly;
+                    if (depositMode === 'monthly') balance += monthlyUsed;
                     else if (m === 1) balance += deposit;
                 }
                 const mInt = balance * monthlyRate;
@@ -118,14 +121,46 @@ export default function SSYCalculator() {
             withdrawalAt18Year: withdrawalAt18 ? withdrawalAt18.year : null,
             withdrawalAmount,
         };
-    }, [effectiveAnnual, depositMode, monthly, rate, childAge]);
+    }, [effectiveAnnual, depositMode, monthlyUsed, rate, childAge]);
 
     const ssyStatus = useMemo(() => {
         if (!ssyOpenDate || !girlDob) return null;
         return calculateSsyStatus({ yearlyDeposit: effectiveAnnual, rate, openingDate: ssyOpenDate, girlDob });
     }, [effectiveAnnual, rate, ssyOpenDate, girlDob]);
 
-    useHistoryTracker('SSY Calculator', { annual: effectiveAnnual, rate, childAge }, { maturity: result.maturity }, result.maturity);
+    // Every input of the chosen deposit mode, with the mode: what history and Save store, and what reopening
+    // a saved item (?saved=<id>) puts back. `annual` is always the deposit actually used in a year
+    // (monthly × 12 in monthly mode). Saves before 29 Nov 2026 stored { annual, rate, childAge } only.
+    const savedInputs = useMemo<Record<string, unknown>>(() => (
+        depositMode === 'monthly'
+            ? { mode: depositMode, monthly: monthlyUsed, annual: effectiveAnnual, rate, childAge }
+            : { mode: depositMode, annual, rate, childAge }
+    ), [depositMode, monthlyUsed, annual, effectiveAnnual, rate, childAge]);
+    const savedLabels = { monthly: 'ssy.monthlyDeposit', annual: 'ssy.annualDeposit', rate: 'ssy.interestRate', childAge: 'ssy.girlChildAge', primary: 'ssy.maturityAmount', invested: 'ssy.totalInvested', interest: 'ssy.interestEarned' };
+    const savedResults = { primary: result.maturity, invested: result.invested, interest: result.totalInterest };
+
+    useSavedPrefill('ssy', (v) => {
+        const m = v.mode === 'monthly' || (v.mode === undefined && typeof v.monthly === 'number') ? 'monthly' : 'yearly';
+        setDepositMode(m);
+        if (m === 'monthly') setMonthly(savedNumber(v.monthly, typeof v.annual === 'number' ? Math.round(v.annual / 12) : monthly));
+        else setAnnual(savedNumber(v.annual, annual));
+        setRate(savedNumber(v.rate, rate));
+        setChildAge(savedNumber(v.childAge, childAge));
+        setSaved(false);
+    });
+
+    useEffect(() => {
+        const timer = setTimeout(() => {
+            addHistory({ id: 'SSY_Calculator_hist', calculatorId: 'ssy', calculatorType: 'SSY Calculator', labels: savedLabels, inputValues: savedInputs, resultValues: savedResults, timestamp: Date.now() });
+        }, 800);
+        return () => clearTimeout(timer);
+        // savedLabels is a constant list; savedResults follows savedInputs
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [savedInputs, result.maturity, addHistory]);
+
+    const isAlreadySaved = useMemo(() => savedCalculations.some((s) =>
+        s.calculatorId === 'ssy' && JSON.stringify(s.inputValues) === JSON.stringify(savedInputs),
+    ), [savedCalculations, savedInputs]);
 
     // Pie chart
     const pieData = useMemo(() => ({
@@ -152,9 +187,11 @@ export default function SSYCalculator() {
         const calcId = `ssy-${Date.now()}`;
         addSaved({
             id: calcId,
+            calculatorId: 'ssy',
             calculatorType: 'ssy',
-            inputValues: { annual, rate, childAge },
-            resultValues: { primary: result.maturity, label: t('ssy.maturityAmount'), invested: result.invested, returns: result.totalInterest },
+            labels: savedLabels,
+            inputValues: savedInputs,
+            resultValues: savedResults,
             timestamp: Date.now(),
         });
         setSaved(true);
@@ -175,7 +212,8 @@ export default function SSYCalculator() {
         await exportToPDF({
             title: 'SSY Calculator Report',
             inputs: [
-                { label: 'Annual Deposit', value: `₹${Math.round(annual).toLocaleString('en-IN')}` },
+                ...(depositMode === 'monthly' ? [{ label: 'Monthly Deposit', value: `₹${Math.round(monthlyUsed).toLocaleString('en-IN')}` }] : []),
+                { label: 'Annual Deposit', value: `₹${Math.round(effectiveAnnual).toLocaleString('en-IN')}` },
                 { label: 'Interest Rate', value: `${rate}% p.a.` },
                 { label: 'Child Age', value: `${childAge} years` },
                 { label: 'Deposit Period', value: `${investYears} years (mandatory)` },
@@ -230,7 +268,8 @@ export default function SSYCalculator() {
         await exportToExcel({
             title: 'SSY Calculator Report',
             inputs: [
-                { label: 'Annual Deposit', value: `₹${Math.round(annual).toLocaleString('en-IN')}` },
+                ...(depositMode === 'monthly' ? [{ label: 'Monthly Deposit', value: `₹${Math.round(monthlyUsed).toLocaleString('en-IN')}` }] : []),
+                { label: 'Annual Deposit', value: `₹${Math.round(effectiveAnnual).toLocaleString('en-IN')}` },
                 { label: 'Interest Rate', value: `${rate}%` },
                 { label: 'Child Age', value: String(childAge) },
             ],
@@ -263,7 +302,7 @@ export default function SSYCalculator() {
     };
 
     const handleShare = async () => {
-        const text = `🌸 ${t('ssy.shareTitle')}\n\n💰 ${t('ssy.annualDeposit')}: ${formatINR(annual)}\n📈 ${t('ssy.interestRateLabel')}: ${rate}%\n🎂 ${t('ssy.childAge')}: ${childAge} ${t('ssy.years')}\n\n✅ ${t('ssy.maturityAmount')}: ${formatINR(result.maturity)}\n📅 ${t('ssy.maturityAge')}: ${result.maturityAge} ${t('ssy.years')}\n💰 ${t('ssy.totalInvested')}: ${formatINR(result.invested)}\n📊 ${t('ssy.interestEarned')}: ${formatINR(result.totalInterest)}\n\n${t('ssy.calculatedWith')} 🧮`;
+        const text = `🌸 ${t('ssy.shareTitle')}\n\n💰 ${depositMode === 'monthly' ? `${t('ssy.monthlyDeposit')}: ${formatINR(monthlyUsed)}\n💰 ` : ''}${t('ssy.annualDeposit')}: ${formatINR(effectiveAnnual)}\n📈 ${t('ssy.interestRateLabel')}: ${rate}%\n🎂 ${t('ssy.childAge')}: ${childAge} ${t('ssy.years')}\n\n✅ ${t('ssy.maturityAmount')}: ${formatINR(result.maturity)}\n📅 ${t('ssy.maturityAge')}: ${result.maturityAge} ${t('ssy.years')}\n💰 ${t('ssy.totalInvested')}: ${formatINR(result.invested)}\n📊 ${t('ssy.interestEarned')}: ${formatINR(result.totalInterest)}\n\n${t('ssy.calculatedWith')} 🧮`;
         await nativeShare(t('ssy.shareNativeTitle'), text);
     };
 
@@ -272,7 +311,7 @@ export default function SSYCalculator() {
             {/* Header */}
             <div className="sticky top-0 z-10 bg-background  px-4 pt-14 pb-3 border-b border-border">
                 <div className="flex items-center gap-3">
-                    <button onClick={() => navigate(-1)} className="p-2 rounded-xl bg-card border border-border">
+                    <button onClick={() => navigate(-1)} aria-label={t('common.back')} className="p-2 rounded-xl bg-card border border-border">
                         <ArrowLeft size={18} className="text-muted-foreground" />
                     </button>
                     <div className="flex-1">
@@ -299,7 +338,7 @@ export default function SSYCalculator() {
                     {depositMode === 'yearly' ? (
                         <NumberInput label={t('ssy.annualDeposit')} value={annual} onChange={setAnnual} min={250} max={150000} prefix="₹" helperText={t('ssy.annualDepositHelper')} />
                     ) : (
-                        <NumberInput label={t('ssy.monthlyDeposit')} value={monthly} onChange={setMonthly} min={21} max={12500} prefix="₹" helperText={`₹${monthly.toLocaleString('en-IN')}/${t('ssy.mo')} = ₹${(monthly * 12).toLocaleString('en-IN')}/${t('ssy.year')}`} />
+                        <NumberInput label={t('ssy.monthlyDeposit')} value={monthly} onChange={setMonthly} min={50} max={12500} prefix="₹" helperText={`${t('ssy.monthlyHelper', { monthly: formatINR(monthlyUsed), yearly: formatINR(monthlyUsed * 12) })}${monthlyUsed !== monthly ? ` ${t('ssy.monthlyRounded', { used: formatINR(monthlyUsed) })}` : ''}`} />
                     )}
                     <NumberInput label={t('ssy.interestRate')} value={rate} onChange={setRate} min={1} max={15} suffix="%" step={0.1} helperText={t('ssy.currentRate', { rate: liveRates.smallSavings.rates.ssy, quarter: smallSavingsQuarterLabel() })} />
                     <RatesAsOf className="text-muted-foreground text-[10px] mt-1 mb-2" />
@@ -359,12 +398,12 @@ export default function SSYCalculator() {
                         </div>
                     </div>
 
-                    {saved ? (
+                    {saved || isAlreadySaved ? (
                         <div className="flex gap-2 mt-4">
                             <div className="flex-1 py-3 rounded-2xl text-sm font-bold flex items-center justify-center gap-2 bg-emerald-500/10 text-emerald-500 border border-emerald-500/20">
                                 <Check size={16} /> {t('common.saved')}
                             </div>
-                            <button onClick={handleRemove}
+                            <button onClick={handleRemove} aria-label={t('common.remove')}
                                 className="px-4 py-3 rounded-2xl text-sm font-bold flex items-center justify-center gap-2 bg-red-500/10 text-red-500 border border-red-500/20 transition-all active:scale-95">
                                 <Trash2 size={16} />
                             </button>
@@ -430,7 +469,7 @@ export default function SSYCalculator() {
                 </div>
 
                 {/* Smart Insight */}
-                <SmartInsight calculatorType="ssy" inputs={{ annual, rate }} results={{ maturity: result.maturity, invested: result.invested }} />
+                <SmartInsight calculatorType="ssy" inputs={{ annual: effectiveAnnual, rate }} results={{ maturity: result.maturity, invested: result.invested }} />
 
                 {/* Year-wise Timeline Toggle */}
                 <button onClick={() => setShowTimeline(!showTimeline)} className="w-full flex items-center justify-between py-3.5 px-4 rounded-2xl bg-card border border-border text-foreground font-bold text-sm">
@@ -509,7 +548,8 @@ export default function SSYCalculator() {
                     highlight={formatINR(result.maturity)}
                     subtitle={t('ssy.shareSubtitle', { years: maturityYears, rate })}
                     details={[
-                        { label: t('ssy.annualDeposit'), value: formatINR(annual) },
+                        ...(depositMode === 'monthly' ? [{ label: t('ssy.monthlyDeposit'), value: formatINR(monthlyUsed) }] : []),
+                        { label: t('ssy.annualDeposit'), value: formatINR(effectiveAnnual) },
                         { label: t('ssy.totalInvested'), value: formatINR(result.invested) },
                         { label: t('ssy.interestEarned'), value: formatINR(result.totalInterest) },
                         { label: t('ssy.maturityAge'), value: `${result.maturityAge} ${t('ssy.years')}` },

@@ -24,7 +24,7 @@ export default function TaxRefundCalc(p: Record<string, unknown>) {
     });
     const refund = r.balancePayable < 0;
     return (
-        <Shell campaign={String(p.campaign)} eyebrow="Salaried, below 60 · tax year 2026-27"
+        <Shell campaign={String(p.campaign)} eyebrow="Salaried, below 60 · Tax Year 2026-27"
             inputs={<>
                 <Toggle label="Regime" value={regime} onChange={setRegime}
                     options={[{ id: 'new', label: 'New regime' }, { id: 'old', label: 'Old regime' }]} />

@@ -21,6 +21,18 @@
       "date": "2026-11-23",
       "source": "IBJA 999"
     },
+    "inflation": {
+      "cpi": 6.09,
+      "month": "2026-10",
+      "releasedOn": "2026-11-12",
+      "nextRelease": "2026-12-14",
+      "source": "MoSPI CPI"
+    },
+    "epf": {
+      "rate": 8.25,
+      "fy": "2025-26",
+      "source": "EPFO"
+    },
     "smallSavings": {
       "quarter": "Q3 2026-27",
       "months": "Oct–Dec 2026",

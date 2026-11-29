@@ -45,11 +45,15 @@ interface Props {
     calcInputs?: Record<string, unknown>;
     /** Runs before "See full details" scrolls (e.g. to show the results section first). */
     onDetails?: () => void;
+    /** Floating or fixed rate, asked with the start date when the calculator has no rate-type field of its own
+     *  (closing a floating-rate loan early has no charge; a fixed-rate one may). Omit both to hide the choice. */
+    rateType?: 'floating' | 'fixed';
+    onRateTypeChange?: (v: 'floating' | 'fixed') => void;
 }
 
 const DUE_DAYS = [1, 5, 7, 10, 15];
 
-export default function LoanTrackerCard({ calculatorId, loanCategory, trackerLabel, date, onDateChange, emiDueDay, onEmiDueDayChange, profile, unavailableNote, detailsId = 'tracker-full', calcInputs, onDetails }: Props) {
+export default function LoanTrackerCard({ calculatorId, loanCategory, trackerLabel, date, onDateChange, emiDueDay, onEmiDueDayChange, profile, unavailableNote, detailsId = 'tracker-full', calcInputs, onDetails, rateType, onRateTypeChange }: Props) {
     const { t } = useTranslation();
     const navigate = useNavigate();
     const location = useLocation();
@@ -104,19 +108,38 @@ export default function LoanTrackerCard({ calculatorId, loanCategory, trackerLab
             onDetails={onDetails}
             onSave={figures ? save : undefined}
             saveLabel={savedId ? t('tracker.openSaved', 'Open in My Loans') : t('tracker.save', 'Save to My Loans')}
-            extra={figures && onEmiDueDayChange ? (
-                <div data-tracker-due-day>
-                    <p className="text-[10px] font-bold uppercase text-slate-500 dark:text-muted-foreground mb-1.5">{t('tracker.emiDay', 'EMI date every month')}</p>
-                    <div className="flex gap-2 flex-wrap">
-                        {DUE_DAYS.map((d) => (
-                            <button key={d} type="button" onClick={() => onEmiDueDayChange(d)} aria-pressed={emiDueDay === d}
-                                className={`min-w-[40px] px-3 py-1.5 rounded-lg text-xs font-semibold border ${emiDueDay === d
-                                    ? 'bg-indigo-600 border-indigo-600 text-white'
-                                    : 'bg-white dark:bg-card border-slate-200 dark:border-border text-slate-600 dark:text-muted-foreground'}`}>
-                                {d}
-                            </button>
-                        ))}
-                    </div>
+            extra={figures && (onEmiDueDayChange || (rateType && onRateTypeChange)) ? (
+                <div className="space-y-3">
+                    {onEmiDueDayChange && (
+                        <div data-tracker-due-day>
+                            <p className="text-[10px] font-bold uppercase text-slate-500 dark:text-muted-foreground mb-1.5">{t('tracker.emiDay', 'EMI date every month')}</p>
+                            <div className="flex gap-2 flex-wrap">
+                                {DUE_DAYS.map((d) => (
+                                    <button key={d} type="button" onClick={() => onEmiDueDayChange(d)} aria-pressed={emiDueDay === d}
+                                        className={`min-w-[40px] px-3 py-1.5 rounded-lg text-xs font-semibold border ${emiDueDay === d
+                                            ? 'bg-indigo-600 border-indigo-600 text-white'
+                                            : 'bg-white dark:bg-card border-slate-200 dark:border-border text-slate-600 dark:text-muted-foreground'}`}>
+                                        {d}
+                                    </button>
+                                ))}
+                            </div>
+                        </div>
+                    )}
+                    {rateType && onRateTypeChange && (
+                        <div data-tracker-rate-type>
+                            <p className="text-[10px] font-bold uppercase text-slate-500 dark:text-muted-foreground mb-1.5">{t('tracker.rateType')}</p>
+                            <div className="flex gap-2 flex-wrap">
+                                {(['floating', 'fixed'] as const).map((rt) => (
+                                    <button key={rt} type="button" onClick={() => onRateTypeChange(rt)} aria-pressed={rateType === rt}
+                                        className={`px-3 py-1.5 rounded-lg text-xs font-semibold border ${rateType === rt
+                                            ? 'bg-indigo-600 border-indigo-600 text-white'
+                                            : 'bg-white dark:bg-card border-slate-200 dark:border-border text-slate-600 dark:text-muted-foreground'}`}>
+                                        {rt === 'floating' ? t('tracker.rateFloating') : t('tracker.rateFixed')}
+                                    </button>
+                                ))}
+                            </div>
+                        </div>
+                    )}
                 </div>
             ) : undefined}
         />

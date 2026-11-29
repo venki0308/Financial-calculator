@@ -5,7 +5,8 @@
  * copied from src/pages/FDCalculator.tsx). Index: RBI All-India House Price Index, Q1 2026-27,
  * press release 2026-2027/958 of 24 Aug 2026 (seo/research/verified-facts-planning.md).
  */
-import { APPRECIATION_YEARS, appreciatedValue, appreciationForecast, todaysMoney } from '../math-planning';
+import { APPRECIATION_YEARS, appreciatedValue, appreciationForecast, stampDutyCost, todaysMoney } from '../math-planning';
+import { STATE_RATES } from '../../../utils/propertyData';
 import { amt, inr, pct } from '../fmt';
 import { DataTable, Rules, Scenarios, Section } from '../ui';
 import type { FeatureDef } from '../types';
@@ -14,6 +15,13 @@ const RBI_HPI = { label: 'RBI: All-India House Price Index for Q1:2026-27 (24 Au
 
 /** RBI HPI, Q1 2026-27 (provisional): annual growth 3.6%, index 117.5 (base 2022-23 = 100). */
 const HPI_YOY = 3.6, HPI_LEVEL = 117.5, HPI_QOQ = 1.1;
+
+/** Maharashtra: the app's starting stamp, registration and transfer percentages and its ₹30,000 registration limit. */
+const MH = STATE_RATES.maharashtra;
+const IGR_MH = { label: 'IGR Maharashtra: registration fee table', url: MH.site ?? 'https://igrmaharashtra.gov.in' };
+const FLAT_MH = 8000000;
+const sdCapped = stampDutyCost(FLAT_MH, MH.stamp, MH.reg, MH.transfer, MH.regCap ?? 0);
+const sdNoCap = stampDutyCost(FLAT_MH, MH.stamp, MH.reg, MH.transfer, 0);
 
 const V = 6000000, R = 6, INF = 5, Y = 10;
 const fv = appreciatedValue(V, R, Y);
@@ -81,13 +89,26 @@ function Body() {
             </Section>
 
             <Section title="What the app adds">
-                <p>The property calculator in the FinCalix app forecasts the value 5, 10, 15 and 20 years ahead at your rate, with PDF and Excel export. On the same screen it estimates rental yield, stamp duty and registration by state, the home-loan EMI, and a rent-versus-buy comparison that weighs the down payment and EMIs against investing the difference.</p>
+                <p>The property calculator in the FinCalix app forecasts the value 5, 10, 15 and 20 years ahead at your rate, with PDF and Excel export. On the same screen it estimates rental yield, stamp duty and registration by state, the home-loan EMI, and a rent-versus-buy comparison that weighs the down payment and EMIs against investing the difference. Rent versus buy uses the growth, rent rise and return you enter; the app suggests no usual range for them.</p>
+                <p>
+                    Stamp duty, registration and transfer fees start at your state’s figures, and you can change each one. Where a state
+                    caps the registration fee, the app holds it to that limit, which you can also change. In {MH.name} the fee is at most
+                    {' '}{inr(MH.regCap ?? 0)}: on a {amt(FLAT_MH)} flat, stamp duty at {MH.stamp}% is {inr(sdCapped.stamp)}, registration
+                    {' '}{inr(sdCapped.reg)} instead of {inr(sdNoCap.reg)}, and transfer at {MH.transfer}% {inr(sdCapped.transfer)}: {inr(sdCapped.total)} in all.
+                    State fees change. Check the current fee on your state’s registration department website; the app links to it.
+                </p>
+                <p>
+                    For a flat the app’s GST choices are 0% (ready to move in), 1% (affordable housing) and 5% (under construction). For a
+                    villa it works out the construction cost only. A premium for a corner or main-road plot is a figure you enter; the app
+                    starts it empty and suggests none.
+                </p>
             </Section>
 
             <Rules checked="2026-11-17" items={[
                 { text: `RBI’s All-India House Price Index rose ${pct(HPI_YOY, 1)} year on year in Q1 2026-27 (April–June 2026), the same rate as a year earlier, and ${pct(HPI_QOQ, 1)} over the previous quarter, to ${HPI_LEVEL}. The figures are provisional.`, source: RBI_HPI },
                 { text: 'The index uses transaction-level data from property registration authorities in eighteen major cities, with 2022-23 as the base year. It is an average across cities; your locality can move very differently.', source: RBI_HPI },
                 { text: 'Appreciation in this calculator is an assumption you set. It is not a forecast by RBI or by FinCalix.' },
+                { text: `Maharashtra registration fee on a conveyance: ₹100 plus ₹10 for every ₹1,000 above ₹10,000, at most ${inr(MH.regCap ?? 0)}. State fees change; check the current fee on your state’s registration department website.`, source: IGR_MH },
             ]} />
         </>
     );
@@ -100,7 +121,7 @@ export const propertyAppreciation: FeatureDef = {
     h1: 'Property appreciation calculator: what your home could be worth',
     crumb: 'Property appreciation',
     category: 'utilities',
-    updated: '2026-11-17',
+    updated: '2026-11-30',
     analyticsTitle: 'Website - Property Appreciation',
     eyebrow: 'Real estate · RBI HPI Q1 2026-27',
     answer: (

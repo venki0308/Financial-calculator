@@ -33,7 +33,7 @@ export function Landing({ data, qrSvg }: { data: LandingData; qrSvg?: string }) 
         <>
             <SiteHeader nav={[
                 { href: '#tools', label: 'Calculators' },
-                { href: '#tax', label: 'Tax 2026-27' },
+                { href: '#tax', label: 'Tax Year 2026-27' },
                 { href: '#schemes', label: 'Schemes' },
                 { href: '#privacy', label: 'Privacy' },
             ]} />
@@ -48,7 +48,7 @@ export function Landing({ data, qrSvg }: { data: LandingData; qrSvg?: string }) 
                         <ul className="trust-line">
                             <li><Check />No ads</li>
                             <li><Check />Works offline</li>
-                            <li><Check />Tax rules for FY 2026-27</li>
+                            <li><Check />Tax rules for Tax Year 2026-27 (FY 2026-27)</li>
                         </ul>
                     </div>
                     <div className="stage">
@@ -80,7 +80,7 @@ export function Landing({ data, qrSvg }: { data: LandingData; qrSvg?: string }) 
                     <div className="wrap">
                         <div className="tax">
                             <div>
-                                <p className="eyebrow">Income tax · FY 2026-27 · New Regime</p>
+                                <p className="eyebrow">Income tax · Tax Year 2026-27 · New Regime</p>
                                 <h2 id="tax-h" className="serif">No tax up to <span className="hl">₹12 lakh</span> of taxable income.</h2>
                                 <p className="tax-lead">With the {formatINR(tax.stdDeduction)} standard deduction, a salary of up to {formatINR(tax.zeroTaxSalary)} pays no income tax under the New Regime. FinCalix compares it with the Old Regime for your own deductions.</p>
                                 <a className="btn btn-on-dark" href="/income-tax">Read the income tax guide <span aria-hidden="true">→</span></a>

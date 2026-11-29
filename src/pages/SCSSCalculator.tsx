@@ -25,16 +25,21 @@ import { useAppColors } from '../theme/useAppColors';
 import { lightColors } from '../theme/colors';
 import { todayStr, parseLocalDate } from '../utils/dateUtils';
 import { formatDateUI } from '../utils/uiLocale';
-import { useHistoryTracker } from '../hooks/useHistoryTracker';
+import { useSavedPrefill, savedNumber } from '../hooks/useSavedPrefill';
 
 ChartJS.register(ArcElement, Tooltip, Legend);
+
+const SAVED_LABELS: Record<string, string> = {
+    primary: 'scss.quarterlyIncome', investment: 'scss.investmentAmount', rate: 'scss.interestRate', tenure: 'scss.tenure',
+    quarterlyIncome: 'scss.quarterlyIncome', totalInterest: 'scss.totalInterest', maturity: 'scss.maturityAmount',
+};
 
 export default function SCSSCalculator() {
     const liveRates = useLiveRates();
     const { t } = useTranslation();
     useTrackCalculator();
     const navigate = useNavigate();
-    const { addSaved, removeSaved } = useCalculatorStore();
+    const { addSaved, removeSaved, addHistory, savedCalculations } = useCalculatorStore();
     const c = useAppColors();
 
     const [investment, setInvestment] = useState(1500000);
@@ -100,7 +105,35 @@ export default function SCSSCalculator() {
         };
     }, [investment, rate, tenure]);
 
-    useHistoryTracker('SCSS Calculator', { investment, rate, tenure }, { totalInterest: result.totalInterest }, result.maturityAmount);
+    // Every input on the screen: what history and Save store, and what reopening a saved item puts back.
+    // Saves from before 29 Nov 2026 kept investment, rate, tenure.
+    const savedInputs = useMemo<Record<string, unknown>>(() => ({
+        investment, rate, tenure, ...(scssStartDate ? { startDate: scssStartDate } : {}),
+    }), [investment, rate, tenure, scssStartDate]);
+    // Interest is paid every quarter: the headline is the quarterly income; "maturity" is everything received.
+    const savedResults = { primary: result.quarterlyIncome, quarterlyIncome: result.quarterlyIncome, totalInterest: result.totalInterest, maturity: result.maturityAmount };
+
+    useSavedPrefill('scss', (v) => {
+        setInvestment(Math.min(3000000, Math.max(1000, savedNumber(v.investment, investment))));
+        if (typeof v.rate === 'number') setRate(v.rate);
+        if (v.tenure === 5 || v.tenure === 8) setTenure(v.tenure);
+        setScssStartDate(typeof v.startDate === 'string' ? v.startDate : '');
+        setSaved(false);
+    });
+
+    useEffect(() => {
+        if (!(result.quarterlyIncome > 0)) return;
+        const timer = setTimeout(() => addHistory({
+            id: 'SCSS_Calculator_hist', calculatorId: 'scss', calculatorType: 'SCSS Calculator',
+            inputValues: savedInputs, resultValues: savedResults, labels: SAVED_LABELS, units: { tenure: 'number' }, timestamp: Date.now(),
+        }), 800);
+        return () => clearTimeout(timer);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [savedInputs, result.quarterlyIncome]);
+
+    const isAlreadySaved = useMemo(() => savedCalculations.some((s) =>
+        s.calculatorId === 'scss' && JSON.stringify(s.inputValues) === JSON.stringify(savedInputs),
+    ), [savedCalculations, savedInputs]);
 
     const pieData = useMemo(() => ({
         labels: [t('scss.principalLabel'), t('scss.totalInterestLabel')],
@@ -117,9 +150,9 @@ export default function SCSSCalculator() {
         const calcId = `scss-${Date.now()}`;
         addSaved({
             id: calcId,
-            calculatorType: t('scss.calculatorType'),
-            inputValues: { investment, rate, tenure },
-            resultValues: { primary: result.quarterlyIncome, maturity: result.maturityAmount },
+            calculatorId: 'scss', calculatorType: 'SCSS Calculator',
+            inputValues: savedInputs,
+            resultValues: savedResults, labels: SAVED_LABELS, units: { tenure: 'number' },
             timestamp: Date.now(),
         });
         setSaved(true);
@@ -148,7 +181,8 @@ export default function SCSSCalculator() {
                 { label: 'Quarterly Interest Payout', value: `₹${Math.round(result.quarterlyIncome).toLocaleString('en-IN')}` },
                 { label: 'Annual Interest', value: `₹${Math.round(result.annualInterest).toLocaleString('en-IN')}` },
                 { label: 'Total Interest Over Tenure', value: `₹${Math.round(result.totalInterest).toLocaleString('en-IN')}` },
-                { label: 'Maturity Amount', value: `₹${Math.round(result.maturityAmount).toLocaleString('en-IN')}` },
+                { label: 'Total received (deposit + interest)', value: `₹${Math.round(result.maturityAmount).toLocaleString('en-IN')}` },
+                { label: 'Paid back at maturity (the deposit)', value: `₹${Math.round(investment).toLocaleString('en-IN')}` },
                 ...(result.tdsApplicable ? [
                     { label: 'Annual TDS (10%)', value: `₹${Math.round(result.annualTDS).toLocaleString('en-IN')}` },
                     { label: 'Net Annual Income', value: `₹${Math.round(result.netAnnualIncome).toLocaleString('en-IN')}` },
@@ -231,7 +265,7 @@ export default function SCSSCalculator() {
             {/* Header */}
             <div className="sticky top-0 z-10 bg-background px-4 pt-14 pb-3 border-b border-border">
                 <div className="flex items-center gap-3">
-                    <button onClick={() => navigate(-1)} className="p-2 rounded-xl bg-card border border-border">
+                    <button onClick={() => navigate(-1)} aria-label={t('common.back')} className="p-2 rounded-xl bg-card border border-border">
                         <ArrowLeft size={18} className="text-muted-foreground" />
                     </button>
                     <div className="flex-1">
@@ -306,15 +340,17 @@ export default function SCSSCalculator() {
                             <p className="text-amber-800 dark:text-amber-400 font-bold text-sm">{formatINR(result.maturityAmount)}</p>
                         </div>
                     </div>
-                    {saved ? (
+                    {saved || isAlreadySaved ? (
                         <div className="flex gap-2 mt-4">
                             <div className="flex-1 py-3 rounded-2xl text-sm font-bold flex items-center justify-center gap-2 bg-emerald-500/10 text-emerald-500 border border-emerald-500/20">
                                 <Check size={16} /> {t('common.saved')}
                             </div>
-                            <button onClick={handleRemove}
-                                className="px-4 py-3 rounded-2xl text-sm font-bold flex items-center justify-center gap-2 bg-red-500/10 text-red-500 border border-red-500/20 transition-all active:scale-95">
-                                <Trash2 size={16} />
-                            </button>
+                            {lastSavedId && (
+                                <button onClick={handleRemove} aria-label={t('common.remove')}
+                                    className="px-4 py-3 rounded-2xl text-sm font-bold flex items-center justify-center gap-2 bg-red-500/10 text-red-500 border border-red-500/20 transition-all active:scale-95">
+                                    <Trash2 size={16} />
+                                </button>
+                            )}
                         </div>
                     ) : (
                         <motion.button whileTap={{ scale: 0.95 }} onClick={handleSave} className="mt-4 w-full flex items-center justify-center gap-2 py-3 rounded-xl bg-white/20 dark:bg-white/10 border border-white/20 text-slate-800 dark:text-slate-100 font-bold text-sm">
@@ -423,9 +459,11 @@ export default function SCSSCalculator() {
                     {showPenalty && (
                         <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }} className="overflow-hidden">
                             <div className="p-4 rounded-2xl bg-card border border-border space-y-3">
-                                <div className="flex items-start gap-2 p-3 rounded-xl bg-slate-500/10 border border-slate-500/20">
-                                    <p className="text-slate-600 dark:text-slate-400 font-bold text-xs">{t('scss.before1Year')}</p>
-                                    <p className="text-slate-500 dark:text-slate-400 text-xs ml-auto">{t('scss.closureNotPermitted')}</p>
+                                {/* SCSS 2019 para 6(1)(i): the account may be closed at any time; before one year
+                                    the interest already paid is recovered from the deposit. */}
+                                <div className="flex items-start gap-3 p-3 rounded-xl bg-slate-500/10 border border-slate-500/20">
+                                    <p className="text-slate-600 dark:text-slate-400 font-bold text-xs shrink-0">{t('scss.before1Year')}</p>
+                                    <p className="text-slate-500 dark:text-slate-400 text-xs ml-auto text-right">{t('scss.closureNotPermitted')}</p>
                                 </div>
                                 <div className="space-y-2">
                                     <div className="flex justify-between items-center p-3 rounded-xl bg-red-500/10 border border-red-500/20">
@@ -455,7 +493,8 @@ export default function SCSSCalculator() {
                                         </div>
                                         <div className="text-right">
                                             <p className="text-green-600 dark:text-green-400 font-bold text-xs">{t('scss.noDeduction')}</p>
-                                            <p className="text-slate-700 dark:text-slate-200 text-xs font-semibold">{t('scss.youGet', { amount: formatINR(result.maturityAmount) })}</p>
+                                            {/* The interest was paid every quarter: at maturity the deposit comes back. */}
+                                            <p className="text-slate-700 dark:text-slate-200 text-xs font-semibold">{t('scss.youGet', { amount: formatINR(investment) })}</p>
                                         </div>
                                     </div>
                                 </div>

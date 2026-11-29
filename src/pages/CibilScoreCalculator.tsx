@@ -32,7 +32,9 @@ export default function CibilScoreCalculator() {
     const [showMyths, setShowMyths] = useState(false);
     const [showNtc, setShowNtc] = useState(false);
     const [showActionPlan, setShowActionPlan] = useState(true);
-    const [showSimulator, setShowSimulator] = useState(false);
+    const [showSimulator, setShowSimulator] = useState(true);
+    // The user's own card usage now, as typed (empty until typed; never a default or a guess from card data)
+    const [myUsage, setMyUsage] = useState('');
     const [showTimeline, setShowTimeline] = useState(false);
     const [simUtilization, setSimUtilization] = useState(30);
     useCalculatedEvent([score, isNH, simUtilization]);
@@ -74,7 +76,7 @@ export default function CibilScoreCalculator() {
         if (isNH) {
             a.push(
                 { priority: 'High', color: c.warning, title: t('cibil.actGetCard', 'Get a Secured Credit Card'), desc: t('cibil.actGetCardDesc', 'Open a card against a fixed deposit. Use it for small purchases and pay the full bill every month.'), impact: '0→700+', time: `6-12 ${t('cibil.mo', 'mo')}` },
-                { priority: 'Medium', color: c.info, title: t('cibil.actSmallLoan', 'Take a Small Consumer Loan'), desc: t('cibil.actSmallLoanDesc', '₹5,000 EMI paid on time for 12 months builds solid credit.'), impact: '+50-100', time: `12 ${t('cibil.mo', 'mo')}` },
+                { priority: 'Medium', color: c.info, title: t('cibil.actSmallLoan'), desc: t('cibil.actSmallLoanDesc'), impact: '+50-100', time: `12 ${t('cibil.mo', 'mo')}` },
                 { priority: 'Medium', color: c.info, title: t('cibil.actMaintain12', 'Clean Record for 12 Months'), desc: t('cibil.actMaintain12Desc', '12 months clean → 700+ score → qualifies for most loans.'), impact: '→700+', time: `12 ${t('cibil.mo', 'mo')}` },
             );
             return a;
@@ -98,31 +100,27 @@ export default function CibilScoreCalculator() {
         return a.slice(0, 3);
     }, [isNH, tierId, utilization, cardCount, t, c.isDark]);
 
-    // ── Score Simulator ─────────────────────────────────────────
-    const simulatedScore = useMemo(() => {
-        if (isNH || effectiveScore <= 0) return 0;
-        let delta = 0;
-        const curUtil = utilization ?? 50;
-        if (simUtilization < curUtil) {
-            if (curUtil > 50 && simUtilization <= 30) delta += 40;
-            else if (curUtil > 30 && simUtilization <= 30) delta += 25;
-            else delta += Math.round((curUtil - simUtilization) * 0.5);
+    // ── What usually moves a score: direction only ──
+    const usageNow = myUsage.trim() === '' ? null : Math.max(0, Math.min(100, Number(myUsage) || 0));
+    const usageHigh = usageNow !== null && usageNow >= 30;   // internal line only; no figure is shown
+    type Dir = 'helps' | 'hurts' | 'little';
+    const scoreMoves = useMemo(() => {
+        const rows: { key: string; dir: Dir; why: string }[] = [
+            { key: 'simPayOnTime', dir: 'helps', why: 'simPayOnTimeWhy' },
+            { key: 'simMissPayment', dir: 'hurts', why: 'simMissPaymentWhy' },
+        ];
+        if (usageNow !== null) {
+            rows.push({ key: 'simLowerUsage', dir: usageHigh ? 'helps' : 'little', why: usageHigh ? 'simLowerUsageHighWhy' : 'simLowerUsageLowWhy' });
+            rows.push({ key: 'simKeepUsage', dir: usageHigh ? 'hurts' : 'little', why: usageHigh ? 'simKeepUsageHighWhy' : 'simKeepUsageLowWhy' });
         }
-        const ppm = effectiveScore < 650 ? 12 : effectiveScore < 750 ? 8 : 5;
-        delta += Math.min(100, simOnTimeMonths * ppm);
-        if (simNoNewLoans) delta += 10;
-        return Math.min(900, effectiveScore + delta);
-    }, [effectiveScore, isNH, utilization, simUtilization, simOnTimeMonths, simNoNewLoans]);
-    const simTier = getCibilTier(simulatedScore);
-    const simTierText = cibilTextColor(simTier.color, c.isDark);
-    const simDelta = simulatedScore - effectiveScore;
-
-    // ── Target Timeline ─────────────────────────────────────────
-    const targetTimeline = useMemo(() => {
-        if (isNH || effectiveScore <= 0 || effectiveScore >= 780) return null;
-        const rate = effectiveScore < 600 ? 12 : effectiveScore < 700 ? 10 : effectiveScore < 750 ? 7 : 5;
-        return { to750: effectiveScore >= 750 ? 0 : Math.ceil((750 - effectiveScore) / rate), to780: Math.ceil((780 - effectiveScore) / rate), rate };
-    }, [effectiveScore, isNH]);
+        rows.push(
+            { key: 'simManyApplications', dir: 'hurts', why: 'simManyApplicationsWhy' },
+            { key: 'simCloseOld', dir: 'hurts', why: 'simCloseOldWhy' },
+            { key: 'simCheckOwn', dir: 'little', why: 'simCheckOwnWhy' },
+        );
+        return rows;
+    }, [usageNow, usageHigh]);
+    const dirStyle = (d: Dir) => (d === 'helps' ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400' : d === 'hurts' ? 'bg-red-500/15 text-red-700 dark:text-red-400' : 'bg-slate-500/15 text-slate-700 dark:text-slate-300');
 
     // The PDF is always in English (the PDF font cannot draw Indian scripts): the score, its band,
     // the tips and the myths. No rates, EMIs or lender cut-offs.
@@ -137,8 +135,8 @@ export default function CibilScoreCalculator() {
                 { label: 'About this band', value: te(tier.description) },
             ],
             projectionTitle: te('cibil.howToImprove', 'How to Improve Your CIBIL Score'),
-            projectionColumns: ['Tip', 'What to do', 'Impact', 'Time'],
-            projectionRows: CIBIL_TIPS.map(tip => [te(tip.titleKey), te(tip.descKey), tip.impact, tip.time]),
+            projectionColumns: ['Tip', 'What to do'],
+            projectionRows: CIBIL_TIPS.map(tip => [te(tip.titleKey), te(tip.descKey)]),
             additionalTables: [{
                 title: te('cibil.mythsTitle', 'CIBIL Myths'),
                 columns: ['Myth', 'Fact'],
@@ -153,7 +151,7 @@ export default function CibilScoreCalculator() {
         <div className="min-h-dvh" style={{ backgroundColor: c.bg }}>
             <div className="sticky top-0 z-10 px-4 pt-14 pb-3 border-b" style={{ backgroundColor: c.bg, borderColor: c.border }}>
                 <div className="flex items-center gap-3">
-                    <button onClick={() => navigate(-1)} className="p-2 rounded-xl border" style={{ backgroundColor: c.card, borderColor: c.border }}><ArrowLeft size={18} style={{ color: c.textSecondary }} /></button>
+                    <button onClick={() => navigate(-1)} aria-label={t('common.back')} className="p-2 rounded-xl border" style={{ backgroundColor: c.card, borderColor: c.border }}><ArrowLeft size={18} style={{ color: c.textSecondary }} /></button>
                     <div><h1 className="text-lg font-bold" style={{ color: c.text }}>📊 {t('cibil.title')}</h1><p className="text-[10px]" style={{ color: c.textSecondary }}>{t('cibil.subtitle')}</p></div>
                 </div>
             </div>
@@ -168,7 +166,7 @@ export default function CibilScoreCalculator() {
                     </div>
                     {!isNH ? (
                         <>
-                            <NumberInput label={t('cibil.enterScore')} value={score} onChange={setScore} min={300} max={900} />
+                            <NumberInput label={t('cibil.enterScore')} value={score} onChange={setScore} min={300} max={900} helperText={t('cibil.scoreRange')} />
                             <input type="range" min={300} max={900} value={score} onChange={e => setScore(Number(e.target.value))} className="w-full h-12 -mt-2 -mb-4 accent-violet-600" />
                             {/* User-entered disclaimer (legal compliance) */}
                             <p className="mt-2 text-[10px] leading-snug italic" style={{ color: c.textSecondary }}>
@@ -218,7 +216,7 @@ export default function CibilScoreCalculator() {
 
                 {/* A plain line about what a score does; no rates, EMIs or savings are worked out from it. */}
                 <p className="px-1 text-[11px] leading-snug" style={{ color: c.textSecondary }}>
-                    {t('cibil.approvalGreen', 'A higher score usually makes approval easier and loans cheaper. Your lender decides the final terms.')}
+                    {t('cibil.approvalGreen')}
                 </p>
 
                 {/* ── Personalized Action Plan ── */}
@@ -239,10 +237,6 @@ export default function CibilScoreCalculator() {
                                                     <span className="text-[8px] px-1.5 py-0.5 rounded-full font-bold ml-2" style={{ backgroundColor: action.color + '10', color: action.color }}>{t(PRIORITY_KEYS[action.priority] || action.priority, action.priority)}</span>
                                                 </div>
                                                 <p className="text-[10px]" style={{ color: c.textSecondary }}>{action.desc}</p>
-                                                <div className="flex gap-3 mt-1.5">
-                                                    <span className="text-[9px] font-bold text-emerald-500">↑ {action.impact} {t('cibil.pts', 'pts')}</span>
-                                                    <span className="text-[9px]" style={{ color: c.textSecondary }}>⏱ {action.time}</span>
-                                                </div>
                                             </div>
                                         ))}
                                     </div>
@@ -252,112 +246,36 @@ export default function CibilScoreCalculator() {
                     </div>
                 )}
 
-                {/* ── Score Simulator ── */}
+                {/* ── What usually moves a score (direction only; no predicted score, no points) ── */}
                 {!isNH && effectiveScore > 0 && (
-                    <div className="rounded-2xl border shadow-sm overflow-hidden" style={{ backgroundColor: c.card, borderColor: c.border }}>
+                    <div className="rounded-2xl border shadow-sm overflow-hidden" style={{ backgroundColor: c.card, borderColor: c.border }} data-score-moves>
                         <button onClick={() => setShowSimulator(!showSimulator)} className="w-full p-4 flex items-center justify-between">
-                            <div className="flex items-center gap-2"><TrendingUp className="w-4 h-4 text-emerald-500" /><h3 className="text-sm font-bold" style={{ color: c.text }}>{t('cibil.simulator', 'Score Simulator')}</h3></div>
+                            <div className="flex items-center gap-2"><TrendingUp className="w-4 h-4 text-emerald-500" /><h3 className="text-sm font-bold" style={{ color: c.text }}>{t('cibil.movesTitle')}</h3></div>
                             {showSimulator ? <ChevronUp size={16} style={{ color: c.textSecondary }} /> : <ChevronDown size={16} style={{ color: c.textSecondary }} />}
                         </button>
-                        <AnimatePresence>
-                            {showSimulator && (
-                                <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }} className="overflow-hidden">
-                                    <div className="px-4 pb-4 border-t space-y-4" style={{ borderColor: c.border }}>
-                                        {/* Utilization slider */}
-                                        <div>
-                                            <div className="flex justify-between mb-1">
-                                                <p className="text-[10px] font-bold" style={{ color: c.text }}>{t('cibil.simUtil', 'Target Credit Utilization')}</p>
-                                                <p className="text-[10px] font-bold" style={{ color: simUtilization <= 30 ? c.success : simUtilization <= 50 ? c.warning : c.danger }}>{simUtilization}%</p>
+                        {showSimulator && (
+                            <div className="px-4 pb-4 border-t space-y-3" style={{ borderColor: c.border }}>
+                                <p className="text-[11px] font-semibold pt-3" style={{ color: c.text }}>{t('cibil.onlyCibil')}</p>
+                                <label className="block">
+                                    <span className="text-[10px] font-bold" style={{ color: c.textSecondary }}>{t('cibil.myUsage')}</span>
+                                    <input type="number" inputMode="decimal" min={0} max={100} value={myUsage} onChange={e => setMyUsage(e.target.value)}
+                                        aria-label={t('cibil.myUsage')}
+                                        className="mt-1 w-full px-3 py-2 rounded-xl border text-sm font-bold bg-transparent outline-none" style={{ borderColor: c.border, color: c.text }} />
+                                    {usageNow === null && <span className="block text-[10px] mt-1" style={{ color: c.textMuted }}>{t('cibil.myUsageHint')}</span>}
+                                </label>
+                                <div className="space-y-2">
+                                    {scoreMoves.map(r => (
+                                        <div key={r.key} className="p-3 rounded-xl border" style={{ borderColor: c.border }}>
+                                            <div className="flex items-start justify-between gap-2">
+                                                <p className="text-xs font-bold flex-1 min-w-0" style={{ color: c.text }}>{t(`cibil.${r.key}`)}</p>
+                                                <span className={`text-[10px] px-2 py-0.5 rounded-full font-bold shrink-0 ${dirStyle(r.dir)}`}>{t(`cibil.dir_${r.dir}`)}</span>
                                             </div>
-                                            <input type="range" min={0} max={100} value={simUtilization} onChange={e => setSimUtilization(Number(e.target.value))} className="w-full h-12 -my-4 accent-violet-600" />
-                                            <div className="flex justify-between text-[8px]" style={{ color: c.textSecondary }}><span>0%</span><span>30%</span><span>50%</span><span>100%</span></div>
+                                            <p className="text-[10px] mt-1" style={{ color: c.textSecondary }}>{t(`cibil.${r.why}`)}</p>
                                         </div>
-                                        {/* On-time months slider */}
-                                        <div>
-                                            <div className="flex justify-between mb-1">
-                                                <p className="text-[10px] font-bold" style={{ color: c.text }}>{t('cibil.simOnTime', 'On-Time Payments')}</p>
-                                                <p className="text-[10px] font-bold text-emerald-500">{simOnTimeMonths} {t('cibil.simMonths', 'months')}</p>
-                                            </div>
-                                            <input type="range" min={1} max={24} value={simOnTimeMonths} onChange={e => setSimOnTimeMonths(Number(e.target.value))} className="w-full h-12 -my-4 accent-violet-600" />
-                                            <div className="flex justify-between text-[8px]" style={{ color: c.textSecondary }}><span>1</span><span>6</span><span>12</span><span>24</span></div>
-                                        </div>
-                                        {/* No new loans toggle */}
-                                        <div className="flex items-center justify-between">
-                                            <p className="text-[10px] font-bold" style={{ color: c.text }}>{t('cibil.simNoNewLoans', 'Avoid New Loan Applications')}</p>
-                                            <button onClick={() => setSimNoNewLoans(!simNoNewLoans)} className={`w-10 h-5 rounded-full relative transition-colors ${simNoNewLoans ? 'bg-emerald-500' : 'bg-gray-300'}`}>
-                                                <div className={`w-4 h-4 rounded-full bg-white absolute top-0.5 transition-all ${simNoNewLoans ? 'right-0.5' : 'left-0.5'}`} />
-                                            </button>
-                                        </div>
-                                        {/* Simulated result */}
-                                        <div className="p-4 rounded-xl text-center" style={{ background: `linear-gradient(135deg, ${tier.color}15, ${simTier.color}15)` }}>
-                                            <div className="flex items-center justify-center gap-6">
-                                                <div>
-                                                    <p className="text-[9px] font-bold" style={{ color: c.textSecondary }}>{t('cibil.simCurrent', 'Current')}</p>
-                                                    <p className="text-2xl font-black" style={{ color: tierText }}>{effectiveScore}</p>
-                                                    <p className="text-[9px]" style={{ color: tierText }}>{tier.emoji} {cibilTierLabel(tier)}</p>
-                                                </div>
-                                                <div className="text-xl" style={{ color: c.textSecondary }}>→</div>
-                                                <div>
-                                                    <p className="text-[9px] font-bold" style={{ color: c.textSecondary }}>{t('cibil.simPredicted', 'Predicted')}</p>
-                                                    <p className="text-2xl font-black" style={{ color: simTierText }}>{simulatedScore}</p>
-                                                    <p className="text-[9px]" style={{ color: simTierText }}>{simTier.emoji} {cibilTierLabel(simTier)}</p>
-                                                </div>
-                                            </div>
-                                            {simDelta > 0 && (
-                                                <p className="text-sm font-black text-emerald-500 mt-2">+{simDelta} {t('cibil.ptsGain', 'points improvement')}</p>
-                                            )}
-                                        </div>
-                                        <p className="text-[9px] italic" style={{ color: c.textSecondary }}>
-                                            {t('cibil.simDisclaimer', 'Estimates based on typical CIBIL scoring patterns. Actual changes depend on your full credit profile.')}
-                                        </p>
-                                    </div>
-                                </motion.div>
-                            )}
-                        </AnimatePresence>
-                    </div>
-                )}
-
-                {/* ── Target Score Timeline ── */}
-                {targetTimeline && targetTimeline.to780 > 0 && (
-                    <div className="rounded-2xl border shadow-sm overflow-hidden" style={{ backgroundColor: c.card, borderColor: c.border }}>
-                        <button onClick={() => setShowTimeline(!showTimeline)} className="w-full p-4 flex items-center justify-between">
-                            <div className="flex items-center gap-2"><Clock className="w-4 h-4 text-blue-500" /><h3 className="text-sm font-bold" style={{ color: c.text }}>{t('cibil.timeline', 'Target Score Timeline')}</h3></div>
-                            {showTimeline ? <ChevronUp size={16} style={{ color: c.textSecondary }} /> : <ChevronDown size={16} style={{ color: c.textSecondary }} />}
-                        </button>
-                        <AnimatePresence>
-                            {showTimeline && (
-                                <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }} className="overflow-hidden">
-                                    <div className="px-4 pb-4 border-t space-y-3" style={{ borderColor: c.border }}>
-                                        <p className="text-[10px]" style={{ color: c.textSecondary }}>
-                                            {t('cibil.timelineDesc', { rate: targetTimeline.rate, defaultValue: 'With consistent good behavior (~{{rate}} pts/month):' })}
-                                        </p>
-                                        {targetTimeline.to750 > 0 && (
-                                            <div className="p-3 rounded-xl border" style={{ borderColor: c.border }}>
-                                                <div className="flex items-center justify-between mb-2">
-                                                    <p className="text-xs font-bold" style={{ color: c.text }}>{t('cibil.target750', 'Reach 750 (Very Good)')}</p>
-                                                    <span className="text-xs font-black text-emerald-500">{targetTimeline.to750} {t('cibil.mo', 'mo')}</span>
-                                                </div>
-                                                <div className="h-2 rounded-full overflow-hidden" style={{ backgroundColor: c.border }}>
-                                                    <div className="h-full rounded-full bg-emerald-500 transition-all" style={{ width: `${Math.min(100, (effectiveScore - 300) / (750 - 300) * 100)}%` }} />
-                                                </div>
-                                            </div>
-                                        )}
-                                        <div className="p-3 rounded-xl border" style={{ borderColor: c.border }}>
-                                            <div className="flex items-center justify-between mb-2">
-                                                <p className="text-xs font-bold" style={{ color: c.text }}>{t('cibil.target780', 'Reach 780+ (Excellent)')}</p>
-                                                <span className="text-xs font-black text-violet-500">{targetTimeline.to780} {t('cibil.mo', 'mo')}</span>
-                                            </div>
-                                            <div className="h-2 rounded-full overflow-hidden" style={{ backgroundColor: c.border }}>
-                                                <div className="h-full rounded-full bg-violet-500 transition-all" style={{ width: `${Math.min(100, (effectiveScore - 300) / (780 - 300) * 100)}%` }} />
-                                            </div>
-                                        </div>
-                                        <p className="text-[9px] italic" style={{ color: c.textSecondary }}>
-                                            {t('cibil.timelineNote', 'Based on paying all EMIs on time, keeping utilization <30%, and no new hard inquiries.')}
-                                        </p>
-                                    </div>
-                                </motion.div>
-                            )}
-                        </AnimatePresence>
+                                    ))}
+                                </div>
+                            </div>
+                        )}
                     </div>
                 )}
 
@@ -384,10 +302,9 @@ export default function CibilScoreCalculator() {
                                         <div key={tip.id} className="p-3 rounded-xl border" style={{ borderColor: c.border }}>
                                             <div className="flex items-center justify-between mb-1">
                                                 <p className="text-xs font-bold" style={{ color: c.text }}>{t(tip.titleKey)}</p>
-                                                <span className={`text-[8px] px-1.5 py-0.5 rounded-full font-bold ${tip.impact === 'High' ? 'bg-emerald-500/15 text-emerald-500' : 'bg-amber-500/15 text-amber-500'}`}>{cibilTipText(tip.impact)} · {cibilTipText(tip.points)}</span>
+                                                <span className={`text-[8px] px-1.5 py-0.5 rounded-full font-bold ${tip.impact === 'High' ? 'bg-emerald-500/15 text-emerald-500' : 'bg-amber-500/15 text-amber-500'}`}>{cibilTipText(tip.impact)}</span>
                                             </div>
                                             <p className="text-[10px]" style={{ color: c.textSecondary }}>{t(tip.descKey)}</p>
-                                            <p className="text-[9px] mt-1" style={{ color: c.textSecondary }}>⏱ {cibilTipText(tip.time)}</p>
                                         </div>
                                     ))}
                                 </div>

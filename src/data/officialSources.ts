@@ -42,8 +42,15 @@ export const SCHEME_PORTAL: OfficialSource = S.myscheme;
 
 const NSI_RATES: OfficialSource = { id: 'nsi-rates', name: 'National Savings Institute: small savings interest rates', host: 'nsiindia.gov.in', url: 'https://www.nsiindia.gov.in/InternalPage.aspx?Id_Pk=132' };
 const RBI_LRS: OfficialSource = { id: 'rbi-lrs', name: 'Reserve Bank of India: Liberalised Remittance Scheme FAQs', host: 'rbi.org.in', url: 'https://www.rbi.org.in/commonman/english/Scripts/FAQs.aspx?Id=1834' };
-const RBI_GOLD: OfficialSource = { id: 'rbi-gold', name: 'Reserve Bank of India: lending against gold (LTV limits)', host: 'rbi.org.in', url: 'https://www.rbi.org.in/scripts/FS_Notification.aspx?Id=12859' };
-const LABOUR: OfficialSource = { id: 'labour', name: 'Ministry of Labour and Employment (Payment of Gratuity)', host: 'labour.gov.in', url: 'https://www.labour.gov.in/' };
+const RBI_GOLD: OfficialSource = { id: 'rbi-gold', name: 'Reserve Bank of India: lending against gold (LTV limits)', host: 'rbi.org.in', url: 'https://www.rbi.org.in/Scripts/BS_ViewMasDirections.aspx?id=12859' };
+/** The all-India CPI inflation (public/config.json → rates.inflation) on the salary hike calculator. */
+const MOSPI_CPI: OfficialSource = { id: 'mospi-cpi', name: 'Ministry of Statistics and Programme Implementation: Consumer Price Index', host: 'mospi.gov.in', url: 'https://www.mospi.gov.in/' };
+const LABOUR: OfficialSource ={ id: 'labour', name: 'Ministry of Labour and Employment (Payment of Gratuity)', host: 'labour.gov.in', url: 'https://www.labour.gov.in/' };
+/** Central Government retirement gratuity (CCS (Pension) Rules 2021): ¼ of Basic + DA per six-month period, at most 16½ times. */
+const DOPPW_GRATUITY: OfficialSource = { id: 'doppw', name: "Department of Pension and Pensioners' Welfare: retirement gratuity", host: 'pensionersportal.gov.in', url: 'https://pensionersportal.gov.in/retire-benefit.aspx' };
+/** The IRDAI rules quoted on the insurance screens (plans for all ages, waiting periods, moratorium; the 10% cap for 60+). */
+const IRDAI_HEALTH_MC: OfficialSource = { id: 'irdai-health-mc', name: 'Insurance Regulatory and Development Authority of India: Master Circular on Health Insurance Business (29 May 2024)', host: 'irdai.gov.in', url: 'https://irdai.gov.in/documents/37343/991022/%E0%A4%B8%E0%A5%8D%E0%A4%B5%E0%A4%BE%E0%A4%B8%E0%A5%8D%E0%A4%A5%E0%A5%8D%E0%A4%AF+%E0%A4%AC%E0%A5%80%E0%A4%AE%E0%A4%BE+%E0%A4%B5%E0%A5%8D%E0%A4%AF%E0%A4%B5%E0%A4%B8%E0%A4%BE%E0%A4%AF+%E0%A4%AA%E0%A4%B0+%E0%A4%AE%E0%A4%BE%E0%A4%B8%E0%A5%8D%E0%A4%9F%E0%A4%B0+%E0%A4%AA%E0%A4%B0%E0%A4%BF%E0%A4%AA%E0%A4%A4%E0%A5%8D%E0%A4%B0-%E0%A4%85%E0%A4%82%E0%A4%97%E0%A5%8D%E0%A4%B0%E0%A5%87%E0%A4%9C%E0%A5%80+_+Master+Circular+on+Health+Insurance+Business+-English.pdf/08a32828-dc1d-116f-0549-6db86d448651' };
+const IRDAI_SENIOR: OfficialSource = { id: 'irdai-senior', name: 'Insurance Regulatory and Development Authority of India: premium revision for senior citizens (circular, 30 January 2025)', host: 'irdai.gov.in', url: 'https://irdai.gov.in/documents/37343/365525/Circular+-+Review+of+revision+in++premium+rates+under+health+insurance+policies+for+senior+citizens.pdf/b703b6bf-d407-e8f0-a302-c17260bec4a5' };
 
 /**
  * Calculators that use government rules or rates → their official source(s), by app route.
@@ -52,7 +59,7 @@ const LABOUR: OfficialSource = { id: 'labour', name: 'Ministry of Labour and Emp
 export const CALCULATOR_SOURCES: Readonly<Record<string, readonly OfficialSource[]>> = {
     '/calculator/income-tax': [S.incometax],
     '/calculator/form16-tax': [S.incometax],          // TDS, Form 16, refund
-    '/calculator/salary-hike': [S.incometax],
+    '/calculator/salary-hike': [S.incometax, MOSPI_CPI],   // tax on the raise; the CPI inflation default
     '/calculator/hra': [S.incometax],
     '/calculator/capital-gains': [S.incometax],
     '/calculator/lrs-tcs': [S.incometax, RBI_LRS],
@@ -67,8 +74,10 @@ export const CALCULATOR_SOURCES: Readonly<Record<string, readonly OfficialSource
     '/calculator/recurring-deposit': [S.indiapost, NSI_RATES], // India Post RD rules
     '/calculator/epf': [S.epfindia],
     '/calculator/nps': [S.pfrda],
-    '/calculator/gratuity': [LABOUR],
+    '/calculator/gratuity': [LABOUR, DOPPW_GRATUITY, S.incometax],   // private formula; Central Government rule; tax exemption
     '/gold-loan': [RBI_GOLD],
+    '/calculator/insurance': [IRDAI_HEALTH_MC, IRDAI_SENIOR, S.incometax],   // IRDAI rights; 80C / 80D
+    '/health-cover-check': [IRDAI_HEALTH_MC, IRDAI_SENIOR],
 };
 
 /**

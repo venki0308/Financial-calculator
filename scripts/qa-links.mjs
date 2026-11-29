@@ -181,11 +181,20 @@ if (retry.length) {
         await browser.close();
     }
 }
-const bad = results.filter((r) => r.status !== 200 && r.chrome !== 200);
-for (const r of results.filter((x) => x.status !== 200)) {
-    console.log(`    ${r.chrome === 200 ? 'ok in Chrome' : 'FAIL'}: ${r.u} — Node: ${r.status || r.error}${r.chrome !== undefined ? `, Chrome: ${r.chrome || r.chromeError}` : ''}${r.final && r.final !== r.u ? ` → ${r.final}` : ''}  (${urls.get(r.u)})`);
+// Last try: a plain request with the system curl and a browser's user agent. Some government sites send
+// Node (TLS chain) and headless Chrome (redirect loop) away while a normal visit gets the page, as
+// pmvbry.epfindia.gov.in did on 30 Nov 2026. A link that answers 200 to none of the three still fails.
+const { spawnSync } = await import('node:child_process');
+for (const r of results.filter((x) => x.status !== 200 && x.chrome !== 200)) {
+    const c = spawnSync('curl', ['-s', '-o', process.platform === 'win32' ? 'NUL' : '/dev/null', '-L', '--max-redirs', '5', '-m', '30', '-A', UA, '-H', 'Accept: text/html,application/xhtml+xml', '-w', '%{http_code}', r.u], { encoding: 'utf8' });
+    r.curl = Number((c.stdout || '').trim()) || 0;
 }
-check(`all ${results.length} official links answer 200 (${results.filter((r) => r.status === 200).length} directly, ${results.filter((r) => r.status !== 200 && r.chrome === 200).length} in Chrome only)`, bad.length === 0, bad.map((r) => `${r.u} (${urls.get(r.u)})`).slice(0, 6).join(' | '));
+const bad = results.filter((r) => r.status !== 200 && r.chrome !== 200 && r.curl !== 200);
+for (const r of results.filter((x) => x.status !== 200)) {
+    const how = r.chrome === 200 ? 'ok in Chrome' : r.curl === 200 ? 'ok with a plain request (curl)' : 'FAIL';
+    console.log(`    ${how}: ${r.u} — Node: ${r.status || r.error}${r.chrome !== undefined ? `, Chrome: ${r.chrome || r.chromeError}` : ''}${r.curl !== undefined ? `, curl: ${r.curl}` : ''}${r.final && r.final !== r.u ? ` → ${r.final}` : ''}  (${urls.get(r.u)})`);
+}
+check(`all ${results.length} official links answer 200 (${results.filter((r) => r.status === 200).length} directly, ${results.filter((r) => r.status !== 200 && r.chrome === 200).length} in Chrome only, ${results.filter((r) => r.status !== 200 && r.chrome !== 200 && r.curl === 200).length} to a plain request only)`, bad.length === 0, bad.map((r) => `${r.u} (${urls.get(r.u)})`).slice(0, 6).join(' | '));
 finish();
 
 function finish() {

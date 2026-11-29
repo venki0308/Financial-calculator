@@ -195,36 +195,23 @@ check('Goal SIP (annuity-due)', 21532, goalDue, 100);
 
 // ──────────────────────────────────────────────────────────────
 // 2R — RD Live Status (investmentStatusEngine.calculateRdStatus convention)
-// Independent re-implementation: a deposit made in quarter q earns
-// (currentQIdx − depositQIdx, +1 at a quarter-end) credited quarters at r/4.
-console.log('\n2R. RD Live Status (₹1K/mo @ 8% for 12m)');
-function rdStatusCurrentValue(P, annualRate, tenureMonths, monthsInvested) {
+// Independent re-implementation of the calculator's rule (RDCalculator.tsx, India Post table): the
+// deposit of month i grows by (1 + r/4)^(months it has stayed / 3). After m whole months the deposit of
+// month i has stayed m − i + 1 months. (Until 29 Nov 2026 the live status used whole quarters, which
+// credited the 2nd and 3rd month's deposits with a full quarter: ₹62,555 against the calculator's
+// ₹62,210 for ₹5,000 a month at 6.7% for 12 months.) The engine is checked against this in 2W below.
+console.log('\n2R. RD Live Status (₹1K/mo @ 8% for 12m; ₹5K/mo @ 6.7%)');
+function rdValueAfter(P, annualRate, months) {
   const r = annualRate / 400; // quarterly rate
-  const currentQIdx = monthsInvested > 0 ? Math.floor((monthsInvested - 1) / 3) : 0;
-  const isQEnd = monthsInvested > 0 && (monthsInvested % 3 === 0 || monthsInvested === tenureMonths);
   let v = 0;
-  for (let i = 1; i <= monthsInvested; i++) {
-    const depositQIdx = Math.floor((i - 1) / 3);
-    v += P * Math.pow(1 + r, currentQIdx - depositQIdx + (isQEnd ? 1 : 0));
-  }
+  for (let i = 1; i <= months; i++) v += P * Math.pow(1 + r, (months - i + 1) / 3);
   return v;
 }
-function rdStatusMaturity(P, annualRate, tenureMonths) {
-  const r = annualRate / 400;
-  const totalQ = Math.ceil(tenureMonths / 3);
-  let v = 0;
-  for (let i = 1; i <= tenureMonths; i++) {
-    v += P * Math.pow(1 + r, totalQ - Math.floor((i - 1) / 3));
-  }
-  return v;
-}
-// Hand-derived: after 3 deposits (a quarter-end) all three deposits sit in
-// quarter 0 with exactly 1 credited quarter each → 3 × 1000 × 1.02 = 3060.00
-check('RD status value after 3 deposits (quarter-end)', 3060.0, rdStatusCurrentValue(1000, 8, 12, 3), 0.01);
-// Internal consistency: at month == tenure the live value must equal the
-// maturity formula (hand-derived: both = 12612.12)
-check('RD status at tenure equals maturity formula',
-  rdStatusMaturity(1000, 8, 12), rdStatusCurrentValue(1000, 8, 12, 12), 0.01);
+// Hand-derived: after 3 whole months, deposits have stayed 3, 2 and 1 months:
+// 1000 × (1.02 + 1.013289 + 1.006623) = 3039.91
+check('RD value after 3 months (months stayed / 3)', 3039.91, rdValueAfter(1000, 8, 3), 0.01);
+// India Post 5-year RD: ₹5,000 a month at 6.7% → ₹3,56,830 in the official table
+check('RD 5-year India Post table (₹5,000 @ 6.7%)', 356830, rdValueAfter(5000, 6.7, 60), 1.5);
 
 // ──────────────────────────────────────────────────────────────
 // 2S — SIP months-to-goal (investmentStatusEngine.calculateSipStatus solve)
@@ -377,7 +364,47 @@ console.log('\n2W. Post Office TD — yearly payout (app = website: calculatePOT
   check('Tracked 5-yr TD — maturity value (yearly payout)', 138568, s.maturityValue, 0.5);
   check('Tracked 5-yr TD after 400 days — one year paid + 35 days accrued', 100000 + 7714.3 + 100000 * ((1 + 7.5 / 400) ** (35 / (365 / 4)) - 1), s.valueToday, 2);
   const fd = status.calculateFdStatus({ principal: 100000, annualRate: 7.5, tenureMonths: 60, startDate: start, compoundingFreq: 4 });
-  check('Bank FD (no payout option) still compounds — unchanged', 100000 * (1 + 7.5 / 400) ** (fd.daysInvested / (365 / 4)), fd.valueToday, 0.01);
+  // A bank FD compounds; periods are counted in months (as calculateFD: years × 4 quarters), the month in
+  // progress by its share of days. (Until 29 Nov 2026: days / 91.25, so a matured 5-year FD had 20.02
+  // quarters and showed ₹49 more than its Maturity Amount.)
+  const fdMonths = (() => {
+    const a = new Date(d400.getFullYear(), d400.getMonth(), d400.getDate()), now = new Date(); now.setHours(0, 0, 0, 0);
+    let m = (now.getFullYear() - a.getFullYear()) * 12 + now.getMonth() - a.getMonth();
+    const at = (k) => new Date(a.getFullYear(), a.getMonth() + k, a.getDate());
+    if (at(m) > now) m -= 1;
+    return m + (now - at(m)) / (at(m + 1) - at(m));
+  })();
+  check('Bank FD (no payout option) compounds by months elapsed', 100000 * (1 + 7.5 / 400) ** (fdMonths / 3), fd.valueToday, 0.5);
+  // A matured FD and RD are worth exactly their calculator's maturity amount.
+  const fdDone = status.calculateFdStatus({ principal: 100000, annualRate: 6.5, tenureMonths: 60, startDate: '2020-01-01', compoundingFreq: 4 });
+  check('Matured 5-yr FD ₹1L @ 6.5% quarterly = 1,00,000 × 1.01625^20', 100000 * 1.01625 ** 20, fdDone.valueToday, 0.01);
+  check('  …and its maturity value is the same', 100000 * 1.01625 ** 20, fdDone.maturityValue, 0.01);
+  const rdDone = status.calculateRdStatus({ monthlyDeposit: 5000, annualRate: 6.7, tenureMonths: 12, startDate: '2024-01-01' });
+  check('Matured 1-yr RD ₹5K @ 6.7%: value today = maturity (calculator ₹62,210)', rdValueAfter(5000, 6.7, 12), rdDone.currentValue, 0.01);
+  check('  …and its maturity value is the same', rdValueAfter(5000, 6.7, 12), rdDone.maturityValue, 0.01);
+
+  // PPF Scheme 2019 paras 3(1)(f), 11(1), 12(1): years are financial years; the account matures on the expiry of
+  // 15 years from the end of the year of opening (nsiindia.gov.in PublicProvidentFundSchemeRule.pdf).
+  // Opened 1 Jun 2024 (FY 2024-25) → 1 Apr 2040 (until 29 Nov 2026 the tracker said 1 Jun 2039).
+  const ppfA = status.calculatePpfStatus({ yearlyDeposit: 150000, rate: 7.1, openingDate: '2024-06-01' });
+  check('PPF opened 1 Jun 2024 matures 1 Apr 2040 (as a number yyyymmdd)', 20400401, Number(ppfA.maturityDate.replace(/-/g, '')), 0);
+  const nowD = new Date(); const fyNow = nowD.getMonth() >= 3 ? nowD.getFullYear() : nowD.getFullYear() - 1;
+  check('PPF account year = financial years since FY 2024-25, the year of opening = 1', fyNow - 2024 + 1, ppfA.currentYear, 0);
+  // Matured: opened 15 Mar 2011 (FY 2010-11, after the 5th so no interest month in year 1); 16 deposits of ₹1.5 lakh,
+  // years 2 to 16 earn 12 months at 7.1%.
+  const ppfM = status.calculatePpfStatus({ yearlyDeposit: 150000, rate: 7.1, openingDate: '2011-03-15' });
+  let ppfMat = 0; for (let y = 1; y <= 16; y++) { ppfMat += 150000; ppfMat *= 1 + (y === 1 ? 0 : 0.071); }
+  check('PPF opened 15 Mar 2011 matured on 1 Apr 2026', 20260401, Number(ppfM.maturityDate.replace(/-/g, '')), 0);
+  check('  …16 financial-year deposits, maturity value', ppfMat, ppfM.maturityValue, 0.01);
+
+  // My Loans estimate for a saved EPF plan (EPFO wage-ceiling FAQ, S.O. 5109(E): employer 12% less EPS 8.33% of the
+  // wage up to ₹25,000 goes to EPF). Basic ₹30,000: ₹3,600 + (₹3,600 − ₹2,082.50) = ₹5,117.50 a month
+  // (before: ₹7,200, the employer's whole 12% with the pension part).
+  const split = await loadTs('src/utils/salarySplit.ts');
+  check('EPF into the account a month, basic ₹30,000', 5117.5, split.epfMonthlyIntoAccount(30000, 12), 0.001);
+  check('EPF into the account a month, basic ₹15,000 (employer 3.67%)', 1800 + 1800 - 1249.5, split.epfMonthlyIntoAccount(15000, 12), 0.001);
+  let indepBal = 0; for (let i = 0; i < 120; i++) indepBal = indepBal * (1 + 8.25 / 1200) + 5117.5;
+  check('Same ₹5,117.50 for 120 months at 8.25%, added monthly', indepBal, split.balanceAtSameMonthly(5117.5, 8.25, 120).balance, 0.01);
 }
 
 // ──────────────────────────────────────────────────────────────

@@ -104,7 +104,6 @@ const PropertyCalculator         = lr(() => import('./pages/PropertyCalculator')
 const AdvancedMortgageCalculator = lr(() => import('./pages/AdvancedMortgageCalculator'));
 const GSTCalculator              = lr(() => import('./pages/GSTCalculator'));
 const ScientificCalculator       = lr(() => import('./pages/ScientificCalculator'));
-const BudgetTracker              = lr(() => import('./pages/BudgetTracker'));
 const GoalPlanner                = lr(() => import('./pages/GoalPlanner'));
 const AIFinancialAssistant       = lr(() => import('./pages/AIFinancialAssistant'));
 const CompareCalculator          = lr(() => import('./pages/CompareCalculator'));
@@ -269,6 +268,9 @@ function AppContent() {
             const report = runDataIntegrityCheck();
             if (report.issues.length > 0) {
             }
+            // Saved and history entries get their fixed tool id (older builds stored only a name,
+            // sometimes in the user's language), so each one reopens its calculator with its inputs.
+            import('./utils/savedCalcMigration').then(({ migrateSavedCalculations }) => { migrateSavedCalculations(); }).catch(() => {});
             // Materialize due recurring transactions (rent/EMI/salary rules)
             // AFTER integrity repair so we never write against corrupt stores.
             // Runs once per app open, native + web (pure localStorage). If it
@@ -524,7 +526,8 @@ function AppContent() {
                         <Route path="/calculator/car-loan" element={<EMICalculator />} />
                         <Route path="/calculator/personal-loan" element={<EMICalculator />} />
                         <Route path="/calculator/education-loan" element={<EMICalculator />} />
-                        <Route path="/budget-tracker" element={<BudgetTracker />} />
+                        {/* The Budget Tracker was a cut-down copy of the expense tracker on the same data (owner, 29 Nov 2026): the address opens the Budget tab. */}
+                        <Route path="/budget-tracker" element={<Navigate to="/expenses?tab=budget" replace />} />
                         <Route path="/goal-planner" element={<GoalPlanner />} />
                         <Route path="/financial-advisor" element={<AIFinancialAssistant />} />
                         <Route path="/ai-advisor" element={<Navigate to="/financial-advisor" replace />} />
@@ -533,7 +536,9 @@ function AppContent() {
                         <Route path="/calculator/age" element={<AgeCalculator />} />
                         <Route path="/world-clock" element={<WorldClock />} />
                         <Route path="/calculator/insurance" element={<InsuranceCalculator />} />
-                        <Route path="/insurance-compare" element={<InsuranceCompare />} />
+                        <Route path="/health-cover-check" element={<InsuranceCompare />} />
+                        {/* Old address of the Health Cover Check (was "Health Insurance Comparison"): kept for bookmarks */}
+                        <Route path="/insurance-compare" element={<Navigate to="/health-cover-check" replace />} />
                         <Route path="/my-loans" element={<MyLoans />} />
                         <Route path="/my-loans/:loanId" element={<LoanDetail />} />
                         <Route path="/business-tracker" element={<BusinessTracker />} />

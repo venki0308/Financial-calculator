@@ -94,6 +94,11 @@ export default async function ({ check, load, inr, page }) {
         check('capital-gains: 12 months exactly = short-term equity; 24 months exactly = short-term property', !cg('equity', '2025-11-17', 100, 200).isLong && cg('equity', '2025-11-16', 100, 200).isLong && !cg('property', '2024-11-17', 100, 200).isLong);
         const html = page('capital-gains');
         check('capital-gains: page shows ₹48,750 (LTCG on ₹5 lakh) and ₹1,04,000 (STCG)', html.includes(inr(375000 * 0.125 * 1.04)) && html.includes(inr(500000 * 0.2 * 1.04)));
+        // G1-44: a listed security (gold ETF) is long-term after 12 months, 12.5% with no ₹1.25 lakh exemption (s.197);
+        // physical gold held 17 months is short-term at the slab. ₹5 lakh → ₹9 lakh, 1 Jun 2025 → 17 Nov 2026, 30% slab.
+        const etf = cg('listed', '2025-06-01', 500000, 900000), physical = cg('gold', '2025-06-01', 500000, 900000);
+        check('capital-gains: gold ETF 17 months = 12.5% × ₹4 lakh + cess; physical gold = 30% slab', Math.abs(etf.totalTax - 400000 * 0.125 * 1.04) < 1 && Math.abs(physical.totalTax - 400000 * 0.3 * 1.04) < 1);
+        check('capital-gains: page shows the gold ETF tax and the physical-gold comparison', html.includes(inr(400000 * 0.125 * 1.04)) && html.includes(inr(400000 * 0.3 * 1.04)));
     }
 
     // ── LRS TCS: rates from 1 April 2026 (section 394 as amended by the Finance Act, 2026) ──

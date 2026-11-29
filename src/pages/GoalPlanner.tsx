@@ -15,9 +15,8 @@ import { exportToPDF, exportToExcel, type ExportConfig, dateTag } from '../utils
 import { lightColors } from '../theme/colors';
 import { useCalculatorStore } from '../store/useCalculatorStore';
 import { useLiveStatusStore } from '../store/useLiveStatusStore';
-import { useNotificationStore } from '../store/useNotificationStore';
 import { todayStr } from '../utils/dateUtils';
-import { useHistoryTracker } from '../hooks/useHistoryTracker';
+import { useSavedPrefill, savedNumber } from '../hooks/useSavedPrefill';
 
 interface GoalPreset {
     id: string;
@@ -40,7 +39,7 @@ const goalPresets: GoalPreset[] = [
 export default function GoalPlanner() {
     const navigate = useNavigate();
     const { t } = useTranslation();
-    const { addSaved, removeSaved } = useCalculatorStore();
+    const { addSaved, removeSaved, addHistory, savedCalculations } = useCalculatorStore();
     const addProfile = useLiveStatusStore(s => s.addProfile);
     const removeProfile = useLiveStatusStore(s => s.removeProfile);
 
@@ -55,35 +54,21 @@ export default function GoalPlanner() {
     const [lastSavedId, setLastSavedId] = useState<string | null>(null);
     const [showNameDialog, setShowNameDialog] = useState(false);
 
+    // The inputs as they were when the goal was opened: history records a calculation only once the
+    // user has changed something (opening a goal with its defaults is not a calculation).
+    const openedInputs = useRef<string>('');
+
     const handleSelectGoal = (goal: GoalPreset) => {
         setSelectedGoal(goal);
         setCurrentCost(goal.defaultTarget);
         setTargetYears(goal.defaultYears);
         setCurrentSavings(0);
-        notifiedGoalRef.current = null;
+        setSaved(false);
+        openedInputs.current = JSON.stringify({ mode: goal.id, currentCost: goal.defaultTarget, currentSavings: 0, targetYears: goal.defaultYears, inflationRate, expectedReturn });
     };
 
-    const notifiedGoalRef = useRef<string | null>(null);
-
-    useEffect(() => {
-        if (selectedGoal && currentCost > 0 && currentSavings >= currentCost) {
-            if (notifiedGoalRef.current !== selectedGoal.id) {
-                useNotificationStore.getState().addNotification({
-                    type: 'savings_insight',
-                    category: 'insight',
-                    title: t('goal.goalReachedTitle'),
-                    body: t('goal.goalReachedBody', { target: formatINR(currentCost), goalName: t(selectedGoal.labelKey) }),
-                    icon: '🎉',
-                    actionRoute: '/goal-planner',
-                    isActionable: true,
-                    metadata: { calcId: `Goal-${Date.now()}` }
-                });
-                notifiedGoalRef.current = selectedGoal.id;
-            }
-        } else if (currentSavings < currentCost) {
-            notifiedGoalRef.current = null;
-        }
-    }, [currentSavings, currentCost, selectedGoal]);
+    // No "Goal Reached" notification from here: the planner is a what-if while the user types, not a
+    // saved goal, and today's cost is not the target the screen works out (meaning audit X-09).
 
     const result = useMemo(() => {
         const targetFV = currentCost * Math.pow(1 + (inflationRate / 100), targetYears);
@@ -97,7 +82,7 @@ export default function GoalPlanner() {
         const n = targetYears * 12;
         const realRate = ((1 + expectedReturn / 100) / (1 + inflationRate / 100)) - 1;
 
-        if (r === 0 || n === 0) return { monthlySIP: remaining / Math.max(n, 1), totalInvested: remaining, wealthGained: 0, futureValue: remaining, targetFV, realRate };
+        if (r === 0 || n === 0) return { monthlySIP: remaining / Math.max(n, 1), totalInvested: remaining, wealthGained: 0, futureValue: remaining, targetFV, realRate, savingsFV };
         
         // Reverse SIP formula: monthlySIP = FV * r / ((1+r)^n - 1) / (1+r)
         const sipFactor = (((Math.pow(1 + r, n) - 1) / r) * (1 + r));
@@ -111,20 +96,78 @@ export default function GoalPlanner() {
             futureValue: remaining,
             targetFV,
             realRate,
+            savingsFV,
         };
     }, [currentCost, targetYears, expectedReturn, currentSavings, inflationRate]);
 
-    useHistoryTracker('Goal Planner', { currentCost, targetYears, expectedReturn, currentSavings }, { totalInvested: result.totalInvested, targetFV: result.targetFV }, result.monthlySIP);
+    // Every input of the goal, with the goal kind as the mode: what history and Save store, and what
+    // reopening a saved item (?saved=<id>) puts back.
+    const savedInputs = useMemo<Record<string, unknown>>(() => ({
+        mode: selectedGoal?.id ?? 'custom', currentCost, currentSavings, targetYears, inflationRate, expectedReturn,
+    }), [selectedGoal, currentCost, currentSavings, targetYears, inflationRate, expectedReturn]);
+    // How the Saved and History screens name each figure: the same labels as on this screen.
+    const savedLabels = {
+        primary: 'goalPlanner.monthlySIP', currentCost: 'goalPlanner.currentCost', currentSavings: 'goalPlanner.currentSaving',
+        targetYears: 'goalPlanner.targetYears', inflationRate: 'goalPlanner.inflationRate', expectedReturn: 'goalPlanner.expectedReturn',
+        targetFV: 'goalPlanner.targetCost', invested: 'goalPlanner.totalToInvest', returns: 'goalPlanner.returnsEarned',
+    };
+    const savedUnits = { targetYears: 'number', inflationRate: 'pct', expectedReturn: 'pct' } as const;
+    const savedResults = { primary: result.monthlySIP, targetFV: result.targetFV, invested: result.totalInvested, returns: result.wealthGained };
 
-    const suggestedName = `Goal — ${selectedGoal ? selectedGoal.id.charAt(0).toUpperCase() + selectedGoal.id.slice(1) : 'Custom'} ${formatINR(result.targetFV)}`;
+    useSavedPrefill('goal-planner', (v) => {
+        // Older saves stored the goal kind as goalType and had no mode.
+        const kind = typeof v.mode === 'string' ? v.mode : typeof v.goalType === 'string' ? v.goalType : 'custom';
+        const preset = goalPresets.find((g) => g.id === kind) ?? goalPresets[goalPresets.length - 1];
+        const inputs = {
+            mode: preset.id,
+            currentCost: savedNumber(v.currentCost, preset.defaultTarget),
+            currentSavings: savedNumber(v.currentSavings, 0),
+            targetYears: savedNumber(v.targetYears, preset.defaultYears),
+            inflationRate: savedNumber(v.inflationRate, inflationRate),
+            expectedReturn: savedNumber(v.expectedReturn, expectedReturn),
+        };
+        setSelectedGoal(preset);
+        setCurrentCost(inputs.currentCost); setCurrentSavings(inputs.currentSavings); setTargetYears(inputs.targetYears);
+        setInflationRate(inputs.inflationRate); setExpectedReturn(inputs.expectedReturn);
+        setSaved(false);
+        openedInputs.current = JSON.stringify(inputs);
+    });
+
+    useEffect(() => {
+        if (!selectedGoal || JSON.stringify(savedInputs) === openedInputs.current) return;
+        const timer = setTimeout(() => {
+            addHistory({
+                id: 'Goal_Planner_hist',
+                calculatorId: 'goal-planner',
+                calculatorType: 'Goal Planner',
+                inputValues: savedInputs,
+                resultValues: savedResults,
+                labels: savedLabels,
+                units: savedUnits,
+                timestamp: Date.now(),
+            });
+        }, 800);
+        return () => clearTimeout(timer);
+        // savedResults follow from savedInputs
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [savedInputs, selectedGoal]);
+
+    const isAlreadySaved = useMemo(() => savedCalculations.some((s) =>
+        (s.calculatorId === 'goal-planner' || s.calculatorType === 'Goal Planner') && JSON.stringify({ ...s.inputValues, name: undefined }) === JSON.stringify(savedInputs),
+    ), [savedCalculations, savedInputs]);
+
+    const suggestedName = `${selectedGoal ? t(selectedGoal.labelKey) : t('goalPlanner.presetCustom')} ${formatINR(result.targetFV)}`;
 
     const handleSave = (customName: string) => {
         const calcId = `goal-${Date.now()}`;
         addSaved({
             id: calcId,
+            calculatorId: 'goal-planner',
             calculatorType: 'Goal Planner',
-            inputValues: { currentCost, targetYears, expectedReturn, currentSavings, inflationRate, goalType: selectedGoal?.id, name: customName },
-            resultValues: { primary: result.monthlySIP, label: 'Monthly SIP', invested: result.totalInvested, returns: result.wealthGained },
+            inputValues: { ...savedInputs, name: customName },
+            resultValues: savedResults,
+            labels: savedLabels,
+            units: savedUnits,
             timestamp: Date.now(),
         });
         addProfile({
@@ -225,7 +268,7 @@ export default function GoalPlanner() {
                         ['Current Value', formatINR(goalStatus.currentValue)],
                         ['Progress to Goal', `${goalStatus.progressToGoal.toFixed(1)}%`],
                         ['Expected Goal Date', goalStatus.expectedGoalDate || 'N/A'],
-                        ['Still Needed', formatINR(Math.max(0, result.targetFV - goalStatus.currentValue))],
+                        ['Left to reach the target', formatINR(Math.max(0, result.targetFV - goalStatus.currentValue))],
                     ] as Array<Array<string | number>>,
                 }] : []),
             ],
@@ -240,7 +283,7 @@ export default function GoalPlanner() {
             {/* Header */}
             <div className="sticky top-0 z-10 bg-background  px-4 pt-14 pb-3 border-b border-border">
                 <div className="flex items-center gap-3">
-                    <button onClick={() => navigate(-1)} className="p-2 rounded-xl bg-card border border-border">
+                    <button onClick={() => navigate(-1)} aria-label={t('common.back')} className="p-2 rounded-xl bg-card border border-border">
                         <ArrowLeft size={18} className="text-muted-foreground" />
                     </button>
                     <div>
@@ -307,7 +350,7 @@ export default function GoalPlanner() {
 
                         {/* Inputs */}
                         <div className="space-y-3 mb-5">
-                            <NumberInput label={t('goalPlanner.currentCost')} value={currentCost} onChange={setCurrentCost} min={10000} max={1000000000} prefix="₹" helperText={t('goalPlanner.currentCostHelper')} />
+                            <NumberInput label={t('goalPlanner.currentCost')} value={currentCost} onChange={setCurrentCost} min={10000} max={1000000000} prefix="₹" helperText={t(selectedGoal.id === 'retirement' ? 'goalPlanner.retirementCostHelper' : 'goalPlanner.currentCostHelper')} />
                             <NumberInput label={t('goalPlanner.currentSaving')} value={currentSavings} onChange={setCurrentSavings} min={0} max={currentCost * 10} prefix="₹" helperText={t('goalPlanner.currentSavingHelper')} />
                             <div className="grid grid-cols-2 gap-3">
                                 <NumberInput label={t('goalPlanner.targetYears')} value={targetYears} onChange={setTargetYears} min={1} max={40} suffix={` ${t('si.yrs', 'yrs')}`} />
@@ -326,7 +369,7 @@ export default function GoalPlanner() {
                                     { label: t('goal.invested'), value: formatINR(goalStatus.totalInvested) },
                                     { label: t('tracker.valueToday', "Today's value"), value: formatINR(goalStatus.currentValue), tone: 'good' },
                                     { label: t('tracker.gainSoFar', 'Gain so far'), value: formatINR(goalStatus.wealthGained), tone: 'good' },
-                                    { label: t('goal.stillNeeded'), value: formatINR(Math.max(0, result.targetFV - goalStatus.currentValue)) },
+                                    { label: t('goalPlanner.leftToReach'), value: formatINR(Math.max(0, result.targetFV - goalStatus.currentValue)) },
                                 ] : undefined}
                                 detailsId="tracker-full"
                             />
@@ -362,6 +405,13 @@ export default function GoalPlanner() {
                                     <p className="text-brand-green font-bold text-sm">{formatINR(result.wealthGained)}</p>
                                 </div>
                             </div>
+                            {/* Money already saved is the third part of the target: with it, the three figures add up to the Future Target Cost. */}
+                            {currentSavings > 0 && (
+                                <div className="p-3 rounded-xl bg-muted text-center mb-4" data-savings-grow>
+                                    <p className="text-[10px] text-muted-foreground uppercase font-bold tracking-wider mb-1 break-words">{t('goalPlanner.savingsGrowTo')}</p>
+                                    <p className="text-foreground font-bold text-sm">{formatINR(result.savingsFV)}</p>
+                                </div>
+                            )}
 
                             {/* Side by side with a divider in the gap; when the amounts cannot fit (large text) the
                                 second block moves below and its divider falls outside the row, where it is hidden. */}
@@ -432,20 +482,22 @@ export default function GoalPlanner() {
                 {/* Save / Remove */}
                 {selectedGoal && result.monthlySIP > 0 && (
                     <div className="flex gap-3 mt-4">
-                        {!saved ? (
+                        {!saved && !isAlreadySaved ? (
                             <button onClick={() => setShowNameDialog(true)}
                                 className="flex-1 flex items-center justify-center gap-2 py-3.5 rounded-2xl bg-indigo-500/10 border border-indigo-500/20 text-indigo-500 font-bold text-xs transition-all active:scale-95">
-                                <Save size={16} /> {t('goalPlanner.saveToMyLoans', 'Save to My Loans')}
+                                <Save size={16} /> {t('goalPlanner.saveGoal')}
                             </button>
                         ) : (
                             <>
-                                <div className="flex-1 flex items-center justify-center gap-2 py-3.5 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-500 font-bold text-xs">
-                                    <Check size={16} /> {t('common.saved', 'Saved')}
+                                <div className="flex-1 flex items-center justify-center gap-2 py-3.5 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-500 font-bold text-xs text-center break-words px-2">
+                                    <Check size={16} className="shrink-0" /> {t('goalPlanner.savedInSaved')}
                                 </div>
-                                <button onClick={handleRemove}
-                                    className="px-4 py-3.5 rounded-2xl bg-red-500/10 border border-red-500/20 text-red-500 font-bold text-xs transition-all active:scale-95">
-                                    <Trash2 size={16} />
-                                </button>
+                                {lastSavedId && (
+                                    <button onClick={handleRemove} aria-label={t('common.remove')}
+                                        className="px-4 py-3.5 rounded-2xl bg-red-500/10 border border-red-500/20 text-red-500 font-bold text-xs transition-all active:scale-95">
+                                        <Trash2 size={16} />
+                                    </button>
+                                )}
                             </>
                         )}
                     </div>
@@ -467,7 +519,7 @@ export default function GoalPlanner() {
                             metrics={[
                                 { label: t('goal.invested'), value: formatINR(goalStatus.totalInvested) },
                                 { label: t('goal.currentValue'), value: formatINR(goalStatus.currentValue), color: 'green' },
-                                { label: t('goal.stillNeeded'), value: formatINR(Math.max(0, result.targetFV - goalStatus.currentValue)), color: 'amber' },
+                                { label: t('goalPlanner.leftToReach'), value: formatINR(Math.max(0, result.targetFV - goalStatus.currentValue)), color: 'amber' },
                             ]}
                             progressPercent={goalStatus.progressToGoal}
                             progressLabel={t('goal.progressLabel', { percent: goalStatus.progressToGoal.toFixed(1), target: formatINR(result.targetFV) })}

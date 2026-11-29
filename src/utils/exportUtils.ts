@@ -443,6 +443,9 @@ export const formatForPDF = (v: number | string): string => {
     return `INR ${num.toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
 };
 
+/** The gap between two rates in percentage points, up to 2 decimals without trailing zeros (0.75, 0.5). */
+const rateGap = (a: number, b: number): string => String(Number(Math.abs(a - b).toFixed(2)));
+
 export const exportComparisonPDF = async (params: ComparisonPDFParams): Promise<void> => {
     try {
         showToast('Generating comparison report...');
@@ -460,7 +463,8 @@ export const exportComparisonPDF = async (params: ComparisonPDFParams): Promise<
         doc.text('Loan Comparison Report', 14, 29);
         doc.setFontSize(9); doc.setTextColor(195, 230, 210);
         doc.text(new Date().toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }), pw - 14, 17, { align: 'right' });
-        doc.text(`Winner: Scenario ${winner}`, pw - 14, 27, { align: 'right' });
+        // what "ahead" means, not "Winner": the loan with the lower total interest
+        doc.text(`Lower total interest: Scenario ${winner}`, pw - 14, 27, { align: 'right' });
 
         let y = 52;
         doc.setFontSize(10); doc.setTextColor(13, 59, 46); doc.setFont('helvetica', 'bold');
@@ -471,7 +475,7 @@ export const exportComparisonPDF = async (params: ComparisonPDFParams): Promise<
             head: [['Metric', 'Scenario A', 'Scenario B', 'Difference']],
             body: [
                 ['Loan Amount', formatForPDF(scenarioA.principal), formatForPDF(scenarioB.principal), formatForPDF(Math.abs(scenarioA.principal - scenarioB.principal))],
-                ['Interest Rate', `${scenarioA.rate}%`, `${scenarioB.rate}%`, `${Math.abs(scenarioA.rate - scenarioB.rate).toFixed(1)}%`],
+                ['Interest Rate', `${scenarioA.rate}%`, `${scenarioB.rate}%`, `${rateGap(scenarioA.rate, scenarioB.rate)}%`],
                 ['Tenure', `${scenarioA.years} years`, `${scenarioB.years} years`, `${Math.abs(scenarioA.years - scenarioB.years)} years`],
                 ['Monthly EMI', formatForPDF(scenarioA.emi), formatForPDF(scenarioB.emi), formatForPDF(Math.abs(scenarioA.emi - scenarioB.emi))],
                 ['Total Interest', formatForPDF(scenarioA.totalInterest), formatForPDF(scenarioB.totalInterest), formatForPDF(Math.abs(scenarioA.totalInterest - scenarioB.totalInterest))],
@@ -563,8 +567,13 @@ export const exportComparisonPDF = async (params: ComparisonPDFParams): Promise<
         });
         y += 5;
         doc.setFontSize(9); doc.setTextColor(13, 59, 46); doc.setFont('helvetica', 'bold');
-        doc.text('Recommendations', 14, y); y += 6;
-        ['Compare offers from at least 3 lenders before finalizing.', 'Consider making 1 extra EMI per year to reduce tenure.', 'A 0.5% rate reduction can save lakhs over long tenures.', 'Keep total EMI below 30% of monthly income.', 'Review terms annually and consider balance transfer.'].forEach((rec, i) => {
+        // Plain facts about these two loans, no advice (owner, 29 Nov 2026).
+        doc.text('About this comparison', 14, y); y += 6;
+        [
+            scenarioA.principal === scenarioB.principal ? 'Both loans use the same amount.' : `The loan amounts differ by ${formatForPDF(Math.abs(scenarioA.principal - scenarioB.principal))}.`,
+            scenarioA.years === scenarioB.years ? 'Both loans run for the same tenure.' : `The tenures differ by ${Math.abs(scenarioA.years - scenarioB.years)} years.`,
+            scenarioA.rate === scenarioB.rate ? 'Both loans use the same interest rate.' : `The interest rates differ by ${rateGap(scenarioA.rate, scenarioB.rate)} percentage points.`,
+        ].forEach((rec, i) => {
             doc.setFontSize(7.5); doc.setTextColor(80); doc.setFont('helvetica', 'normal');
             doc.text(`${i + 1}. ${rec}`, 18, y); y += 5;
         });
@@ -604,7 +613,7 @@ export const exportSIPComparisonPDF = async (params: SIPComparisonParams): Promi
         doc.text('SIP Comparison Report', 14, 29);
         doc.setFontSize(9); doc.setTextColor(195, 230, 210);
         doc.text(new Date().toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }), pw - 14, 17, { align: 'right' });
-        doc.text(`Winner: Scenario ${winner}`, pw - 14, 27, { align: 'right' });
+        doc.text(`Higher end value: Scenario ${winner}`, pw - 14, 27, { align: 'right' });
 
         let y = 52;
         doc.setFontSize(10); doc.setTextColor(13, 59, 46); doc.setFont('helvetica', 'bold');
@@ -615,7 +624,7 @@ export const exportSIPComparisonPDF = async (params: SIPComparisonParams): Promi
             head: [['Metric', 'Scenario A', 'Scenario B', 'Difference']],
             body: [
                 ['Monthly SIP', formatForPDF(scenarioA.monthly), formatForPDF(scenarioB.monthly), formatForPDF(Math.abs(scenarioA.monthly - scenarioB.monthly))],
-                ['Return Rate', `${scenarioA.rate}%`, `${scenarioB.rate}%`, `${Math.abs(scenarioA.rate - scenarioB.rate).toFixed(1)}%`],
+                ['Return Rate', `${scenarioA.rate}%`, `${scenarioB.rate}%`, `${rateGap(scenarioA.rate, scenarioB.rate)}%`],
                 ['Duration', `${scenarioA.years} years`, `${scenarioB.years} years`, `${Math.abs(scenarioA.years - scenarioB.years)} years`],
                 ['Total Invested', formatForPDF(scenarioA.invested), formatForPDF(scenarioB.invested), formatForPDF(Math.abs(scenarioA.invested - scenarioB.invested))],
                 ['Future Value', formatForPDF(scenarioA.futureValue), formatForPDF(scenarioB.futureValue), formatForPDF(Math.abs(scenarioA.futureValue - scenarioB.futureValue))],
@@ -661,8 +670,13 @@ export const exportSIPComparisonPDF = async (params: SIPComparisonParams): Promi
         });
         y += 5;
         doc.setFontSize(9); doc.setTextColor(13, 59, 46); doc.setFont('helvetica', 'bold');
-        doc.text('SIP Tips', 14, y); y += 6;
-        ['Start SIP early — even small amounts compound significantly.', 'Increase SIP by 10% annually (Step-Up SIP) for potentially better long-term wealth creation.', 'Equity SIPs with a 7+ year horizon have historically delivered strong returns vs. FDs in India, but past performance is not indicative of future returns and equity carries market risk.', 'Use STP if investing lumpsum — may reduce market timing risk.'].forEach((rec, i) => {
+        // Plain facts about these two SIPs, no advice and no market return claim (owner, 29 Nov 2026).
+        doc.text('About this comparison', 14, y); y += 6;
+        [
+            scenarioA.invested === scenarioB.invested ? 'Both SIPs put in the same money in all.' : `Scenario ${scenarioA.invested > scenarioB.invested ? 'A' : 'B'} puts in ${formatForPDF(Math.abs(scenarioA.invested - scenarioB.invested))} more in all.`,
+            scenarioA.rate === scenarioB.rate ? 'Both SIPs use the same return.' : `The returns entered differ by ${rateGap(scenarioA.rate, scenarioB.rate)} percentage points.`,
+            'The return you enter is an assumption. Markets can give more, less or a loss.',
+        ].forEach((rec, i) => {
             doc.setFontSize(7.5); doc.setTextColor(80); doc.setFont('helvetica', 'normal');
             doc.text(`${i + 1}. ${rec}`, 18, y); y += 5;
         });
@@ -701,7 +715,7 @@ export const exportFDComparisonPDF = async (params: FDComparisonParams): Promise
         doc.text('FD Comparison Report', 14, 29);
         doc.setFontSize(9); doc.setTextColor(195, 230, 210);
         doc.text(new Date().toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }), pw - 14, 17, { align: 'right' });
-        doc.text(`Winner: Scenario ${winner}`, pw - 14, 27, { align: 'right' });
+        doc.text(`Higher maturity: Scenario ${winner}`, pw - 14, 27, { align: 'right' });
 
         let y = 52;
         doc.setFontSize(10); doc.setTextColor(13, 59, 46); doc.setFont('helvetica', 'bold');
@@ -712,11 +726,12 @@ export const exportFDComparisonPDF = async (params: FDComparisonParams): Promise
             head: [['Metric', 'Scenario A', 'Scenario B', 'Difference']],
             body: [
                 ['Principal', formatForPDF(scenarioA.principal), formatForPDF(scenarioB.principal), formatForPDF(Math.abs(scenarioA.principal - scenarioB.principal))],
-                ['Interest Rate', `${scenarioA.rate}%`, `${scenarioB.rate}%`, `${Math.abs(scenarioA.rate - scenarioB.rate).toFixed(1)}%`],
+                ['Interest Rate', `${scenarioA.rate}%`, `${scenarioB.rate}%`, `${rateGap(scenarioA.rate, scenarioB.rate)}%`],
                 ['Tenure', `${scenarioA.years} years`, `${scenarioB.years} years`, `${Math.abs(scenarioA.years - scenarioB.years)} years`],
                 ['Maturity Amount', formatForPDF(scenarioA.maturity), formatForPDF(scenarioB.maturity), formatForPDF(Math.abs(scenarioA.maturity - scenarioB.maturity))],
                 ['Interest Earned', formatForPDF(scenarioA.interest), formatForPDF(scenarioB.interest), formatForPDF(Math.abs(scenarioA.interest - scenarioB.interest))],
-                ['Effective Return', `${((scenarioA.maturity / scenarioA.principal - 1) * 100).toFixed(1)}%`, `${((scenarioB.maturity / scenarioB.principal - 1) * 100).toFixed(1)}%`, ''],
+                // growth over the whole tenure, not a yearly rate (it sits next to the yearly rate above)
+                ['Total growth over the tenure', `${((scenarioA.maturity / scenarioA.principal - 1) * 100).toFixed(1)}%`, `${((scenarioB.maturity / scenarioB.principal - 1) * 100).toFixed(1)}%`, ''],
             ],
             theme: 'grid',
             headStyles: { fillColor: [13, 59, 46], textColor: [255, 255, 255], fontStyle: 'bold', fontSize: 8 },
@@ -756,8 +771,13 @@ export const exportFDComparisonPDF = async (params: FDComparisonParams): Promise
         });
         y += 5;
         doc.setFontSize(9); doc.setTextColor(13, 59, 46); doc.setFont('helvetica', 'bold');
-        doc.text('FD Tips', 14, y); y += 6;
-        ['Compare FD rates across banks — even 0.25% difference matters.', 'Senior citizens often get a higher FD rate. Ask your bank for its senior citizen rate.', 'Tax-saving FD (5-year lock-in) qualifies for 80C deduction up to 1.5L.', 'FD interest is taxable — consider your tax slab before investing.', 'For large amounts, spread across banks to stay within 5L DICGC insurance.'].forEach((rec, i) => {
+        // Plain facts about these two deposits, no advice and no bank wording (owner, 29 Nov 2026).
+        doc.text('About this comparison', 14, y); y += 6;
+        [
+            scenarioA.principal === scenarioB.principal ? 'Both deposits use the same amount.' : `The amounts differ by ${formatForPDF(Math.abs(scenarioA.principal - scenarioB.principal))}.`,
+            scenarioA.years === scenarioB.years ? 'Both deposits run for the same tenure.' : `The tenures differ by ${Math.abs(scenarioA.years - scenarioB.years)} years, so the longer one earns interest for longer.`,
+            'Interest is added every quarter in both.',
+        ].forEach((rec, i) => {
             doc.setFontSize(7.5); doc.setTextColor(80); doc.setFont('helvetica', 'normal');
             doc.text(`${i + 1}. ${rec}`, 18, y); y += 5;
         });

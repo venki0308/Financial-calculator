@@ -1,7 +1,9 @@
 import { useNotificationStore, NotificationCategory, AppNotification } from '../store/useNotificationStore';
 
 export type CalcNotifData =
-    | { type: 'emi_saved'; metadata: { calcId: string; loanName: string; loanType: string; principal: number; rate: number; tenureYears: number; emi: number } }
+    // tenureMonths: set when the tenure was entered in months (said as "18 months", never rounded to years);
+    // route: the calculator that saved it (opens the same screen again).
+    | { type: 'emi_saved'; metadata: { calcId: string; loanName: string; loanType: string; principal: number; rate: number; tenureYears: number; tenureMonths?: number; route?: string; emi: number } }
     | { type: 'tax_reminder'; metadata: { monthYear: string } }
     | { type: 'budget_alert_80'; metadata: { monthYear: string; spent: number; budget: number; remaining: number } }
     | { type: 'budget_exceeded'; metadata: { month: string; overage: number; total: number } }
@@ -16,8 +18,17 @@ export type CalcNotifData =
     // generic backward compatible
     | { type: 'general'; metadata: { calcId: string; summary: string; route: string; title: string; icon: string } };
 
+import type { NotifI18n } from '../utils/appUiNotif';
+import { LOAN_TYPE_KEYS } from '../utils/loanUi';
+
+/** Whole rupees with Indian grouping (an EMI of 43,391.16 is shown as 43,391). */
 function formatINR(amount: number): string {
-    return amount.toLocaleString('en-IN');
+    return Math.round(amount).toLocaleString('en-IN');
+}
+/** A date as DD/MM/YYYY (the same in every language). */
+function dmy(iso: string): string {
+    const [y, m, d] = iso.split('-');
+    return y && m && d ? `${d}/${m}/${y}` : iso;
 }
 
 export function triggerCalcNotification(data: CalcNotifData) {
@@ -29,16 +40,27 @@ export function triggerCalcNotification(data: CalcNotifData) {
     let category: NotificationCategory = 'calculator';
     let actionRoute = '';
     let actionLabel = '';
+    // Keys + params so the bell shows the entry in the user's language (src/utils/appUiNotif.ts).
+    let i18n: NotifI18n | undefined;
 
     switch (data.type) {
-        case 'emi_saved':
-            title = `Loan Saved — ${data.metadata.loanName}`;
-            body = `${data.metadata.loanType} of ₹${formatINR(data.metadata.principal)} @ ${data.metadata.rate}% for ${data.metadata.tenureYears} years | EMI: ₹${formatINR(data.metadata.emi)}/month`;
+        case 'emi_saved': {
+            const m = data.metadata;
+            const typeKey = LOAN_TYPE_KEYS[m.loanType];
+            const inMonths = typeof m.tenureMonths === 'number' && m.tenureMonths > 0;
+            title = `Loan saved: ${m.loanName}`;
+            body = `${m.loanType} of ₹${formatINR(m.principal)} at ${m.rate}% for ${inMonths ? `${m.tenureMonths} months` : `${m.tenureYears} years`}. EMI ₹${formatINR(m.emi)} a month.`;
             icon = '🏦';
             category = 'calculator';
-            actionRoute = '/calculator/loan-emi';
+            // Opens the saved calculation itself (useSavedPrefill), not an empty calculator.
+            actionRoute = `${m.route && m.route.startsWith('/calculator/') ? m.route : '/calculator/loan-emi'}?saved=${encodeURIComponent(m.calcId)}`;
             actionLabel = 'View Calculation';
+            i18n = {
+                pre: icon, title: 'appUi.notif.loanSavedTitle', body: inMonths ? 'appUi.notif.loanSavedBodyMonths' : 'appUi.notif.loanSavedBody',
+                params: { name: m.loanName, type: typeKey ? { k: typeKey, d: m.loanType } : m.loanType, principal: `₹${formatINR(m.principal)}`, rate: m.rate, ...(inMonths ? { months: m.tenureMonths! } : { years: m.tenureYears }), emi: `₹${formatINR(m.emi)}` },
+            };
             break;
+        }
         case 'tax_reminder':
             title = `Tax Filing Season — ${data.metadata.monthYear}`;
             body = `The financial year ends March 31. Check your tax liability and complete Sec 80C investments in time.`;
@@ -88,12 +110,15 @@ export function triggerCalcNotification(data: CalcNotifData) {
             actionLabel = 'Open SIP Calculator';
             break;
         case 'fd_maturity':
-            title = `FD Matures in 7 Days`;
-            body = `Your FD of ₹${formatINR(data.metadata.amount)} @ ${data.metadata.rate}% matures on ${data.metadata.date}. Plan your reinvestment.`;
+            // Sent when an FD calculation is saved (FDCalculator): it says what was saved and when it
+            // matures, not "matures in 7 days" (the maturity is years away).
+            title = 'Fixed deposit saved';
+            body = `₹${formatINR(data.metadata.amount)} at maturity (${data.metadata.rate}% a year), on ${dmy(data.metadata.date)}.`;
             icon = '🏛️';
-            category = 'reminder';
-            actionRoute = '/calculator/fixed-deposit';
-            actionLabel = 'Open FD Calculator';
+            category = 'calculator';
+            actionRoute = '/profile/saved';
+            actionLabel = 'Open';
+            i18n = { pre: icon, title: 'appUi.notif.fdSavedTitle', body: 'appUi.notif.fdSavedBody', params: { amount: `₹${formatINR(data.metadata.amount)}`, rate: data.metadata.rate, date: dmy(data.metadata.date) } };
             break;
         case 'od_saved':
             title = `OD Calculation Saved`;
@@ -146,6 +171,6 @@ export function triggerCalcNotification(data: CalcNotifData) {
         isActionable: !!actionRoute,
         actionRoute: actionRoute || undefined,
         actionLabel: actionLabel || undefined,
-        metadata: data.metadata,
+        metadata: i18n ? { ...data.metadata, i18n } : data.metadata,
     });
 }
