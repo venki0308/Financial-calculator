@@ -3767,7 +3767,8 @@
     },
     "removeQuestion": "Remove this saved calculation?",
     "clearHistoryQuestion": "Clear all your calculation history?",
-    "historyCount": "{{count}} calculations"
+    "historyCount": "{{count}} calculations",
+    "olderVersionNote": "Saved by an older version. Some inputs were not stored, so check the figures."
   },
   "worldClock": {
     "title": "World Clock",

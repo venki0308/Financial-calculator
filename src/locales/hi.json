@@ -9175,7 +9175,8 @@
     },
     "removeQuestion": "यह सेव की गई गणना हटाएँ?",
     "clearHistoryQuestion": "क्या पूरा गणना इतिहास मिटा दें?",
-    "historyCount": "{{count}} गणनाएँ"
+    "historyCount": "{{count}} गणनाएँ",
+    "olderVersionNote": "पुराने संस्करण में सेव किया गया। कुछ इनपुट सेव नहीं हुए थे, इसलिए आंकड़े जांच लें।"
   },
   "cgt": {
     "title": "कैपिटल गेन टैक्स",

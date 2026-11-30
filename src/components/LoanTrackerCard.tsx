@@ -22,7 +22,7 @@ import { parseLocalDate } from '../utils/dateUtils';
 import { formatDateUI } from '../utils/uiLocale';
 import { loanTypeLabel } from '../utils/loanUi';
 import { useLiveStatusStore } from '../store/useLiveStatusStore';
-import { findSavedLoanId, saveLoanTracker, myLoansRoute, LOAN_CATEGORY_TO_TRACKER_LABEL } from '../utils/trackerSave';
+import { savedLoanProfile, saveLoanTracker, myLoansRoute, LOAN_CATEGORY_TO_TRACKER_LABEL } from '../utils/trackerSave';
 import type { LoanType } from '../utils/loanStorage';
 
 interface Props {
@@ -59,8 +59,11 @@ export default function LoanTrackerCard({ calculatorId, loanCategory, trackerLab
     const location = useLocation();
     const savedProfiles = useLiveStatusStore((s) => s.savedProfiles);
 
-    const status = useMemo(() => (profile ? calculateLiveLoanStatus(profile) : null), [profile]);
-    const savedId = useMemo(() => (profile ? findSavedLoanId(profile, savedProfiles) : null), [profile, savedProfiles]);
+    // A loan already in My Loans keeps its saved EMI (owner): the figures here are worked out with it, so they
+    // equal My Loans'. Only a new loan uses the EMI of the typed inputs.
+    const saved = useMemo(() => (profile ? savedLoanProfile(profile, savedProfiles) : null), [profile, savedProfiles]);
+    const savedId = saved?.id ?? null;
+    const status = useMemo(() => (saved ? calculateLiveLoanStatus(saved.profile) : null), [saved]);
     const monthYear = (iso: string) => (iso ? formatDateUI(parseLocalDate(iso), { month: 'short', year: 'numeric' }) : '');
 
     let message: string | null = null;

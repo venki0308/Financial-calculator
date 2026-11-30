@@ -113,11 +113,23 @@ const REOPEN = {
     'break-even': ['fixed', 'price', 'variable'], overdraft: ['utilizedNum', 'utilizedAmount', 'rateNum', 'interestRate', 'daysNum', 'daysUtilized'],
     gst: ['stdAmount', 'costPrice', 'sellingPrice', 'purchaseGst', 'salesGst'], 'salary-hike': ['currentSalary', 'ctcAmount', 'offerA_salary', 'offerB_salary'],
     hra: ['basic', 'rent'], 'lrs-tcs': ['amount'], 'capital-gains': ['cost', 'sale'], 'goal-planner': ['currentCost', 'targetYears'],
-    'cc-interest': ['balance', 'rate', 'days'], 'two-wheeler-loan': ['exShowroom', 'rate', 'tenureMonths'], 'simple-interest': ['principal'],
+    'cc-interest': ['balance', 'rate', 'days'], 'two-wheeler-loan': ['exShowroom', 'rate'],   // tenure is a row of buttons there, not a field 'simple-interest': ['principal'],
     mortgage: ['loanAmount', 'propertyValue'], property: ['landArea', 'landPrice', 'builtUp', 'ppsf', 'groundFloor', 'firstFloor'],
     // Modes with their own fields: only the fields of the stored mode are on the screen.
     stp: (iv) => (iv.stpType === 'capital' ? ['initialAmount'] : ['initialAmount', 'transferAmount']),
     'gold-loan': (iv) => (iv.mode === 'byAmount' ? ['loanAmountNeeded', 'interestRate'] : ['goldWeight', 'interestRate']),
+};
+// Build-24 entries that did not store every input (owner, 30 Nov 2026: reopen with what was stored and say so,
+// never guess): the two-wheeler state subsidy (EV) and History's down payment, Income Tax and Form 16 without
+// salary, CC payoff / compare without the cards, EPF without the VPF, an SSY Monthly save (it stored the yearly field).
+const OLD_INCOMPLETE = {
+    'two-wheeler-loan': (iv) => iv.vehicleType === 'electric' || iv.downPayment === undefined,
+    'income-tax': () => true,
+    'form16-tax': () => true,
+    'cc-payoff': () => true,
+    'cc-compare': () => true,
+    epf: () => true,
+    ssy: (iv, rv) => typeof rv.invested === 'number' && typeof iv.annual === 'number' && Math.abs(rv.invested - iv.annual * 15) > 1,
 };
 // HRA stores monthly amounts and opens in the yearly view (as build 24 did): a field may show the amount × 12.
 const SCALE = { hra: [1, 12] };
@@ -132,6 +144,16 @@ function headlineMatches(text, want) {
     const f = parseFigure(t);
     if (!unitOk || !f || typeof want.value !== 'number') return false;
     return Math.abs(f.value - want.value) <= Math.max(0.51, f.step / 2 + 1e-6);
+}
+/** The figure written after a label on the screen (same line, else one of the next 3 lines), or null. */
+function figureAfter(lines, label) {
+    const i = lines.findIndex((l) => l.trim() === label || l.trim().startsWith(label));
+    if (i < 0) return null;
+    for (let k = 0; k <= 3 && i + k < lines.length; k++) {
+        const f = parseFigure(k === 0 ? lines[i].trim().slice(label.length) : lines[i + k]);
+        if (f) return f.value;
+    }
+    return null;
 }
 const fieldNumbers = (lines) => lines.filter((l) => l.startsWith('[field]')).map((l) => parseFigure(l.replace(/^\[field\][^=]*=\s*/, ''))).filter(Boolean).map((f) => f.value);
 const loc = (lang) => JSON.parse(fs.readFileSync(path.join(ROOT, 'src', 'locales', `${lang}.json`), 'utf8'));
@@ -237,8 +259,15 @@ async function runFixture(browser, server, file) {
         // Overdraft: build 24 kept one input under two names (Save vs History); either name being back is enough.
         const miss = missing.filter((k) => !pairs.some((p) => p.includes(k) && p.some((o) => o !== k && keys.includes(o) && !missing.includes(o))));
         const bad = lines.filter((l) => BAD_TEXT.test(l));
+        // An entry build 24 wrote without every input (worked out here from its shape) reopens with what was stored
+        // and shows the owner's line; every other entry reopens without it. Nothing missing is guessed.
+        const missingInputs = OLD_INCOMPLETE[r.id]?.(r.e.inputValues || {}, r.e.resultValues || {}) === true;
+        const noteText = await page.evaluate(() => document.querySelector('[data-old-entry-note]')?.innerText.trim() || '');
+        if (missingInputs !== !!noteText || (noteText && noteText !== tr(L, 'saved.olderVersionNote'))) {
+            check(`${r.where}: ${missingInputs ? 'says some inputs were not stored' : 'no "older version" line'}`, false, noteText ? `line: "${noteText}"` : 'no line');
+        } else if (missingInputs) check(`${r.where}: says "${noteText}"`, true);
         let loanOk = true;
-        if (r.id === 'two-wheeler-loan' && num(r.e.inputValues?.loanAmount) !== undefined) {
+        if (r.id === 'two-wheeler-loan' && !missingInputs && num(r.e.inputValues?.loanAmount) !== undefined) {
             // The loan the screen works out from the reopened price, subsidy and down payment is the stored one.
             const figs = lines.map((l) => parseFigure(l.replace(/^\[field\][^=]*=\s*/, ''))).filter(Boolean).map((f) => f.value);
             loanOk = figs.some((v) => Math.abs(v - r.e.inputValues.loanAmount) <= 1);
@@ -271,6 +300,8 @@ async function runFixture(browser, server, file) {
         const raw = lines.filter((l) => RAW_KEY.test(l));
         const extra = p.calculatorType === 'Insurance Compare' && lines.some((l) => /Premium \((min|max)\)/i.test(l)) ? 'shows an estimated premium' : '';
         check(`${lang} My Loans detail ${p.calculatorType} "${p.name}"`, bad.length === 0 && raw.length === 0 && !extra && lines.length > 5, [bad.slice(0, 2).join(' | '), raw.slice(0, 2).join(' | '), extra].filter(Boolean).join('; '));
+        // What the loan's own screen says is still owed (compared with the calculator's tracker card below).
+        const stillOwe = figureAfter(lines, tr(L, 'myLoans.stillOwe'));
         // A loan opened from My Loans on its calculator is the saved loan (same amount, recognised as saved).
         const route = p.profileData?.calcRoute;
         if (route && num(p.profileData?.loanAmount) !== undefined) {
@@ -282,6 +313,12 @@ async function runFixture(browser, server, file) {
             const openSaved = tr(L, 'tracker.openSaved');
             const recognised = l2.some((l) => l.includes(openSaved));
             check(`${lang} My Loans → ${route} "${p.name}": the same loan (₹${p.profileData.loanAmount}), recognised as saved`, sameLoan && recognised, `${sameLoan ? '' : 'loan amount not on screen'} ${recognised ? '' : `no "${openSaved}"`}`.trim());
+            // Owner: a saved loan keeps its saved EMI everywhere. The calculator's tracker card shows the same
+            // outstanding balance as the loan's own screen in My Loans (both with the stored EMI ₹emiAmount).
+            if (!p.profileData.isGoldLoan) {
+                const card = figureAfter(l2, tr(L, 'tracker.outstanding'));
+                check(`${lang} My Loans → ${route} "${p.name}": tracker card outstanding = My Loans' (stored EMI ₹${p.profileData.emiAmount})`, stillOwe !== null && card !== null && Math.abs(card - stillOwe) <= 1, `card ${card}, My Loans ${stillOwe}`);
+            }
         }
     }
     await prof.context.close();

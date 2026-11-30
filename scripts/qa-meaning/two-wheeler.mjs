@@ -306,5 +306,16 @@ export default [
             downPaymentPct: 10, rate: 13, tenureMonths: 12, processingFee: 0, yearlyKm: 8000, petrolPrice: 107, electricityRate: 8,
             servicePerYear: 3000, insurancePerYear: null }, resultValues: { primary: 1 }, timestamp: 1 }] },
         fields: { 'Ex-showroom Price': 70000, 'RTO / Registration': 5000, 'Interest Rate': 13, 'Service cost per year': 3000 },
+        notSee: ['Saved by an older version'],
+    },
+    {
+        // Owner, 30 Nov 2026: build 24's EV history kept only the price, rate, tenure and the resulting loan, never the
+        // state subsidy or the down payment. It reopens with what was stored and says so; nothing is guessed.
+        tool: TOOL, route: `${ROUTE}?saved=qa-tw-b24-ev`, mode: 'Electric (EV)', name: 'an old EV history entry (no subsidy stored) says some inputs were not stored',
+        seed: { history: [{ id: 'qa-tw-b24-ev', calculatorType: 'Two Wheeler Loan', inputValues: {
+            vehicleType: 'electric', exShowroom: 80000, rate: 11.5, tenureMonths: 36, loanAmount: 68850 },
+            resultValues: { emi: 2271, totalInterest: 12880, totalPayment: 81730 }, timestamp: 1 }] },
+        fields: { 'Ex-showroom Price': 80000, 'Interest Rate': 11.5, 'State subsidy you will get (if any)': 0 },
+        see: ['Saved by an older version. Some inputs were not stored, so check the figures.'],
     },
 ];

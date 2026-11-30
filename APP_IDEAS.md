@@ -221,3 +221,5 @@ What the task must deliver:
 - **Gold loan limits near ₹2.5 lakh and ₹5 lakh.** The cap now follows the loan's own size
   (`goldLoanMaxLoan`, `goldValueForLoan`, shared with the website): gold worth ₹3,05,000 gets
   ₹2,50,000 (was ₹2,44,000). Whole rupees are rounded down so a figure never exceeds the limit.
+- **Next build: SIP Step-Up and Goal trackers saved by build 24** stored the Basic tab's monthly amount and rate, so their My Loans figures are not the plan the user saw; they cannot be repaired (the real values were never stored): consider the "older version" line on their My Loans detail.
+- **Next build: overdraft type of build-24 saves** (business, personal, salary, FD) now shows as plain "Overdraft"; same figures, only the name is lost (stored as odType, still in the data).

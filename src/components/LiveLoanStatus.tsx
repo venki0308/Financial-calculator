@@ -8,7 +8,7 @@ import { useLocation } from 'react-router-dom';
 import { calculateLiveLoanStatus, positionAfterEmis, type LoanProfile } from '../utils/loanStatusEngine';
 import { useLiveStatusStore } from '../store/useLiveStatusStore';
 import { deleteLoan as deleteLoanFromStorage, type LoanType } from '../utils/loanStorage';
-import { findSavedLoanId, saveLoanTracker } from '../utils/trackerSave';
+import { savedLoanProfile, saveLoanTracker } from '../utils/trackerSave';
 import { parseLocalDate } from '../utils/dateUtils';
 import { formatDateUI } from '../utils/uiLocale';
 
@@ -43,7 +43,7 @@ interface Props {
     calcInputs?: Record<string, unknown>;
 }
 
-export default function LiveLoanStatus({ profile, loanCategory = 'home_loan', trackerLabel, calcInputs }: Props) {
+export default function LiveLoanStatus({ profile: typedProfile, loanCategory = 'home_loan', trackerLabel, calcInputs }: Props) {
     const { t } = useTranslation();
     const location = useLocation();
     const c = useAppColors();
@@ -57,10 +57,11 @@ export default function LiveLoanStatus({ profile, loanCategory = 'home_loan', tr
 
     const { removeProfile, savedProfiles } = useLiveStatusStore();
 
+    // Already saved (in either store)? Then it keeps its saved EMI (owner), so every figure below equals My Loans'.
+    const saved = useMemo(() => savedLoanProfile(typedProfile, savedProfiles), [savedProfiles, typedProfile]);
+    const existingId = saved.id;
+    const profile = saved.profile;
     const status = useMemo(() => calculateLiveLoanStatus(profile), [profile]);
-
-    // Already saved (in either store)?
-    const existingId = useMemo(() => findSavedLoanId(profile, savedProfiles), [savedProfiles, profile]);
 
     const isAlreadySaved = profileSaved || !!existingId;
     const currentSavedId = savedProfileId || existingId || null;

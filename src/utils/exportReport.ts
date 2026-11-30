@@ -245,12 +245,11 @@ function addFooters(doc: any, _title: string) {
         doc.setDrawColor(210, 210, 210);
         doc.line(14, ph - 19, pw - 14, ph - 19);
         doc.setFontSize(8);
-        doc.setTextColor(100);
+        // One dark grey for the whole footer (7:1 on white paper; the small print must still be readable at 7 pt).
+        doc.setTextColor(85);
         doc.text('FinCalix — Your Financial Companion', 14, ph - 13);
         doc.text(`Page ${i} of ${total}`, pw - 14, ph - 13, { align: 'right' });
-        // Small print must still be readable: 7 pt, dark grey (7:1 on white paper).
         doc.setFontSize(7);
-        doc.setTextColor(85);
         const lines = doc.splitTextToSize(disc, pw - 28);
         doc.text(lines, 14, ph - 8);
     }
@@ -436,7 +435,7 @@ export async function exportToPDF(config: ExportConfig): Promise<void> {
                 if (ny > doc.internal.pageSize.getHeight() - 20) { doc.addPage(); ny = 20; }
                 doc.setFont('helvetica', 'normal');
                 doc.setFontSize(7.5);
-                doc.setTextColor(51, 65, 85);
+                doc.setTextColor(85); // the same dark grey as the footer note (7.5:1 on white)
                 doc.text(doc.splitTextToSize(String(san(config.scheduleNote)), 182), 14, ny);
             }
         }

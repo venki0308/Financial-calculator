@@ -24,7 +24,7 @@ const LANGS = ['en', 'hi', 'te', 'ta', 'kn', 'ml'];
 
 // The migration module with its imports, run in node.
 const out = buildSync({
-    stdin: { contents: "export * from './src/utils/savedCalcMigration.ts'; export { allCalcs, appTools } from './src/data/calculatorList.ts'; export { useCalculatorStore } from './src/store/useCalculatorStore.ts'; export { useLiveStatusStore } from './src/store/useLiveStatusStore.ts'; export { markReopened } from './src/utils/reopenQuiet.ts';", resolveDir: process.cwd(), sourcefile: 'entry.ts', loader: 'ts' },
+    stdin: { contents: "export * from './src/utils/savedCalcMigration.ts'; export { allCalcs, appTools } from './src/data/calculatorList.ts'; export { useCalculatorStore } from './src/store/useCalculatorStore.ts'; export { useLiveStatusStore } from './src/store/useLiveStatusStore.ts'; export { markReopened } from './src/utils/reopenQuiet.ts'; export { oldEntryMissesInputs } from './src/utils/oldEntryInputs.ts'; export { savedLoanProfile } from './src/utils/trackerSave.ts';", resolveDir: process.cwd(), sourcefile: 'entry.ts', loader: 'ts' },
     bundle: true, format: 'esm', platform: 'node', write: false, logLevel: 'error', packages: 'external',
     loader: { '.svg': 'empty', '.png': 'empty', '.css': 'empty' },
     define: { 'import.meta.env': JSON.stringify({ DEV: false, PROD: true, MODE: 'production' }) },
@@ -189,6 +189,45 @@ console.log('\n2b. Entries and My Loans profiles written by build 24 get the sha
     check('a profile written by this build is left alone, and a second run changes nothing', up[3] === profs[3] && M.upgradeOldProfiles(up) === up);
     const rec = M.upgradeRecentlyUsed(['/insurance-compare', '/calculator/sip', '/health-cover-check']);
     check('recently used: build 24\'s /insurance-compare becomes /health-cover-check (tile kept, no double)', JSON.stringify(rec) === JSON.stringify(['/health-cover-check', '/calculator/sip']) && M.upgradeRecentlyUsed(rec) === null, JSON.stringify(rec));
+}
+
+console.log('\n2c. Old entries without every input; saved loans keep their EMI (owner, 30 Nov 2026)');
+{
+    // Owner: reopen with what was stored and say "Saved by an older version. Some inputs were not stored, so check the figures."
+    const E = (calculatorId, inputValues, resultValues = { primary: 1 }) => ({ id: 'x', calculatorId, calculatorType: 'x', inputValues, resultValues, timestamp: 1 });
+    const flagged = [
+        ['an EV two-wheeler history entry (no state subsidy, no down payment)', E('two-wheeler-loan', { vehicleType: 'electric', exShowroom: 80000, rate: 11.5, tenureMonths: 36, loanAmount: 68850 }, { emi: 2271 })],
+        ['Income Tax (no salary)', E('income-tax', { regime: 'new', fy: '2026-27' })],
+        ['Form 16 (number of employers only)', E('form16-tax', { regime: 'new', fy: '2026-27', employers: 2 })],
+        ['CC payoff (number of cards only)', E('cc-payoff', { cards: 2, budget: 15000, strategy: 'avalanche' })],
+        ['CC compare (card types)', E('cc-compare', { monthlyIncome: 80000, totalMonthly: 40000, domesticFlights: 2 })],
+        ['EPF (no VPF)', E('epf', { basic: 30000, age: 28, retireAge: 58, rate: 8.25 })],
+        ['SSY Monthly save (stored the yearly field)', E('ssy', { annual: 50000, rate: 8.2, childAge: 1 }, { primary: 3050365, invested: 990000 })],
+    ];
+    const clean = [
+        ['a petrol two-wheeler save with its down payment', E('two-wheeler-loan', { vehicleType: 'petrol', mode: 'petrol', exShowroom: 100000, loanAmount: 99000, downPayment: 11000, downPaymentPct: 10 })],
+        ['a two-wheeler entry written by this build', E('two-wheeler-loan', { mode: 'electric', subsidyInPrice: true, stateSubsidy: 0, downPaymentPct: 10 })],
+        ['Income Tax written by this build', E('income-tax', { mode: 'monthly', regime: 'new', fy: '2026-27' })],
+        ['SSY Yearly save', E('ssy', { annual: 55000, rate: 8.2, childAge: 1 }, { primary: 2633444, invested: 825000 })],
+        ['EPF written by this build', E('epf', { basic: 30000, vpfPct: 0 })],
+        ['a SIP entry', E('sip', { monthly: 5000, rate: 12, years: 10 })],
+    ];
+    const wrongOn = flagged.filter(([, e]) => !M.oldEntryMissesInputs(e)).map(([l]) => l);
+    const wrongOff = clean.filter(([, e]) => M.oldEntryMissesInputs(e)).map(([l]) => l);
+    check(`the "older version" line shows for the ${flagged.length} old shapes that did not store every input`, wrongOn.length === 0, wrongOn.join(' | '));
+    check(`and not for complete entries (${clean.length})`, wrongOff.length === 0, wrongOff.join(' | '));
+    const layout = fs.readFileSync('src/components/Layout.tsx', 'utf8');
+    check('the line is on every reopened calculator screen (Layout renders OldEntryNote)', /<OldEntryNote \/>/.test(layout));
+
+    // Owner: "a loan saved with its own EMI keeps that EMI everywhere" (build 24 rounded it up: ₹11,123).
+    const typed = { loanAmount: 500000, annualRate: 12, tenureMonths: 60, emiAmount: 11122, disbursementDate: '2025-06-10', emiDueDay: 10, loanType: 'floating' };
+    const saved = [{ id: 'loan-b24', name: 'x', calculatorType: 'Home Loan', profileData: { ...typed, emiAmount: 11123 }, createdAt: 1, updatedAt: 1 }];
+    const r = M.savedLoanProfile(typed, saved);
+    check('a loan in My Loans opened on its calculator uses its saved EMI (₹11,123), not the nearest-rupee ₹11,122', r.id === 'loan-b24' && r.profile.emiAmount === 11123, JSON.stringify(r));
+    const n = M.savedLoanProfile({ ...typed, loanAmount: 600000 }, saved);
+    check('a new loan keeps the EMI of its inputs', n.id === null && n.profile.emiAmount === 11122);
+    const lt = fs.readFileSync('src/components/LoanTrackerCard.tsx', 'utf8'), ll = fs.readFileSync('src/components/LiveLoanStatus.tsx', 'utf8');
+    check('the tracker card and the full tracker work out a saved loan with its saved EMI (savedLoanProfile)', /calculateLiveLoanStatus\(saved\.profile\)/.test(lt) && /savedLoanProfile\(typedProfile/.test(ll));
 }
 
 console.log('\n3. Screens store a fixed id, never a translated name');

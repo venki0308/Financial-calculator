@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next';
 
 import { Capacitor } from '@capacitor/core';
 import { Download } from 'lucide-react';
+import OldEntryNote from './OldEntryNote';
 
 export default function Layout() {
     const location = useLocation();
@@ -57,6 +58,8 @@ export default function Layout() {
             {/* The page scrolls, not <main>: an overflow box here would stop every screen's sticky header. */}
             <main className="flex-1 pb-safe-nav">
                 <Outlet />
+                {/* A calculator reopened from an older build's entry that did not store every input says so. */}
+                <OldEntryNote />
             </main>
 
             <nav data-bottom-nav className="fixed bottom-0 left-0 right-0 mx-auto w-full max-w-[428px] bg-white dark:bg-[#0F172A] border-t border-slate-200 dark:border-[#1E293B] z-[9999] safe-area-bottom">

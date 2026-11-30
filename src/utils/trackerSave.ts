@@ -66,6 +66,20 @@ export function findSavedLoanId(profile: Pick<LoanProfile, 'disbursementDate' | 
     return stored ? stored.id : null;
 }
 
+/**
+ * The loan the tracker figures are worked out for: when these inputs are a loan already in My Loans, that
+ * loan with ITS saved EMI (owner: "Loans saved earlier keep their saved EMI"; build 24 saved the EMI rounded
+ * up, this build rounds to the nearest rupee), so the calculator's tracker card and full tracker show the
+ * same outstanding balance as My Loans, Loan Detail and the reminders. Otherwise the profile as it is.
+ */
+export function savedLoanProfile(profile: LoanProfile, savedProfiles: SavedLiveProfile[] = useLiveStatusStore.getState().savedProfiles): { id: string | null; profile: LoanProfile } {
+    const id = findSavedLoanId(profile, savedProfiles);
+    if (!id) return { id: null, profile };
+    const live = savedProfiles.find((p) => p.id === id)?.profileData?.emiAmount;
+    const emi = typeof live === 'number' && live > 0 ? live : getAllLoans().find((l) => l.id === id)?.emiAmount;
+    return { id, profile: typeof emi === 'number' && emi > 0 && emi !== profile.emiAmount ? { ...profile, emiAmount: emi } : profile };
+}
+
 export interface SaveLoanInput {
     profile: LoanProfile;
     loanCategory: LoanType;
