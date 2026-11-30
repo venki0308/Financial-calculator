@@ -14,6 +14,23 @@
             "screen": "*",
             "classes": "text-3xl font-black leading-none text-red-500",
             "reason": "Timing, not colour: the Financial Health score fades in (the element still carries opacity 0 when it is read), so it is sometimes measured half-faded. Fully shown it is the red text token on white, which passes. Lead, 28 Nov 2026."
+        },
+        {
+            "kind": "contrast",
+            "screen": "*",
+            "classes": "bg-white text-emerald-800 px-3 py-1.5 rounded-full",
+            "fg": "#10b981",
+            "bg": "#ffffff",
+            "reason": "The browser-only install banner's \"Get App\" button (Layout.tsx, shown only when !Capacitor.isNativePlatform(): the owner's ?dev=true testing view, never in the Android app and never on the public website). In dark theme the remapped text is emerald-500 on white (2.5:1). Real, but 1.3.3 is frozen (owner, 30 Nov 2026: only wrong numbers, lost data or crashes); fix logged in APP_IDEAS.md for the next build. It surfaced because the banner stopped being sticky in this release."
+        },
+        {
+            "kind": "icon",
+            "screen": "*",
+            "classes": "lucide lucide-download",
+            "fg": "#10b981",
+            "bg": "#ffffff",
+            "reason": "The download icon in the same browser-only \"Get App\" button (see the contrast entry above); fix logged in APP_IDEAS.md for the next build.",
+            "text": "Get App"
         }
     ]
 }

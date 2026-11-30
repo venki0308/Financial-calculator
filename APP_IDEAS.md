@@ -86,6 +86,11 @@ What the task must deliver:
 
 ## Ideas
 
+- **Next build (found after the 1.3.3 freeze, 30 Nov 2026): the browser-only install banner's "Get App"
+  button** (src/components/Layout.tsx, `bg-white text-emerald-800`) reads 2.5:1 in dark theme because the
+  generated readable sheet remaps its text to emerald-500 on the white button. Only in the owner's ?dev=true
+  browser view, never in the Android app or on the website. Fix: give the button a fixed dark text colour
+  that the remap leaves alone, then remove its two entries from scripts/ui-audit/allow.json.
 - **Scheme "How to apply" steps name portals that did not answer on 18 Nov 2026** (plain text,
   not links; the link fields were replaced): PM-JAY "Check eligibility at pmjay.gov.in" (timed out;
   link now nha.gov.in/PM-JAY), PM-DAKSH "Register at pmdaksh.dosje.gov.in" (timed out), NAPS
