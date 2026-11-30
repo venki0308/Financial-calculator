@@ -6,7 +6,7 @@
 //     title, body = the quote and, on his days, his name on a second line, largeBody the same, each for its own
 //     IST date (the same text as the card shows on that date).
 //  C. A Vivekananda notification shown in the notification shade, in every language, system dark and light.
-// usage: EMU_OUT=<dir> node scripts/emulator/emu-quotes.mjs   (needs adb, a running emulator, the debug APK)
+// usage: EMU_OUT=<dir> node scripts/emulator/emu-quotes.mjs [--notifications-only]   (needs adb, a running emulator, the debug APK)
 import fs from 'node:fs';
 import { adb, connect, go, shot, sleep, check, summary, launch, stop, acceptDisclaimer, OUT } from './emu-lib.mjs';
 import { formatQuote, quoteDay } from '../../src/data/quotes.ts';
@@ -32,10 +32,10 @@ adb('shell', 'wm', 'density', String(Math.round((physical[0] / 360) * 160)));
 const A_DAYS = catalog.filter((q) => q.kind === 'A').map((q) => q.day);
 // 6 Dec (day 341) is a Vivekananda day; the date is set to 09:00 local time.
 let dateSet = false;
+// `cmd alarm set-time` works on a production (non-root) emulator image; `date` needs adb root.
 try {
-    adb('root'); await sleep(3000);
     adb('shell', 'settings', 'put', 'global', 'auto_time', '0');
-    adb('shell', 'date', '120609002026.00');
+    adb('shell', 'cmd', 'alarm', 'set-time', String(Date.parse('2026-12-06T09:00:00+05:30')));
     dateSet = true;
 } catch (e) { console.log(`  (could not set the device date: ${String(e.message).split('\n')[0]})`); }
 try { adb('shell', 'pm', 'grant', 'com.fincalix.app', 'android.permission.POST_NOTIFICATIONS'); } catch { /* older Android */ }
@@ -43,6 +43,8 @@ try { adb('shell', 'pm', 'grant', 'com.fincalix.app', 'android.permission.POST_N
 stop(); launch(); await sleep(9000);
 let s = await connect();
 await acceptDisclaimer(s);
+// The app's own theme and language before this run, put back at the end (other emulator checks start from them).
+const before = JSON.parse(await s.evaluate(`JSON.stringify({ st: JSON.parse(localStorage.getItem('settings-storage') || '{}').state || {}, lang: localStorage.getItem('language') })`));
 const deviceDay = await s.evaluate(`(() => { const d = new Date(); const off = [0,31,60,91,121,152,182,213,244,274,305,335]; return off[d.getMonth()] + d.getDate(); })()`);
 const cardKind = catalog[deviceDay - 1].kind;
 check(`device date is a Swami Vivekananda day (day ${deviceDay}, kind ${cardKind})`, dateSet && cardKind === 'A', `date set: ${dateSet}`);
@@ -61,9 +63,10 @@ const CARD = `(() => {
         byTop: by ? by.getBoundingClientRect().top : null, lineBottom: ps[0] ? ps[0].getBoundingClientRect().bottom : null,
         sideways: document.documentElement.scrollWidth > innerWidth + 1, over, width: innerWidth });
 })()`;
-for (const font of ['1.0', '1.3']) {
+for (const font of process.argv.includes('--notifications-only') ? [] : ['1.0', '1.3']) {
     adb('shell', 'settings', 'put', 'system', 'font_scale', font);
-    await sleep(1500);
+    // A font change recreates the activity (and its WebView): connect to the new page.
+    s.close(); await sleep(6000); s = await connect();
     for (const dark of [true, false]) {
         s = await setDark(s, dark);
         for (const l of LANGS) {
@@ -82,13 +85,31 @@ for (const font of ['1.0', '1.3']) {
 }
 adb('shell', 'settings', 'put', 'system', 'font_scale', '1.0');
 
+// The language as a user changes it: Settings, the language row, the language's own name in the picker. That runs the
+// app's changeLanguage(), which reschedules the batch (a reload alone does not: the start-up run is once a day).
+const NATIVE = { en: 'English', hi: 'हिंदी', te: 'తెలుగు', ta: 'தமிழ்', kn: 'ಕನ್ನಡ', ml: 'മലയാളം' };
+const pickLanguage = async (s, l) => {
+    await go(s, '/settings'); await sleep(1500);
+    return s.evaluate(`(async () => {
+        const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+        const row = [...document.querySelectorAll('button')].find((b) => b.querySelector('svg.lucide-globe') || /${loc.en.settings.language}/.test(b.textContent));
+        if (!row) return 'no language row';
+        row.click(); await wait(800);
+        const pick = [...document.querySelectorAll('button')].filter((b) => b !== row && b.textContent.includes(${JSON.stringify(NATIVE[l])})).pop();
+        if (!pick) return 'no ${l} in the picker';
+        pick.click(); await wait(4000);
+        return 'ok';
+    })()`);
+};
+
 // ── B. The scheduled 14-day batch, and C. the shade ──
 const PENDING = `(async () => { const LN = window.Capacitor.Plugins.LocalNotifications; const p = await LN.getPending(); return JSON.stringify(p.notifications.filter((n) => n.id >= 1000 && n.id < 1100)); })()`;
 const istDay = (at) => { const d = new Date(new Date(at).getTime() + 5.5 * 3600e3); return quoteDay(new Date(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate())); };
 s = await setDark(s, false);
 for (const [i, l] of LANGS.entries()) {
-    s = await setLang(s, l);
-    await sleep(6000); // the scheduler runs at start-up and after a language change
+    const picked = await pickLanguage(s, l);
+    check(`${l}: chosen in Settings (${NATIVE[l]})`, picked === 'ok', picked);
+    await sleep(3000); // the reschedule after a language change
     let list = [];
     try { list = JSON.parse(await s.evaluate(PENDING)); } catch { /* none */ }
     const bad = [];
@@ -120,10 +141,11 @@ for (const [i, l] of LANGS.entries()) {
     }
 }
 
-// ── restore the device ──
+// ── restore the app and the device ──
+s = await reloadWith(s, `const st = JSON.parse(localStorage.getItem('settings-storage') || '{}'); st.state = { ...(st.state || {}), darkMode: ${before.st.darkMode !== false}, language: ${JSON.stringify(before.st.language || before.lang || 'en')} }; localStorage.setItem('settings-storage', JSON.stringify(st)); localStorage.setItem('language', ${JSON.stringify(before.lang || before.st.language || 'en')})`);
 adb('shell', 'cmd', 'uimode', 'night', 'no');
 adb('shell', 'wm', 'density', oldDensity || 'reset');
-if (dateSet) adb('shell', 'settings', 'put', 'global', 'auto_time', '1');
+if (dateSet) { adb('shell', 'cmd', 'alarm', 'set-time', String(Date.now())); adb('shell', 'settings', 'put', 'global', 'auto_time', '1'); }
 s.close();
 console.log(`screenshots: ${OUT}`);
 process.exit(summary() ? 1 : 0);

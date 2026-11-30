@@ -65,6 +65,7 @@ async function start(lang, wipe) {
     let s = await connect();
     await acceptDisclaimer(s);
     if (wipe) await s.evaluate(`(() => { localStorage.removeItem('live-status-storage'); localStorage.removeItem('fincalix_my_loans'); return true; })()`);
+    s = await setDark(s, true); // the checks before "Light theme" are dark; do not rely on what an earlier run left
     s = await setLang(s, lang);
     await sleep(2500);
     return s;

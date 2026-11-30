@@ -191,6 +191,7 @@ check('Back with the language sheet open closes the sheet and stays on Settings'
 const SCREENS = ['/', '/calculators', '/calculator/home-loan', '/calculator/sip', '/calculator/fixed-deposit', '/gold-loan', '/two-wheeler-loan', '/my-loans', '/expenses', '/schemes', '/cibil-score', '/settings', '/profile', '/calculator/income-tax', '/calculator/ppf', '/notifications'];
 const base = await s.evaluate(`parseFloat(getComputedStyle(document.querySelector('h1,h2,h3,p')).fontSize)`);
 adb('shell', 'settings', 'put', 'system', 'font_scale', '1.3');
+let clockMoved = false;
 try {
     for (const lang of ['en', 'te']) {
         s.close(); s = await boot(lang, true);
@@ -235,7 +236,12 @@ try {
             else if (r.right > innerWidth + 1 && r.left < innerWidth) out.clipped.push('off-screen: ' + e.textContent.trim().slice(0, 40));
         }
         out.clipped = [...new Set(out.clipped)].slice(0, 6); return out; })()`;
-    const { EXPENSES } = await import('../../tools/marketing/demo-data.mjs');
+    const { EXPENSES, DEMO_NOW } = await import('../../tools/marketing/demo-data.mjs');
+    // The seeded entries are Aug to Nov 2026: the device clock is set to DEMO_NOW (16 Nov 2026), as in the browser
+    // audits, so "this month" has entries whatever today's date is (restored in the finally block below).
+    adb('shell', 'settings', 'put', 'global', 'auto_time', '0');
+    adb('shell', 'cmd', 'alarm', 'set-time', String(Date.parse(DEMO_NOW)));
+    clockMoved = true;
     for (const lang of ['en', 'te']) for (const dark of [true, false]) {
         const theme = dark ? 'dark' : 'light';
         s.close(); s = await boot(lang, dark);
@@ -255,6 +261,7 @@ try {
     }
 } finally {
     adb('shell', 'settings', 'put', 'system', 'font_scale', '1.0');
+    if (clockMoved) { adb('shell', 'cmd', 'alarm', 'set-time', String(Date.now())); adb('shell', 'settings', 'put', 'global', 'auto_time', '1'); }
 }
 s.close(); s = await boot('en', true);
 s.close();
