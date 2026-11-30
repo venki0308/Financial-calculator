@@ -29,7 +29,7 @@ import sharp from 'sharp';
 import { serveDist } from './landing/serve-dist.mjs';
 import { withBrowserLock } from './ui-audit/lock.mjs';
 import * as lib from './ui-audit/routes-lib.mjs';
-import { EXPENSES } from '../tools/marketing/demo-data.mjs';
+import { EXPENSES, DEMO_NOW } from '../tools/marketing/demo-data.mjs';
 
 const XLSX = createRequire(import.meta.url)('xlsx');
 const argv = process.argv.slice(2);
@@ -275,6 +275,14 @@ async function capture(browser, base) {
     const storage = lib.buildStorage({ seeded: true, dark: false, expenses: EXPENSES });
     const context = await browser.newContext({ viewport: { width: 360, height: 800 }, serviceWorkers: 'block', acceptDownloads: true });
     await context.route((u) => !u.href.startsWith(base), (route) => route.abort().catch(() => {}));
+    // The app's clock is fixed at DEMO_NOW (16 Nov 2026), the month of the seeded expense entries, as in every other
+    // browser audit (scripts/ui-audit/browser.mjs); otherwise the monthly report is empty from the first of the next month.
+    await context.addInitScript((nowIso) => {
+        const Real = Date;
+        const offset = new Real(nowIso).getTime() - Real.now();
+        const now = () => Real.now() + offset;
+        window.Date = new Proxy(Real, { construct: (t, a) => (a.length ? new t(...a) : new t(now())), apply: (t) => new t(now()).toString(), get: (t, p) => (p === 'now' ? now : Reflect.get(t, p)) });
+    }, DEMO_NOW);
     await context.addInitScript((seed) => { try { if (!localStorage.getItem('__qa_seeded')) { for (const k of Object.keys(seed)) localStorage.setItem(k, seed[k]); localStorage.setItem('__qa_seeded', '1'); } } catch (e) { /* no storage */ } }, storage);
     const page = await context.newPage();
     const errors = [];
@@ -351,7 +359,7 @@ async function emiPair(cap) {
     const sched = rows.flatMap((pg) => pg.rows).filter((x) => x.length === 5 && /^\d+ - [A-Z][a-z]{2} \d{4}$/.test(x[0]));
     check(`EMI PDF: the schedule has one row per month (${n})`, sched.length === n, `${sched.length} rows`);
     let worst = 0, sumInt = 0, sumPri = 0, labelsOk = true;
-    const start = new Date();
+    const start = new Date(DEMO_NOW); // the app's clock in the capture
     const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
     sched.forEach((row, i) => {
         const m = plan[i] || { pay: 0, principal: 0, interest: 0, left: 0 };
