@@ -1135,7 +1135,7 @@
     "clearDataCancel": "रद्द करें",
     "clearDataConfirm": "मिटाएं",
     "localDataNote": "आपका सारा डेटा इस डिवाइस पर स्थानीय रूप से संग्रहीत है",
-    "dailyQuotes": "दैनिक वित्तीय उद्धरण",
+    "dailyQuotes": "रोज़ की प्रेरणा",
     "shareMessage": "भारत का #1 वित्तीय योजना ऐप! FD, SIP, EMI, GST, कर और अधिक की गणना करें।",
     "backupSavedNative": "बैकअप सेव हुआ: {{file}}",
     "backupSavedCache": "स्टोरेज उपलब्ध नहीं — {{file}} सेव करने के लिए शेयर शीट का उपयोग करें",
@@ -7698,7 +7698,7 @@
     "scssHighRate": "SCSS दर {{rate}}% सरकार-समर्थित साधनों में सबसे अधिक में से एक है — सेवानिवृत्त लोगों के लिए उत्कृष्ट।"
   },
   "quote": {
-    "dailyTitle": "आज का वित्तीय विचार"
+    "dailyTitle": "आज की प्रेरणा"
   },
   "storage": {
     "fullTitle": "स्टोरेज भर गया है",
@@ -9542,7 +9542,7 @@
       "tipHomeLoanTitle": "होम लोन टिप",
       "tipHomeLoanBody": "हर साल एक अतिरिक्त EMI भरने से लंबा होम लोन कुछ साल पहले खत्म हो सकता है। EMI कैलकुलेटर में आज़माकर देखें।",
       "newSchemeTitle": "नई योजना जोड़ी गई: {{name}}",
-      "dailyQuoteTitle": "आज का वित्तीय विचार",
+      "dailyQuoteTitle": "आज की प्रेरणा",
       "ccDueTodayTitle": "{{name}}: भुगतान आज ही करें",
       "ccDueTodayBody": "बकाया: {{amount}}। लेट फीस, ब्याज और CIBIL पर असर से बचने के लिए आज ही भुगतान करें।",
       "ccDueTomorrowTitle": "{{name}}: कल देय",

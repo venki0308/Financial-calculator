@@ -128,7 +128,7 @@ function NotifCard({ n, onRead, onDismiss, onClick, t }: NotifCardProps) {
                         <h4 className={`text-sm font-semibold break-words ${isUnread ? 'text-foreground' : 'text-muted-foreground'}`}>
                             {shown.title}
                         </h4>
-                        <p className="text-muted-foreground text-xs mt-0.5 leading-relaxed break-words">{quoteBody ?? (n.type === 'quote_insight' ? stripAttribution(shown.body) : shown.body)}</p>
+                        <p className="text-muted-foreground text-xs mt-0.5 leading-relaxed break-words whitespace-pre-line">{quoteBody ?? (n.type === 'quote_insight' ? stripAttribution(shown.body) : shown.body)}</p>
                         <p className="text-[10px] text-muted-foreground mt-1.5">{timeAgo(new Date(n.createdAt).toISOString(), t)}</p>
                     </div>
                 </div>

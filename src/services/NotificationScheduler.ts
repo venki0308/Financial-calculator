@@ -410,6 +410,9 @@ async function checkDailyQuote() {
                     const { day, at } = istSlot(i, QUOTE_HOUR_IST);
                     if (at.getTime() <= now.getTime()) continue; // today's 07:00 IST already passed
 
+                    // A Vivekananda line carries his name on a second line; largeBody (Android's
+                    // big-text style) shows both lines when the notification is expanded.
+                    const body = await quoteTextFor(langKey, day);
                     notifications.push({
                         // id by batch offset (1000..1013), NOT quote index —
                         // dayOfYear % 60 restarts at the year boundary, so a
@@ -417,7 +420,8 @@ async function checkDailyQuote() {
                         // silently overwrote some days' quotes.
                         id: 1000 + i,
                         title,
-                        body: await quoteTextFor(langKey, day),
+                        body,
+                        largeBody: body,
                         schedule: { at }
                     });
                 }

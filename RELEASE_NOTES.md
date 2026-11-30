@@ -5,6 +5,16 @@
 - fincalix.com becomes a marketing site whose only call to action is the Google Play badge. The web app is no longer public: app routes 308 to their static page or to "/". The owner opens it with `?dev=true` (cookie `fincalix_dev`; `?dev=false` clears it).
 - **To revisit: middleware runtime.** `middleware.ts` runs on Vercel's edge runtime. Vercel's build log calls edge "deprecated"; the Node.js runtime was tried on 17 Nov 2026 and returned HTTP 500 on every route (module load error), so edge stays. If Vercel announces removal of the edge runtime, move the gate to the Node.js runtime and re-run `node scripts/qa-landing.mjs` and `node scripts/landing/dev-mode-proof.mjs <preview URL>` before deploying.
 
+## 1.3.3 (build 25), rebuilt with the new daily quotes
+
+Play still showed 1.3.2 (24), so the owner chose (30 Nov 2026) to fold the new daily quotes into 1.3.3 (25) rather than number them 1.3.4 (26). The first 1.3.3 (25) files (app code aa23ba4) are marked -superseded in `builds/`. Everything listed under 1.3.3 below is included. `latestVersion` stays 1.2.9. Not uploaded to Play.
+
+- **New daily quotes (owner's brief and style decisions, 30 Nov 2026).** All 366 lines rewritten in all six languages, each written natively by a writer working only in that language and checked by a separate native reviewer:
+  - **Swami Vivekananda once a week** (52 days, including 12 January, his birthday and National Youth Day): his own English lectures and writings, first published between 1896 and 1919, translated freshly into each language. His name is shown on its own line under the quote, on the Home card and in the notification. Work, piece, source link and first publication year for each are in `COPYRIGHT_NOTES.md`, for legal review.
+  - **Motivation lines** (about 60% of the other days), built on each language's own images and sayings, and **money wisdom** (about 40%), in the style of the approved samples.
+  - Card and notification title: "Thought for the day" / నేటి స్ఫూర్తి / आज की प्रेरणा / இன்றைய ஊக்கம் / ಇಂದಿನ ಸ್ಫೂರ್ತಿ / ഇന്നത്തെ ചിന്ത.
+- **Checks.** `scripts/qa-quotes.mjs` rewritten for the new rules (kinds, lengths, his own words traced to the source text, first publication by 1955, the name only on his lines, ideas spaced, calendar days, card = notification = bell). `scripts/quotes-review.mjs` writes the owner's sheet with a plain-English meaning beside every line.
+
 ## 1.3.3 (build 25), prepared 30 Nov 2026
 
 1.3.2 (24) is in Play Console, so this is 1.3.3 (25). `latestVersion` in `public/config.json` stays 1.2.9. Full detail: `MEANING_AUDIT_REPORT.md`.

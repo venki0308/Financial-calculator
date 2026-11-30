@@ -1135,7 +1135,7 @@
     "clearDataCancel": "Cancel",
     "clearDataConfirm": "Clear",
     "localDataNote": "All your data is stored locally on this device",
-    "dailyQuotes": "Daily Financial Quotes",
+    "dailyQuotes": "Morning thought",
     "shareMessage": "India's #1 Financial Planning App! Calculate FD, SIP, EMI, GST, Taxes & more.",
     "backupRestore": "Backup & Restore",
     "exportAppData": "Export App Data",
@@ -6679,7 +6679,7 @@
     "scssHighRate": "SCSS rate of {{rate}}% is one of the highest among government-backed instruments — excellent for retirees."
   },
   "quote": {
-    "dailyTitle": "Daily Financial Wisdom"
+    "dailyTitle": "Thought for the day"
   },
   "storage": {
     "fullTitle": "Storage full",
@@ -8187,7 +8187,7 @@
       "tipHomeLoanTitle": "Home Loan Tip",
       "tipHomeLoanBody": "Paying one extra EMI every year can close a long home loan a few years early. Try it in the EMI calculator.",
       "newSchemeTitle": "New scheme added: {{name}}",
-      "dailyQuoteTitle": "Daily Financial Quote",
+      "dailyQuoteTitle": "Thought for the day",
       "ccDueTodayTitle": "{{name}} — Payment Due TODAY",
       "ccDueTodayBody": "Outstanding: {{amount}}. Pay today to avoid late fees, interest and CIBIL impact.",
       "ccDueTomorrowTitle": "{{name}} — Due in 1 day",

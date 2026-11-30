@@ -1,13 +1,14 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Sparkles } from 'lucide-react';
-import { formatQuote, getDailyQuote, normalizeQuoteLang, peekDailyQuote, type ResolvedQuote } from '../data/quotes';
+import { getDailyQuote, normalizeQuoteLang, peekDailyQuote, quoteLine, type ResolvedQuote } from '../data/quotes';
 
 /**
  * FinancialQuote — today's quote in the user's language (English if that language's text is
  * unavailable). Same data and day rule as the morning notification (src/data/quotes.ts), so
  * both always show the same quote, and every user sees the same quote on the same date.
- * Only the quote is shown: no author, source or verse number (owner, 23 Nov 2026).
+ * A Swami Vivekananda quotation (kind A) shows his name on its own line under the quote; the
+ * other lines carry no name (owner, 30 Nov 2026).
  */
 export default function FinancialQuote({ className = 'mx-4 my-4' }: { className?: string }) {
     const { t, i18n } = useTranslation();
@@ -34,7 +35,10 @@ export default function FinancialQuote({ className = 'mx-4 my-4' }: { className?
                     <p className={`text-[10px] font-bold text-amber-800 dark:text-amber-400 mb-1 ${lang === 'en' ? 'uppercase tracking-wider' : 'text-[11px]'}`}>💡 {t('quote.dailyTitle')}</p>
                     {quote && (
                         <div lang={quote.lang} data-quote-id={quote.quote.id}>
-                            <p className={`text-foreground/80 dark:text-foreground/70 ${quote.lang === 'en' ? 'text-xs leading-relaxed italic' : 'text-[13px] leading-[1.75]'}`}>{formatQuote(quote.text)}</p>
+                            <p className={`text-foreground/80 dark:text-foreground/70 ${quote.lang === 'en' ? 'text-xs leading-relaxed italic' : 'text-[13px] leading-[1.75]'}`}>{quoteLine(quote.text)}</p>
+                            {quote.text.by && (
+                                <p data-quote-by className={`mt-1 font-semibold text-amber-800 dark:text-amber-400 ${quote.lang === 'en' ? 'text-xs' : 'text-[12px]'}`}>{quote.text.by}</p>
+                            )}
                         </div>
                     )}
                 </div>

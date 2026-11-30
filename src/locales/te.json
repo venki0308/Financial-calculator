@@ -1135,7 +1135,7 @@
     "clearDataCancel": "రద్దు",
     "clearDataConfirm": "క్లియర్ చేయి",
     "localDataNote": "మీ మొత్తం డేటా ఈ పరికరంలో స్థానికంగా నిల్వ చేయబడింది",
-    "dailyQuotes": "రోజువారీ ఆర్థిక కోట్‌లు",
+    "dailyQuotes": "రోజుకో స్ఫూర్తి మాట",
     "shareMessage": "భారతదేశం #1 ఆర్థిక ప్రణాళిక యాప్! FD, SIP, EMI, GST, పన్నులు & మరింత లెక్కించండి.",
     "backupSavedNative": "బ్యాకప్ సేవ్ అయింది: {{file}}",
     "backupSavedCache": "స్టోరేజ్ అందుబాటులో లేదు — {{file}} సేవ్ చేయడానికి షేర్ షీట్ ఉపయోగించండి",
@@ -7698,7 +7698,7 @@
     "scssHighRate": "SCSS రేటు {{rate}}% ప్రభుత్వ-మద్దతు సాధనాలలో అత్యధికంలో ఒకటి — రిటైరీలకు అద్భుతం."
   },
   "quote": {
-    "dailyTitle": "నేటి ఆర్థిక సూక్తి"
+    "dailyTitle": "నేటి స్ఫూర్తి"
   },
   "storage": {
     "fullTitle": "స్టోరేజ్ నిండిపోయింది",
@@ -9542,7 +9542,7 @@
       "tipHomeLoanTitle": "హోమ్ లోన్ చిట్కా",
       "tipHomeLoanBody": "ఏటా ఒక అదనపు EMI కడితే దీర్ఘకాల హోమ్ లోన్ కొన్నేళ్లు ముందే తీరిపోవచ్చు. EMI కాలిక్యులేటర్‌లో ఒకసారి లెక్కేసి చూడండి.",
       "newSchemeTitle": "కొత్త పథకం చేరింది: {{name}}",
-      "dailyQuoteTitle": "నేటి ఆర్థిక సూక్తి",
+      "dailyQuoteTitle": "నేటి స్ఫూర్తి",
       "ccDueTodayTitle": "{{name}}: ఈరోజే చెల్లించాలి",
       "ccDueTodayBody": "బకాయి: {{amount}}. ఆలస్య రుసుము, వడ్డీ, CIBIL పై ప్రభావం పడకుండా ఈరోజే చెల్లించండి.",
       "ccDueTomorrowTitle": "{{name}}: రేపు గడువు",

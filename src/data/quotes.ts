@@ -2,14 +2,17 @@
  * Daily quotes: one quote for every day of a leap year (366), in the app's six languages.
  *
  * Data (all loaded on demand, so none of it is in the start-up bundle):
- *   quotes/catalog.json  — the 366 entries: id, day, category and the English text, plus our
- *                          records (author, sourceRef, sourceUrl, attributionType, sourceText);
- *   quotes/<lang>.json   — hi, te, ta, kn, ml: { [id]: { text, by, verse? } } in that language.
- * Only `text` is ever shown (owner, 23 Nov 2026): no author, source or verse number, on the Home
- * card or in the notification. Every line is plain modern language; where it gives the meaning of
- * an Indian classic (a Kural, a doha, a Vemana line…), the original verse is kept in `verse` for
- * reference only. `by`, `author`, `sourceRef`, `sourceUrl` are records, never displayed.
- * A missing translation falls back to English.
+ *   quotes/catalog.json  — the 366 entries: id, day, kind, idea and the English text, plus, for
+ *                          kind A, the source record (author, sourceRef, sourceUrl, sourceText,
+ *                          firstPublished);
+ *   quotes/<lang>.json   — hi, te, ta, kn, ml: { [id]: { text, by } } in that language.
+ * Three kinds (owner, 30 Nov 2026), each written natively in every language:
+ *   A  Swami Vivekananda, once a week (days 5, 12 … 362; 12 Jan is his birthday): his own English
+ *      words, first published by 1955 (COPYRIGHT_NOTES.md), translated freshly into each language.
+ *      His name (`by`, in that language's script) is shown on its own line under the quote.
+ *   B  motivation, built on each language's own images and sayings;
+ *   C  money wisdom.
+ * B and C carry no name (`by` is null). A missing translation falls back to English.
  *
  * Selection: `quoteDay()` numbers the date on a LEAP-YEAR calendar (1 Jan = 1, 29 Feb = 60,
  * 1 Apr = 92, 31 Jul = 213, 31 Dec = 366), in local time. Every user therefore sees the same quote
@@ -19,31 +22,34 @@
  */
 export type QuoteLang = 'en' | 'hi' | 'te' | 'ta' | 'kn' | 'ml';
 export const QUOTE_LANGS: readonly QuoteLang[] = ['en', 'hi', 'te', 'ta', 'kn', 'ml'];
-export type QuoteCategory = 'money' | 'investing' | 'work' | 'inspiration';
-export type AttributionType = 'public-domain' | 'proverb' | 'original';
+/** A: Swami Vivekananda (named); B: motivation; C: money wisdom (owner, 30 Nov 2026). */
+export type QuoteKind = 'A' | 'B' | 'C';
 
 /**
- * The quote in one language. Only `text` is displayed. `by` (attribution, null for original
- * lines) and `verse` (the classical verse whose meaning `text` gives) are records only.
+ * The quote in one language. `text` is displayed in quotation marks; `by` (kind A only: the
+ * author's name in that language's script) is displayed on its own line under it.
  */
-export interface QuoteText { text: string; by: string | null; verse?: string }
+export interface QuoteText { text: string; by: string | null }
 
 export interface DailyQuote {
     id: string;
     /** 1–366 on a leap-year calendar (see quoteDay). */
     day: number;
-    category: QuoteCategory;
-    /** English name of the author; null for proverbs and original lines. */
+    kind: QuoteKind;
+    /** Short English tag of the line's idea (the same idea never twice in a month). */
+    idea: string;
+    /** jan1, vivekananda-birthday, apr1, jul31, festival or dec31 on a date-bound day. */
+    calendar?: string;
+    /** Kind A: the author's English name; null for kinds B and C. */
     author: string | null;
-    /** Work + chapter / verse / page (or the proverb collection); null for original lines. */
+    /** Kind A: work + piece (lecture, chapter or letter); null otherwise. */
     sourceRef: string | null;
     sourceUrl: string | null;
-    attributionType: AttributionType;
-    en: QuoteText;
-    /** Record only: the sourced line as first published, when `en.text` restates it in plain words. */
+    /** Kind A: the author's own words as published (`en.text` trims them to whole sentences). */
     sourceText?: string;
-    /** Record only: the sourced line this original line replaced. */
-    replacedSource?: { author: string | null; sourceRef: string | null; sourceUrl: string | null; text: string };
+    /** Kind A: year of first publication (all 1955 or earlier, see COPYRIGHT_NOTES.md). */
+    firstPublished?: number;
+    en: QuoteText;
 }
 
 export type QuoteTexts = Readonly<Record<string, QuoteText>>;
@@ -122,12 +128,17 @@ export function peekDailyQuote(lang?: string | null, date: Date = new Date()): R
     return resolve(quoteFor(catalog, quoteDay(date)), code, code === 'en' ? null : texts[code]);
 }
 
+/** The quote in quotation marks (the Home card shows `t.by` under it on its own line). */
+export function quoteLine(t: QuoteText): string {
+    return `“${t.text}”`;
+}
+
 /**
- * The line as displayed, on the Home card and in the notification alike: the quote in quotation
- * marks and nothing else. Owner, 23 Nov 2026: no author name or source is ever shown.
+ * The text as displayed in the notification and the bell: the quote in quotation marks and, for
+ * kind A, the author's name on its own line under it (no dash: owner's rule). Same data as the card.
  */
 export function formatQuote(t: QuoteText): string {
-    return `“${t.text}”`;
+    return t.by ? `${quoteLine(t)}\n${t.by}` : quoteLine(t);
 }
 
 /**

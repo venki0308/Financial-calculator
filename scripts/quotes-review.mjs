@@ -1,8 +1,8 @@
-// Writes quotes-review.xlsx (git-ignored): every daily quote before and after a revision, one sheet
-// per language, Telugu first, with a "Changed" column to filter on.
-//   node scripts/quotes-review.mjs [--base <git ref>] [--samples <lang> <n>]
-// "Before" is what the app displayed at the base ref (default e561238, version 1.3.0 build 22: the
-// quote and, on a second line, its author). "After" is the working tree: the quote alone.
+// Writes quotes-review.xlsx (git-ignored): the owner's review sheet of the 366 daily quotes, one sheet per
+// language, Telugu first. Each line as shown (and, for Swami Vivekananda's quotations, his name and the
+// source), its kind, its plain-English meaning (scripts/quotes-meanings.json) and the line shown at the
+// base ref, with a "Changed" column to filter on.
+//   node scripts/quotes-review.mjs [--base <git ref>]   (default 9ee1df1: version 1.3.3, build 25)
 import fs from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import * as XLSX from 'xlsx';
@@ -10,67 +10,50 @@ import * as XLSX from 'xlsx';
 XLSX.set_fs(fs); // the ES-module build of SheetJS does not load node:fs by itself
 
 const args = process.argv.slice(2);
-const arg = (name, n = 1) => { const i = args.indexOf(name); return i < 0 ? null : args.slice(i + 1, i + 1 + n); };
-const BASE = arg('--base')?.[0] || 'e561238';
+const arg = (name) => { const i = args.indexOf(name); return i < 0 ? null : args[i + 1]; };
+const BASE = arg('--base') || '9ee1df1';
 const DIR = 'src/data/quotes/';
 const LANGS = [['te', 'Telugu'], ['hi', 'Hindi'], ['ta', 'Tamil'], ['kn', 'Kannada'], ['ml', 'Malayalam'], ['en', 'English']];
+const KIND = { A: 'A: Swami Vivekananda', B: 'B: motivation', C: 'C: money wisdom' };
 const old = (f) => JSON.parse(execFileSync('git', ['show', `${BASE}:${DIR}${f}`], { maxBuffer: 1 << 28, encoding: 'utf8' }));
 const now = (f) => JSON.parse(fs.readFileSync(DIR + f, 'utf8'));
+const meanings = fs.existsSync('scripts/quotes-meanings.json') ? JSON.parse(fs.readFileSync('scripts/quotes-meanings.json', 'utf8')) : {};
 const catA = old('catalog.json'), catB = now('catalog.json');
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 // Day 1-366 on a leap-year calendar (2024), as the app numbers it.
 const dateOf = (day) => { const d = new Date(2024, 0, day); return `${d.getDate()} ${MONTHS[d.getMonth()]}`; };
 
-const rowsFor = (code) => {
+const wb = XLSX.utils.book_new();
+const summary = [['Language', 'Lines', 'A (Vivekananda)', 'B (motivation)', 'C (money)', 'Average length B', 'Average length C', 'Changed from base']];
+for (const [code, name] of LANGS) {
     const a = code === 'en' ? null : old(`${code}.json`), b = code === 'en' ? null : now(`${code}.json`);
-    return catB.map((q, i) => {
-        const before = code === 'en' ? catA[i].en : a[q.id];
+    const rows = catB.map((q, i) => {
         const after = code === 'en' ? q.en : b[q.id];
-        const verse = code !== 'en' && typeof after.verse === 'string';
-        const changed = before.text !== after.text;
+        const before = code === 'en' ? catA[i]?.en : a[catA[i]?.id];
         return {
-            day: q.day, date: dateOf(q.day), id: q.id, changed,
-            kind: !changed ? 'Same text' : q.replacedSource ? 'Replaced with a new line' : verse ? 'Classical verse → plain meaning' : 'Reworded',
-            before: before.text, beforeBy: before.by || '', after: after.text,
-            en: q.en.text, enBefore: catA[i].en.text,
+            day: q.day, date: dateOf(q.day), kind: q.kind, text: after.text, by: after.by || '',
+            meaning: meanings[code]?.[q.id] || '', en: q.en.text,
+            source: q.kind === 'A' ? `${q.sourceRef}, first published ${q.firstPublished}` : '', link: q.kind === 'A' ? q.sourceUrl : '',
+            before: before?.text || '', changed: (before?.text || '') !== after.text,
         };
     });
-};
-
-const wb = XLSX.utils.book_new();
-const summary = [['Language', 'Quotes', 'Changed', 'Same text', 'Classical verses now shown as plain meaning', 'Author shown before', 'Author shown now']];
-const all = {};
-for (const [code, name] of LANGS) {
-    const rows = all[code] = rowsFor(code);
-    const head = ['Day', 'Date', 'Changed', 'What changed', `Before (${name}, as shown in 1.3.0)`, 'Author shown before', `After (${name}, shown from 1.3.1, no author)`,
-        ...(code === 'en' ? [] : ['English (after)', 'English (before)']), 'ID'];
-    const data = rows.map((r) => [r.day, r.date, r.changed ? 'Yes' : 'No', r.kind, r.before, r.beforeBy, r.after, ...(code === 'en' ? [] : [r.en, r.enBefore]), r.id]);
+    const head = ['Day', 'Date', 'Kind', `Line (${name}, as shown)`, 'Name shown under it', 'Plain-English meaning', ...(code === 'en' ? [] : ['English line of the day']), 'Source (kind A)', 'Source link', `Before (${BASE})`, 'Changed'];
+    const data = rows.map((r) => [r.day, r.date, KIND[r.kind], `“${r.text}”`, r.by, r.meaning, ...(code === 'en' ? [] : [r.en]), r.source, r.link, r.before, r.changed ? 'Yes' : 'No']);
     const ws = XLSX.utils.aoa_to_sheet([head, ...data]);
-    ws['!cols'] = [{ wch: 5 }, { wch: 8 }, { wch: 9 }, { wch: 30 }, { wch: 70 }, { wch: 26 }, { wch: 70 }, ...(code === 'en' ? [] : [{ wch: 60 }, { wch: 60 }]), { wch: 6 }];
+    ws['!cols'] = [{ wch: 5 }, { wch: 8 }, { wch: 20 }, { wch: 70 }, { wch: 22 }, { wch: 60 }, ...(code === 'en' ? [] : [{ wch: 60 }]), { wch: 50 }, { wch: 40 }, { wch: 60 }, { wch: 8 }];
     ws['!autofilter'] = { ref: XLSX.utils.encode_range({ s: { r: 0, c: 0 }, e: { r: data.length, c: head.length - 1 } }) };
     XLSX.utils.book_append_sheet(wb, ws, name);
-    summary.push([name, rows.length, rows.filter((r) => r.changed).length, rows.filter((r) => !r.changed).length,
-        rows.filter((r) => r.kind.startsWith('Classical')).length, rows.filter((r) => r.beforeBy).length, 0]);
+    const avg = (k) => Math.round(rows.filter((r) => r.kind === k).reduce((s, r) => s + r.text.length, 0) / rows.filter((r) => r.kind === k).length);
+    summary.push([name, rows.length, ...['A', 'B', 'C'].map((k) => rows.filter((r) => r.kind === k).length), avg('B'), avg('C'), rows.filter((r) => r.changed).length]);
 }
 const ws = XLSX.utils.aoa_to_sheet([
-    ['FinCalix daily quotes: before (1.3.0, build 22) and after (1.3.1, build 23)'],
-    ['To review only what changed: open a language sheet and filter the "Changed" column to "Yes". Telugu is the first sheet.'],
+    [`FinCalix daily quotes: the 366 lines per language (kinds A, B, C) against ${BASE}`],
+    ['Telugu is the first sheet. Filter the "Kind" column to review one kind at a time.'],
     [],
     ...summary,
 ]);
-ws['!cols'] = [{ wch: 14 }, { wch: 8 }, { wch: 9 }, { wch: 10 }, { wch: 42 }, { wch: 20 }, { wch: 16 }];
+ws['!cols'] = [{ wch: 14 }, { wch: 7 }, { wch: 16 }, { wch: 15 }, { wch: 11 }, { wch: 17 }, { wch: 17 }, { wch: 18 }];
 XLSX.utils.book_append_sheet(wb, ws, 'Summary');
 XLSX.writeFile(wb, 'quotes-review.xlsx');
 console.log('quotes-review.xlsx written');
-for (const r of summary.slice(1)) console.log(`  ${r[0]}: ${r[2]} changed, ${r[3]} same, ${r[4]} verses → plain meaning`);
-
-const s = arg('--samples', 2);
-if (s) {
-    const [code, n] = [s[0], Number(s[1]) || 15];
-    const rows = all[code].filter((r) => r.changed);
-    const verses = rows.filter((r) => r.kind.startsWith('Classical')), rest = rows.filter((r) => !r.kind.startsWith('Classical'));
-    const step = Math.max(1, Math.floor(rest.length / Math.max(1, n - Math.min(verses.length, Math.ceil(n / 2)))));
-    const pick = [...verses.slice(0, Math.ceil(n / 2)), ...rest.filter((_, i) => i % step === 0)].slice(0, n).sort((x, y) => x.day - y.day);
-    console.log(`\n${n} ${code} samples (before → after):`);
-    for (const r of pick) console.log(`${r.date} (${r.id})\n  before: ${r.before}${r.beforeBy ? `  [${r.beforeBy}]` : ''}\n  after:  ${r.after}`);
-}
+for (const r of summary.slice(1)) console.log(`  ${r[0]}: A ${r[2]}, B ${r[3]}, C ${r[4]}, avg B ${r[5]}, avg C ${r[6]}, changed ${r[7]}`);
