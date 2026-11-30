@@ -13,12 +13,15 @@ import { adb, connect, go, shot, sleep, check, summary, launch, stop, acceptDisc
 const ROOT = 'd:/Skills/Financial-calculator';
 const loc = Object.fromEntries(['en', 'te'].map((l) => [l, JSON.parse(fs.readFileSync(`${ROOT}/src/locales/${l}.json`, 'utf8'))]));
 const v = versionInstalled();
-check('installed build is 1.3.2 (24)', v.name === '1.3.2' && v.code === '24', `${v.name} (${v.code})`);
+// The build under test is the one in package.json / src/config/app.ts (APP_BUILD).
+const PKG_VERSION = JSON.parse(fs.readFileSync(new URL('../../package.json', import.meta.url), 'utf8')).version;
+const APP_BUILD = (fs.readFileSync(new URL('../../src/config/app.ts', import.meta.url), 'utf8').match(/APP_BUILD = (\d+)/) || [])[1];
+check(`installed build is ${PKG_VERSION} (${APP_BUILD})`, v.name === PKG_VERSION && v.code === APP_BUILD, `${v.name} (${v.code})`);
 
 // Independent figures for the default home loan (₹30,00,000, 8.75%, 20 years) after k EMIs.
 const P = 3000000, RATE = 8.75, N = 240;
 const r = RATE / 1200;
-const EMI = Math.ceil(P * r * (1 + r) ** N / ((1 + r) ** N - 1) - 1e-9);
+const EMI = Math.round(P * r * (1 + r) ** N / ((1 + r) ** N - 1)); // nearest rupee (owner, 30 Nov 2026)
 const after = (k) => { let bal = P, int = 0; for (let i = 0; i < k; i++) { const it = bal * r; int += it; bal -= EMI - it; } return { outstanding: bal, interest: int, principal: P - bal }; };
 const START = '2025-09-10';            // EMI day 5 → first EMI 5 Oct 2025
 const emisBy = (today) => { const [y, m] = START.split('-').map(Number); let k = (today.getFullYear() - y) * 12 + (today.getMonth() + 1 - m); if (today.getDate() < 5) k -= 1; return k; };
@@ -195,7 +198,7 @@ await go(s, '/calculator/sip'); await sleep(2200);
 const d0 = new Date(); d0.setDate(10); d0.setMonth(d0.getMonth() - 18);
 const sipState = await pick(s, iso(d0));
 c = await card(s);
-check('en: SIP "Already investing?" shows today\'s value after a start date', sipState === 'live' && c.figures.some(([k]) => k === loc.en.tracker.valueToday) && c.details === loc.en.tracker.details && c.full, `${sipState} ${c.figures.map((f) => f.join(' ')).join(' | ')}`);
+check('en: SIP "Already investing?" shows today\'s value after a start date', sipState === 'live' && c.figures.some(([k]) => k === loc.en.tracker.valueToday || k.startsWith(loc.en.sip.valueTodayAt.split('{{')[0])) && c.details === loc.en.tracker.details && c.full, `${sipState} ${c.figures.map((f) => f.join(' ')).join(' | ')}`);
 await showCard(s); shot('T-en-dark-11-sip-after');
 await go(s, '/gold-loan'); await sleep(2200);
 await s.evaluate(`(async () => { const b = [...document.querySelectorAll('button')].find(x => x.innerText.trim() === ${JSON.stringify(loc.en.goldLoan.modeBullet)}); b.click(); await new Promise(r => setTimeout(r, 600)); return true; })()`);

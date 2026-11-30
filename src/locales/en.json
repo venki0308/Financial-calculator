@@ -2256,7 +2256,14 @@
     "prepayVerdict": "Reduce Tenure saves {{extra}} more interest than Reduce EMI — choose Reduce EMI only if you need the monthly relief.",
     "prepayWhatIf": "Part-Payment What-If",
     "foreclosureChargeHelp": "Enter the charge in your loan agreement. Floating-rate loans to individuals have no charge.",
-    "reminderViaTracker": "Save to My Loans to get EMI reminders."
+    "reminderViaTracker": "Save to My Loans to get EMI reminders.",
+    "studyMonths": "Course + grace period (months)",
+    "studyMonthsHelp": "Interest for these months is added to the loan when repayment starts. Check your loan letter.",
+    "studyInterest": "Interest added for the study period",
+    "emiInterest": "Interest on the EMIs",
+    "studyNotStarted": "Your EMIs start after the study period, in {{month}}. Today's figures show once they begin.",
+    "education80E": "In the old tax regime, the interest you pay on this loan can be claimed as a deduction for up to 8 years (section 129 of the Income-tax Act 2025, earlier section 80E). The new regime does not allow it.",
+    "roundingNote": "Your lender may round the EMI slightly differently."
   },
   "sip": {
     "sipCalculator": "SIP Calculator",
@@ -2627,7 +2634,9 @@
     "loanFacilityInsight": "You can take a loan of up to about {{amount}}. That is 25% of the balance at the end of year {{year}}.",
     "amountRangeHelper": "{{min}} to {{max}} each time. In a year: at least ₹500, at most ₹1.5 lakh.",
     "yearXOfTotal": "Year {{year}} of {{total}}",
-    "maturesOnFy": "Matures on {{date}}, 15 full financial years after the year you opened it."
+    "maturesOnFy": "Matures on {{date}}, 15 full financial years after the year you opened it.",
+    "fyNoDateLine": "An account opened during the year runs 16 financial years. Enter the opening date to see your exact figures.",
+    "fyWithDateLine": "From your opening date: {{years}} financial years, maturing on {{date}}."
   },
   "ssy": {
     "title": "SSY Calculator",
@@ -6593,7 +6602,7 @@
     "homeLoanDesc": "The Home Loan Calculator works out your EMI, total interest and repayment schedule, and shows what a part-payment, a bigger EMI or closing early would save.",
     "personalLoanDesc": "The Personal Loan Calculator helps you estimate your EMI and total cost for unsecured personal loans. Compare different tenures and rates to find the most affordable option.",
     "carLoanDesc": "The Car Loan Calculator computes your monthly EMI, total interest outgo, and provides a complete amortization schedule for your vehicle loan.",
-    "educationLoanDesc": "The Education Loan Calculator works out the EMI, the total interest and the full repayment of an education loan, with its schedule.",
+    "educationLoanDesc": "The Education Loan Calculator works out the EMI, the total interest and the full repayment of an education loan, with its schedule. If you add the course and grace period, its interest is added to the loan before the EMIs begin.",
     "lumpsumDesc": "The Lumpsum Calculator shows the future value of a one-time investment at a given rate of return over a specified period.",
     "stepUpSipDesc": "The Step-up SIP Calculator shows how increasing your SIP amount annually by a fixed percentage significantly boosts your long-term corpus through the power of compounding.",
     "goalSipDesc": "The Goal-based SIP Calculator works backwards from your target amount to tell you exactly how much you need to invest monthly to reach your financial goal.",

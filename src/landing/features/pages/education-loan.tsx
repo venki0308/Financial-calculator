@@ -1,7 +1,7 @@
 /**
  * /education-loan — primary query "education loan emi calculator" (SEO_PLAN.md §5a; owner's
- * decision §9-1 (a): explain moratorium interest with a worked example; the app has no moratorium
- * input and the page says so). Figures: math-loans.educationLoan (simple interest during the
+ * decision §9-1 (a): explain moratorium interest with a worked example; since 30 Nov 2026 the app's
+ * education loan has an optional "Course + grace period (months)" field, interest added). Figures: math-loans.educationLoan (simple interest during the
  * moratorium, then the app's calculateReducingEMI) and calculateReducingEMI directly.
  * Rules: Income-tax Act, 2025 s. 129 and s. 202(2); PIB on PM-Vidyalaxmi and PM-USP CSIS
  * (seo/research/verified-facts-loans.md).
@@ -49,9 +49,10 @@ function Body() {
                     <li><strong>It is added to the loan</strong> when repayment starts. The EMI is then worked out on the larger balance, and you pay interest on that interest for the whole repayment period.</li>
                 </ul>
                 <p>
-                    The FinCalix app’s EMI calculator has an education-loan setting but no moratorium input: it treats the loan as repayable from
-                    the first month. The calculator on this page adds the moratorium interest first, then works out the EMI with the same EMI maths
-                    as the app.
+                    In the FinCalix app, the education loan calculator has an optional field, Course + grace period (months). It adds the
+                    interest for those months to the loan when repayment starts (simple interest), shows it as its own line, and works out
+                    the EMI on the larger amount. That is the same as the “added to the loan” case on this page; with the field left at 0 the
+                    loan is repaid from the first month.
                 </p>
             </Section>
 
@@ -167,7 +168,7 @@ export const educationLoanPage: FeatureDef = {
         { q: 'When does the EMI start on an education loan?', a: 'After the moratorium ends, on the date in your sanction letter. Under PM-Vidyalaxmi that is one year after the course, with up to 15 years to repay.' },
         { q: 'What is the EMI on a ₹20 lakh education loan for 5 years?', a: `${inr(calculateReducingEMI(2000000, R, 60).emi)} a month at ${R}% if ₹20 lakh is the balance when repayment starts. If moratorium interest was added, work it out on the larger balance: after a 3-year moratorium at ${R}% it would be ${inr(educationLoan(2000000, R, 3, 5, 'added').emi)}.` },
         { q: 'Which section replaced 80E for education loan interest?', a: 'Section 129 of the Income-tax Act, 2025, from Tax Year 2026-27 (earlier called FY 2026-27 / AY 2027-28). It allows the interest paid, with no rupee limit, for eight tax years starting with the year you begin paying interest — in the old regime only.' },
-        { q: 'Does the FinCalix app calculate the moratorium?', a: 'No. The app’s EMI calculator has an education-loan setting, but it assumes repayment starts in the first month. Use the calculator on this page to add the moratorium interest, then save the EMI in the app.' },
+        { q: 'Does the FinCalix app calculate the moratorium?', a: 'Yes. In the education loan calculator, enter the months of study and grace in “Course + grace period (months)”: the app adds that interest to the loan when repayment starts and works out the EMI on the larger amount. If you pay the interest while you study, leave the field at 0.' },
         { q: 'Education loan kitna milta hai?', a: 'PM-Vidyalaxmi mein loan ki koi upper limit tay nahi hai — course fees, hostel-mess, laptop aur zaroori kharche jitna loan ban sakta hai, bina collateral aur guarantor ke, agar admission listed institution mein merit par hua ho. Doosre loans mein limit bank khud tay karta hai.' },
     ],
     related: [

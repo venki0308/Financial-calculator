@@ -240,10 +240,12 @@ try {
         const theme = dark ? 'dark' : 'light';
         s.close(); s = await boot(lang, dark);
         s = await reloadWith(s, `localStorage.setItem('fincalix_entries', ${JSON.stringify(JSON.stringify(EXPENSES.entries))}); localStorage.setItem('fincalix_budgets', ${JSON.stringify(JSON.stringify(EXPENSES.budgets))}); localStorage.removeItem('fincalix_accounts')`);
-        const label = loc[lang].expenses.cashLeft;
+        // The Budget tab shows the plan: "Planned cash left after investments" (expenses.plannedCashLeft); the others the logged figure.
+        const labelFor = (slug) => (slug === 'budget' ? loc[lang].expenses.plannedCashLeft : loc[lang].expenses.cashLeft);
         for (const [route, slug] of EXPENSE_VIEWS) {
             await go(s, route); await sleep(2600);
             const r = await s.evaluate(LAYOUT_JS);
+            const label = labelFor(slug);
             const has = await s.evaluate(`document.body.textContent.includes(${JSON.stringify(label)})`);
             shot(`F2-${lang}-${theme}-${slug}`);
             const ok = r.sideways <= 0 && r.clipped.length === 0 && has;

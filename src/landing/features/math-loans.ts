@@ -56,8 +56,11 @@ export function aprOnNet(netReceived: number, emi: number, months: number): numb
     let hi = 200;
     for (let k = 0; k < 60; k++) {
         const mid = (lo + hi) / 2;
-        // ceil(exact EMI) <= emi exactly when exact EMI <= emi, so lo converges on the rate whose exact EMI is emi.
-        if (calculateReducingEMI(netReceived, mid, months).emi <= emi) lo = mid; else hi = mid;
+        // The APR is an IRR: compare the EXACT (unrounded) EMI at this rate with the EMI paid, so lo converges
+        // on the rate whose exact EMI is `emi` (a rounded EMI would shift it by up to half a rupee).
+        const r = mid / 1200;
+        const exact = r === 0 ? netReceived / months : netReceived * r * Math.pow(1 + r, months) / (Math.pow(1 + r, months) - 1);
+        if (exact <= emi) lo = mid; else hi = mid;
     }
     return Math.round(((lo + hi) / 2) * 100) / 100;
 }

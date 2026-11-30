@@ -8,7 +8,7 @@ import NumberInput from '../components/NumberInput';
 import TrackerStartCard, { TrackerFullSection } from '../components/TrackerStartCard';
 import LiveStatusCard from '../components/LiveStatusCard';
 import DisclaimerComponent from '../components/DisclaimerComponent';
-import { calculatePpfStatus, type PpfStatusInput } from '../utils/investmentStatusEngine';
+import { calculatePpfStatus, ppfFyProjection, type PpfStatusInput } from '../utils/investmentStatusEngine';
 import { todayStr, parseLocalDate } from '../utils/dateUtils';
 
 import { formatINR } from '../utils/calculations';
@@ -44,7 +44,7 @@ const PPF_LOAN_START_YEAR = 3;
 const PPF_LOAN_END_YEAR = 6;
 const PPF_WITHDRAWAL_YEAR = 7;
 
-interface PPFRow { year: number; contribution: number; opening: number; interest: number; closing: number; }
+interface PPFRow { year: number; contribution: number; opening: number; interest: number; closing: number; fy?: number; }
 
 function computePPF(perPeriodContribution: number, depositsPerYear: number, rate: number, years: number): PPFRow[] {
     // PPF: monthly interest on minimum balance between 5th and month-end,
@@ -101,7 +101,7 @@ export default function AdvancedPPFCalculator() {
 
     // Every input, with the deposit frequency as the mode: what history and Save store, and what reopening
     // a saved item (?saved=<id>) puts back. Saves before 29 Nov 2026 stored { annualContribution, rate, years, frequency }.
-    const savedInputs = useMemo<Record<string, unknown>>(() => ({ mode: frequency, deposit: amountPerPeriod, rate, years }), [frequency, amountPerPeriod, rate, years]);
+    const savedInputs = useMemo<Record<string, unknown>>(() => ({ mode: frequency, deposit: amountPerPeriod, rate, years, ...(ppfOpenDate ? { openingDate: ppfOpenDate } : {}) }), [frequency, amountPerPeriod, rate, years, ppfOpenDate]);
     const savedLabels = { deposit: 'ppf.amountPerPeriod', rate: 'ppf.interestRate', years: 'ppf.investmentPeriod', primary: 'ppf.maturityValue', totalInvested: 'ppf.totalInvested', totalInterest: 'ppf.interestEarned' };
 
     useSavedPrefill('ppf', (v) => {
@@ -113,6 +113,8 @@ export default function AdvancedPPFCalculator() {
         setAmountPerPeriod(Math.min(Math.floor(PPF_MAX_INVEST / f.factor), Math.max(minPerPeriod(f.factor), Math.round(per))));
         setRate(savedNumber(v.rate, rate));
         setYears(savedNumber(v.years, years));
+        // saves with an opening date reopen on the financial-year figures; older saves have none
+        if (typeof v.openingDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v.openingDate)) setPpfOpenDate(v.openingDate);
         setIsSaved(false);
     });
     const annualContribution = useMemo(() => {
@@ -121,17 +123,31 @@ export default function AdvancedPPFCalculator() {
 
     const maxPerPeriod = Math.floor(PPF_MAX_INVEST / freqFactor);
 
-    // Per-period deposit derived from the capped annual total (₹1.5L cap stays annual)
-    const schedule = useMemo(() => computePPF(annualContribution / freqFactor, freqFactor, rate, years), [annualContribution, freqFactor, rate, years]);
+    // Per-period deposit derived from the capped annual total (₹1.5L cap stays annual).
+    // Owner, 30 Nov 2026 (G4-N1-calc): with an opening date the calculator counts financial years as the
+    // tracker does (PPF Scheme 2019 paras 3(1)(f), 11(1): year 1 is the financial year of opening and the
+    // account matures on 1 April after 15 more, so an Investment Period of 15 years is 16 financial years,
+    // each 5-year extension 5 more), from the same projection as calculatePpfStatus. Without a date it stays
+    // at one deposit year per year of the period, as before, with a line that says so.
+    const fyCount = years + 1;
+    const fyProjection = useMemo(() => (ppfOpenDate
+        ? ppfFyProjection({ openingDate: ppfOpenDate, perDeposit: annualContribution / freqFactor, depositsPerYear: freqFactor, rate, fyCount })
+        : null), [ppfOpenDate, annualContribution, freqFactor, rate, fyCount]);
+    const schedule = useMemo<PPFRow[]>(() => (fyProjection
+        ? fyProjection.rows.map((r) => ({ year: r.year, fy: r.fy, contribution: r.contribution, opening: r.opening, interest: Math.round(r.interest), closing: Math.round(r.closing) }))
+        : computePPF(annualContribution / freqFactor, freqFactor, rate, years)), [fyProjection, annualContribution, freqFactor, rate, years]);
+    const fyLabel = (r: PPFRow) => (r.fy !== undefined ? `FY ${r.fy}-${String((r.fy + 1) % 100).padStart(2, '0')}` : String(r.year));
+    const periodYears = fyProjection ? fyCount : years;
+    const maturityYearRow = fyProjection ? PPF_LOCK_IN_YEARS + 1 : PPF_LOCK_IN_YEARS;
 
-    const totalInvested = annualContribution * years;
+    const totalInvested = fyProjection ? fyProjection.totalDeposited : annualContribution * years;
     const maturityValue = schedule.length > 0 ? schedule[schedule.length - 1].closing : 0;
     const totalInterest = maturityValue - totalInvested;
 
     const ppfStatus = useMemo(() => {
         if (!ppfOpenDate) return null;
-        return calculatePpfStatus({ yearlyDeposit: annualContribution, rate, openingDate: ppfOpenDate });
-    }, [annualContribution, rate, ppfOpenDate]);
+        return calculatePpfStatus({ yearlyDeposit: annualContribution, rate, openingDate: ppfOpenDate, depositsPerYear: freqFactor });
+    }, [annualContribution, rate, ppfOpenDate, freqFactor]);
 
     // History tracking
     useEffect(() => {
@@ -189,7 +205,7 @@ export default function AdvancedPPFCalculator() {
                 { label: 'Contribution Frequency', value: freqLabel },
                 { label: 'Amount per Period', value: `INR ${Math.round(amountPerPeriod).toLocaleString('en-IN')}` },
                 { label: 'Interest Rate (%)', value: `${rate}% p.a.` },
-                { label: 'Investment Period', value: `${years} Years` },
+                { label: 'Investment Period', value: fyProjection ? `${fyCount} financial years (opened ${parseLocalDate(ppfOpenDate).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })})` : `${years} Years` },
             ],
             results: [
                 { label: 'Total Amount Invested', value: `INR ${Math.round(totalInvested).toLocaleString('en-IN')}` },
@@ -206,8 +222,8 @@ export default function AdvancedPPFCalculator() {
             },
             projectionTitle: 'Yearly Growth',
             projectionColumns: ['Year', 'Opening Balance', 'Annual Deposit', 'Interest Earned', 'Closing Balance'],
-            projectionRows: schedule.map((r: any) => [
-                `Year ${r.year}`,
+            projectionRows: schedule.map((r) => [
+                r.fy !== undefined ? fyLabel(r) : `Year ${r.year}`,
                 `INR ${Math.round(r.opening || 0).toLocaleString('en-IN')}`,
                 `INR ${Math.round(r.contribution).toLocaleString('en-IN')}`,
                 `INR ${Math.round(r.interest).toLocaleString('en-IN')}`,
@@ -243,7 +259,7 @@ export default function AdvancedPPFCalculator() {
                 { label: 'Contribution Frequency', value: frequency === 'monthly' ? 'Monthly' : frequency === 'quarterly' ? 'Quarterly' : frequency === 'half-yearly' ? 'Half-Yearly' : 'Yearly' },
                 { label: 'Amount per Period', value: `INR ${Math.round(amountPerPeriod).toLocaleString('en-IN')}` },
                 { label: 'Interest Rate (%)', value: `${rate}%` },
-                { label: 'Investment Period', value: `${years} Years` },
+                { label: 'Investment Period', value: fyProjection ? `${fyCount} financial years (opened ${parseLocalDate(ppfOpenDate).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })})` : `${years} Years` },
             ],
             results: [
                 { label: 'Total Invested', value: `INR ${Math.round(totalInvested).toLocaleString('en-IN')}` },
@@ -252,7 +268,7 @@ export default function AdvancedPPFCalculator() {
             ],
             projectionTitle: 'Yearly Growth',
             projectionColumns: ['Year', 'Opening Balance', 'Annual Deposit', 'Interest Earned', 'Closing Balance'],
-            projectionRows: schedule.map((r: any) => [r.year, Math.round(r.opening || 0), Math.round(r.contribution), Math.round(r.interest), Math.round(r.closing)]),
+            projectionRows: schedule.map((r) => [fyLabel(r), Math.round(r.opening || 0), Math.round(r.contribution), Math.round(r.interest), Math.round(r.closing)]),
             additionalTables: [
                 ...(ppfStatus ? [{
                     title: `Live Status (as of ${new Date().toLocaleDateString('en-IN')})`,
@@ -368,6 +384,11 @@ export default function AdvancedPPFCalculator() {
                             {formatINR(maturityValue)}
                         </motion.p>
                         {maturityValue >= 100000 && <p className="text-muted-foreground text-[10px] mt-1">({amountInWords(maturityValue)})</p>}
+                        <p className="text-muted-foreground text-[11px] mt-2 leading-snug">
+                            {fyProjection
+                                ? t('ppf.fyWithDateLine', { years: fyCount, date: formatDateUI(fyProjection.maturityDate, { day: 'numeric', month: 'short', year: 'numeric' }) })
+                                : t('ppf.fyNoDateLine')}
+                        </p>
                     </div>
 
                     <div className="grid grid-cols-2 gap-3">
@@ -435,11 +456,11 @@ export default function AdvancedPPFCalculator() {
                                     <tbody>
                                         {schedule.map(row => (
                                             <tr key={row.year} className={`border-b border-slate-100 dark:border-border/30 ${
-                                                row.year === PPF_LOCK_IN_YEARS ? 'bg-emerald-50 dark:bg-emerald-500/5' : ''
+                                                row.year === maturityYearRow ? 'bg-emerald-50 dark:bg-emerald-500/5' : ''
                                             }`}>
                                                 <td className="py-1.5 text-muted-foreground font-medium">
-                                                    {row.year}
-                                                    {row.year === PPF_LOCK_IN_YEARS && <span className="text-[8px] text-emerald-500 ml-1">{t('ppf.maturity')}</span>}
+                                                    {fyLabel(row)}
+                                                    {row.year === maturityYearRow && <span className="text-[8px] text-emerald-500 ml-1">{t('ppf.maturity')}</span>}
                                                 </td>
                                                 <td className="py-1.5 text-right text-slate-600 dark:text-muted-foreground">{formatINR(row.contribution)}</td>
                                                 <td className="py-1.5 text-right text-muted-foreground dark:text-muted-foreground">{formatINR(row.opening)}</td>
@@ -487,7 +508,7 @@ export default function AdvancedPPFCalculator() {
                 <ShareableCard
                     title={t('ppf.myPPFMaturity')}
                     highlight={formatINR(maturityValue)}
-                    subtitle={t('ppf.shareSubtitle', { rate, years })}
+                    subtitle={t('ppf.shareSubtitle', { rate, years: periodYears })}
                     details={[
                         { label: t('ppf.totalInvested'), value: formatINR(totalInvested) },
                         { label: t('ppf.interestEarned'), value: formatINR(totalInterest) },

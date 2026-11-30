@@ -24,7 +24,7 @@ const LANGS = ['en', 'hi', 'te', 'ta', 'kn', 'ml'];
 
 // The migration module with its imports, run in node.
 const out = buildSync({
-    stdin: { contents: "export * from './src/utils/savedCalcMigration.ts'; export { allCalcs, appTools } from './src/data/calculatorList.ts'; export { useCalculatorStore } from './src/store/useCalculatorStore.ts'; export { useLiveStatusStore } from './src/store/useLiveStatusStore.ts';", resolveDir: process.cwd(), sourcefile: 'entry.ts', loader: 'ts' },
+    stdin: { contents: "export * from './src/utils/savedCalcMigration.ts'; export { allCalcs, appTools } from './src/data/calculatorList.ts'; export { useCalculatorStore } from './src/store/useCalculatorStore.ts'; export { useLiveStatusStore } from './src/store/useLiveStatusStore.ts'; export { markReopened } from './src/utils/reopenQuiet.ts';", resolveDir: process.cwd(), sourcefile: 'entry.ts', loader: 'ts' },
     bundle: true, format: 'esm', platform: 'node', write: false, logLevel: 'error', packages: 'external',
     loader: { '.svg': 'empty', '.png': 'empty', '.css': 'empty' },
     define: { 'import.meta.env': JSON.stringify({ DEV: false, PROD: true, MODE: 'production' }) },
@@ -90,7 +90,8 @@ for (const l of LANGS) {
     check(`${l}: every calculator name saved in ${l} → its tool (${n} names)`, bad.length === 0, bad.slice(0, 6).join(' | '));
 }
 {
-    const list = [entry('a name no build ever stored'), entry('SIP Calculator'), entry(''), entry('swp', { calculatorId: 'swp' })];
+    // The last one is written by this build (it carries labels); old-shaped entries are upgraded (section 2b).
+    const list = [entry('a name no build ever stored'), entry('SIP Calculator'), entry(''), entry('swp', { calculatorId: 'swp', labels: { primary: 'swp.finalBalance' } })];
     const r1 = M.withCalculatorIds(list);
     const r2 = M.withCalculatorIds(r1.list);
     check('an entry that cannot be mapped is kept as it is (never deleted)', r1.list.length === list.length && r1.list[0].calculatorId === undefined && r1.unmapped === 2);
@@ -113,6 +114,82 @@ for (const l of LANGS) {
     check('the saved calculation itself is kept', M.useCalculatorStore.getState().savedCalculations.some((c) => c.id === 'p-twin'));
     check('running it again removes nothing more', M.migrateSavedCalculations().retiredProfiles === 0);
 }
+{
+    // Build 24 wrote two CAGR shapes: Saved kept the CAGR % as primary; History kept the FINAL AMOUNT as primary and
+    // the CAGR in resultValues.cagr. Before the fix a ₹2,00,000 final value showed as "200000.00%".
+    const hist = entry('CAGR Calculator', { resultValues: { primary: 200000, cagr: 41.42, returns: 100000 } });
+    const saved = entry('cagr', { resultValues: { primary: 41.42, invested: 100000, returns: 100000 } });
+    const wrong = entry('CAGR Calculator', { calculatorId: 'cagr', primaryFormat: 'pct', resultValues: { primary: 200000, cagr: 41.42 } });
+    const fresh = entry('CAGR Calculator', { calculatorId: 'cagr', primaryFormat: 'pct', labels: { primary: 'cagr.effectiveCAGR' }, resultValues: { primary: 41.42, gain: 100000 } });
+    const r = M.withCalculatorIds([hist, saved, wrong, fresh]).list;
+    check('an old CAGR history entry shows its CAGR (41.42%), not the final amount as a percentage', r[0].resultValues.primary === 41.42 && r[0].primaryFormat === 'pct' && r[0].resultValues.finalValue === 200000, JSON.stringify(r[0].resultValues));
+    check('an old CAGR save keeps its CAGR % as the headline', r[1].resultValues.primary === 41.42 && r[1].primaryFormat === 'pct');
+    check('an entry an earlier start-up marked wrongly is repaired', r[2].resultValues.primary === 41.42);
+    check('a CAGR entry written by this build is left alone', r[3] === fresh);
+    check('running it again changes nothing', M.withCalculatorIds(r).changed === 0);
+}
+
+console.log('\n2b. Entries and My Loans profiles written by build 24 get the shape this build reads');
+{
+    // Shapes as build 24 (47c0a27) wrote them (see scripts/qa-upgrade/fixtures-b24-*.json for the real ones).
+    const B = (calculatorType, inputValues, resultValues, extra = {}) => ({ id: `b24-${Math.random().toString(36).slice(2)}`, calculatorType, inputValues, resultValues, timestamp: 1, ...extra });
+    const cases = [
+        ['break-even history: revenue headline → units', B('Break-Even Calculator', { fixed: 50000, price: 200, variable: 120 }, { primary: 125000, breakEvenUnits: 625, marginPct: '40.0' }),
+            (r) => r.calculatorId === 'break-even' && r.resultValues.primary === 625 && r.resultValues.breakEvenSales === 125000 && r.primaryFormat === 'number' && r.resultValues.marginPct === 40],
+        ['break-even save: 625 units shown as a number, not ₹625', B('బ్రేక్-ఈవెన్ కాలిక్యులేటర్', { fixed: 50000, price: 200, variable: 120 }, { primary: 625 }, { calculatorId: 'break-even' }),
+            (r) => r.resultValues.primary === 625 && r.primaryFormat === 'number'],
+        ['mortgage save: no headline → the monthly EMI', B('Mortgage', { loanAmount: 4000000 }, { originalEmi: 34713, totalInterest: 4331000, totalPayment: 8331000 }, { calculatorId: 'mortgage' }),
+            (r) => r.resultValues.primary === 34713 && r.labels.primary === 'mortgage.baseMonthlyEMI' && r.resultValues.totalPayment === 8331000],
+        ['CC payoff history: interest saved → the plan\'s interest cost', B('CC Payoff', { cards: 2, budget: 15000, strategy: 'avalanche' }, { primary: 123647, totalInterest: 56952, totalMonths: 23, interestSaved: 123647 }),
+            (r) => r.resultValues.primary === 56952 && r.resultValues.interestSaved === 123647 && r.labels.primary === 'ccPayoff.interestCost'],
+        ['overdraft history: interest headline and typed text → total payable and numbers', B('Overdraft Calculator', { utilizedAmount: '5,00,000', interestRate: '10.5', daysUtilized: '30' }, { primary: 4315, totalPayable: 504315 }),
+            (r) => r.resultValues.primary === 504315 && r.resultValues.totalInterest === 4315 && r.inputValues.utilized === 500000 && r.inputValues.rate === 10.5 && r.inputValues.days === 30 && r.inputValues.utilizedAmount === '5,00,000'],
+        ['overdraft save: no headline → total payable, type → mode', B('Overdraft Calculator', { odType: 'business', limitNum: 1000000, utilizedNum: 500000, rateNum: 10.5, daysNum: 30 }, { totalInterest: 4315, totalPayableAmount: 504315, effectiveCost: 10.5 }),
+            (r) => r.resultValues.primary === 504315 && r.inputValues.mode === 'standard' && r.inputValues.limit === 1000000 && r.units.effectiveCost === 'pct'],
+        ['gold loan history: no headline → the EMI (bullet: the amount due at the end)', B('గోల్డ్ లోన్ కాలిక్యులేటర్', { mode: 'byWeight', repaymentMode: 'bullet', tenureMonths: 12 }, { loanAmount: 300000, monthly: 0, totalInterest: 30000, totalPayment: 330000 }),
+            (r) => r.calculatorId === 'gold-loan' && r.resultValues.primary === 330000 && r.labels.primary === 'goldLoan.dueAtEnd'],
+        ['gratuity save (Government, not eligible): headline is the gratuity, not the limit; employer type comes back', B('Gratuity', { salary: 50000, years: 3, name: 'x' }, { gratuity: 0, exemptionLimit: null, projectedSalary: 80000 }, { calculatorId: 'gratuity' }),
+            (r) => r.resultValues.primary === 0 && r.inputValues.employerType === 'Govt'],
+        ['GST save in Telugu, Reverse: the mode comes from the id', B('GST కాలిక్యులేటర్ (reverse)', { stdAmount: 11800, stdRate: 18, isIGST: false }, { primary: 10000, base: 10000 }, { id: 'GST-reverse-1', calculatorId: 'gst' }),
+            (r) => r.inputValues.mode === 'reverse' && r.labels.primary === 'gst.priceBeforeGst'],
+        ['GST save, Standard with Remove GST: the Remove tab and the price before GST', B('GST Calculator (standard)', { stdAmount: 11800, stdRate: 18, stdDirection: 'remove' }, { primary: 11800, base: 10000, total: 11800 }, { id: 'GST-standard-1', calculatorId: 'gst' }),
+            (r) => r.inputValues.mode === 'reverse' && r.resultValues.primary === 10000 && r.resultValues.total === 11800],
+        ['salary hike history, Find Hike %: the hike in %, not the new salary', B('Salary Hike Calculator', { currentSalary: 700000, hikePct: 10, mode: 'findHike' }, { primary: 770000, hikePctComputed: 10 }),
+            (r) => r.resultValues.primary === 10 && r.primaryFormat === 'pct' && r.resultValues.newSalary === 770000],
+        ['SIP goal save: mode and labels from the keys', B('SIP Calculator', { target: 5000000, years: 10, rate: 12 }, { primary: 21700, invested: 2604000, returns: 2396000, label: 'Monthly SIP Required' }),
+            (r) => r.inputValues.mode === 'goal' && r.labels.primary === 'sip.monthlySipRequired'],
+        ['two-wheeler EV save: down payment % and subsidy as build 24 worked them out', B('టూ వీలర్ లోన్', { vehicleType: 'electric', exShowroom: 120000, rate: 11.5, tenureMonths: 36, loanAmount: 117000, downPayment: 13000 }, { emi: 3858 }),
+            (r) => r.calculatorId === 'two-wheeler-loan' && r.inputValues.mode === 'electric' && r.inputValues.downPaymentPct === 10 && r.inputValues.subsidyInPrice === false],
+        ['EMI save: the method is the mode', B('Loan EMI Calculator', { principal: 500000, rate: 10, months: 60, method: 'flat' }, { primary: 12500 }),
+            (r) => r.inputValues.mode === 'flat'],
+        ['POMIS history: an amount above the single limit was a joint account', B('POMIS Calculator', { investment: 1200000, rate: 7.4 }, { primary: 7400 }),
+            (r) => r.inputValues.isJoint === true],
+        ['SWP history: the total withdrawn is named as such', B('SWP Calculator', { principal: 1000000, withdrawal: 10000, rate: 8, years: 10 }, { primary: 1200000, totalWithdrawn: 1200000 }),
+            (r) => r.labels.primary === 'swp.totalWithdrawn' && r.resultValues.primary === 1200000],
+    ];
+    const ups = M.withCalculatorIds(cases.map((c) => c[1])).list;
+    cases.forEach(([label, before, ok], i) => {
+        const r = ups[i];
+        const kept = Object.keys(before.resultValues).every((k) => k in r.resultValues) && Object.keys(before.inputValues).every((k) => k in r.inputValues);
+        check(`${label}`, !!r && ok(r) && kept, JSON.stringify(r));
+    });
+    check('upgrading again changes nothing', M.withCalculatorIds(ups).changed === 0);
+    const P = (calculatorType, profileData, createdAt) => ({ id: `p-${calculatorType}`, name: 'x', calculatorType, profileData, createdAt, updatedAt: createdAt });
+    const created = new Date(2026, 10, 20, 9).getTime();
+    const profs = [
+        P('EPF', { basic: 30000, years: 25, startDate: '2010-04-01' }, created),
+        P('NPS', { monthly: 5000, years: 30, startDate: new Date(2026, 10, 20).toISOString().slice(0, 10) }, created),
+        P('Two Wheeler Loan', { loanAmount: 117000, calcInputs: { vehicleType: 'electric', exShowroom: 120000, selectedState: 'Delhi', downPaymentPct: 10 } }, created),
+        P('EPF', { basic: 30000, years: 41, startDate: '2010-04-01', yearsFrom: 'start' }, created),
+    ];
+    const up = M.upgradeOldProfiles(profs);
+    check('EPF profile: build 24 years left (25) → years from the start date to retirement (16.6 + 25 = 42, rounded as the EPF screen does)', up[0].profileData.years === 42 && up[0].profileData.yearsFrom === 'start', JSON.stringify(up[0].profileData));
+    check('NPS profile started on the save day: years unchanged', up[1].profileData.years === 30);
+    check('two-wheeler EV tracker: subsidy taken off as build 24 did, state ₹5,000', up[2].profileData.calcInputs.subsidyInPrice === false && up[2].profileData.calcInputs.stateSubsidy === 5000);
+    check('a profile written by this build is left alone, and a second run changes nothing', up[3] === profs[3] && M.upgradeOldProfiles(up) === up);
+    const rec = M.upgradeRecentlyUsed(['/insurance-compare', '/calculator/sip', '/health-cover-check']);
+    check('recently used: build 24\'s /insurance-compare becomes /health-cover-check (tile kept, no double)', JSON.stringify(rec) === JSON.stringify(['/health-cover-check', '/calculator/sip']) && M.upgradeRecentlyUsed(rec) === null, JSON.stringify(rec));
+}
 
 console.log('\n3. Screens store a fixed id, never a translated name');
 const pages = fs.readdirSync('src/pages', { recursive: true }).filter((f) => /\.tsx?$/.test(f)).map((f) => `src/pages/${f}`.replace(/\\/g, '/'));
@@ -120,6 +197,18 @@ const translated = pages.filter((f) => /calculatorType:\s*t\(/.test(fs.readFileS
 check('no screen stores a name in the user\'s language (calculatorType: t(...))', translated.length === 0, translated.join(', '));
 const store = fs.readFileSync('src/store/useCalculatorStore.ts', 'utf8');
 check('the store fills in the id of the screen an entry was written on, when a screen leaves it out', /withCalculatorId\(calc\)/.test(store) && /calcByPath\(path\)/.test(store));
+{
+    // Reopening a saved or history item (?saved=<id>) is not a calculation: no history entry until the user changes something.
+    const hook = fs.readFileSync('src/hooks/useSavedPrefill.ts', 'utf8');
+    check('reopening marks the tool before its inputs are put back (useSavedPrefill → markReopened)', /markReopened\(ids\);\s*\n\s*apply\(/.test(hook));
+    M.useCalculatorStore.getState().setAll([], [entry('SIP Calculator', { id: 'h-old', calculatorId: 'sip', labels: {} })]);
+    M.markReopened(['sip']);
+    M.useCalculatorStore.getState().addHistory(entry('SIP Calculator', { id: 'h-reopen', calculatorId: 'sip', labels: {} }));
+    const h1 = M.useCalculatorStore.getState().history.map((h) => h.id);
+    M.useCalculatorStore.getState().addHistory(entry('FD Calculator', { id: 'h-fd', calculatorId: 'fd', labels: {} }));
+    const h2 = M.useCalculatorStore.getState().history.map((h) => h.id);
+    check('a reopened SIP writes no history entry (the 50 kept entries are not pushed out); another calculator still does', h1.join() === 'h-old' && h2.join() === 'h-fd,h-old', `${h1} / ${h2}`);
+}
 const app = fs.readFileSync('src/App.tsx', 'utf8');
 check('the migration runs at start-up after the integrity check', /runDataIntegrityCheck\(\)[\s\S]{0,400}migrateSavedCalculations\(\)/.test(app));
 for (const f of ['src/pages/SavedCalculations.tsx', 'src/pages/CalculationHistory.tsx']) {

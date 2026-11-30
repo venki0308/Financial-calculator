@@ -10,14 +10,14 @@ export default async function ({ check, load, inr, page }) {
 
     // ── Independent formulas ────────────────────────────────────────────────────────────
     /**
-     * EMI rounded up to the rupee; schedule run month by month, the instalment that clears the balance
+     * EMI rounded to the nearest rupee; schedule run month by month, the instalment that clears the balance
      * (normally the last) trimmed to what is owed, nothing paid after that.
      */
     const emiOf = (p, rate, n) => {
         const r = rate / 1200;
         if (r === 0) return { emi: Math.round(p / n), interest: 0, paid: p };
         const g = (1 + r) ** n;
-        const emi = Math.ceil((p * r * g) / (g - 1));
+        const ex = (p * r * g) / (g - 1), e0 = Math.round(ex), emi = e0 <= p * r ? Math.ceil(ex) : e0; // nearest rupee (owner, 30 Nov 2026), up if it would not beat the first month's interest
         let bal = p, paid = 0, y1 = 0;
         for (let m = 1; m <= n && bal > 1e-9; m++) {
             const int = bal * r;

@@ -34,8 +34,28 @@ export interface AmortizationRow {
 // ─── EMI Calculations ──────────────────────────────────────────────────────
 
 /**
+ * The EMI of a reducing-balance loan, rounded to the NEAREST rupee (owner, 30 Nov 2026: ₹5,00,000 at 12%
+ * for 5 years = ₹11,122). The one EMI rounding of the app: every loan calculator, the tracker, My Loans,
+ * reminders, reports and share texts get their EMI from here (directly or through calculateReducingEMI /
+ * calculateAdvancedMortgage). The schedule pays this EMI every month and the last instalment is whatever
+ * clears the balance to exactly ₹0. Lenders may round slightly differently.
+ */
+export function nearestRupeeEmi(principal: number, annualRate: number, months: number): number {
+    if (!Number.isFinite(principal) || !Number.isFinite(annualRate) || !Number.isFinite(months) || principal <= 0 || months <= 0 || annualRate < 0) return 0;
+    const r = annualRate / 12 / 100;
+    if (r === 0) return Math.round(principal / months);
+    const f = Math.pow(1 + r, months);
+    const exact = (principal * r * f) / (f - 1);
+    const emi = Math.round(exact);
+    // Guard: rounding down must never make the EMI no more than the first month's interest, or the balance
+    // would not fall and the last instalment would repay the whole loan (₹10,000 at 24% for 30 years: ₹200 =
+    // the interest). Then the EMI is rounded up instead.
+    return emi <= principal * r ? Math.ceil(exact) : emi;
+}
+
+/**
  * Reducing Balance EMI with full amortization schedule.
- * EMI is rounded UP per Indian banking standard.
+ * EMI rounded to the nearest rupee (nearestRupeeEmi); the last instalment clears the balance.
  */
 export function calculateReducingEMI(principal: number, annualRate: number, months: number) {
     // Boundary validation — prevent NaN/Infinity from invalid inputs
@@ -46,10 +66,10 @@ export function calculateReducingEMI(principal: number, annualRate: number, mont
 
     const r = annualRate / 12 / 100;
     if (r === 0) {
-        const emi = Math.round(principal / months);
+        const emi = nearestRupeeEmi(principal, annualRate, months);
         return { emi, totalInterest: 0, totalPayment: principal, schedule: generateAmortization(principal, emi, r, months) };
     }
-    const emi = Math.ceil((principal * r * Math.pow(1 + r, months)) / (Math.pow(1 + r, months) - 1));
+    const emi = nearestRupeeEmi(principal, annualRate, months);
     const schedule = generateAmortization(principal, emi, r, months);
     const totalPayment = schedule.reduce((sum, row) => sum + row.emi, 0);
     const totalInterest = totalPayment - principal;
@@ -430,15 +450,8 @@ export function calculateAdvancedMortgage(principal: number, annualRate: number,
     const r = annualRate / 12 / 100;
     
     // Calculate base EMI (original without any prepayments)
-    let originalEmi = 0;
-    if (r === 0) {
-        originalEmi = principal / months;
-    } else {
-        originalEmi = (principal * r * Math.pow(1 + r, months)) / (Math.pow(1 + r, months) - 1);
-    }
-    
-    // In India, EMIs are usually rounded up
-    originalEmi = Math.ceil(originalEmi);
+    // The app's one EMI rounding: the nearest rupee (nearestRupeeEmi).
+    const originalEmi = nearestRupeeEmi(principal, annualRate, months);
 
     let currentEmi = originalEmi;
     let balance = principal;
@@ -466,8 +479,10 @@ export function calculateAdvancedMortgage(principal: number, annualRate: number,
         // Total cash ready to pay this month
         let totalPaymentThisMonth = paymentDue + lumpSumThisMonth;
 
-        // If paying more than balance + interest, cap it at remaining balance
-        if (totalPaymentThisMonth >= (balance + interestPart)) {
+        // If paying more than balance + interest, cap it at remaining balance. The last month of the
+        // original tenure clears whatever is left (the EMI is rounded to the nearest rupee, so a few rupees
+        // can remain): the loan never runs past its tenure.
+        if (totalPaymentThisMonth >= (balance + interestPart) || m >= months) {
             totalPaymentThisMonth = balance + interestPart;
         }
 
@@ -497,12 +512,7 @@ export function calculateAdvancedMortgage(principal: number, annualRate: number,
         // Recalculate EMI if mode is reduce_emi and a lump sum was paid
         if (config.mode === 'reduce_emi' && lumpSumThisMonth > 0 && remainingOriginalMonths > 0) {
             // Recalculate PMT with current balance and remaining original months
-            if (r > 0) {
-                currentEmi = (balance * r * Math.pow(1 + r, remainingOriginalMonths)) / (Math.pow(1 + r, remainingOriginalMonths) - 1);
-            } else {
-                currentEmi = balance / remainingOriginalMonths;
-            }
-            currentEmi = Math.ceil(currentEmi); // Adjust new EMI
+            currentEmi = nearestRupeeEmi(balance, annualRate, remainingOriginalMonths); // the new EMI, same rounding
         }
 
         m++;

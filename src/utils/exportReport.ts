@@ -46,6 +46,8 @@ export interface ExportConfig {
     projectionColumns?: string[];
     projectionRows?: Array<Array<string | number>>;
     notes?: string;
+    /** One line printed under the schedule (PDF) and after its last row (Excel), e.g. the EMI rounding note. */
+    scheduleNote?: string;
     /** Extra tables rendered after the main projection (each gets its own page in PDF / sheet in Excel) */
     additionalTables?: Array<{
         title: string;
@@ -428,6 +430,15 @@ export async function exportToPDF(config: ExportConfig): Promise<void> {
                     }
                 },
             });
+            // A one-line note under the schedule (dark slate on white, 7.5 pt: readable).
+            if (config.scheduleNote) {
+                let ny = ((doc as any).lastAutoTable?.finalY ?? y) + 5;
+                if (ny > doc.internal.pageSize.getHeight() - 20) { doc.addPage(); ny = 20; }
+                doc.setFont('helvetica', 'normal');
+                doc.setFontSize(7.5);
+                doc.setTextColor(51, 65, 85);
+                doc.text(doc.splitTextToSize(String(san(config.scheduleNote)), 182), 14, ny);
+            }
         }
 
         // ── 5b. Additional tables (each starts on a new page) ────────────
@@ -535,6 +546,7 @@ export async function exportToExcel(config: ExportConfig): Promise<void> {
             const projData: (string | number)[][] = [
                 projectionColumns,
                 ...projectionRows,
+                ...(config.scheduleNote ? [[], [config.scheduleNote]] : []),
             ];
             const sheet2 = XLSX.utils.aoa_to_sheet(sanitizeAoa(projData));
 

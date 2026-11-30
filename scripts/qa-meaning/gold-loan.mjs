@@ -2,7 +2,7 @@
 // Gold value = grams x 24K price x purity (22K = 91.6%, 18K = 75%). RBI LTV cap by the loan's own size:
 // up to ₹2.5 lakh 85%, above that up to ₹5 lakh 80%, above ₹5 lakh 75%; the largest loan allowed is the
 // best of min(value x LTV, the tier's upper limit). Repayment modes:
-//   EMI           - reducing balance, EMI rounded up, the clearing month pays what is left;
+//   EMI           - reducing balance, EMI rounded to the nearest rupee, the clearing month pays what is left;
 //   Interest Only - the month's interest every month, the loan itself at the end;
 //   Bullet        - nothing each month; loan + interest (compounded monthly) at the end.
 // The gold price is set to ₹9,000/g in every case so the figures do not depend on config.json.
@@ -33,7 +33,7 @@ function maxLoan(value) {
 }
 const exactEmi = (P, a, n) => { const r = a / 1200; const f = (1 + r) ** n; return P * r * f / (f - 1); };
 function emiLoan(P, a, n) {
-    const r = a / 1200, E = Math.ceil(exactEmi(P, a, n) - 1e-9);
+    const r = a / 1200, E = Math.round(exactEmi(P, a, n));
     let bal = P, tot = 0;
     for (let m = 1; m <= n && bal > 0; m++) {
         const int = bal * r, clears = m === n || E - int >= bal, prin = clears ? bal : E - int;

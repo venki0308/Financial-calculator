@@ -70,7 +70,7 @@ What the task must deliver:
   needs the user's total income, the surcharge tiers with the 15% cap for gains under sections 111A/112/112A
   (now sections 196/197/198 of the Income-tax Act 2025) and marginal relief, checked against incometax.gov.in.
 
-## Waiting for the owner (30 Nov 2026, from the meaning audit)
+## Decided by the owner on 30 Nov 2026 and done in 1.3.3 (build 25), kept for the record
 
 - **Education Loan: study and grace period, 80E** (finding W1-45). Today the EMI starts at once. Recommendation:
   an optional "Course + grace period (months)" field, default 0, the interest of those months added to the loan

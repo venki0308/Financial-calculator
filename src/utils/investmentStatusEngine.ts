@@ -241,6 +241,8 @@ export interface PpfStatusInput {
     yearlyDeposit: number;
     rate: number;
     openingDate: string;
+    /** 1 (default), 2, 4 or 12 deposits a financial year, each yearlyDeposit / depositsPerYear. */
+    depositsPerYear?: number;
 }
 
 export interface PpfStatus {
@@ -267,6 +269,52 @@ export interface PpfStatus {
     totalYears: number;
 }
 
+/** The financial year a date falls in, by its starting calendar year (1 Jun 2024 → 2024 for FY 2024-25). */
+export function ppfFyOf(d: Date): number {
+    return d.getMonth() >= 3 ? d.getFullYear() : d.getFullYear() - 1;
+}
+
+export interface PpfFyRow { year: number; fy: number; contribution: number; opening: number; interest: number; closing: number; }
+
+/**
+ * A PPF account from its opening date, year by year in financial years (PPF Scheme 2019 para 3(1)(f)):
+ * year 1 is the financial year of opening, deposits fall on the opening date and then every 12 /
+ * depositsPerYear months of the financial year (April, …), each month earns rate/12 on the balance (the
+ * month of opening only when opened by the 5th), and the year's interest is credited on 31 March. The
+ * calculator (with an opening date) and the live tracker both use this, so they give the same figures.
+ * `until`: also returns the balance and deposits on that day (interest of a month counts once it has ended).
+ */
+export function ppfFyProjection(p: { openingDate: string; perDeposit: number; depositsPerYear: number; rate: number; fyCount: number; until?: Date }) {
+    const open = parseDateInput(p.openingDate);
+    const fyOpen = ppfFyOf(open);
+    const openM = (open.getMonth() + 9) % 12;           // month of the financial year, 0 = April
+    const gap = 12 / Math.max(1, p.depositsPerYear);
+    const r = p.rate / 1200;
+    const rows: PpfFyRow[] = [];
+    let bal = 0, deposited = 0;
+    let balanceUntil: number | null = null, depositedUntil = 0;
+    for (let y = 1; y <= p.fyCount; y++) {
+        const opening = bal;
+        let contribution = 0, interest = 0;
+        for (let m = 0; m < 12; m++) {
+            if (y === 1 && m < openM) continue;
+            const monthStart = new Date(fyOpen + y - 1 + (m >= 9 ? 1 : 0), (m + 3) % 12, 1);
+            const depositDay = y === 1 && m === openM ? open : monthStart;
+            if (p.until && balanceUntil === null && depositDay > p.until) { balanceUntil = bal + interest; depositedUntil = deposited; }
+            if ((y === 1 ? m - openM : m) % gap === 0) { bal += p.perDeposit; contribution += p.perDeposit; deposited += p.perDeposit; }
+            const monthInterest = y === 1 && m === openM && open.getDate() > 5 ? 0 : bal * r;
+            interest += monthInterest;
+            if (p.until && balanceUntil === null && new Date(monthStart.getFullYear(), monthStart.getMonth() + 1, 1) > p.until) {
+                balanceUntil = bal + interest - monthInterest; depositedUntil = deposited;
+            }
+        }
+        bal += interest;
+        rows.push({ year: y, fy: fyOpen + y - 1, contribution, opening, interest, closing: bal });
+    }
+    if (balanceUntil === null) { balanceUntil = bal; depositedUntil = deposited; }
+    return { rows, maturityValue: bal, totalDeposited: deposited, balanceUntil, depositedUntil, maturityDate: new Date(fyOpen + p.fyCount, 3, 1) };
+}
+
 export function calculatePpfStatus(input: PpfStatusInput): PpfStatus {
     const t = today();
     const open = parseDateInput(input.openingDate);
@@ -278,47 +326,22 @@ export function calculatePpfStatus(input: PpfStatusInput): PpfStatus {
     // 1 Jun 2039). Year 1 earns interest only for its months from the opening month (from the next month
     // when opened after the 5th) to March.
     const TOTAL_FY = 16;
-    const fyOf = (d: Date) => (d.getMonth() >= 3 ? d.getFullYear() : d.getFullYear() - 1);
-    const fyOpen = fyOf(open);
+    const fyOpen = ppfFyOf(open);
     const matDate = new Date(fyOpen + TOTAL_FY, 3, 1);
     const matured = t >= matDate;
-    const fyIndex = Math.max(1, fyOf(t) - fyOpen + 1);          // the account year today (1 = year of opening)
+    const fyIndex = Math.max(1, ppfFyOf(t) - fyOpen + 1);          // the account year today (1 = year of opening)
     const currentYear = Math.min(TOTAL_FY, fyIndex);
     const yearsCompleted = matured ? TOTAL_FY : Math.min(TOTAL_FY, fyIndex - 1);   // financial years ended
     const daysToMaturity = Math.max(0, daysBetween(t, matDate));
-    const monthlyRate = input.rate / 100 / 12;
-    const firstInterestMonth = open.getDate() <= 5 ? open.getMonth() : open.getMonth() + 1;   // 0 = Jan; may be 12
-    // months from the first interest month to March at the end of the year of opening (opened 1 Jun → 10;
-    // 1 Apr → 12; after 5 Mar → 0, its first interest month is April of the next year)
-    const firstYearMonths = Math.max(0, ((fyOpen + 1) * 12 + 2) - (open.getFullYear() * 12 + firstInterestMonth) + 1);
-    const monthsOfYear = (y: number) => (y === 1 ? firstYearMonths : 12);
-    // Balance at the end of each financial year: the year's deposit at its start, monthly interest credited
-    // at the end of the year (31 March).
-    let balance = 0;
-    const yearEndBalances: number[] = [0];
-    for (let y = 1; y <= yearsCompleted; y++) {
-        balance += input.yearlyDeposit;
-        balance += balance * monthlyRate * monthsOfYear(y);
-        yearEndBalances.push(balance);
-    }
-    // The year in progress: its deposit is counted, with the interest earned so far this year (credited
-    // on 31 March).
-    let depositYears = yearsCompleted;
-    if (!matured) {
-        balance += input.yearlyDeposit;
-        depositYears += 1;
-        const fyStart = currentYear === 1 ? new Date(open.getFullYear(), firstInterestMonth, 1) : new Date(fyOf(t), 3, 1);
-        const monthsSoFar = Math.max(0, monthsBetween(fyStart, t));
-        balance += balance * monthlyRate * Math.min(monthsSoFar, monthsOfYear(currentYear));
-    }
-    const totalDeposited = depositYears * input.yearlyDeposit;
+    const dpy = input.depositsPerYear || 1;
+    const proj = ppfFyProjection({ openingDate: input.openingDate, perDeposit: input.yearlyDeposit / dpy, depositsPerYear: dpy, rate: input.rate, fyCount: TOTAL_FY, until: t });
+    const yearEndBalances: number[] = [0, ...proj.rows.map((row) => row.closing)].slice(0, yearsCompleted + 1);
+    // Today: the deposits made so far and the interest earned so far this year (credited on 31 March).
+    const balance = proj.balanceUntil;
+    const totalDeposited = proj.depositedUntil;
     const interestEarned = balance - totalDeposited;
-    // Maturity: every financial year's deposit until 1 April of the maturity year.
-    let mat = 0;
-    for (let y = 1; y <= TOTAL_FY; y++) {
-        mat += input.yearlyDeposit;
-        mat += mat * monthlyRate * monthsOfYear(y);
-    }
+    // Maturity: every financial year's deposits until 1 April of the maturity year.
+    const mat = proj.maturityValue;
     // para 8(1) loan "after the expiry of one year from the end of the year in which the initial subscription
     // was made but before the expiry of five years from the end of the year" (years 3 to 6), up to 25% of the
     // balance at the end of the second year before the current one; para 10(1) withdrawal "after the expiry

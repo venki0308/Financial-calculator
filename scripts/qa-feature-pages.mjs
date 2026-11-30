@@ -131,17 +131,18 @@ console.log('\n3. derive.ts');
     }
     check('stepUpStartFor: smallest ₹100 step that reaches the target', bad.length === 0, bad.join(', '));
 
-    // Prepayment: independent month-by-month schedule (EMI rounded up, lump sum after that month's EMI).
+    // Prepayment: independent month-by-month schedule (EMI rounded to the nearest rupee, the last month of the
+    // tenure clears the balance, lump sum after that month's EMI).
     const sim = (P, rate, years, lump, at, mode) => {
         const r = rate / 1200, n = years * 12;
-        let emi = Math.ceil((P * r * (1 + r) ** n) / ((1 + r) ** n - 1)), bal = P, interest = 0, m = 0;
+        let emi = Math.round((P * r * (1 + r) ** n) / ((1 + r) ** n - 1)), bal = P, interest = 0, m = 0;
         while (bal > 0.5 && m < n) {
             m++;
             const i = bal * r; interest += i;
-            bal -= Math.min(emi, bal + i) - i;
+            bal -= (m === n ? bal + i : Math.min(emi, bal + i)) - i;
             if (m === at && lump) {
                 bal -= lump;
-                if (mode === 'reduce_emi' && bal > 0) { const k = n - m; emi = Math.ceil((bal * r * (1 + r) ** k) / ((1 + r) ** k - 1)); }
+                if (mode === 'reduce_emi' && bal > 0) { const k = n - m; emi = Math.round((bal * r * (1 + r) ** k) / ((1 + r) ** k - 1)); }
             }
         }
         return { interest, months: m, emi };

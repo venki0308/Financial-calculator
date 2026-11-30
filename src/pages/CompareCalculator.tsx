@@ -9,7 +9,7 @@ import {
 } from 'chart.js';
 import { Bar } from 'react-chartjs-2';
 import NumberInput from '../components/NumberInput';
-import { formatINR, calculateSIP } from '../utils/calculations';
+import { formatINR, calculateSIP, calculateReducingEMI } from '../utils/calculations';
 import DisclaimerComponent from '../components/DisclaimerComponent';
 import { useAppColors } from '../theme/useAppColors';
 import { useHistoryTracker } from '../hooks/useHistoryTracker';
@@ -30,23 +30,12 @@ const typeKeys: { key: CompareType; icon: React.ElementType; gradient: string }[
 export interface AmortEntry { month: number; emi: number; principal: number; interest: number; balance: number; }
 
 export function calcEMIFull(principal: number, rate: number, tenure: number) {
-    const r = rate / 12 / 100;
+    // The app's own EMI and schedule (nearest-rupee EMI, the last instalment clears the balance).
     const n = tenure * 12;
-    if (r === 0) {
-        const emi = Math.round(principal / n);
-        return { emi, totalInterest: 0, totalPayment: principal, amortization: [] as AmortEntry[] };
-    }
-    const emi = principal * r * Math.pow(1 + r, n) / (Math.pow(1 + r, n) - 1);
-    const totalPayment = emi * n;
-    const amortization: AmortEntry[] = [];
-    let balance = principal;
-    for (let m = 1; m <= n; m++) {
-        const interest = balance * r;
-        const princ = emi - interest;
-        balance -= princ;
-        amortization.push({ month: m, emi: Math.round(emi), principal: Math.round(princ), interest: Math.round(interest), balance: Math.max(0, Math.round(balance)) });
-    }
-    return { emi: Math.round(emi), totalInterest: Math.round(totalPayment - principal), totalPayment: Math.round(totalPayment), amortization };
+    const res = calculateReducingEMI(principal, rate, n);
+    if (rate === 0) return { emi: res.emi, totalInterest: 0, totalPayment: principal, amortization: [] as AmortEntry[] };
+    const amortization: AmortEntry[] = res.schedule.map((row) => ({ month: row.month, emi: row.emi, principal: Math.round(row.principal), interest: Math.round(row.interest), balance: Math.max(0, Math.round(row.closingBalance)) }));
+    return { emi: res.emi, totalInterest: Math.round(res.totalInterest), totalPayment: Math.round(res.totalPayment), amortization };
 }
 
 function calcFD(principal: number, rate: number, tenure: number) {

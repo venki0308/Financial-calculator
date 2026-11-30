@@ -67,7 +67,7 @@ function Body() {
                 <ol className="steps">
                     <li>Monthly rate r = 9 ÷ 12 ÷ 100 = {wr.toFixed(4)}; number of instalments n = 4 × 12 = {W_N}.</li>
                     <li>(1 + r)<sup>n</sup> = 1.0075<sup>48</sup> = {wPow.toFixed(4)}.</li>
-                    <li>EMI = 5,00,000 × {wr.toFixed(4)} × {wPow.toFixed(4)} ÷ ({wPow.toFixed(4)} − 1) = ₹{wExact.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}, which the FinCalix app rounds up to {inr(w.emi)}.</li>
+                    <li>EMI = 5,00,000 × {wr.toFixed(4)} × {wPow.toFixed(4)} ÷ ({wPow.toFixed(4)} − 1) = ₹{wExact.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}, which the FinCalix app rounds to the nearest rupee, {inr(w.emi)}.</li>
                     <li>Month 1: interest = 5,00,000 × {wr.toFixed(4)} = {inr(wInt1)}, so {inr(w.emi - wInt1)} of the first EMI cuts the principal.</li>
                     <li>Over {W_N} months you repay {inr(w.totalPayment)}: the {amt(W_P)} borrowed plus {inr(w.totalInterest)} of interest. The final instalment is trimmed so the balance lands exactly on zero.</li>
                 </ol>
@@ -78,7 +78,7 @@ function Body() {
                     caption="Monthly EMI for every ₹1,00,000 borrowed (reducing balance)"
                     head={['Rate', ...TENURES.map((t) => `${t} yr`)]}
                     rows={RATES.map((r) => [pct(r), ...TENURES.map((t) => inr(emi(100000, r, t * 12).emi))])}
-                    note="Multiply by the number of lakhs you borrow for a quick estimate (₹7 lakh = 7 × the figure). Because each EMI is rounded up to the rupee, the scaled figure can differ from an exact calculation by a few rupees."
+                    note="Multiply by the number of lakhs you borrow for a quick estimate (₹7 lakh = 7 × the figure). Because each EMI is rounded to the nearest rupee, the scaled figure can differ from an exact calculation by a few rupees."
                 />
             </Section>
 

@@ -37,7 +37,7 @@ export default function Layout() {
         <div className="flex flex-col min-h-dvh app-container">
             {/* Sticky Web-to-App Install Banner for Search Engine Visitors */}
             {isWeb && (
-                <div className="sticky top-0 z-[10000] bg-gradient-to-r from-emerald-600 to-teal-700 text-white px-4 py-2 text-xs font-medium flex items-center justify-between shadow-md">
+                <div className="relative z-[10000] bg-gradient-to-r from-emerald-600 to-teal-700 text-white px-4 py-2 text-xs font-medium flex items-center justify-between shadow-md">
                     <div className="flex items-center gap-2 overflow-hidden">
                         <span className="text-base flex-shrink-0">📲</span>
                         <span className="truncate"><strong>FinCalix</strong>: {t('appUi.webBanner', '45+ Tools, 0 Ads & Works Offline')}</span>
@@ -54,7 +54,8 @@ export default function Layout() {
                 </div>
             )}
 
-            <main className="flex-1 pb-safe-nav overflow-y-auto">
+            {/* The page scrolls, not <main>: an overflow box here would stop every screen's sticky header. */}
+            <main className="flex-1 pb-safe-nav">
                 <Outlet />
             </main>
 

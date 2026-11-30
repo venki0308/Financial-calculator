@@ -418,6 +418,7 @@ export default function LiveLoanStatus({ profile, loanCategory = 'home_loan', tr
                                         </tbody>
                                     </table>
                                 </div>
+                                <p className="text-[9px] text-center mt-2" style={{ color: c.textSecondary }} data-rounding-note>{t('emi.roundingNote')}</p>
                                 {yearlySnapshot.length < Math.ceil(status.emisRemaining / 12) && (
                                     <p className="text-[9px] text-center mt-2" style={{ color: c.textSecondary }}>
                                         {t('liveStatus.showingNext5Years')}

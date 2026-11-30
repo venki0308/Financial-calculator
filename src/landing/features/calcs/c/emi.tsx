@@ -35,6 +35,6 @@ export default function EmiCalc(p: Record<string, unknown>) {
                 { label: 'Total you repay', value: inr(r.totalPayment), tone: 'money' },
                 ...(eff !== null ? [{ label: 'Same cost as a reducing rate of', value: `${eff.toLocaleString('en-IN')}%`, tone: 'warn' as const }] : []),
             ]}
-            note="Same maths as the FinCalix app's EMI calculator (EMI rounded up to the rupee). Fees and GST are not included." />
+            note="Same maths as the FinCalix app's EMI calculator (EMI rounded to the nearest rupee; your lender may round it slightly differently). Fees and GST are not included." />
     );
 }

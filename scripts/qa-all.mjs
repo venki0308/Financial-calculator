@@ -17,6 +17,7 @@ import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { LOCK_DIR } from './ui-audit/lock.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const argv = process.argv.slice(2);
@@ -47,6 +48,7 @@ const AUDITS = [
     { name: 'ui audit (contrast, controls, layout, touch areas)', browser: true, ...node('scripts/qa-ui-audit.mjs', '--ci') },
     { name: 'routes (crawl, refresh, search, back arrows, tabs)', browser: true, ...node('scripts/qa-routes.mjs', '--ci') },
     { name: 'meaning (mode names, independent results)', browser: true, ...node('scripts/qa-meaning.mjs') },
+    { name: 'upgrade from build 24 (stored data read correctly)', browser: true, ...node('scripts/qa-upgrade.mjs') },
     { name: 'exported documents (EMI, SIP, expense report)', browser: true, ...node('scripts/qa-exports.mjs') },
     { name: 'landing (website)', browser: true, ...node('scripts/qa-landing.mjs') },
     { name: 'consent and network', browser: true, ...node('scripts/qa-consent-network.mjs') },
@@ -55,6 +57,9 @@ const AUDITS = [
 
 /** Stop headless Chrome left behind by an audit that crashed. Never touches a browser the owner has open. */
 function stopLeftoverBrowsers() {
+    // Another process holds the one browser right now (scripts/ui-audit/lock.mjs): its Chrome is not left over.
+    // Killing it here cut other audits short (30 Nov 2026).
+    if (fs.existsSync(LOCK_DIR)) return;
     if (process.platform === 'win32') {
         const ps = "Get-CimInstance Win32_Process -Filter \"Name='chrome.exe'\" | Where-Object { $_.CommandLine -match '--headless' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }";
         spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', ps], { stdio: 'ignore' });

@@ -8,7 +8,7 @@ export interface Method { area: string; how: string; fn: string; checked: string
 
 /** How each kind of figure is computed (app function in src/utils, audit that re-checks it). */
 export const METHODS: readonly Method[] = [
-    { area: 'Loan EMI and schedules', how: 'Reducing balance: EMI = P × r × (1 + r)^n ÷ ((1 + r)^n − 1), with r the yearly rate ÷ 12 and n the months; the EMI is rounded up to the next rupee and the last instalment clears the balance.', fn: 'calculateReducingEMI, calculateAdvancedMortgage', checked: 'qa-calculators, qa-loan-engine' },
+    { area: 'Loan EMI and schedules', how: 'Reducing balance: EMI = P × r × (1 + r)^n ÷ ((1 + r)^n − 1), with r the yearly rate ÷ 12 and n the months; the EMI is rounded to the nearest rupee and the last instalment clears the balance (your lender may round it slightly differently).', fn: 'calculateReducingEMI, calculateAdvancedMortgage', checked: 'qa-calculators, qa-loan-engine' },
     { area: 'SIP, step-up SIP, lump sum', how: 'Monthly SIP paid at the start of each month, compounded monthly at the assumed yearly return ÷ 12; a lump sum compounds yearly. Returns are assumptions, never promises.', fn: 'calculateSIP, calculateCompoundInterest', checked: 'qa-calculators, qa-feature-pages' },
     { area: 'Income tax, Tax Year 2026-27 (earlier called FY 2026-27 / AY 2027-28)', how: 'Income-tax Act, 2025 and Finance Act, 2026: slabs of both regimes, standard deduction, rebate under section 156 with marginal relief, surcharge with marginal relief, then 4% health and education cess.', fn: 'compareSalaryTax', checked: 'qa-calculators (3,184 cases against an independent re-implementation)' },
     { area: 'Post Office and small-savings schemes', how: 'The interest rule of each scheme as notified (e.g. a Time Deposit compounds quarterly within the year and pays out yearly), at the rate the Government notifies for the quarter.', fn: 'calculatePOTD and the scheme formulas; rates in SMALL_SAVINGS', checked: 'qa-calculators, qa-feature-pages' },
@@ -38,7 +38,7 @@ export const UPDATES: readonly Update[] = [
             'SIP: the value in today’s money now uses an inflation rate you can change, starting at 5% (it was a fixed 6%), so those figures are a little higher.',
             'SIP, lumpsum, compound interest and STP: the return you enter is an assumption, and markets can give more, less or a loss. No page says that spreading money out lowers your risk. The STP page shows the app’s two kinds, Fixed and Growth only.',
             'Gold loan: the bullet loan example adds interest every month, as the app does, and the RBI link now opens the full Master Direction. Fees in the app start at 0.',
-            'PPF: the account matures on 1 April after 15 full financial years that follow the year you open it, so it runs 16 financial years. The page shows the dates.',
+            'PPF: the account matures on 1 April after 15 full financial years that follow the year you open it, so it runs 16 financial years. The page shows the dates. With an opening date, the app’s PPF calculator now counts the same 16 financial years as its tracker.',
             'Gratuity: a new section for Central Government staff: a quarter of a month’s Basic + DA for each six months of service, at most 16½ months and ₹25 lakh.',
             'Capital gains: gold ETFs and listed bonds are long-term after 12 months and taxed at 12.5%. GST: the app’s five tabs and its 0%, 3%, 5%, 18% and 40% buttons; extra input credit is carried forward, not refunded.',
             'Property: the registration fee limit (₹30,000 in Maharashtra) and a reminder to check your state’s current fees. FD and SCSS: Form 121 replaces Form 15G and 15H. SCSS closed in the first year earns no interest.',
@@ -49,6 +49,8 @@ export const UPDATES: readonly Update[] = [
             'CIBIL: the page is a guide to score bands and what usually moves a score, with no predicted score, points or timelines. Only CIBIL can tell you your actual score.',
             'Credit cards: the minimum due trap is worked out as the app does, with the minimum falling as the balance falls, and a payoff plan never pays more than your budget. Card compare uses the fee and reward rate of your own cards.',
             'Personal loan: the calculator’s processing fee starts at 0; enter the fee in your loan offer. The 2% on the page is a worked example.',
+            'Education loan: the app now has an optional “Course + grace period (months)” field. It adds the interest for those months to the loan when repayment starts, as in the page’s “added to the loan” case.',
+            'Loan EMIs are now rounded to the nearest rupee (₹11,122 for ₹5 lakh at 12% for 5 years; it was ₹11,123), in the app and on every loan page. The last instalment clears what is left, so it can be a little more than the EMI. Your lender may round the EMI slightly differently.',
         ],
     },
     {

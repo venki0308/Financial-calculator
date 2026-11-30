@@ -49,7 +49,7 @@ function Body() {
                         const e = prepaymentScenario(P, R, Y, a, AT, 'reduce_emi');
                         return [amt(a), inr(t.saved), yearsMonths(t.monthsSaved), inr(e.saved), inr(e.newEmi)];
                     })}
-                    note={`Total interest with no prepayment: ${inr(tenure.baseInterest)}. Computed with the same mortgage maths as the FinCalix app (reducing balance, EMI rounded up to the rupee).`}
+                    note={`Total interest with no prepayment: ${inr(tenure.baseInterest)}. Computed with the same mortgage maths as the FinCalix app (reducing balance, EMI rounded to the nearest rupee).`}
                 />
             </Section>
 

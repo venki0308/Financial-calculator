@@ -50,16 +50,19 @@ const KNOWN_ROUTES = new Set(Object.values(DEFAULT_ROUTE));
  * opening the old one with other figures.
  */
 export function findSavedLoanId(profile: Pick<LoanProfile, 'disbursementDate' | 'loanAmount' | 'annualRate' | 'tenureMonths' | 'emiAmount'>, savedProfiles: SavedLiveProfile[] = useLiveStatusStore.getState().savedProfiles): string | null {
+    // The same EMI within ₹1: build 24 stored the EMI rounded up, this build rounds it to the nearest rupee, so a
+    // loan saved by build 24 is still recognised (not offered "Save to My Loans" again, which made a duplicate).
+    const sameEmi = (a: unknown) => typeof a === 'number' && Math.abs(a - profile.emiAmount) <= 1;
     const live = savedProfiles.find((p) =>
         p.profileData?.disbursementDate === profile.disbursementDate &&
         p.profileData?.loanAmount === profile.loanAmount &&
         p.profileData?.annualRate === profile.annualRate &&
         p.profileData?.tenureMonths === profile.tenureMonths &&
-        p.profileData?.emiAmount === profile.emiAmount &&
+        sameEmi(p.profileData?.emiAmount) &&
         isLoanCalcType(p.calculatorType));
     if (live) return live.id;
     const stored = getAllLoans().find((l) => l.disbursementDate === profile.disbursementDate && l.loanAmount === profile.loanAmount
-        && l.interestRate === profile.annualRate && l.tenureMonths === profile.tenureMonths && l.emiAmount === profile.emiAmount && l.isActive);
+        && l.interestRate === profile.annualRate && l.tenureMonths === profile.tenureMonths && sameEmi(l.emiAmount) && l.isActive);
     return stored ? stored.id : null;
 }
 

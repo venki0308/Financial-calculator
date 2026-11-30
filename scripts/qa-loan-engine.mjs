@@ -161,6 +161,23 @@ check('Foreclosure charge for floating rate = 0', 0, foreclosureCharge, 0);
   check('flat ₹5L 10% 36m after 12 EMIs: principal paid = one third', 500000 / 3, fs12.principalPaidSoFar, 0.01);
   check('flat: interest paid = one third of the total interest', (flat.emi * 36 - 500000) / 3, fs12.interestPaidSoFar, 0.01);
   check('flat: outstanding = two thirds of the loan', 500000 * 2 / 3, fs12.principalOutstanding, 0.01);
+  // Education loan with a course + grace period (EMICalculator): ₹10,00,000 at 10.5% taken 9 May 2024,
+  // 36 months of study and grace, then 84 EMIs. The study interest is simple interest added when repayment
+  // starts: 10,00,000 × 10.5% × 3 = ₹3,15,000, so the EMIs repay ₹13,15,000. The screen hands the engine
+  // the loan from the repayment start (9 May 2027): first EMI 5 Jun 2027, the 84th 5 May 2034.
+  {
+    const studyInterest = Math.round(1000000 * 10.5 / 100 * 36 / 12);
+    const amount = 1000000 + studyInterest;
+    const r = calc.calculateReducingEMI(amount, 10.5, 84);
+    const ep = { loanAmount: amount, annualRate: 10.5, tenureMonths: 84, emiAmount: r.emi, disbursementDate: '2027-05-09', emiDueDay: DUE, loanType: 'fixed' };
+    yes('education loan, study period: interest for 36 months is ₹3,15,000', studyInterest === 315000, String(studyInterest));
+    const during = engine.calculateLiveLoanStatus(ep, new Date(2026, 10, 16));
+    yes('   during the study period (16 Nov 2026): "not started", no EMI figures', during.loanNotStarted === true && during.emisPaid === 0 && during.principalPaidSoFar === 0);
+    const after12 = engine.calculateLiveLoanStatus(ep, new Date(2028, 4, 5));
+    yes('   12 EMIs paid by 5 May 2028', after12.emisPaid === 12, String(after12.emisPaid));
+    same('   outstanding after 12 EMIs = schedule row 12 of the ₹13,15,000 loan', r.schedule[11].closingBalance, after12.principalOutstanding);
+    yes('   last EMI on 5 May 2034', after12.closingDate === '2034-05-05', after12.closingDate);
+  }
   // A bad profile never throws.
   const bad = engine.calculateLiveLoanStatus({ loanAmount: 0, annualRate: 9, tenureMonths: 0, emiAmount: 0, disbursementDate: 'not-a-date', emiDueDay: 5, loanType: 'floating' }, new Date(2026, 0, 1));
   yes('an unusable profile (zero amount, bad date) returns "not started" instead of throwing', bad.loanNotStarted === true && bad.closingDate === '');

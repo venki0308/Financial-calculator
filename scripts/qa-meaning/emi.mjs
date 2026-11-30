@@ -4,7 +4,7 @@
 //
 // Conventions checked (the usual Indian lender practice the screen says it follows):
 //   - monthly rate = annual % / 12 / 100; tenure entered in years is years x 12 EMIs;
-//   - the EMI is rounded UP to the rupee; every month pays interest on the balance, and the month that
+//   - the EMI is rounded to the nearest rupee (owner, 30 Nov 2026: ₹5,00,000 at 12% for 5 years = ₹11,122); every month pays interest on the balance, and the month that
 //     clears the balance pays only what is left, so the schedule ends at zero;
 //   - total payment = principal + total interest; outstanding after k EMIs = the balance after k rows.
 // The app clock in the harness is 16 Nov 2026 (scripts/ui-audit/seed.mjs DEMO_NOW).
@@ -14,7 +14,7 @@ const TODAY = '2026-11-16';
 
 // ── Independent loan arithmetic ──────────────────────────────────────────────────────────────────
 const exactEmi = (P, a, n) => { const r = a / 1200; if (r === 0) return P / n; const f = (1 + r) ** n; return P * r * f / (f - 1); };
-const bankEmi = (P, a, n) => (a === 0 ? Math.round(P / n) : Math.ceil(exactEmi(P, a, n) - 1e-9));
+const bankEmi = (P, a, n) => (a === 0 ? Math.round(P / n) : Math.round(exactEmi(P, a, n)));
 
 /** Month-by-month schedule for a fixed EMI E; the clearing month pays only what is left. */
 function schedule(P, a, n, E) {
@@ -423,6 +423,78 @@ export default [
         see: [`Your EMI is ${(H.emi / 100000 * 100).toFixed(0)}% of your monthly income.`],
         notSee: ['rule of thumb', 'emergency fund', 'Healthy EMI ratio', 'Consider a shorter tenure'],
     },
+
+    // ════ Education loan: course + grace period (owner decision W1-45) ════
+    // Default rule (each loan letter says how): simple interest on the amount disbursed for the study months,
+    // added to the loan when repayment starts; the EMIs then repay the larger amount over the repayment tenure.
+    // Worked example: ₹10,00,000 at 10.5%, 36 months of study and grace, 7 years to repay:
+    //   study interest = 10,00,000 × 10.5% × 36/12 = ₹3,15,000; EMI on ₹13,15,000 over 84 months;
+    //   total interest = ₹3,15,000 + the EMIs' interest; total payment = ₹13,15,000 + the EMIs' interest.
+    // Tax line, checked against the official texts:
+    //   Income-tax Act, 2025, s. 129(1): "An assessee, being an individual, shall be allowed a deduction of
+    //   amount paid as interest during a tax year ... on a loan taken by him from any financial institution
+    //   or any approved charitable institution, if the (a) loan taken is for the purpose of pursuing higher
+    //   education of himself or his relative"; s. 129(2): "in respect of the initial tax year and seven tax
+    //   years immediately succeeding the initial tax year, or until the interest ... is fully paid";
+    //   s. 202(2)(a)(xii): no Chapter VIII deductions (s. 129 included) in the new regime.
+    //   https://egazette.gov.in/WriteReadData/2025/265620.pdf
+    //   incometax.gov.in (Salaried Individuals for AY 2026-27): 80E "Deduction towards interest payments made
+    //   on loan for higher education of Self or relative", "Total amount paid towards interest on loan taken",
+    //   listed under "B. Tax deductions available to a taxpayer opting for the Old Tax Regime" only.
+    //   https://www.incometax.gov.in/iec/foportal/help/individual/return-applicable-1
+    // Before (owner decision 30 Nov 2026): no study period; the EMI on ₹10,00,000 over 84 months.
+    ...(() => {
+        const EP = 1000000, EA = 10.5, EN = 84, SM = 36;
+        const study = Math.round(EP * EA / 100 * SM / 12);
+        const E = reducing(EP + study, EA, EN);
+        const steps = [{ set: ['Loan Amount', EP] }, { set: ['Interest Rate (p.a.)', EA] }, { set: ['Loan Tenure', EN / 12] }, { set: ['Course + grace period (months)', SM] }];
+        // repayment starts 36 months after 9 May 2022 → 9 May 2025; EMIs on the 5th from Jun 2025
+        const paidNow = emisPaidBy('2025-05-09', 5, EN);
+        return [
+            {
+                tool: TOOL, route: ROUTES.education, mode: 'Education Loan: course + grace', name: '₹10,00,000 at 10.5%, 36 months of study, 7 years: study interest added, EMI on ₹13,15,000',
+                steps,
+                see: ['Interest for these months is added to the loan when repayment starts. Check your loan letter.'],
+                expect: [
+                    { label: 'Monthly EMI', value: E.emi },
+                    { label: 'Interest added for the study period', value: study },
+                    { label: 'Interest on the EMIs', value: E.totalInterest, tol: 2 },
+                    { label: 'Interest', value: study + E.totalInterest, tol: 2 },
+                    { label: 'Total Payment', value: E.totalPayment, tol: 2 },
+                ],
+            },
+            {
+                tool: TOOL, route: ROUTES.education, mode: 'Education Loan: course + grace', name: 'the field starts at 0: no study interest, the EMI as before; the old-regime tax line is shown',
+                steps: [{ set: ['Loan Amount', EP] }, { set: ['Interest Rate (p.a.)', EA] }, { set: ['Loan Tenure', EN / 12] }],
+                see: ['[field] Course + grace period (months) = 0', 'In the old tax regime, the interest you pay on this loan can be claimed as a deduction for up to 8 years (section 129 of the Income-tax Act 2025, earlier section 80E). The new regime does not allow it.'],
+                notSee: ['Interest added for the study period'],
+                expect: [{ label: 'Monthly EMI', value: reducing(EP, EA, EN).emi }],
+            },
+            {
+                tool: TOOL, route: ROUTES.home, mode: 'Home Loan', name: 'other loans have no study period field and no education tax line',
+                notSee: ['Course + grace period', 'section 129'],
+            },
+            {
+                tool: TOOL, route: ROUTES.education, mode: 'Education Loan: course + grace + tracker', name: 'started 16 Nov 2025 with 36 months of study: the card says when the EMIs begin, no figures',
+                steps: [...steps, { date: ['Loan start date', '2025-11-16'] }],
+                see: ['Your EMIs start after the study period, in Nov 2028'],
+                notSee: ['Outstanding balance'],
+            },
+            {
+                tool: TOOL, route: ROUTES.education, mode: 'Education Loan: course + grace + tracker', name: 'started 9 May 2022, 36 months of study: EMIs from Jun 2025, position today on ₹13,15,000',
+                steps: [...steps, { date: ['Loan start date', '2022-05-09'] }],
+                expectText: [{ label: 'EMIs paid', text: `${paidNow} of ${EN}` }],
+                expect: [{ label: 'Outstanding balance', value: E.rows[paidNow - 1].bal, tol: 1 }],
+            },
+            {
+                tool: TOOL, route: `${ROUTES.education}?saved=qa-edu-1`, mode: 'Reopen: Education Loan with study period', name: 'a saved education loan reopens with its course + grace period',
+                seed: { saved: [{ id: 'qa-edu-1', calculatorId: 'education-loan', calculatorType: 'Loan EMI Calculator', inputValues: { mode: 'reducing', principal: EP, rate: EA, months: EN, tenureValue: 7, tenureIn: 'years', loanKind: 'Education Loan', rateType: 'fixed', studyMonths: SM }, resultValues: { primary: E.emi }, timestamp: 1 }] },
+                fields: { 'Loan Amount': EP, 'Interest Rate (p.a.)': EA, 'Loan Tenure': 7, 'Course + grace period (months)': SM },
+                expect: [{ label: 'Interest added for the study period', value: study }, { label: 'Monthly EMI', value: E.emi }],
+                reload: true,
+            },
+        ];
+    })(),
 
     // ════ Reminders come from My Loans (owner decision X-04) ════
     {

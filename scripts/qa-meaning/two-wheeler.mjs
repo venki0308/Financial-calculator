@@ -13,7 +13,7 @@ const ROUTE = '/two-wheeler-loan';
 
 const exactEmi = (P, a, n) => { const r = a / 1200; const f = (1 + r) ** n; return P * r * f / (f - 1); };
 function loan(P, a, n) {
-    const r = a / 1200, E = Math.ceil(exactEmi(P, a, n) - 1e-9);
+    const r = a / 1200, E = Math.round(exactEmi(P, a, n));
     let bal = P, tot = 0;
     for (let m = 1; m <= n; m++) {
         if (bal <= 0) break;

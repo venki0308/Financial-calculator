@@ -60,9 +60,10 @@ function Body() {
                     and one opened on {fmtDay(OPEN_MARCH)} matures on {matMarch}. That is {FY_COUNT} financial years, with a deposit allowed in each.
                 </p>
                 <p>
-                    The tables on this page count 15 yearly deposits, as the FinCalix PPF calculator does. Open the account by 5 April and pay
-                    {' '}{inr(MAX)} in every one of the {FY_COUNT} financial years, and the balance on maturity is {inr(all16)} at {RATE}%. With the date
-                    you opened your account, the app’s PPF tracker shows the maturity date and counts all {FY_COUNT} years.
+                    The tables on this page count 15 yearly deposits, as the FinCalix PPF calculator does when you have not given an opening date.
+                    Open the account by 5 April and pay {inr(MAX)} in every one of the {FY_COUNT} financial years, and the balance on maturity
+                    is {inr(all16)} at {RATE}%. Give the app the date you opened your account, and its PPF calculator and tracker both count
+                    all {FY_COUNT} financial years from that date, with the same figures.
                 </p>
             </Section>
 

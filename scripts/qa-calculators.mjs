@@ -396,6 +396,16 @@ console.log('\n2W. Post Office TD — yearly payout (app = website: calculatePOT
   let ppfMat = 0; for (let y = 1; y <= 16; y++) { ppfMat += 150000; ppfMat *= 1 + (y === 1 ? 0 : 0.071); }
   check('PPF opened 15 Mar 2011 matured on 1 Apr 2026', 20260401, Number(ppfM.maturityDate.replace(/-/g, '')), 0);
   check('  …16 financial-year deposits, maturity value', ppfMat, ppfM.maturityValue, 0.01);
+  // G4-N1-calc: with an opening date the calculator (ppfFyProjection) and the tracker give the same maturity.
+  // Independent: opened 1 Jun 2024, ₹1.5 lakh a year: year 1 earns 10 months (June to March), years 2 to 16 a year.
+  let ppfJune = 0; for (let y = 1; y <= 16; y++) { ppfJune += 150000; ppfJune *= 1 + 0.071 * (y === 1 ? 10 : 12) / 12; }
+  const calcJune = status.ppfFyProjection({ openingDate: '2024-06-01', perDeposit: 150000, depositsPerYear: 1, rate: 7.1, fyCount: 16 });
+  check('PPF calculator with an opening date (1 Jun 2024): 16 financial years, ₹45,12,736', ppfJune, calcJune.maturityValue, 0.01);
+  check('  …the tracker gives the same maturity value', calcJune.maturityValue, ppfA.maturityValue, 0.01);
+  const calcMonthly = status.ppfFyProjection({ openingDate: '2024-06-01', perDeposit: 12500, depositsPerYear: 12, rate: 7.1, fyCount: 16 });
+  const trackMonthly = status.calculatePpfStatus({ yearlyDeposit: 150000, rate: 7.1, openingDate: '2024-06-01', depositsPerYear: 12 });
+  check('  …monthly ₹12,500: calculator and tracker agree', calcMonthly.maturityValue, trackMonthly.maturityValue, 0.01);
+  check('  …monthly ₹12,500: year 1 has 10 deposits (₹1,25,000), then ₹1.5 lakh a year', 125000 + 150000 * 15, calcMonthly.totalDeposited, 0.01);
 
   // My Loans estimate for a saved EPF plan (EPFO wage-ceiling FAQ, S.O. 5109(E): employer 12% less EPS 8.33% of the
   // wage up to ₹25,000 goes to EPF). Basic ₹30,000: ₹3,600 + (₹3,600 − ₹2,082.50) = ₹5,117.50 a month
@@ -440,23 +450,34 @@ console.log('\n2X. Gold loan LTV near ₹2.5L and ₹5L (app = website: goldLoan
 }
 
 // ──────────────────────────────────────────────────────────────
-// 2Y — Amortization: a loan that the rounded-up EMI clears early stops paying (17 Nov 2026 fix).
+// 2Y — Amortization: EMI rounded to the nearest rupee (owner, 30 Nov 2026); every instalment is that EMI except the
+// last, which clears the balance to exactly ₹0; a loan the EMI clears early stops paying (17 Nov 2026 fix).
 // Independent month-by-month simulation vs calculateReducingEMI's totals.
 // ──────────────────────────────────────────────────────────────
 console.log('\n2Y. Reducing-balance schedule: no payments after the balance is cleared');
 {
   const sim = (P, rate, n) => {
-    const r = rate / 1200, e = Math.ceil((P * r * (1 + r) ** n) / ((1 + r) ** n - 1));
+    const r = rate / 1200, ex = (P * r * (1 + r) ** n) / ((1 + r) ** n - 1), e0 = Math.round(ex), e = e0 <= P * r ? Math.ceil(ex) : e0; // nearest rupee; rounded up if that would not exceed the first month's interest
     let bal = P, paid = 0, months = 0;
     for (let m = 1; m <= n && bal > 1e-9; m++) { const i = bal * r; const pay = m === n || e - i >= bal ? bal + i : e; paid += pay; bal = bal + i - pay; months = m; }
-    return { interest: paid - P, months };
+    return { interest: paid - P, months, emi: e };
   };
   for (const [P, rate, n, note] of [[10000, 24, 360, 'clears early'], [50000, 16, 360, 'clears early'], [3000000, 8.5, 240, 'published /home-loan-prepayment figure'], [1000000, 9, 60, 'published /emi figure'], [500000, 12, 60, 'personal loan']]) {
     const app = calc.calculateReducingEMI(P, rate, n), ind = sim(P, rate, n);
     check(`₹${P.toLocaleString('en-IN')} at ${rate}% for ${n} months (${note}) — total interest`, ind.interest, app.totalInterest, 1);
     check(`  …rows after payoff carry ₹0 (schedule still has ${n} rows)`, 0, app.schedule.slice(ind.months).reduce((t, r) => t + r.emi, 0) + Math.abs(app.schedule.length - n), 0);
   }
-  check('₹10,000 at 24% for 30 years: interest ₹43,830 (was ₹62,159 before the fix)', 43830, calc.calculateReducingEMI(10000, 24, 360).totalInterest, 1);
+  // The owner's example: ₹5,00,000 at 12% for 5 years: EMI ₹11,122 (exact ₹11,122.22; rounded up it was ₹11,123).
+  check('₹5,00,000 at 12% for 5 years: EMI ₹11,122 (nearest rupee)', 11122, calc.calculateReducingEMI(500000, 12, 60).emi, 0);
+  check('  …the last instalment clears the balance: ₹0 left', 0, calc.calculateReducingEMI(500000, 12, 60).schedule[59].closingBalance, 0);
+  for (const [P, rate, n] of [[500000, 12, 60], [3000000, 8.75, 240], [800000, 9.25, 60]]) check(`  EMI of ₹${P.toLocaleString('en-IN')} at ${rate}% for ${n} months = the independent nearest-rupee EMI`, sim(P, rate, n).emi, calc.calculateReducingEMI(P, rate, n).emi, 0);
+  // ₹10,000 at 24% for 30 years: the exact EMI ₹200.16 would round to ₹200, which is only the monthly interest, so
+  // the balance would never fall and the last instalment would repay the whole ₹10,000 (interest ₹72,000). The
+  // guard rounds such an EMI up instead: ₹201, interest ₹43,830 (as before), the balance falls every month.
+  const tiny = calc.calculateReducingEMI(10000, 24, 360);
+  check('₹10,000 at 24% for 30 years: EMI ₹201 (rounded up: ₹200 would only pay the interest)', 201, tiny.emi, 0);
+  check('  …interest ₹43,830, as an independent schedule with ₹201 gives', sim(10000, 24, 360).interest, tiny.totalInterest, 1);
+  check('  …the balance falls every month until it is cleared', 0, tiny.schedule.filter((row, i) => i > 0 && row.closingBalance > 0 && row.closingBalance >= tiny.schedule[i - 1].closingBalance).length, 0);
   check('₹30 lakh at 8.5% for 20 years: interest unchanged at ₹32,48,210', 3248210, calc.calculateReducingEMI(3000000, 8.5, 240).totalInterest, 0);
 }
 

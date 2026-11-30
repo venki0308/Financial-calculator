@@ -212,24 +212,45 @@ async function runSteps(page, base, c, errors, where) {
 const cases = await loadCases();
 console.log(`\nMeaning audit: ${cases.length} cases from ${new Set(cases.map((c) => c.file)).size} files`);
 fs.mkdirSync(OUT, { recursive: true });
+// A case that does not finish in time fails, its page is replaced and the run goes on; three in a row (the
+// browser is not answering) stop the run with a report. On 30 Nov 2026 a run waited 3 hours on a page whose
+// renderer had gone, holding the one browser (FINCALIX_CASE_TIMEOUT_S overrides).
+const CASE_MS = Number(process.env.FINCALIX_CASE_TIMEOUT_S || 180) * 1000;
+const within = (p, ms) => new Promise((ok, ko) => {
+    const t = setTimeout(() => ko(Object.assign(new Error(`timed out after ${ms / 1000} s (the page stopped answering)`), { timedOut: true })), ms);
+    p.then((v) => { clearTimeout(t); ok(v); }, (e) => { clearTimeout(t); ko(e); });
+});
+let aborted = '';
 await withBrowserLock(async () => {
     const server = await startServer();
-    const browser = await chromium.launch({ channel: 'chrome', headless: true });
+    let browser = await chromium.launch({ channel: 'chrome', headless: true });
     try {
         const byLang = new Map();
         for (const c of cases) { const l = c.lang || 'en'; if (!byLang.has(l)) byLang.set(l, []); byLang.get(l).push(c); }
         for (const [lang, list] of byLang) {
-            const prof = await newProfile(browser, { theme: 'light', lang });
-            let file = '';
+            let prof = await newProfile(browser, { theme: 'light', lang });
+            let file = '', timeouts = 0;
             for (const c of list) {
+                if (aborted) break;
                 if (c.file !== file) { file = c.file; console.log(`\n${file}${lang !== 'en' ? ` (${lang})` : ''}`); }
-                try { await runCase(prof.page, server.base, c, prof.errors); }
-                catch (err) { check(`${c.tool}${c.mode ? ` / ${c.mode}` : ''}: ${c.name}`, false, String(err.message || err).split('\n')[0]); }
+                const where = `${c.tool}${c.mode ? ` / ${c.mode}` : ''}: ${c.name}`;
+                try { await within(runCase(prof.page, server.base, c, prof.errors), CASE_MS); timeouts = 0; }
+                catch (err) {
+                    check(where, false, String(err.message || err).split('\n')[0]);
+                    if (!err.timedOut) continue;
+                    if (++timeouts >= 3) { aborted = `3 cases in a row timed out (last: ${where}); the browser is not answering`; break; }
+                    // A fresh page (and a fresh browser if this one is gone) for the next case.
+                    await within(prof.context.close(), 15000).catch(() => {});
+                    if (!browser.isConnected()) { await browser.close().catch(() => {}); browser = await chromium.launch({ channel: 'chrome', headless: true }); }
+                    prof = await newProfile(browser, { theme: 'light', lang });
+                }
             }
-            await prof.context.close();
+            await within(prof.context.close(), 15000).catch(() => {});
+            if (aborted) break;
         }
-    } finally { await browser.close(); await server.stop(); }
+    } finally { await within(browser.close(), 15000).catch(() => {}); await server.stop(); }
 }, 'qa-meaning');
+if (aborted) { failed++; failures.push({ name: 'run stopped', detail: aborted }); console.log(`\n  ✗ run stopped: ${aborted}`); }
 fs.writeFileSync(path.join(OUT, ONLY.length ? `results-${ONLY.join('-').replace(/[^\w-]+/g, '_').slice(0, 60)}.json` : 'results.json'), JSON.stringify({ when: new Date().toISOString(), passed, failed, skipped, failures }, null, 1));
 console.log(`\nRESULTS: ${passed} passed, ${failed} failed${skipped ? `, ${skipped} skipped (owner decisions)` : ''}`);
 process.exit(failed ? 1 : 0);

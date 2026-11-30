@@ -75,7 +75,7 @@ function Body() {
             <Section title={`Worked example: ${amt(W_P)} at ${W_R}% for ${W_Y} years`}>
                 <ol className="steps">
                     <li>Monthly rate = {W_R} ÷ 12 ÷ 100 = {wr.toFixed(5)}; instalments = {W_Y} × 12 = {W_Y * 12}.</li>
-                    <li>EMI = 40,00,000 × r × (1 + r)<sup>240</sup> ÷ ((1 + r)<sup>240</sup> − 1) = {inr(w.emi)} (rounded up, as the FinCalix app does).</li>
+                    <li>EMI = 40,00,000 × r × (1 + r)<sup>240</sup> ÷ ((1 + r)<sup>240</sup> − 1) = {inr(w.emi)} (rounded to the nearest rupee, as the FinCalix app does).</li>
                     <li>The first EMI carries {inr(wInt1)} of interest; only {inr(w.emi - wInt1)} goes to the principal.</li>
                     <li>After 12 EMIs you still owe {inr(wAfter1)} — about {inr(W_P - wAfter1)} less than you borrowed, though you paid {inr(w.emi * 12)}.</li>
                     <li>Principal first exceeds interest in EMI number {wCross} ({yearsMonths(wCross)} into the loan). Over {W_Y} years the interest totals {inr(w.totalInterest)}.</li>

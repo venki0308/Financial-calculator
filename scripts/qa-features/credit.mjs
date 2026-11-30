@@ -97,7 +97,7 @@ export default async function ({ check, load, inr, page }) {
     // ── 3. Foreclosure: closed-form balance instead of the schedule ───────────────────────
     {
         const closed = (P, rate, n, k) => {
-            const r = rate / 1200, g = (1 + r) ** n, emi = Math.ceil(P * r * g / (g - 1));
+            const r = rate / 1200, g = (1 + r) ** n, emi = Math.round(P * r * g / (g - 1));
             const bal = (j) => P * (1 + r) ** j - emi * ((1 + r) ** j - 1) / r;
             const last = bal(n - 1) * (1 + r);
             return { emi, out: bal(k), saved: (n - k - 1) * emi + last - bal(k) };

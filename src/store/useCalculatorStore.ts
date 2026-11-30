@@ -4,6 +4,7 @@ import { persist, createJSONStorage } from 'zustand/middleware';
 import { safeLocalStorage } from '../utils/safeStorage';
 import { useNotificationStore } from './useNotificationStore';
 import { calcByPath } from '../data/calculatorList';
+import { isReopenedUntouched } from '../utils/reopenQuiet';
 
 export interface Calculation {
     id: string;
@@ -70,11 +71,15 @@ export const useCalculatorStore = create<CalculatorState>()(
             })),
             removeSaved: (id) => set((s) => ({ savedCalculations: s.savedCalculations.filter((c) => c.id !== id) })),
             addHistory: (calc) => {
+                const entry = withCalculatorId(calc);
+                // A saved or history item reopened on its calculator writes nothing until the user changes an
+                // input (src/utils/reopenQuiet.ts): otherwise each reopen pushes the oldest of the 50 entries out.
+                if (isReopenedUntouched(entry.calculatorId)) return;
                 // Every calculator saves each new result here, so this is the
                 // one place that records "a calculation was completed".
                 trackCalculated();
                 set((s) => ({
-                    history: [withCalculatorId(calc), ...s.history.filter(h => h.id !== calc.id)].slice(0, 50)
+                    history: [entry, ...s.history.filter(h => h.id !== calc.id)].slice(0, 50)
                 }));
             },
             setAll: (savedCalculations, history) => set({ savedCalculations, history }),

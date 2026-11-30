@@ -12,6 +12,7 @@ import {
     calculateLTV,
     formatINR,
     formatINRShort,
+    nearestRupeeEmi,
 } from '../utils/calculations';
 import { useSavedPrefill, savedNumber } from '../hooks/useSavedPrefill';
 import { useCalculatorStore } from '../store/useCalculatorStore';
@@ -224,10 +225,10 @@ export default function AdvancedMortgageCalculator() {
         if (!showWhatIf) return null;
         const wiMonths = wiTenure * 12;
         const r = wiRate / 12 / 100;
-        const wiEmi = r === 0 ? Math.ceil(loanAmount / wiMonths) : Math.ceil((loanAmount * r * Math.pow(1 + r, wiMonths)) / (Math.pow(1 + r, wiMonths) - 1));
+        // The app's one EMI rounding (nearest rupee).
+        const wiEmi = nearestRupeeEmi(loanAmount, wiRate, wiMonths);
         // Amortization-consistent total: simulate the balance monthly instead
-        // of the naive wiEmi × wiMonths (which overstates interest — the
-        // ceil'd EMI clears the loan early and the last payment is smaller).
+        // of the naive wiEmi × wiMonths (the last payment clears what is left).
         // Mirrors calculateAdvancedMortgage's reconciliation. ≤360 iterations.
         let wiBal = loanAmount;
         let wiTotalPayment = 0;
@@ -357,6 +358,7 @@ export default function AdvancedMortgageCalculator() {
                 ],
             },
             projectionTitle: 'EMI Schedule',
+            scheduleNote: 'Your lender may round the EMI slightly differently.',
             projectionColumns: ['Month', 'Payment', 'Principal', 'Interest', 'Balance'],
             projectionRows: result.schedule.map(r => [
                 `${r.month} - ${emiMonthLabel(loanStartDate, r.month)}`,
@@ -1162,7 +1164,7 @@ export default function AdvancedMortgageCalculator() {
                                         </tbody>
                                     </table>
                                 </div>
-                                
+                                <p className="text-[10px] text-muted-foreground mt-2" data-rounding-note>{t('emi.roundingNote')}</p>
                                 {totalPages > 1 && (
                                     <div className="flex items-center justify-center gap-4 mt-6">
                                         <button

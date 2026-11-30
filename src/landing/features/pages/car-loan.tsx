@@ -38,7 +38,7 @@ function Body() {
                     <li>Start from the on-road quote, not the ex-showroom price. It adds registration and road tax, the first insurance premium and any dealer charges you agree to.</li>
                     <li>Decide the down payment. On a {amt(ONROAD)} on-road price, {DOWN_PCT}% is {inr(DOWN)}.</li>
                     <li>Loan = on-road price − down payment = {inr(ONROAD)} − {inr(DOWN)} = {inr(LOAN)}.</li>
-                    <li>EMI at {R}% over {Y} years: monthly rate {(R / 1200).toFixed(4)}, 60 instalments, giving {inr(five.emi)} (rounded up to the rupee, like the FinCalix app).</li>
+                    <li>EMI at {R}% over {Y} years: monthly rate {(R / 1200).toFixed(4)}, 60 instalments, giving {inr(five.emi)} (rounded to the nearest rupee, like the FinCalix app).</li>
                     <li>What the car costs you through the loan: {inr(DOWN)} down + 60 × EMI ({inr(five.totalPayment)}) = {inr(outlay5)}, which is {inr(outlay5 - ONROAD)} above the on-road price.</li>
                 </ol>
             </Section>

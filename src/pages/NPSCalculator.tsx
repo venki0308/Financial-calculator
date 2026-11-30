@@ -162,6 +162,7 @@ export default function NPSCalculator() {
                 annuityRate,
                 // Years from the opening date to retirement, so My Loans ends the plan at retirement.
                 years: Math.round((accountStartDate ? monthsSince(accountStartDate) / 12 : 0) + result.years),
+                yearsFrom: 'start',   // build 24 stored the years left; the start-up migration converts those (savedCalcMigration.ts)
                 totalInvested: result.invested,
                 corpus: result.corpus,
                 monthlyPension: result.monthlyPension,

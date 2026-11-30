@@ -253,6 +253,7 @@ export default function EPFCalculator() {
                 // Years from the start date to retirement (years saved so far + years left), so My Loans
                 // ends the plan at retirement, not at "start date + years left".
                 years: Math.round((joiningDate ? monthsSince(joiningDate) / 12 : 0) + result.years),
+                yearsFrom: 'start',   // build 24 stored the years left; the start-up migration converts those (savedCalcMigration.ts)
                 totalInvested: Math.round(result.totalEmp + result.totalEmployer),
                 corpus: Math.round(result.corpus),
                 interest: Math.round(result.totalInterest),

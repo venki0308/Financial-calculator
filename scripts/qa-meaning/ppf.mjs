@@ -67,7 +67,66 @@ const tracker = (name, opened, extra) => ({
 });
 const Y = yearEnds(150000, GOVT_RATE, 16, 10);   // the tracker cases open on 1 June: year 1 has 10 months
 
+// G4-N1-calc (owner, 30 Nov 2026): with an opening date the calculator counts financial years like the tracker.
+// Independent month-by-month model: the financial year runs April (0) to March (11); year 1 starts in the opening
+// month, the first deposit on the opening date, then one every 12 / perYear months of the year; each month earns
+// rate/12 on the balance (the opening month only when opened by the 5th); interest is credited on 31 March.
+// Opened 1 Jun 2024, ₹1.5 lakh a year at 7.1%, 15-year period = 16 financial years: ₹45,12,736, matures 1 Apr 2040.
+const ppfFy = (perDeposit, perYear, rate, openMonth /* 0 = Jan */, openDay, fyCount) => {
+    const openM = (openMonth + 9) % 12, gap = 12 / perYear;
+    let bal = 0, dep = 0;
+    for (let y = 1; y <= fyCount; y++) {
+        let int = 0;
+        for (let m = 0; m < 12; m++) {
+            if (y === 1 && m < openM) continue;
+            if ((y === 1 ? m - openM : m) % gap === 0) { bal += perDeposit; dep += perDeposit; }
+            if (!(y === 1 && m === openM && openDay > 5)) int += bal * rate / 1200;
+        }
+        bal += int;
+    }
+    return { maturity: bal, invested: dep };
+};
+const withDate = (name, freq, perPeriod, opened, extra = {}) => {
+    const [, mm, dd] = opened.split('-').map(Number);
+    const k = FACTOR[freq];
+    const r = ppfFy(Math.min(perPeriod * k, 150000) / k, k, GOVT_RATE, mm - 1, dd, 16);
+    return {
+        tool: TOOL, route: ROUTE, mode: `${freq}, with opening date`, name,
+        steps: [{ tap: freq }, { set: [`Amount per ${PER[freq]}`, perPeriod] }, { set: ['Interest Rate', GOVT_RATE] }, { set: ['Investment Period', 15] }, { date: ['Account Opening Date', opened] }],
+        expect: [
+            { label: 'Maturity Value', value: r.maturity, tol: 2 },
+            { label: 'Total Invested', value: r.invested, tol: 1 },
+            { label: 'Interest Earned', value: r.maturity - r.invested, tol: 2, at: 1 },
+        ],
+        notSee: ['Enter the opening date to see your exact figures.'],
+        ...extra,
+    };
+};
+
 export default [
+    // Without a date: unchanged, 15 yearly deposits (₹40,68,209), and the line that says what is counted.
+    {
+        ...caseFor('no opening date: 15 yearly deposits as before, with the line about 16 financial years', 150000, 'Yearly', GOVT_RATE, 15),
+        see: ['An account opened during the year runs 16 financial years. Enter the opening date to see your exact figures.'],
+    },
+    // With a date: before, ₹40,68,209 (15 deposits) above a tracker that counted 16 financial years; after, ₹45,12,736.
+    withDate('with an opening date: the calculator counts the same 16 financial years as the tracker (₹45,12,736)', 'Yearly', 150000, '2024-06-01', {
+        see: ['From your opening date: 16 financial years, maturing on 1 Apr 2040.', 'Matures on 1 Apr 2040, 15 full financial years after the year you opened it.'],
+    }),
+    // Monthly from 1 Jun 2024: year 1 has 10 deposits (June to March), then 12 a year.
+    withDate('with an opening date, monthly ₹12,500: year 1 has deposits only from June to March', 'Monthly', 12500, '2024-06-01'),
+    // Opened after the 5th (15 Mar 2011): the opening month earns no interest; matured 1 Apr 2026.
+    withDate('with an opening date after the 5th of March 2011: 16 deposits, matured 1 Apr 2026', 'Yearly', 150000, '2011-03-15', {
+        see: ['From your opening date: 16 financial years, maturing on 1 Apr 2026.'],
+    }),
+    {
+        tool: TOOL, route: `${ROUTE}?saved=qa-ppf-date`, mode: 'Yearly, with opening date', name: 'a save with an opening date reopens on the financial-year figures, also after a refresh',
+        seed: { saved: [{ id: 'qa-ppf-date', calculatorId: 'ppf', calculatorType: 'PPF Calculator', inputValues: { mode: 'yearly', deposit: 150000, rate: GOVT_RATE, years: 15, openingDate: '2024-06-01' }, resultValues: { primary: 1 }, timestamp: 1 }] },
+        fields: { 'Amount per Year': 150000, 'Interest Rate': GOVT_RATE, 'Investment Period': 15 },
+        expect: [{ label: 'Maturity Value', value: ppfFy(150000, 1, GOVT_RATE, 5, 1, 16).maturity, tol: 2 }],
+        see: ['From your opening date: 16 financial years, maturing on 1 Apr 2040.'],
+        reload: true,
+    },
     caseFor('typical: ₹1.5 lakh a year at 7.1% for 15 years (₹40,68,209)', 150000, 'Yearly', GOVT_RATE, 15),
     caseFor('very small: the ₹500 yearly minimum for 15 years', 500, 'Yearly', GOVT_RATE, 15),
     caseFor('monthly: ₹12,500 a month (the ₹1.5 lakh cap) for 15 years', 12500, 'Monthly', GOVT_RATE, 15),

@@ -47,7 +47,7 @@ function Body() {
                         const f = close(P, R, N, m);
                         return [`${m} EMIs (${yearsMonths(m)})`, inr(f.outstandingPrincipal), inr(f.totalInterestPaid), inr(f.interestSaved)];
                     })}
-                    note={`Total interest over the full ${N / 12} years: ${inr(main.totalInterest)}. Same schedule as the FinCalix app (reducing balance, EMI rounded up to the rupee). Closing between EMI dates adds interest for the extra days.`}
+                    note={`Total interest over the full ${N / 12} years: ${inr(main.totalInterest)}. Same schedule as the FinCalix app (reducing balance, EMI rounded to the nearest rupee). Closing between EMI dates adds interest for the extra days.`}
                 />
                 <p>
                     By the halfway mark ({N / 2} EMIs) you have already paid {inr(close(P, R, N, N / 2).totalInterestPaid)} of the {inr(main.totalInterest)} interest, so the saving falls quickly: closing after 6 EMIs avoids

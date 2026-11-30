@@ -337,15 +337,15 @@ async function emiPair(cap) {
     const rate = num(kv.get('Annual Interest Rate'));
     const n = num((String(kv.get('Loan Tenure')).match(/\((\d+) months\)/) || [])[1]);
     check('EMI PDF: the inputs are in the file (loan amount, rate, tenure)', P > 0 && rate > 0 && n > 0, `${kv.get('Loan Amount')} | ${kv.get('Annual Interest Rate')} | ${kv.get('Loan Tenure')}`);
-    // Independent calculation: reducing balance with monthly rests. The EMI is rounded up to the next rupee,
-    // as lenders do, and the last instalment clears what is left; the totals are what is actually paid.
+    // Independent calculation: reducing balance with monthly rests. The EMI is rounded to the nearest rupee (owner, 30 Nov 2026),
+    // and the last instalment clears what is left; the totals are what is actually paid.
     const r = rate / 1200;
-    const emi = Math.ceil(P * r * Math.pow(1 + r, n) / (Math.pow(1 + r, n) - 1) - 1e-9);
+    const ex = P * r * Math.pow(1 + r, n) / (Math.pow(1 + r, n) - 1), e0 = Math.round(ex), emi = e0 <= P * r ? Math.ceil(ex) : e0;
     const plan = [];
-    for (let k = 0, left = P; k < n && left > 0.005; k++) { const interest = left * r; const pay = Math.min(emi, left + interest); left -= pay - interest; plan.push({ pay, interest, principal: pay - interest, left: Math.max(0, left) }); }
+    for (let k = 0, left = P; k < n && left > 0.005; k++) { const interest = left * r; const pay = k === n - 1 ? left + interest : Math.min(emi, left + interest); left -= pay - interest; plan.push({ pay, interest, principal: pay - interest, left: Math.max(0, left) }); }
     const totalPay = plan.reduce((a, x) => a + x.pay, 0);
     const want = { 'Monthly EMI': emi, 'Total Interest': totalPay - P, 'Total Payment': totalPay };
-    for (const [k, v] of Object.entries(want)) check(`EMI PDF: ${k} is INR ${inr(v)} for ${inr(P)} at ${rate}% over ${n} months${k === 'Monthly EMI' ? ' (rounded up to the next rupee)' : ''}`, Math.abs(num(kv.get(k)) - Math.round(v)) <= 1, `the file says ${kv.get(k)}`);
+    for (const [k, v] of Object.entries(want)) check(`EMI PDF: ${k} is INR ${inr(v)} for ${inr(P)} at ${rate}% over ${n} months${k === 'Monthly EMI' ? ' (rounded to the nearest rupee)' : ''}`, Math.abs(num(kv.get(k)) - Math.round(v)) <= 1, `the file says ${kv.get(k)}`);
     check('EMI PDF: the figures are the ones on the screen', cap.screens.emi.text.replace(/\s/g, '').includes(inr(emi)), `the screen does not show ${inr(emi)}`);
     // The schedule: every month, recomputed.
     const sched = rows.flatMap((pg) => pg.rows).filter((x) => x.length === 5 && /^\d+ - [A-Z][a-z]{2} \d{4}$/.test(x[0]));
@@ -378,7 +378,9 @@ async function emiPair(cap) {
     if (sum && proj) {
         const skv = new Map(sum.rows.filter((x) => x.length >= 2 && x[1] !== '').map((x) => [String(x[0]), String(x[1])]));
         for (const k of ['Loan Amount', 'Annual Interest Rate', 'Loan Tenure', 'Monthly EMI', 'Total Interest', 'Total Payment']) check(`EMI Excel: ${k} is the same as in the PDF (${skv.get(k)})`, skv.has(k) && skv.get(k).replace(/₹\s*/g, 'INR ') === kv.get(k), `Excel "${skv.get(k)}", PDF "${kv.get(k)}"`);
-        const body = proj.rows.slice(1);
+        // The schedule rows (by their month label); under them, the EMI rounding note (owner, 30 Nov 2026).
+        const body = proj.rows.slice(1).filter((x) => /^\d+ - [A-Z][a-z]{2} \d{4}$/.test(String(x[0])));
+        check('EMI Excel: the schedule notes that the lender may round the EMI differently', proj.rows.some((x) => String(x[0]) === 'Your lender may round the EMI slightly differently.'));
         check(`EMI Excel: the schedule has the same ${n} rows as the PDF`, body.length === sched.length && body.every((x, i) => x.every((c, j) => String(c) === sched[i][j])), `${body.length} rows`);
         check('EMI Excel: the amounts are numbers, so they can be summed', body.every((x) => x.slice(1).every((c) => typeof c === 'number')), 'text cells in the amount columns');
         check(`EMI Excel: headings name the columns (${proj.rows[0].join(', ')})`, proj.rows[0].length === 5 && proj.rows[0].every((h) => String(h).length > 2));

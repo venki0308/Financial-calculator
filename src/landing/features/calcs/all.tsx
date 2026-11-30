@@ -106,7 +106,7 @@ function PrepaymentCalc(p: P) {
                 { label: 'Total interest, no prepayment', value: inr(s.baseInterest) },
                 { label: 'Total interest, with prepayment', value: inr(s.newInterest) },
             ]}
-            note="Same maths as the app's mortgage calculator (reducing balance, EMI rounded up). Your lender's statement is final." />
+            note="Same maths as the app's mortgage calculator (reducing balance, EMI rounded to the nearest rupee). Your lender's statement is final." />
     );
 }
 

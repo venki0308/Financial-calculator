@@ -468,7 +468,10 @@ html.light .bg-black\/80 {
     max-width: 428px;
     margin: 0 auto;
     position: relative;
+    /* clip, not hidden: "hidden" made this box a scroll container that never scrolls (the page does), so
+       every screen's sticky header scrolled away and content ran under the status bar (30 Nov 2026). */
     overflow-x: hidden;
+    overflow-x: clip;
 }
 
 /* Hide scrollbar */

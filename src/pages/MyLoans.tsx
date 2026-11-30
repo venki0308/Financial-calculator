@@ -525,11 +525,11 @@ function computeMetrics(p: SavedLiveProfile, t: (key: string, opts?: any) => str
         // ── INSURANCE COMPARE (saved comparison snapshot) ──
         if (matchType(type, 'insurance compare', 'insurance comparison')) {
             const sumInsured = d.sumInsured || 0;
-            const premiumA = d.premiumA || 0;
-            const premiumB = d.premiumB || 0;
+            // Owner, 29 Nov 2026: no premium estimates. Only build 24 stored premiumA/B, and they were the app's
+            // estimates; this build stores none, so the row says "Not set" (as for an insurance profile).
             return {
                 label1: t('myLoans.metricValue'), value1: formatINR(sumInsured),
-                label2: t('myLoans.metricMonthly'), value2: `${formatINR(premiumA)} vs ${formatINR(premiumB)}`,
+                label2: t('ins.health.yourPremium'), value2: t('expenses.notSet'),
                 label3: t('myLoans.metricStatus'), value3: d.winner || '—',
                 progress: 100, statusText: d.tab === 'life' ? t('liveStatus.lifeCompare', 'Life Compare') : t('liveStatus.healthCompare', 'Health Compare'),
             };

@@ -122,7 +122,7 @@ function SavedCard({ calc, onRemove }: { calc: Calculation; onRemove: () => void
         : formatINR(primaryValue);
 
     return (
-        <motion.div layout className="rounded-2xl bg-card border border-border overflow-hidden" style={{ backgroundImage: `linear-gradient(135deg, ${color}14, ${color}08)` }}>
+        <motion.div layout data-saved-id={calc.id} className="rounded-2xl bg-card border border-border overflow-hidden" style={{ backgroundImage: `linear-gradient(135deg, ${color}14, ${color}08)` }}>
             <button onClick={() => setExpanded(!expanded)} className="w-full p-4 text-left">
                 <div className="flex items-start gap-3">
                     <div className="w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0" style={{ backgroundColor: `${color}20` }}>
@@ -130,7 +130,7 @@ function SavedCard({ calc, onRemove }: { calc: Calculation; onRemove: () => void
                     </div>
                     <div className="flex-1 min-w-0">
                         <div className="flex items-start justify-between gap-2">
-                            <h3 className="text-foreground font-bold text-sm min-w-0 break-words">{title}</h3>
+                            <h3 className="text-foreground font-bold text-sm min-w-0 break-words" data-saved-title>{title}</h3>
                             <div className="flex items-center gap-2 flex-shrink-0">
                                 {expanded ? <ChevronUp size={16} className="text-muted-foreground" /> : <ChevronDown size={16} className="text-muted-foreground" />}
                             </div>
@@ -138,7 +138,7 @@ function SavedCard({ calc, onRemove }: { calc: Calculation; onRemove: () => void
                         {modeKey && <p className="text-xs text-muted-foreground mt-0.5 break-words" data-saved-mode>{t(modeKey as any)}</p>}
                         {savedName && <p className="text-xs text-foreground mt-0.5 break-words" data-saved-name>{savedName}</p>}
                         {primaryLabel && <p className="text-[11px] text-muted-foreground mt-1 break-words" data-saved-primary-label>{t(primaryLabel as any)}</p>}
-                        <p className={`text-2xl font-black break-words ${primaryLabel ? '' : 'mt-1'}`} style={{ color: ink }}>{headline}</p>
+                        <p className={`text-2xl font-black break-words ${primaryLabel ? '' : 'mt-1'}`} style={{ color: ink }} data-saved-headline>{headline}</p>
                         <p className="text-[10px] text-muted-foreground mt-1">{formatDateUI(calc.timestamp, { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })}</p>
                     </div>
                 </div>

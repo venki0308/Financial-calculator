@@ -65,18 +65,18 @@ export default function CalculationHistory() {
                             const modeKey = modeLabelKey(item);
                             const body = (
                                 <>
-                                    <h3 className="text-foreground font-bold text-sm break-words mb-1">
+                                    <h3 className="text-foreground font-bold text-sm break-words mb-1" data-saved-title>
                                         {nameKey ? t(nameKey as any, item.calculatorType) : item.calculatorType}
                                         {tool && <ChevronRight size={14} className="inline-block align-[-2px] ml-1 text-muted-foreground" />}
                                     </h3>
                                     {modeKey && <p className="text-xs text-muted-foreground mb-1 break-words" data-saved-mode>{t(modeKey as any)}</p>}
                                     {item.labels?.primary && <p className="text-[11px] text-muted-foreground break-words" data-saved-primary-label>{t(item.labels.primary as any)}</p>}
-                                    <p className="text-lg font-bold text-brand-blue break-words">{item.primaryFormat === 'pct' ? `${Number(primaryValue).toFixed(2)}%` : item.primaryFormat === 'number' ? Number(primaryValue).toLocaleString('en-IN') : formatINR(primaryValue)}</p>
+                                    <p className="text-lg font-bold text-brand-blue break-words" data-saved-headline>{item.primaryFormat === 'pct' ? `${Number(primaryValue).toFixed(2)}%` : item.primaryFormat === 'number' ? Number(primaryValue).toLocaleString('en-IN') : formatINR(primaryValue)}</p>
                                     <p className="text-[10px] text-muted-foreground mt-1">{formatDateUI(item.timestamp, { day: 'numeric', month: 'short', year: 'numeric' })}</p>
                                 </>
                             );
                             return (
-                                <div key={item.id} className="p-4 rounded-2xl bg-card border border-border flex justify-between items-start gap-2">
+                                <div key={item.id} data-saved-id={item.id} className="p-4 rounded-2xl bg-card border border-border flex justify-between items-start gap-2">
                                     {tool ? (
                                         <button type="button" onClick={() => navigate(`${tool.path}?saved=${encodeURIComponent(item.id)}`)} data-open-calculator={tool.path} className="flex-1 min-w-0 text-left">{body}</button>
                                     ) : (

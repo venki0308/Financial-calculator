@@ -958,13 +958,11 @@ export default function LoanDetail() {
             // ── INSURANCE COMPARE (snapshot — comparison sample) ──
             if (mt('insurance compare', 'insurance comparison')) {
                 const sumInsured = d.sumInsured || 0;
-                const premiumA = d.premiumA || 0;
-                const premiumB = d.premiumB || 0;
+                // Owner, 29 Nov 2026: no premium estimates. Only build 24 stored premiumA/B (the app's estimates).
                 return {
                     cards: [
                         { label: tl('Cover'), value: formatINR(sumInsured), color: c.success },
-                        { label: tl('Premium (min)'), value: formatINR(premiumA), color: c.info },
-                        { label: tl('Premium (max)'), value: formatINR(premiumB), color: c.warning },
+                        { label: t('ins.health.yourPremium'), value: t('expenses.notSet'), color: c.info },
                     ],
                     rows: [
                         [tl('Type'), d.tab === 'life' ? t('liveStatus.lifeInsurance', 'Life Insurance') : t('liveStatus.healthInsurance', 'Health Insurance')],
@@ -1215,6 +1213,7 @@ export default function LoanDetail() {
                     { label: te('myLoans.pdfProgress', 'Progress'), value: `${status.percentComplete.toFixed(1)}%` },
                 ],
                 projectionTitle: te('myLoans.pdfMonthWiseSchedule', 'Month-wise Amortization Schedule'),
+                scheduleNote: 'Your lender may round the EMI slightly differently.',
                 projectionColumns: [te('myLoans.pdfColMonth', 'Month'), te('myLoans.pdfColDate', 'Date'), 'EMI', te('myLoans.pdfColInterest', 'Interest'), te('myLoans.pdfColPrincipal', 'Principal'), te('myLoans.pdfColBalance', 'Balance')],
                 projectionRows: fullSchedule.map(r => [r.month, fmtDate(r.date), formatINR(r.emi), formatINR(r.interest), formatINR(r.principal), formatINR(r.balance)]),
                 additionalTables: [{
@@ -1382,6 +1381,7 @@ export default function LoanDetail() {
                                                 ))}
                                             </tbody>
                                         </table>
+                                        <p className="text-[10px] mt-2" style={{ color: c.textSecondary }} data-rounding-note>{t('emi.roundingNote')}</p>
                                         {!showAllFutureEmis && fullSchedule.length > visibleSchedule.length && (
                                             <button onClick={() => setShowAllFutureEmis(true)} className="w-full mt-2 py-2 text-[10px] font-bold text-violet-500">{t('myLoans.showAllEmis', { count: fullSchedule.length - visibleSchedule.length })}</button>
                                         )}

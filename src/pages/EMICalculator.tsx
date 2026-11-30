@@ -39,7 +39,7 @@ import { useCibil } from '../context/CibilContext';
 import ShareableCard from '../components/ShareableCard';
 import { triggerCalcNotification } from '../services/calcNotifications';
 import { amountInWords, formatDateUI } from '../utils/uiLocale';
-import { parseLocalDate } from '../utils/dateUtils';
+import { parseLocalDate, toLocalDateStr, todayStr } from '../utils/dateUtils';
 import { loanTypeLabel } from '../utils/loanUi';
 
 ChartJS.register(ArcElement, Tooltip, Legend, CategoryScale, LinearScale, BarElement, PointElement, LineElement, Title);
@@ -168,12 +168,21 @@ export default function EMICalculator() {
         }
     }, [loanType]);
 
+    // ─── Education loan: course + grace period ─────────────────────────
+    // Optional, Education Loan only (0 = no study period, exactly as before). Interest runs on the amount
+    // disbursed during these months; by default it is simple interest added to the loan when repayment
+    // starts (each loan letter says how): the EMIs then repay the larger amount over the repayment tenure.
+    const [studyMonths, setStudyMonths] = useState(0);
+    const studyM = loanType === 'Education Loan' ? studyMonths : 0;
+    const studyInterest = studyM > 0 ? Math.round(principal * rate / 100 * studyM / 12) : 0;
+    /** What the EMIs repay: the amount borrowed plus the study-period interest. */
+    const loanAmount = principal + studyInterest;
     // ─── Calculations ───────────────────────────────────────────────────
     const result = useMemo(() => {
-        if (method === 'reducing') return calculateReducingEMI(principal, rate, months);
-        const r = calculateFlatEMI(principal, rate, months);
+        if (method === 'reducing') return calculateReducingEMI(loanAmount, rate, months);
+        const r = calculateFlatEMI(loanAmount, rate, months);
         return { ...r, schedule: [] as AmortizationRow[] };
-    }, [principal, rate, months, method]);
+    }, [loanAmount, rate, months, method]);
 
     const effectiveRate = useMemo(() => method === 'flat' ? calculateEffectiveRate(rate, months) : null, [method, rate, months]);
 
@@ -193,8 +202,8 @@ export default function EMICalculator() {
 
     const prepayInsight = useMemo((): PrepaymentInsight | null => {
         if (method !== 'reducing' || !result.emi) return null;
-        return calculatePrepaymentSavings(principal, rate, months, result.emi);
-    }, [principal, rate, months, result.emi, method]);
+        return calculatePrepaymentSavings(loanAmount, rate, months, result.emi);
+    }, [loanAmount, rate, months, result.emi, method]);
 
     // ─── Part-Payment What-If ──────────────────────────────────────────
     // One lump-sum part-payment at month M, with the banker's choice both
@@ -207,7 +216,7 @@ export default function EMICalculator() {
         const n = months;
         const emi = result.emi;
         const m = Math.min(Math.max(1, prepayMonth), n - 1);
-        let bal = principal, interestPre = 0;
+        let bal = loanAmount, interestPre = 0;
         for (let i = 1; i <= m; i++) {
             const int = bal * r;
             interestPre += int;
@@ -238,7 +247,7 @@ export default function EMICalculator() {
             tenure: { monthsSaved: n - tenureMonthsNew, interestSaved: Math.round(result.totalInterest - (interestPre + intT)) },
             emiMode: { emiDrop: Math.round(emi - newEmi), newEmi: Math.round(newEmi), interestSaved: Math.round(result.totalInterest - (interestPre + intE)) },
         };
-    }, [showPrepay, method, result.emi, result.totalInterest, principal, rate, months, prepayAmount, prepayMonth]);
+    }, [showPrepay, method, result.emi, result.totalInterest, loanAmount, rate, months, prepayAmount, prepayMonth]);
 
     // ─── Pay More, Finish Early ────────────────────────────────────────
     // Direction 1 ('higher'): user names a bigger monthly payment → simulate
@@ -261,8 +270,8 @@ export default function EMICalculator() {
         };
         if (payMode === 'higher') {
             const E = higherEmi > 0 ? higherEmi : suggestedHigherEmi;
-            if (E <= E0 || E <= principal * r) return { invalid: true as const };
-            let bal = principal, tot = 0, k = 0;
+            if (E <= E0 || E <= loanAmount * r) return { invalid: true as const };
+            let bal = loanAmount, tot = 0, k = 0;
             while (bal > 0.5 && k < months * 2) {
                 const int = bal * r;
                 tot += int;
@@ -278,29 +287,42 @@ export default function EMICalculator() {
         }
         const m = Math.min(months - 1, Math.max(3, targetMonths > 0 ? targetMonths : suggestedTargetMonths));
         const pow = Math.pow(1 + r, m);
-        const E = principal * r * pow / (pow - 1);
+        const E = loanAmount * r * pow / (pow - 1);
         return {
             invalid: false as const, mode: 'target' as const,
             newEmi: Math.round(E), extra: Math.round(E - E0), monthsNew: m, monthsSaved: months - m,
-            interestSaved: Math.round(result.totalInterest - (E * m - principal)),
+            interestSaved: Math.round(result.totalInterest - (E * m - loanAmount)),
             payoff: payoffDate(m),
         };
-    }, [showPayMore, payMode, higherEmi, targetMonths, method, result.emi, result.totalInterest, principal, rate, months, suggestedHigherEmi, suggestedTargetMonths, loanStartDate]);
+    }, [showPayMore, payMode, higherEmi, targetMonths, method, result.emi, result.totalInterest, loanAmount, rate, months, suggestedHigherEmi, suggestedTargetMonths, loanStartDate]);
 
     // ─── Live Loan Profile ─────────────────────────────────────────────
+    // With a study period the EMIs start after it: the tracker counts the loan from the month repayment
+    // starts (start date + course and grace months), on the amount with the study interest added. While
+    // the study period runs there is no EMI position yet: the card says when the EMIs begin.
+    const repaymentStart = useMemo(() => {
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(loanStartDate) || studyM <= 0) return loanStartDate;
+        const d = parseLocalDate(loanStartDate);
+        const first = new Date(d.getFullYear(), d.getMonth() + studyM, 1);
+        const last = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate();
+        return toLocalDateStr(new Date(first.getFullYear(), first.getMonth(), Math.min(d.getDate(), last)));
+    }, [loanStartDate, studyM]);
+    const studyRunning = studyM > 0 && !!repaymentStart && repaymentStart > todayStr();
     const loanProfile = useMemo<LoanProfile | null>(() => {
-        if (!loanStartDate || !result || result.emi <= 0) return null;
+        if (!loanStartDate || !result || result.emi <= 0 || studyRunning) return null;
         return {
-            loanAmount: principal,
+            loanAmount: loanAmount,
             annualRate: rate,
             tenureMonths: months,
             emiAmount: result.emi,
-            disbursementDate: loanStartDate,
+            disbursementDate: repaymentStart,
             emiDueDay,
             loanType: rateType,
             method,
         };
-    }, [loanStartDate, emiDueDay, principal, rate, months, result, method, rateType]);
+    }, [loanStartDate, repaymentStart, studyRunning, emiDueDay, loanAmount, rate, months, result, method, rateType]);
+    /** All the interest of the loan: the study period's and the EMIs'. */
+    const totalInterestAll = studyInterest + result.totalInterest;
     const loanCategory = loanType === 'Home Loan' ? 'home_loan' : loanType === 'Car Loan' ? 'car_loan' : loanType === 'Education Loan' ? 'education_loan' : 'personal_loan';
 
     // ─── Amortization pagination ────────────────────────────────────────
@@ -315,7 +337,7 @@ export default function EMICalculator() {
     const chartData = {
         labels: [t('emi.principal'), t('emi.interest')],
         datasets: [{
-            data: [principal, result.totalInterest],
+            data: [principal, totalInterestAll],
             backgroundColor: [c.chartPrincipal, c.chartInterest],
             borderColor: [c.card, c.card],
             borderWidth: 2,
@@ -333,8 +355,8 @@ export default function EMICalculator() {
             items.push({ type: 'tip', text: t('loanUi.emiShareOfIncome', { pct: emiRatio.toFixed(0) }) });
         }
 
-        if (result.totalInterest > principal) {
-            items.push({ type: 'tip', text: t('loanUi.interestMoreThanLoan', { amount: formatINR(result.totalInterest) }) });
+        if (totalInterestAll > principal) {
+            items.push({ type: 'tip', text: t('loanUi.interestMoreThanLoan', { amount: formatINR(totalInterestAll) }) });
         }
 
         if (prepayInsight && prepayInsight.interestSaved > 10000) {
@@ -342,7 +364,7 @@ export default function EMICalculator() {
         }
 
         return items;
-    }, [result.emi, result.totalInterest, monthlyIncome, principal, prepayInsight, t]);
+    }, [result.emi, totalInterestAll, monthlyIncome, principal, prepayInsight, t]);
 
     // ─── Saved calculations ─────────────────────────────────────────────
     // Every input of the screen, with the interest method as the mode: what history and Save store and
@@ -352,12 +374,12 @@ export default function EMICalculator() {
     // only the figures the screen names (amount, rate, tenure in months).
     const savedInputs = useMemo<Record<string, unknown>>(() => ({
         mode: method, principal, rate, months, tenureValue: tenure, tenureIn: tenureUnit, loanKind: loanType, rateType,
-        ...(monthlyIncome > 0 ? { monthlyIncome } : {}),
+        ...(studyM > 0 ? { studyMonths: studyM } : {}),
         ...(loanStartDate ? { startDate: loanStartDate, emiDueDay } : {}),
-    }), [method, principal, rate, months, tenure, tenureUnit, loanType, rateType, monthlyIncome, loanStartDate, emiDueDay]);
+    }), [method, principal, rate, months, tenure, tenureUnit, loanType, rateType, studyM, monthlyIncome, loanStartDate, emiDueDay]);
     const savedLabels: Record<string, string> = {
         primary: 'emi.monthlyEmi', principal: 'emi.loanAmount', rate: 'emi.interestRate', months: 'saved.label.months',
-        monthlyIncome: 'emi.yourMonthlyIncome', emi: 'emi.monthlyEmi', totalInterest: 'emi.totalInterest', totalPayment: 'emi.totalPayment',
+        monthlyIncome: 'emi.yourMonthlyIncome', studyMonths: 'emi.studyMonths', studyInterest: 'emi.studyInterest', emi: 'emi.monthlyEmi', totalInterest: 'emi.totalInterest', totalPayment: 'emi.totalPayment',
     };
 
     useSavedPrefill(EMI_TOOL_IDS, (v) => {
@@ -375,6 +397,7 @@ export default function EMICalculator() {
         setTenure(savedNumber(v.tenureValue, unit === 'years' ? n / 12 : n));
         setRateType(v.rateType === 'fixed' || v.rateType === 'floating' ? v.rateType : defaultRateType(lt));
         setMonthlyIncome(savedNumber(v.monthlyIncome, 0));
+        setStudyMonths(savedNumber(v.studyMonths, 0));
         if (typeof v.startDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v.startDate)) {
             setLoanStartDate(v.startDate);
             setEmiDueDay(savedNumber(v.emiDueDay, emiDueDay));
@@ -384,7 +407,7 @@ export default function EMICalculator() {
     // A loan of one month is paid in one go: its EMI is that single payment (the rounded-up EMI would be
     // ₹1 more than what is actually paid).
     const shownEmi = method === 'reducing' && months === 1 ? Math.round(result.totalPayment) : result.emi;
-    const savedResult = { primary: shownEmi, emi: shownEmi, totalInterest: result.totalInterest, totalPayment: result.totalPayment };
+    const savedResult = { primary: shownEmi, emi: shownEmi, ...(studyInterest > 0 ? { studyInterest } : {}), totalInterest: totalInterestAll, totalPayment: result.totalPayment };
 
     // ─── History Tracking ───────────────────────────────────────────────
     useEffect(() => {
@@ -545,7 +568,7 @@ export default function EMICalculator() {
             const intPaid = monthSlice.reduce((s: number, r: any) => s + r.interest, 0);
             const closing = monthSlice[monthSlice.length - 1]?.closingBalance ?? 0;
             yearlyRows.push([
-                `${y} (${emiYearRange(loanStartDate, y)})`,
+                `${y} (${emiYearRange(repaymentStart, y)})`,
                 `INR ${Math.round(princPaid).toLocaleString('en-IN')}`,
                 `INR ${Math.round(intPaid).toLocaleString('en-IN')}`,
                 `INR ${Math.round(closing).toLocaleString('en-IN')}`,
@@ -560,10 +583,12 @@ export default function EMICalculator() {
                 { label: 'Annual Interest Rate', value: `${rate}% p.a.` },
                 { label: 'Loan Tenure', value: tenureInYears ? `${tenureEn} (${months} months)` : tenureEn },
                 { label: 'Interest Method', value: method === 'flat' ? 'Flat Rate' : 'Reducing Balance' },
+                ...(studyM > 0 ? [{ label: 'Course + grace period', value: ` months (simple interest added when repayment starts)` }] : []),
             ],
             results: [
                 { label: 'Monthly EMI', value: `INR ${Math.round(shownEmi).toLocaleString('en-IN')}` },
-                { label: 'Total Interest', value: `INR ${Math.round(result.totalInterest).toLocaleString('en-IN')}` },
+                ...(studyInterest > 0 ? [{ label: 'Interest added for the study period', value: `INR ${studyInterest.toLocaleString('en-IN')}` }, { label: 'Interest on the EMIs', value: `INR ${Math.round(result.totalInterest).toLocaleString('en-IN')}` }] : []),
+                { label: 'Total Interest', value: `INR ${Math.round(totalInterestAll).toLocaleString('en-IN')}` },
                 { label: 'Total Payment', value: `INR ${Math.round(result.totalPayment).toLocaleString('en-IN')}` },
                 { label: 'Loan Amount', value: `INR ${principal.toLocaleString('en-IN')}` },
             ],
@@ -572,13 +597,14 @@ export default function EMICalculator() {
                 segments: [
                     // The report is on white paper: the light-theme principal/interest pair.
                     { label: 'Principal Amount', value: principal, color: lightColors.chartPrincipal },
-                    { label: 'Total Interest', value: result.totalInterest, color: lightColors.chartInterest },
+                    { label: 'Total Interest', value: totalInterestAll, color: lightColors.chartInterest },
                 ],
             },
             projectionTitle: 'Amortization Schedule',
+            scheduleNote: 'Your lender may round the EMI slightly differently.',
             projectionColumns: ['Month', 'EMI (INR)', 'Principal (INR)', 'Interest (INR)', 'Balance (INR)'],
             projectionRows: schedule.map((r: any) => [
-                `${r.month} - ${emiMonthLabel(loanStartDate, r.month)}`,
+                `${r.month} - ${emiMonthLabel(repaymentStart, r.month)}`,
                 Math.round(r.emi),
                 Math.round(r.principal),
                 Math.round(r.interest),
@@ -610,16 +636,19 @@ export default function EMICalculator() {
                 { label: 'Annual Interest Rate', value: `${rate}% p.a.` },
                 { label: 'Loan Tenure', value: tenureInYears ? `${tenureEn} (${months} months)` : tenureEn },
                 { label: 'Interest Method', value: method === 'flat' ? 'Flat Rate' : 'Reducing Balance' },
+                ...(studyM > 0 ? [{ label: 'Course + grace period', value: ` months (simple interest added when repayment starts)` }] : []),
             ],
             results: [
                 { label: 'Monthly EMI', value: `INR ${Math.round(shownEmi).toLocaleString('en-IN')}` },
-                { label: 'Total Interest', value: `INR ${Math.round(result.totalInterest).toLocaleString('en-IN')}` },
+                ...(studyInterest > 0 ? [{ label: 'Interest added for the study period', value: `INR ${studyInterest.toLocaleString('en-IN')}` }, { label: 'Interest on the EMIs', value: `INR ${Math.round(result.totalInterest).toLocaleString('en-IN')}` }] : []),
+                { label: 'Total Interest', value: `INR ${Math.round(totalInterestAll).toLocaleString('en-IN')}` },
                 { label: 'Total Payment', value: `INR ${Math.round(result.totalPayment).toLocaleString('en-IN')}` },
             ],
             projectionTitle: 'Amortization Schedule',
+            scheduleNote: 'Your lender may round the EMI slightly differently.',
             projectionColumns: ['Month', 'EMI', 'Principal (INR)', 'Interest (INR)', 'Outstanding Balance'],
             projectionRows: schedule.map((r: any) => [
-                `${r.month} - ${emiMonthLabel(loanStartDate, r.month)}`,
+                `${r.month} - ${emiMonthLabel(repaymentStart, r.month)}`,
                 Math.round(r.emi),
                 Math.round(r.principal),
                 Math.round(r.interest),
@@ -720,6 +749,12 @@ export default function EMICalculator() {
                     <NumberInput label={t('emi.interestRate')} value={rate} onChange={setRate}
                         min={0} max={30} suffix="%" step={0.05} helperText={t('rates.enterLoanRate', "Enter the rate your bank or lender has offered you. You'll find it in your loan offer or sanction letter.")} />
 
+                    {/* Education loan only: the months of study and grace before the EMIs begin (0 = none). */}
+                    {loanType === 'Education Loan' && (
+                        <NumberInput label={t('emi.studyMonths')} value={studyMonths} onChange={setStudyMonths}
+                            min={0} max={84} suffix={` ${t('common.months')}`} helperText={t('emi.studyMonthsHelp')} />
+                    )}
+
                     <div>
                         <div className="flex rounded-xl bg-slate-100 dark:bg-card border border-slate-200 dark:border-border p-1 mb-2">
                             {(['months', 'years'] as const).map((u) => (
@@ -753,6 +788,7 @@ export default function EMICalculator() {
                         rateType={rateType}
                         onRateTypeChange={setRateType}
                         profile={loanProfile}
+                        unavailableNote={studyRunning ? t('emi.studyNotStarted', { month: formatDateUI(parseLocalDate(repaymentStart), { month: 'short', year: 'numeric' }) }) : undefined}
                     />
                 </div>
 
@@ -795,16 +831,35 @@ export default function EMICalculator() {
                                 <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: c.chartInterest }} />
                                 <span className="text-slate-600 dark:text-muted-foreground text-[10px] uppercase font-bold tracking-wider">{t('emi.interest')}</span>
                             </div>
-                            <p className="text-slate-900 dark:text-foreground font-bold text-sm">{formatINR(result.totalInterest)}</p>
-                            {result.totalInterest >= 100000 && <p className="text-muted-foreground dark:text-muted-foreground text-[9px] mt-0.5">({amountInWords(result.totalInterest)})</p>}
+                            <p className="text-slate-900 dark:text-foreground font-bold text-sm">{formatINR(totalInterestAll)}</p>
+                            {totalInterestAll >= 100000 && <p className="text-muted-foreground dark:text-muted-foreground text-[9px] mt-0.5">({amountInWords(totalInterestAll)})</p>}
                         </div>
                     </div>
+
+                    {/* With a study period, the interest is made of two parts: the study period's (added to the
+                        loan when repayment starts) and the EMIs'. */}
+                    {studyInterest > 0 && (
+                        <div className="mb-5 space-y-1.5 text-xs" data-study-interest>
+                            <div className="flex justify-between gap-3">
+                                <span className="text-muted-foreground">{t('emi.studyInterest')}</span>
+                                <span className="font-bold text-slate-900 dark:text-foreground shrink-0">{formatINR(studyInterest)}</span>
+                            </div>
+                            <div className="flex justify-between gap-3">
+                                <span className="text-muted-foreground">{t('emi.emiInterest')}</span>
+                                <span className="font-bold text-slate-900 dark:text-foreground shrink-0">{formatINR(result.totalInterest)}</span>
+                            </div>
+                        </div>
+                    )}
 
                     <div className="pt-4 border-t border-slate-200 dark:border-border/40 text-center">
                         <p className="text-muted-foreground text-xs mb-1">{t('emi.totalPayment')}</p>
                         <p className="text-xl font-bold text-slate-900 dark:text-foreground">{formatINR(result.totalPayment)}</p>
                         {result.totalPayment >= 100000 && <p className="text-muted-foreground dark:text-muted-foreground text-[9px] mt-0.5">({amountInWords(result.totalPayment)})</p>}
                     </div>
+                    {/* Tax rule (old regime only), confirmed on incometax.gov.in: see scripts/qa-meaning/emi.mjs. */}
+                    {loanType === 'Education Loan' && (
+                        <p className="text-[11px] text-muted-foreground mt-3 leading-relaxed" data-education-80e>{t('emi.education80E')}</p>
+                    )}
                 </motion.div>
 
                 {/* ── Smart EMI Insights ──────────────────────────── */}
@@ -882,6 +937,7 @@ export default function EMICalculator() {
                                             </tbody>
                                         </table>
 
+                                        <p className="text-[10px] text-muted-foreground mt-2" data-rounding-note>{t('emi.roundingNote')}</p>
                                         {totalPages > 1 && (
                                             <div className="flex items-center justify-between pt-3 border-t border-slate-200 dark:border-border mt-2">
                                                 <button onClick={() => setAmortPage(Math.max(0, amortPage - 1))} aria-label={t('common.previous')}
@@ -1244,7 +1300,8 @@ export default function EMICalculator() {
                         : t('loanUi.shareSubtitleMonths', { loanType: loanTypeLabel(loanType), rate, months })}
                     details={[
                         { label: t('emi.loanAmount'), value: formatINR(principal) },
-                        { label: t('emi.totalInterest'), value: formatINR(result.totalInterest) },
+                        ...(studyInterest > 0 ? [{ label: t('emi.studyMonths'), value: `${studyM} ${t('common.months')}` }, { label: t('emi.studyInterest'), value: formatINR(studyInterest) }] : []),
+                        { label: t('emi.totalInterest'), value: formatINR(totalInterestAll) },
                         { label: t('emi.totalPayment'), value: formatINR(result.totalPayment) },
                         { label: t('emi.interestRate'), value: `${rate}% p.a. (${method === 'reducing' ? t('emi.reducingBalance') : t('emi.flatRate')})` },
                     ]}

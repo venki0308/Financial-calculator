@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { useLocation } from 'react-router-dom';
 import { useCalculatorStore, type Calculation } from '../store/useCalculatorStore';
+import { markReopened } from '../utils/reopenQuiet';
 
 /**
  * Reopen a saved calculation (or a history entry) with its inputs: the Saved and History screens open
@@ -26,6 +27,8 @@ export function useSavedPrefill(
         if (!entryId || !entry || done.current === entryId) return;
         if (!entry.calculatorId || !ids.includes(entry.calculatorId)) return;
         done.current = entryId;
+        // Putting the inputs back is not a new calculation: no history entry until the user changes something.
+        markReopened(ids);
         apply(entry.inputValues || {}, entry);
         // apply is the screen's own setter list; it only needs to run when the entry (or its id) changes.
         // eslint-disable-next-line react-hooks/exhaustive-deps

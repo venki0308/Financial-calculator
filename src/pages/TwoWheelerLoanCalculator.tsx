@@ -376,6 +376,7 @@ export default function TwoWheelerLoanCalculator() {
                 { label: 'Fuel / Charging Cost', value: formatINR(ownershipCost.fuelCost) },
             ],
             projectionTitle: 'Year-wise Amortization',
+            scheduleNote: 'Your lender may round the EMI slightly differently.',
             projectionColumns: ['Year', 'Principal', 'Interest', 'Balance'],
             projectionRows: yearWise.map(r => [`${r.year} (${emiYearRange(loanStartDate, r.year)})`, formatINR(r.principal), formatINR(r.interest), formatINR(r.balance)]),
             additionalTables: [
@@ -725,6 +726,7 @@ export default function TwoWheelerLoanCalculator() {
                                                     ))}
                                                 </tbody>
                                             </table>
+                                            <p className="text-[10px] text-muted-foreground mt-2" data-rounding-note>{t('emi.roundingNote')}</p>
                                             <button onClick={() => setShowAmortMonthly(!showAmortMonthly)} className="w-full mt-2 text-[10px] font-bold text-violet-500">{showAmortMonthly ? t('tw.hideMonthly') : t('tw.showMonthly')}</button>
                                             {showAmortMonthly && result.schedule && (
                                                 <div className="overflow-x-auto mt-2">

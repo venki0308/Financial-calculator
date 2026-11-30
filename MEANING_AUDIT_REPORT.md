@@ -2,6 +2,22 @@
 
 _29 to 30 Nov 2026, release 1.3.3 (build 25). Does every label, input and result mean what it says? Written for the owner._
 
+## Features removed in this release (what a user will no longer find)
+
+- **Salary Hike:** the Industry Benchmark card, the "Your Industry" chips and every survey name. **Form 16:** CA and refund agent fees. **Gratuity:** the income and regime inputs and the tax rows.
+- **Insurance:** premium estimates and the premium table per family member; premium what-if sliders, the life premium simulator and the term plan comparison; policy term, gender and smoker inputs; plan-type premium ranges, XIRR, verdict badges and "use X instead" notes; the hospital cost table and the ICU, heart and metro cost alerts and figures; the medical inflation figure; the top-up premium estimate. "Insurance Compare" is now **Health Cover Check**, without Plan A/B, trade-offs, "Will your cover handle this" and the best-value list.
+- **CIBIL:** the predicted score, point values, the Target Timeline, points and timings on tips.
+- **Credit cards:** built-in card types, suitability scores, lounge, fuel and milestone perk values, the income and flights inputs, "1% potential rewards", the checklist ranges.
+- **Subscriptions:** brand-name chips with prices (generic chips, amount empty).
+- **World clock:** sunrise and sunset cards.
+- **Loans:** the EMI calculator's "Monthly EMI Reminder" checkbox (the tracker card covers it) and the generic "EMI may be due" reminder; the Smart Planner's car EMI row (a link to the Car Loan calculator instead); gold "Recommended Mode"; the two-wheeler recommendation card, EV break-even line, battery price range and state drop-down; the Overdraft type buttons; EMI "healthy" rules of thumb.
+- **Investments:** the Lumpsum risk badge; STP Flex type and the 11 to 13% large-cap line; Asset Rebalancer expected return, volatility, return change and 10-year projection; comparison PDF "Recommendations", "SIP Tips" and "FD Tips"; FD "choose monthly compounding" and other advice insights; NPS "best" advice, "Total Potential Saving" and the phased withdrawal card; the credit card "Months Remaining to Expiry".
+- **GST:** the 12% and 28% rates; the "Standard" and "Reverse" tabs (now Add GST, Remove GST, Profit, Input credit, Invoice).
+- **Property:** flat GST of 12%, 18% and 28%; the "DTCP / RERA Approved (+2.5%)" box (now an empty premium field); the corner plot 3 to 10% tip; the Rent vs Buy "typical" ranges; villa plot fields (the card is "Construction cost"); property saves in My Loans (only in Saved now; old duplicates removed at start-up).
+- **SCSS:** "Best option: invest the maximum". **Break-even:** the revenue tiles, share and Save when the price is at or below cost.
+- **Planning:** the separate Budget Tracker screen (/budget-tracker opens the expense tracker's Budget tab); the Goal Planner "Goal Reached!" bell while typing; the FD "Matures in 7 days" bell on save; the Home ₹0 placeholders and the planned "Monthly income"; the report score and grade before any income.
+- **Kept and restored:** the monthly SIP reminder, once a month for each saved SIP, opening that SIP.
+
 ## Summary
 
 | | High | Medium | Low | Total |
@@ -11,15 +27,11 @@ _29 to 30 Nov 2026, release 1.3.3 (build 25). Does every label, input and result
 | leftovers | 5 | 16 | 4 | 25 |
 | **all** | **101** | **261** | **159** | **521** |
 
-Status: fixed 391, low, not in this release 129, decision 1. Severity: high = a wrong number or a misleading label; medium = confusing; low = polish.
+Status: fixed 392, low, not in this release 129. Severity: high = a wrong number or a misleading label; medium = confusing; low = polish.
 
-## Decisions for you (1 from the findings; see also "Decisions still open for you" below)
+## Decisions for you
 
-Not changed: each needs your call. My recommendation is in the last column.
-
-| ID | Tool | What | Recommendation |
-|---|---|---|---|
-| W1-45 | Education Loan | Interest builds up during the course and grace period. With 3 years at 10.5% simple, the loan becomes ₹13,15,000 and the EMI about ₹22,172. The 80E deduction (all the interest, for up to 8 years, old regime only) is not mentioned. | Adding a course + grace period (moratorium) with interest added to the loan and an 80E line changes what the EMI calculator computes and how the tracker counts EMI dates. Recommendation: yes, an optional 'Course + grace period (months)' field on Education Loan only, default 0, simple interest added to the loan, and a plain 80E line (old regime only), with its own cases. Meanwhile the help texts no longer promise it (G2-07). |
+None open. Your last two decisions (Education Loan study period, PPF financial years) are done; see "The last two decisions" below.
 
 ## Your decisions, applied (45)
 
@@ -249,7 +261,7 @@ Columns: ID, mode, what the user sees, what is wrong, severity, proposed fix, st
 | ID | Mode | What the user sees | What is wrong | Sev | Proposed fix | Status |
 |---|---|---|---|---|---|---|
 | G2-07 | Info (i) button; calculator list | The (i) sheet on all five routes says only "This financial calculator helps you make informed decisions by giving estimates based on standard formulas...". The list says Education Loan: "Calculate EMI, interest, and tax benefits for education loans" and Car Loan Calculator: "With discount & down payment". | The screen passes calculatorTitle 'Loan Analytics Calculator', which is not a key in CalculatorInfoModal's infoKeyMap, so the generic text shows. The loan-specific texts that exist (calcInfo.educationLoanDesc: "Includes moratorium period and tax benefit analysis") and the registry descriptions promise features the EMI screen does not have: no moratorium, no Sec 80E tax benefit, no car price, discount or down payment field. | medium | Pass the loan type's info key (homeLoanDesc / carLoanDesc / personalLoanDesc / educationLoanDesc / emiDesc) and reword: calculators.educationLoan.desc = "Calculate EMI and interest for education loans", calculators.carLoan.desc = "Calculate EMI and interest for car loans", calcInfo.educationLoanDesc without the moratorium and tax sentence. | fixed: EMICalculator passes infoKey (calcInfo.homeLoanDesc / carLoanDesc / personalLoanDesc / educationLoanDesc; emiDesc on /calculator/loan-emi). calcInfo.educationLoanDesc without moratorium/tax, calcInfo.homeLoanDesc without 'rate changes', calculators.educationLoan.desc and calculators.carLoan.desc 'Calculate EMI and interest for ... loans' (patch-G2-11). Text only. |
-| W1-45 | Education Loan | Only Loan Amount, Interest Rate and Tenure; EMI ₹16,861; no course period, moratorium or 80E line | Interest builds up during the course and grace period. With 3 years at 10.5% simple, the loan becomes ₹13,15,000 and the EMI about ₹22,172. The 80E deduction (all the interest, for up to 8 years, old regime only) is not mentioned. | medium | Add "Course + grace period (months)" with interest added to the loan, and a line about 80E (old regime). | decision: Adding a course + grace period (moratorium) with interest added to the loan and an 80E line changes what the EMI calculator computes and how the tracker counts EMI dates. Recommendation: yes, an optional 'Course + grace period (months)' field on Education Loan only, default 0, simple interest added to the loan, and a plain 80E line (old regime only), with its own cases. Meanwhile the help texts no longer promise it (G2-07). |
+| W1-45 | Education Loan | Only Loan Amount, Interest Rate and Tenure; EMI ₹16,861; no course period, moratorium or 80E line | Interest builds up during the course and grace period. With 3 years at 10.5% simple, the loan becomes ₹13,15,000 and the EMI about ₹22,172. The 80E deduction (all the interest, for up to 8 years, old regime only) is not mentioned. | medium | Add "Course + grace period (months)" with interest added to the loan, and a line about 80E (old regime). | fixed: Owner decision 30 Nov 2026. EMICalculator.tsx, Education Loan only: optional 'Course + grace period (months)' (emi.studyMonths, 0 to 84, starts at 0 = exactly as before) with the line 'Interest for these months is added to the loan when repayment starts. Check your loan letter.' Simple interest on the amount borrowed for those months is added when repayment starts; the EMIs repay the larger amount over the repayment tenure; 'Interest added for the study period' and 'Interest on the EMIs' rows, Interest tile, chart, PDF/Excel, share card, saved inputs (studyMonths) and history carry it. Example ₹10,00,000 at 10.5%, 7 years, 36 months of study: before EMI ₹16,861 on ₹10,00,000 and no study interest; after study interest ₹3,15,000, EMI on ₹13,15,000 (₹22,172), total interest = ₹3,15,000 + the EMIs' interest. Tracker: the loan is counted from the repayment start (start date + study months); while the study period runs the card says 'Your EMIs start after the study period, in <month>' instead of figures (qa-loan-engine dated case added, 165/0). Tax line (Education Loan): 'In the old tax regime, the interest you pay on this loan can be claimed as a deduction for up to 8 years (section 129 of the Income-tax Act 2025, earlier section 80E). The new regime does not allow it.' Sources: Income-tax Act 2025 s. 129(1)-(2) and s. 202(2)(a)(xii) read from the official gazette text https://egazette.gov.in/WriteReadData/2025/265620.pdf; incometax.gov.in https://www.incometax.gov.in/iec/foportal/help/individual/return-applicable-1 lists 80E (total interest, no cap) under the old regime only. Website /education-loan: paragraph and FAQ now describe the app's field (no new URL); /updates entry added. 6 cases in emi.mjs (figures computed in the case file). |
 
 ### Loan EMI
 
@@ -958,12 +970,12 @@ Tools for the next audit:
    - placeholders, dead controls, screens no route opens, settings with no effect;
    - reminders and notifications in every language (X-ids).
 
-## Decisions still open for you (also in APP_IDEAS.md)
+## The last two decisions (answered 30 Nov 2026, done)
 
-| ID | Tool | Question | Recommendation |
+| ID | Tool | Decision | What was done |
 |---|---|---|---|
-| W1-45 | Education Loan | The EMI starts at once; there is no study and grace period, and no line about the tax deduction on the interest. | An optional "Course + grace period (months)" field, starting at 0, with the interest of those months added to the loan, and one plain line that the interest is deductible in the old regime (section 129 of the Income-tax Act 2025, earlier 80E). |
-| G4-N1 follow-up | PPF | The tracker now counts financial years (PPF Scheme 2019): opened 1 Jun 2024, it matures 1 Apr 2040 with 16 deposits (₹45,12,736 at ₹1.5 lakh a year, 7.1%). The calculator above it still projects 15 yearly deposits (₹40,68,209). | With a start date, the calculator uses the same financial years as the tracker. Without one it stays at 15 deposits, with the line "An account opened during the year runs 16 financial years. Enter the opening date to see your exact figures." |
+| W1-45 | Education Loan | Yes, as recommended. | An optional "Course + grace period (months)" field on the Education Loan only, starting at 0 (today's figures exactly). Simple interest on the amount borrowed for those months is added to the loan when repayment starts ("Check your loan letter."). Before → after, ₹10,00,000 at 10.5%, 7 years, 36 months of study: no study interest and an EMI of ₹16,861 → ₹3,15,000 of study interest and an EMI of ₹22,172 on ₹13,15,000. Two rows: "Interest added for the study period" and "Interest on the EMIs". The tracker card counts EMIs from the end of the study period. Tax line under the result: "In the old tax regime, the interest you pay on this loan can be claimed as a deduction for up to 8 years (section 129 of the Income-tax Act 2025, earlier section 80E). The new regime does not allow it." Sources: incometax.gov.in lists 80E under the old regime only; the 8 years and section 129 are from the Act itself (egazette.gov.in, s.129(2) and s.202(2)(a)(xii)), because the incometax.gov.in page does not state them. |
+| G4-N1 follow-up | PPF | Yes, as recommended. | With an opening date the calculator counts the same 16 financial years as the tracker: opened 1 Jun 2024, ₹1.5 lakh a year at 7.1%: ₹40,68,209 → ₹45,12,736 (equal to the tracker), maturing 1 Apr 2040, table by financial year. Without a date it stays at 15 deposits (₹40,68,209) and shows "An account opened during the year runs 16 financial years. Enter the opening date to see your exact figures." |
 
 ## Rules checked against the official source
 
@@ -1002,22 +1014,6 @@ The credit card disclaimer had been a 3 or 4 sentence summary in all five langua
 - **App:** 9 texts and 2 new ones in six languages, the year buttons and the PDF titles of Income Tax and Form 16 (`taxyear-changes.xlsx`, Telugu first).
 - **Website:** 9 page titles, 5 headings, 27 first mentions, the Play listing (short and full description), the marketing texts and llms.txt; social cards regenerated.
 - **Not changed on purpose:** earlier years (FY 2025-26 / AY 2026-27 returns are still filed under the 1961 Act), the EPF rate year (EPFO), the LRS limit per financial year (RBI), the Budget's own name, scheme budget years. No figure changed.
-
-## Features removed in this release (what a user will no longer find)
-
-- **Salary Hike:** the Industry Benchmark card, the "Your Industry" chips and every survey name. **Form 16:** CA and refund agent fees. **Gratuity:** the income and regime inputs and the tax rows.
-- **Insurance:** premium estimates and the premium table per family member; premium what-if sliders, the life premium simulator and the term plan comparison; policy term, gender and smoker inputs; plan-type premium ranges, XIRR, verdict badges and "use X instead" notes; the hospital cost table and the ICU, heart and metro cost alerts and figures; the medical inflation figure; the top-up premium estimate. "Insurance Compare" is now **Health Cover Check**, without Plan A/B, trade-offs, "Will your cover handle this" and the best-value list.
-- **CIBIL:** the predicted score, point values, the Target Timeline, points and timings on tips.
-- **Credit cards:** built-in card types, suitability scores, lounge, fuel and milestone perk values, the income and flights inputs, "1% potential rewards", the checklist ranges.
-- **Subscriptions:** brand-name chips with prices (generic chips, amount empty).
-- **World clock:** sunrise and sunset cards.
-- **Loans:** the EMI calculator's "Monthly EMI Reminder" checkbox (the tracker card covers it) and the generic "EMI may be due" reminder; the Smart Planner's car EMI row (a link to the Car Loan calculator instead); gold "Recommended Mode"; the two-wheeler recommendation card, EV break-even line, battery price range and state drop-down; the Overdraft type buttons; EMI "healthy" rules of thumb.
-- **Investments:** the Lumpsum risk badge; STP Flex type and the 11 to 13% large-cap line; Asset Rebalancer expected return, volatility, return change and 10-year projection; comparison PDF "Recommendations", "SIP Tips" and "FD Tips"; FD "choose monthly compounding" and other advice insights; NPS "best" advice, "Total Potential Saving" and the phased withdrawal card; the credit card "Months Remaining to Expiry".
-- **GST:** the 12% and 28% rates; the "Standard" and "Reverse" tabs (now Add GST, Remove GST, Profit, Input credit, Invoice).
-- **Property:** flat GST of 12%, 18% and 28%; the "DTCP / RERA Approved (+2.5%)" box (now an empty premium field); the corner plot 3 to 10% tip; the Rent vs Buy "typical" ranges; villa plot fields (the card is "Construction cost"); property saves in My Loans (only in Saved now; old duplicates removed at start-up).
-- **SCSS:** "Best option: invest the maximum". **Break-even:** the revenue tiles, share and Save when the price is at or below cost.
-- **Planning:** the separate Budget Tracker screen (/budget-tracker opens the expense tracker's Budget tab); the Goal Planner "Goal Reached!" bell while typing; the FD "Matures in 7 days" bell on save; the Home ₹0 placeholders and the planned "Monthly income"; the report score and grade before any income.
-- **Kept and restored:** the monthly SIP reminder, once a month for each saved SIP, opening that SIP.
 
 ## Website
 

@@ -1,6 +1,6 @@
 // Advanced Mortgage calculator (/calculator/mortgage-calculator → src/pages/AdvancedMortgageCalculator.tsx).
 // What each section promises and its figures, worked out here independently:
-//   EMI rounded up to the rupee; interest on the balance each month; the clearing month pays what is left;
+//   EMI rounded to the nearest rupee (owner, 30 Nov 2026); interest on the balance each month; the clearing month pays what is left;
 //   total interest = the sum of the monthly interest; total payment = loan + total interest (+ pre-EMI interest).
 //   Tax (old regime, self-occupied house bought or built): Sec 80C up to ₹1.5L of principal a year, Sec 24(b)
 //   up to ₹2L of interest a year; a repair / renovation loan gets no 80C and at most ₹30,000 a year under 24(b);
@@ -13,12 +13,12 @@ const ROUTE = '/calculator/mortgage-calculator';
 
 const exactEmi = (P, a, n) => { const r = a / 1200; const f = (1 + r) ** n; return P * r * f / (f - 1); };
 function mortgage(P, a, n) {
-    const r = a / 1200, E = Math.ceil(exactEmi(P, a, n) - 1e-9);
+    const r = a / 1200, E = Math.round(exactEmi(P, a, n));
     let bal = P, cumInt = 0;
     const rows = [];
     for (let m = 1; m <= n && bal > 0; m++) {
         const int = bal * r;
-        const pay = Math.min(E, bal + int);
+        const pay = m === n ? bal + int : Math.min(E, bal + int); // the last instalment clears the balance
         bal -= pay - int; cumInt += int;
         rows.push({ m, int, prin: pay - int, pay, bal: Math.max(0, bal), cumInt });
     }
@@ -63,10 +63,10 @@ const at36 = M0.rows[35];
 
 /** Reduce EMI: a lump sum paid with the EMI of month `k`, then the EMI worked out again for the months left. */
 function emiAfterLump(P, a, n, k, lump) {
-    const r = a / 1200, E = Math.ceil(exactEmi(P, a, n) - 1e-9);
+    const r = a / 1200, E = Math.round(exactEmi(P, a, n));
     let bal = P;
     for (let m = 1; m <= k; m++) bal = bal + bal * r - E - (m === k ? lump : 0);
-    return Math.ceil(exactEmi(bal, a, n - k) - 1e-9);
+    return Math.round(exactEmi(bal, a, n - k));
 }
 const newEmi = emiAfterLump(P0, A0, N0, 12, 100000);
 
@@ -207,7 +207,7 @@ export default [
 
     // ════ Prepayment engine ════
     // Reduce EMI, worked example: ₹80,00,000 at 8% for 20 years, EMI ₹66,916, ₹1,00,000 paid with the 12th EMI →
-    // the balance after month 12 is re-spread over the 228 months left: new EMI ₹66,061 (rounded up). Before the fix
+    // the balance after month 12 is re-spread over the 228 months left: new EMI (nearest rupee). Before the fix
     // the screen showed only "Base Monthly EMI ₹66,916".
     {
         tool: TOOL, route: ROUTE, mode: 'Smart Prepayment Engine: Reduce EMI', name: 'Reduce EMI says what lump sums and monthly extras do (owner decision G2-13)',

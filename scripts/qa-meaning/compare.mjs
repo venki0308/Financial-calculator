@@ -8,9 +8,18 @@ const emiOf = (p, ratePct, years) => { const r = ratePct / 1200, n = years * 12;
 const sipFV = (m, ratePct, years) => { let b = 0; const r = ratePct / 1200; for (let k = 0; k < years * 12; k++) b = (b + m) * (1 + r); return b; };
 const fdOf = (p, ratePct, years) => p * Math.pow(1 + ratePct / 400, years * 4);
 
+/** The EMI rounded to the nearest rupee (owner, 30 Nov 2026); every instalment is that EMI except the last, which
+ *  clears the balance; total payment = what is actually paid. */
+const loanOf = (p, ratePct, years) => {
+    const r = ratePct / 1200, n = years * 12, emi = Math.round(emiOf(p, ratePct, years));
+    let bal = p, total = 0;
+    for (let m = 1; m <= n && bal > 1e-9; m++) { const i = bal * r; const pay = m === n || emi - i >= bal ? bal + i : emi; total += Math.round(pay); bal = bal + i - pay; }
+    return { emi, total };
+};
 const emiCase = (name, A, B, extra = {}) => {
-    const eA = emiOf(...A), eB = emiOf(...B);
-    const tA = eA * A[2] * 12, tB = eB * B[2] * 12;
+    const LA = loanOf(...A), LB = loanOf(...B);
+    const eA = LA.emi, eB = LB.emi;
+    const tA = LA.total, tB = LB.total;
     return {
         tool: TOOL, route: ROUTE, mode: 'EMI / Loan', name,
         steps: [{ tap: 'EMI / Loan' },

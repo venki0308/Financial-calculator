@@ -16,10 +16,10 @@
   "/calculator/nsc": "investment",
   "/calculator/kvp": "investment",
   "/calculator/senior-citizen-savings": "investment",
-  "/calculator/epf": "none",
-  "/calculator/nps": "none",
+  "/calculator/epf": "investment",
+  "/calculator/nps": "investment",
   "/calculator/lumpsum": "none",
   "/calculator/compound-interest": "none",
-  "/calculator/simple-interest": "none",
+  "/calculator/simple-interest": "loan",
   "/calculator/swp": "none"
 }

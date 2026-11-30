@@ -2,7 +2,7 @@
 // reached the way a person does: the "Already paying this loan?" card on the EMI calculator, "Save to My
 // Loans", then "View Details". Every page load in the harness starts with empty storage, so each case
 // saves its own loan inside the same visit.
-// Figures worked out independently: EMI rounded up; interest on the balance each month; EMI dates on the
+// Figures worked out independently: EMI rounded to the nearest rupee, the last EMI clears the balance; interest on the balance each month; EMI dates on the
 // due day from the month after the start; interest since the last EMI = balance x annual rate / 365 x days.
 
 const TOOL = 'my-loans';
@@ -10,7 +10,7 @@ const ROUTE = '/calculator/home-loan';
 
 const exactEmi = (P, a, n) => { const r = a / 1200; const f = (1 + r) ** n; return P * r * f / (f - 1); };
 function schedule(P, a, n) {
-    const r = a / 1200, E = Math.ceil(exactEmi(P, a, n) - 1e-9);
+    const r = a / 1200, E = Math.round(exactEmi(P, a, n));
     let bal = P, cum = 0;
     const rows = [];
     for (let m = 1; m <= n; m++) {
